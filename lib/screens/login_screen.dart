@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'register_screen.dart';
-
+import 'home_screen.dart';
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -48,6 +48,10 @@ class _LoginScreenState extends State<LoginScreen>
       await Future.delayed(const Duration(seconds: 2));
       setState(() => _isLoading = false);
       // TODO: navigation après connexion
+       Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (context) => const HomeScreen()),
+       );
     }
   }
 
