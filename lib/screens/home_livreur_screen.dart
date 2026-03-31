@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key});
+class HomeLivreurScreen extends StatelessWidget {
+  const HomeLivreurScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -87,7 +87,6 @@ class HomeScreen extends StatelessWidget {
                   ),
                   Row(
                     children: [
-                      // Bouton Cadeaux
                       Container(
                         padding: const EdgeInsets.symmetric(
                             horizontal: 12, vertical: 6),
@@ -112,7 +111,6 @@ class HomeScreen extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 10),
-                      // Cloche notification
                       Stack(
                         children: [
                           const Icon(Icons.notifications_outlined,
@@ -227,7 +225,8 @@ class HomeScreen extends StatelessWidget {
                 children: [
                   _buildActionButton(Icons.sync_rounded, 'En cours'),
                   _buildActionButton(Icons.task_alt_rounded, 'Executer'),
-                  _buildActionButton(Icons.account_balance_wallet_outlined, 'Retirer'),
+                  _buildActionButton(
+                      Icons.account_balance_wallet_outlined, 'Retirer'),
                   _buildActionButton(Icons.more_horiz, 'Plus'),
                 ],
               ),
@@ -261,7 +260,6 @@ class HomeScreen extends StatelessWidget {
 
               const SizedBox(height: 8),
 
-              // Liste historiques
               ...historiques.map((item) => _buildHistoriqueItem(item)).toList(),
             ],
           ),
@@ -315,7 +313,6 @@ class HomeScreen extends StatelessWidget {
       ),
       child: Row(
         children: [
-          // Icône check
           Container(
             width: 36,
             height: 36,
@@ -330,7 +327,6 @@ class HomeScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 12),
-          // Titre et date
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -351,7 +347,6 @@ class HomeScreen extends StatelessWidget {
               ],
             ),
           ),
-          // Montant et statut
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
