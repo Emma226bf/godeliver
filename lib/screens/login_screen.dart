@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'register_screen.dart';
-import 'home_screen.dart';
+import 'home_acheteur_screen.dart';
+
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -50,7 +51,7 @@ class _LoginScreenState extends State<LoginScreen>
       // TODO: navigation après connexion
        Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (context) => const HomeScreen()),
+        MaterialPageRoute(builder: (context) => const HomeAcheteurScreen()),
        );
     }
   }
@@ -316,7 +317,7 @@ class _LoginScreenState extends State<LoginScreen>
                 onPressed: () {
                   Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => const RegisterScreen(),
+                      builder: (_) => const HomeAcheteurScreen() ,//const RegisterScreen()
                     ),
                   );
                 },

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'home_acheteur_screen.dart';
+import 'login_screen.dart';
 
-enum UserRole { client, vendeur, livreur }
+enum UserRole { clientVendeur, livreur }
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -20,7 +22,7 @@ class _RegisterScreenState extends State<RegisterScreen>
 
   bool _obscurePassword = true;
   bool _isLoading = false;
-  UserRole _selectedRole = UserRole.client;
+  UserRole _selectedRole = UserRole.clientVendeur;
 
   late AnimationController _animController;
   late Animation<double> _fadeAnim;
@@ -59,7 +61,60 @@ class _RegisterScreenState extends State<RegisterScreen>
       setState(() => _isLoading = true);
       await Future.delayed(const Duration(seconds: 2));
       setState(() => _isLoading = false);
-      // TODO: logique d'inscription
+
+      if (!mounted) return;
+
+      if (_selectedRole == UserRole.clientVendeur) {
+        // Client / Vendeur → accès au Home
+        Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => const HomeAcheteurScreen()),
+          (route) => false,
+        );
+      } else {
+        //  Livreur → accès refusé, message informatif
+        showDialog(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            title: Row(
+              children: const [
+                Icon(Icons.info_outline_rounded,
+                    color: Color(0xFF2196F3), size: 22),
+                SizedBox(width: 8),
+                Text(
+                  'Accès restreint',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+            content: const Text(
+              'Le compte Livreur est en cours de validation.\nVeuillez sélectionner la catégorie Client / Vendeur pour accéder à l\'application.',
+              style: TextStyle(
+                fontSize: 13.5,
+                color: Color(0xFF6B7280),
+                height: 1.5,
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text(
+                  'Compris',
+                  style: TextStyle(
+                    color: Color(0xFF2196F3),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      }
     }
   }
 
@@ -383,7 +438,11 @@ class _RegisterScreenState extends State<RegisterScreen>
             Center(
               child: TextButton(
                 onPressed: () {
-                  Navigator.of(context).pop();
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const LoginScreen()//const HomeAcheteurScreen() ,
+                    ),
+                  );
                 },
                 child: const Text(
                   'Déjà un compte ? Se connecter',
@@ -403,66 +462,77 @@ class _RegisterScreenState extends State<RegisterScreen>
 
   Widget _buildRoleSelector() {
     final roles = [
-      (UserRole.client, Icons.person_rounded, 'Client'),
-      (UserRole.vendeur, Icons.storefront_rounded, 'Vendeur'),
+      (UserRole.clientVendeur, Icons.store_rounded, 'Client / Vendeur'),
       (UserRole.livreur, Icons.delivery_dining_rounded, 'Livreur'),
     ];
 
     return Row(
       children: roles.map((role) {
         final isSelected = _selectedRole == role.$1;
-        return Padding(
-          padding: const EdgeInsets.only(right: 8),
-          child: GestureDetector(
-            onTap: () => setState(() => _selectedRole = role.$1),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeInOut,
-              padding: const EdgeInsets.symmetric(
-                  horizontal: 14, vertical: 8),
-              decoration: BoxDecoration(
-                color: isSelected
-                    ? const Color(0xFF1A1A2E)
-                    : Colors.white,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: isSelected
-                      ? const Color(0xFF1A1A2E)
-                      : const Color(0xFFD1D5DB),
-                  width: 1.2,
-                ),
-                boxShadow: isSelected
-                    ? [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.15),
-                          blurRadius: 8,
-                          offset: const Offset(0, 3),
-                        ),
-                      ]
-                    : [],
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    role.$2,
-                    size: 15,
+        return Expanded(
+          child: Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: GestureDetector(
+              onTap: () => setState(() => _selectedRole = role.$1),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeInOut,
+                padding: const EdgeInsets.symmetric(
+                    horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  gradient: isSelected
+                      ? const LinearGradient(
+                          colors: [Color(0xFF2196F3), Color(0xFF00C48C)],
+                        )
+                      : null,
+                  color: isSelected ? null : Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
                     color: isSelected
-                        ? Colors.white
-                        : const Color(0xFF6B7280),
+                        ? Colors.transparent
+                        : const Color(0xFFD1D5DB),
+                    width: 1.2,
                   ),
-                  const SizedBox(width: 5),
-                  Text(
-                    role.$3,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
+                  boxShadow: isSelected
+                      ? [
+                          BoxShadow(
+                            color: const Color(0xFF2196F3).withOpacity(0.25),
+                            blurRadius: 10,
+                            offset: const Offset(0, 4),
+                          ),
+                        ]
+                      : [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.04),
+                            blurRadius: 4,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      role.$2,
+                      size: 22,
                       color: isSelected
                           ? Colors.white
-                          : const Color(0xFF374151),
+                          : const Color(0xFF6B7280),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 4),
+                    Text(
+                      role.$3,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: isSelected
+                            ? Colors.white
+                            : const Color(0xFF374151),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
