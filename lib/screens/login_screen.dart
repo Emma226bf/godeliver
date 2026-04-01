@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 import 'register_screen.dart';
-<<<<<<< HEAD
 import 'home_acheteur_screen.dart';
-=======
->>>>>>> 905ce98e217b0a8eb66c8203437d727cdb5a9a89
+import 'home_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -320,7 +318,7 @@ class _LoginScreenState extends State<LoginScreen>
                 onPressed: () {
                   Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => const HomeAcheteurScreen() ,//const RegisterScreen()
+                      builder: (_) => const HomeScreen(), //const HomeAcheteurScreen() ,//const RegisterScreen() ,//const HomeScreen(),
                     ),
                   );
                 },
