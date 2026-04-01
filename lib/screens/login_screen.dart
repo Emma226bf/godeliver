@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'register_screen.dart';
+import 'home_acheteur_screen.dart';
+import 'home_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -275,7 +277,14 @@ class _LoginScreenState extends State<LoginScreen>
                   ],
                 ),
                 child: ElevatedButton(
-                  onPressed: _isLoading ? null : _handleLogin,
+                  onPressed: //_isLoading ? null : _handleLogin,
+                  (){
+                    Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const HomeScreen(),
+                    ),
+                  );
+                  },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.transparent,
                     shadowColor: Colors.transparent,
@@ -292,6 +301,7 @@ class _LoginScreenState extends State<LoginScreen>
                             color: Colors.white,
                           ),
                         )
+                        
                       : const Text(
                           'Se connecter',
                           style: TextStyle(
@@ -312,7 +322,7 @@ class _LoginScreenState extends State<LoginScreen>
                 onPressed: () {
                   Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => const RegisterScreen(),
+                      builder: (_) => const HomeAcheteurScreen (),//const RegisterScreen(),
                     ),
                   );
                 },
