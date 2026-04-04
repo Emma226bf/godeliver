@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'home_acheteur_screen.dart';
+import 'home_livreur_screen.dart';
 import 'login_screen.dart';
 
 enum UserRole { clientVendeur, livreur }
@@ -65,54 +66,16 @@ class _RegisterScreenState extends State<RegisterScreen>
       if (!mounted) return;
 
       if (_selectedRole == UserRole.clientVendeur) {
-        // Client / Vendeur → accès au Home
+        // Client / Vendeur → accès au Home Acheteur
         Navigator.of(context).pushAndRemoveUntil(
           MaterialPageRoute(builder: (_) => const HomeAcheteurScreen()),
           (route) => false,
         );
       } else {
-        //  Livreur → accès refusé, message informatif
-        showDialog(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            title: Row(
-              children: const [
-                Icon(Icons.info_outline_rounded,
-                    color: Color(0xFF2196F3), size: 22),
-                SizedBox(width: 8),
-                Text(
-                  'Accès restreint',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-            content: const Text(
-              'Le compte Livreur est en cours de validation.\nVeuillez sélectionner la catégorie Client / Vendeur pour accéder à l\'application.',
-              style: TextStyle(
-                fontSize: 13.5,
-                color: Color(0xFF6B7280),
-                height: 1.5,
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(),
-                child: const Text(
-                  'Compris',
-                  style: TextStyle(
-                    color: Color(0xFF2196F3),
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
-          ),
+        // Livreur → accès au Home Livreur
+        Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => const HomeLivreurScreen()),
+          (route) => false,
         );
       }
     }

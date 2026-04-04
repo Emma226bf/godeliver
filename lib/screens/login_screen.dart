@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'register_screen.dart';
 import 'home_acheteur_screen.dart';
-import 'home_screen.dart';
+import 'home_livreur_screen.dart';
+import 'profil_livreur_screen.dart';
+import 'profil_vendeur_screen.dart';
+import 'profil_acheteur_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -281,7 +284,14 @@ class _LoginScreenState extends State<LoginScreen>
                   ],
                 ),
                 child: ElevatedButton(
-                  onPressed: _isLoading ? null : _handleLogin,
+                  onPressed: //_isLoading ? null : _handleLogin,
+                  (){
+                    Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const HomeAcheteurScreen(), //const ProfilAcheteurScreen(),
+                    ),
+                  );
+                  },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.transparent,
                     shadowColor: Colors.transparent,
@@ -298,6 +308,7 @@ class _LoginScreenState extends State<LoginScreen>
                             color: Colors.white,
                           ),
                         )
+                        
                       : const Text(
                           'Se connecter',
                           style: TextStyle(
@@ -318,7 +329,7 @@ class _LoginScreenState extends State<LoginScreen>
                 onPressed: () {
                   Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => const HomeScreen(), //const HomeAcheteurScreen() ,//const RegisterScreen() ,//const HomeScreen(),
+                      builder: (_) => const ProfilAcheteurScreen(),//const RegisterScreen(),//const ProfilVendeurScreen(), //const HomeAcheteurScreen (),//const RegisterScreen(),
                     ),
                   );
                 },

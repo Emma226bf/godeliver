@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
+import 'profil_livreur_screen.dart';
 
-class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+class HomeLivreurScreen extends StatefulWidget {
+  const HomeLivreurScreen({super.key});
 
   @override
-  State<HomeScreen> createState() => _HomeScreenState();
+  State<HomeLivreurScreen> createState() => _HomeLivreurScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMixin {
+class _HomeLivreurScreenState extends State<HomeLivreurScreen> with SingleTickerProviderStateMixin {
   late AnimationController _animController;
   late Animation<double> _fadeAnim;
   late Animation<Offset> _slideAnim;
@@ -78,11 +79,19 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              _buildNavItem(Icons.home_rounded, 'Home', true),
-              _buildNavItem(Icons.delivery_dining, 'Livraison', false),
+              _buildNavItem(Icons.home_rounded, 'Home', true, () {
+                // TODO: Ajoutez la redirection vers Home ici
+              }),
+              _buildNavItem(Icons.delivery_dining, 'Livraison', false, () {
+                // TODO: Ajoutez la redirection vers Livraison ici
+              }),
               const SizedBox(width: 48),
-              _buildNavItem(Icons.history, 'Historique', false),
-              _buildNavItem(Icons.person_outline, 'Profil', false),
+              _buildNavItem(Icons.history, 'Historique', false, () {
+                // TODO: Ajoutez la redirection vers Historique ici
+              }),
+              _buildNavItem(Icons.person_outline, 'Profil', false, () {
+                Navigator.push(context, MaterialPageRoute(builder: (context) => const ProfilLivreurScreen()));
+              }),
             ],
           ),
         ),
@@ -214,7 +223,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                             ),
                           ],
                         ),
-
+//le logo qui est en haut la
                         const SizedBox(height: 20),
 
                         // Carte solde
@@ -470,25 +479,28 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     );
   }
 
-  Widget _buildNavItem(IconData icon, String label, bool isActive) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(
-          icon,
-          color: isActive ? const Color(0xFF2196F3) : const Color(0xFF9CA3AF),
-          size: 24,
-        ),
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 11,
+  Widget _buildNavItem(IconData icon, String label, bool isActive, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            icon,
             color: isActive ? const Color(0xFF2196F3) : const Color(0xFF9CA3AF),
-            fontWeight: isActive ? FontWeight.w600 : FontWeight.normal,
+            size: 24,
           ),
-        ),
-      ],
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              color: isActive ? const Color(0xFF2196F3) : const Color(0xFF9CA3AF),
+              fontWeight: isActive ? FontWeight.w600 : FontWeight.normal,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
-
