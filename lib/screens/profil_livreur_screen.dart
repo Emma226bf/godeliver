@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'login_screen.dart';
 
 class ProfilLivreurScreen extends StatefulWidget {
   const ProfilLivreurScreen({super.key});
@@ -10,7 +11,7 @@ class ProfilLivreurScreen extends StatefulWidget {
 class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
   bool _notificationsEnabled = true;
   String _selectedLanguage = 'Français';
-  String _selectedTheme = 'Light';
+  String _selectedTheme = 'Clair';
   bool _isAvailable = true;
 
   @override
@@ -82,7 +83,7 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                                     color: Colors.white, size: 14),
                                 SizedBox(width: 4),
                                 Text(
-                                  'Cover / Couverture',
+                                  'Couverture',
                                   style: TextStyle(
                                       color: Colors.white, fontSize: 11),
                                 ),
@@ -167,7 +168,7 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                     const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
               ),
               child: const Text(
-                'Edit profile / Modifier profil',
+                'Modifier profil',
                 style: TextStyle(fontWeight: FontWeight.w600),
               ),
             ),
@@ -224,8 +225,8 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                     Expanded(
                       child: Text(
                         _isAvailable
-                            ? 'Disponible / Available'
-                            : 'Occupé / Busy',
+                            ? 'Disponible'
+                            : 'Occupé',
                         style: TextStyle(
                           fontWeight: FontWeight.w600,
                           color: _isAvailable
@@ -249,11 +250,11 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
 
             // ── Payment info ──
             _buildSection(
-              title: 'Payment info / Paiement',
+              title: 'Paiement',
               items: [
                 _buildMenuItem(
                   icon: Icons.account_balance_wallet_outlined,
-                  label: 'Solde / Balance',
+                  label: 'Solde',
                   trailing: const Text(
                     '7 500 FCFA',
                     style: TextStyle(
@@ -264,11 +265,11 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                 ),
                 _buildMenuItem(
                   icon: Icons.history,
-                  label: 'Historique paiements / Payment history',
+                  label: 'Historique paiements',
                 ),
                 _buildMenuItem(
                   icon: Icons.credit_card,
-                  label: 'Méthodes de paiement / Payment methods',
+                  label: 'Méthodes de paiement',
                 ),
               ],
             ),
@@ -277,11 +278,11 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
 
             // ── Settings ──
             _buildSection(
-              title: 'Settings / Paramètres',
+              title: 'Paramètres',
               items: [
                 _buildMenuItem(
                   icon: Icons.language,
-                  label: 'Langue / Language',
+                  label: 'Langue',
                   trailing: DropdownButton<String>(
                     value: _selectedLanguage,
                     underline: const SizedBox(),
@@ -297,13 +298,13 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                 ),
                 _buildMenuItem(
                   icon: Icons.palette_outlined,
-                  label: 'Thème / Theme',
+                  label: 'Thème',
                   trailing: DropdownButton<String>(
                     value: _selectedTheme,
                     underline: const SizedBox(),
                     style: const TextStyle(
                         color: Colors.grey, fontSize: 13),
-                    items: ['Light', 'Dark']
+                    items: ['Clair', 'Sombre']
                         .map((e) => DropdownMenuItem(
                             value: e, child: Text(e)))
                         .toList(),
@@ -332,19 +333,19 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
 
             // ── Gestion livreur ──
             _buildSection(
-              title: 'Gestion livreur / Delivery management',
+              title: 'Gestion livreur',
               items: [
                 _buildMenuItem(
                   icon: Icons.map_outlined,
-                  label: 'Zone de livraison / Delivery zone',
+                  label: 'Zone de livraison',
                 ),
                 _buildMenuItem(
                   icon: Icons.directions_bike_outlined,
-                  label: 'Mon véhicule / My vehicle',
+                  label: 'Mon engins',
                 ),
                 _buildMenuItem(
                   icon: Icons.badge_outlined,
-                  label: 'Mes documents / My documents',
+                  label: 'Mes documents',
                 ),
               ],
             ),
@@ -357,10 +358,16 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
               child: SizedBox(
                 width: double.infinity,
                 child: OutlinedButton.icon(
-                  onPressed: () {},
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const LoginScreen(),
+                      ),
+                    );
+                  },
                   icon: const Icon(Icons.logout, color: Colors.red),
                   label: const Text(
-                    'Déconnexion / Logout',
+                    'Déconnexion',
                     style: TextStyle(color: Colors.red),
                   ),
                   style: OutlinedButton.styleFrom(

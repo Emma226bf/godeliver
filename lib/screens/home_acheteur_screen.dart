@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'profil_vendeur_screen.dart';
+import 'profil_acheteur_screen.dart';
 
 // ─── Modèle produit ──────────────────────────────────────────────────────────
 class Product {
@@ -685,8 +687,33 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
   Widget _navItem(IconData icon, String label, int index) {
     final selected = _selectedNavIndex == index;
     return GestureDetector(
-      onTap: () => setState(() => _selectedNavIndex = index),
-      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        switch (index) {
+          case 0:
+            // TODO: Redirection vers Accueil si nécessaire
+            setState(() => _selectedNavIndex = index);
+            break;
+          case 1:
+            // TODO: Redirection vers Livreurs
+            // Navigator.push(context, MaterialPageRoute(builder: (_) => const LivreursScreen()));
+            setState(() => _selectedNavIndex = index);
+            break;
+          case 2:
+            // TODO: Redirection vers Alertes
+            // Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen()));
+            setState(() => _selectedNavIndex = index);
+            break;
+          case 3:
+            // Redirection vers l'écran Profil Vendeur
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const ProfilAcheteurScreen()),
+            );
+            break;
+          default:
+            setState(() => _selectedNavIndex = index);
+        }
+      },
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.symmetric(vertical: 6),
