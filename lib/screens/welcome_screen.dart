@@ -22,9 +22,9 @@ class _WelcomeScreenState extends State<WelcomeScreen>
       vsync: this,
       duration: const Duration(milliseconds: 1200),
     );
-    _fadeIn = CurvedAnimation(parent: _controller, curve: Curves.easeIn);
+    _fadeIn = CurvedAnimation(parent: _controller, curve: Curves.easeOut);
     _slideUp = Tween<Offset>(
-      begin: const Offset(0, 0.3),
+      begin: const Offset(0, 0.15),
       end: Offset.zero,
     ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOut));
 
@@ -35,6 +35,17 @@ class _WelcomeScreenState extends State<WelcomeScreen>
   void dispose() {
     _controller.dispose();
     super.dispose();
+  }
+
+  Widget _decorCircle(double size, Color color) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: color,
+      ),
+    );
   }
 
   @override
@@ -48,160 +59,227 @@ class _WelcomeScreenState extends State<WelcomeScreen>
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              Color(0xFF2979FF),
-              Color(0xFF1565C0),
+              Color(0xFFEDF6FB),
+              Color(0xFFE8F5F0),
+              Color(0xFFF7FBFF),
+              Color(0xFFEAF7F0),
             ],
+            stops: [0.0, 0.35, 0.65, 1.0],
           ),
         ),
-        child: Stack(
-          children: [
-            // Cercle décoratif haut-centre
-            Positioned(
-              top: -40,
-              left: MediaQuery.of(context).size.width * 0.15,
-              child: Container(
-                width: 260,
-                height: 220,
-                decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.12),
-                  borderRadius: BorderRadius.circular(130),
-                ),
+        child: SafeArea(
+          child: Stack(
+            children: [
+              // Cercles décoratifs flous — même style que login_screen
+              Positioned(
+                top: -60,
+                left: -80,
+                child: _decorCircle(220, const Color(0xFFB2E8D5).withOpacity(0.35)),
               ),
-            ),
-            // Cercle décoratif gauche-milieu
-            Positioned(
-              top: MediaQuery.of(context).size.height * 0.42,
-              left: -30,
-              child: Container(
-                width: 120,
-                height: 110,
-                decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.15),
-                  borderRadius: BorderRadius.circular(60),
-                ),
+              Positioned(
+                bottom: -40,
+                right: -60,
+                child: _decorCircle(180, const Color(0xFFB3D9F5).withOpacity(0.3)),
               ),
-            ),
-            // Cercle décoratif bas-droite
-            Positioned(
-              top: MediaQuery.of(context).size.height * 0.55,
-              right: -10,
-              child: Container(
-                width: 160,
-                height: 130,
-                decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.10),
-                  borderRadius: BorderRadius.circular(80),
-                ),
+              Positioned(
+                top: 100,
+                right: -50,
+                child: _decorCircle(130, const Color(0xFFC8F0E0).withOpacity(0.25)),
               ),
-            ),
 
-            // Contenu principal
-            FadeTransition(
-              opacity: _fadeIn,
-              child: SlideTransition(
-                position: _slideUp,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Spacer(flex: 3),
+              // Contenu principal
+              FadeTransition(
+                opacity: _fadeIn,
+                child: SlideTransition(
+                  position: _slideUp,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Spacer(flex: 3),
 
-                    // Titre GoDeliver
-                    const Text(
-                      'GoDeliver',
-                      style: TextStyle(
-                        fontSize: 38,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                        letterSpacing: 1.2,
+                      // Logo — identique au login_screen
+                      Container(
+                        width: 72,
+                        height: 72,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(18),
+                          gradient: const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [Colors.blue, Color(0xFF00BFA5)],
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFF00BFA5).withOpacity(0.35),
+                              blurRadius: 18,
+                              offset: const Offset(0, 7),
+                            ),
+                          ],
+                        ),
+                        child: const Icon(
+                          Icons.delivery_dining,
+                          color: Colors.white,
+                          size: 38,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 12),
+                      const SizedBox(height: 20),
 
-                    // Sous-titre
-                    const Text(
-                      'Service de Livraison,\nE-boutique,....',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 16,
-                        color: Colors.white70,
-                        height: 1.5,
+                      // Titre GoDeliver
+                      const Text(
+                        'GoDeliver',
+                        style: TextStyle(
+                          fontSize: 32,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.blue,
+                          letterSpacing: 0.5,
+                        ),
                       ),
-                    ),
+                      const SizedBox(height: 10),
 
-                    const Spacer(flex: 3),
+                      // Sous-titre
+                      const Text(
+                        'Soyez Livreur et devenez independant',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: Color(0xFF6B7280),
+                          height: 1.5,
+                          letterSpacing: 0.1,
+                        ),
+                      ),
 
-                    // Boutons
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 24.0),
-                      child: Row(
-                        children: [
-                          // Bouton S'inscrire
-                          Expanded(
-                            child: OutlinedButton(
-                              onPressed: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (context) => const RegisterScreen(),
+                      const Spacer(flex: 3),
+
+                      // Carte des boutons — style carte blanche du login
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24.0),
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 24, vertical: 28),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withOpacity(0.92),
+                            borderRadius: BorderRadius.circular(18),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.blue.withOpacity(0.07),
+                                blurRadius: 30,
+                                offset: const Offset(0, 10),
+                              ),
+                            ],
+                          ),
+                          child: Column(
+                            children: [
+                              // Bouton Se connecter — gradient bleu / teal
+                              SizedBox(
+                                width: double.infinity,
+                                height: 48,
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    gradient: const LinearGradient(
+                                      colors: [
+                                        Color(0xFF2196F3),
+                                        Color(0xFF00C48C)
+                                      ],
+                                    ),
+                                    borderRadius: BorderRadius.circular(30),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: const Color(0xFF00C48C)
+                                            .withOpacity(0.3),
+                                        blurRadius: 12,
+                                        offset: const Offset(0, 4),
+                                      ),
+                                    ],
                                   ),
-                                );
-                              },
-                              style: OutlinedButton.styleFrom(
-                                side: const BorderSide(
-                                    color: Colors.white, width: 1.5),
-                                foregroundColor: Colors.white,
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 16),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(30),
+                                  child: ElevatedButton(
+                                    onPressed: () {
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (context) =>
+                                              const LoginScreen(),
+                                        ),
+                                      );
+                                    },
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: Colors.transparent,
+                                      shadowColor: Colors.transparent,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(30),
+                                      ),
+                                    ),
+                                    child: const Text(
+                                      'Se connecter',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w600,
+                                        letterSpacing: 0.2,
+                                      ),
+                                    ),
+                                  ),
                                 ),
                               ),
-                              child: const Text(
-                                "S'inscrire",
-                                style: TextStyle(
-                                    fontSize: 15, fontWeight: FontWeight.w600),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 16),
 
-                          // Bouton Se connecter
-                          Expanded(
-                            child: ElevatedButton(
-                              onPressed: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (context) => const LoginScreen(),
+                              const SizedBox(height: 14),
+
+                              // Bouton S'inscrire — contour bleu
+                              SizedBox(
+                                width: double.infinity,
+                                height: 48,
+                                child: OutlinedButton(
+                                  onPressed: () {
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (context) =>
+                                            const RegisterScreen(),
+                                      ),
+                                    );
+                                  },
+                                  style: OutlinedButton.styleFrom(
+                                    side: const BorderSide(
+                                        color: Color(0xFF2196F3), width: 1.6),
+                                    foregroundColor: const Color(0xFF2196F3),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(30),
+                                    ),
                                   ),
-                                );
-                              },
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.white,
-                                foregroundColor: const Color(0xFF1565C0),
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 16),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(30),
+                                  child: const Text(
+                                    "S'inscrire",
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w600,
+                                      letterSpacing: 0.2,
+                                    ),
+                                  ),
                                 ),
-                                elevation: 0,
                               ),
-                              child: const Text(
-                                'Se connecter',
+
+                              const SizedBox(height: 12),
+
+                              // Texte bas
+                              const Text(
+                                'Rejoignez des milliers de livreurs indépendants',
+                                textAlign: TextAlign.center,
                                 style: TextStyle(
-                                    fontSize: 15, fontWeight: FontWeight.w600),
+                                  fontSize: 12,
+                                  color: Color(0xFF9CA3AF),
+                                ),
                               ),
-                            ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 40),
-                  ],
+
+                      const SizedBox(height: 32),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
