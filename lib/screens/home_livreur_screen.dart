@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
-
+import 'profil_livreur_screen.dart';
+import 'historique_livraison_screen.dart';
+import 'livraison_screen.dart'; // ← ajoute ici
 class HomeLivreurScreen extends StatelessWidget {
   const HomeLivreurScreen({super.key});
 
@@ -39,10 +41,26 @@ class HomeLivreurScreen extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
               _buildNavItem(Icons.home_rounded, 'Home', true),
-              _buildNavItem(Icons.delivery_dining, 'Livraison', false),
+              GestureDetector(
+                onTap: () => Navigator.push(context,
+                  MaterialPageRoute(builder: (_) => const LivraisonScreen())),
+                child: _buildNavItem(Icons.delivery_dining, 'Livraison', false),
+              ),
               const SizedBox(width: 48),
-              _buildNavItem(Icons.history, 'Historique', false),
-              _buildNavItem(Icons.person_outline, 'Profil', false),
+              GestureDetector(
+                onTap: () => Navigator.push(context,
+                  MaterialPageRoute(builder: (_) => const HistoriqueLivraisonScreen())),
+                child: _buildNavItem(Icons.history, 'Historique', false),
+              ),
+              GestureDetector(
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (context) => const ProfilLivreurScreen()),
+                  );
+                },
+                child: _buildNavItem(Icons.person_outline, 'Profil', false),
+              ),
             ],
           ),
         ),

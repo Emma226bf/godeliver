@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-
+import 'stats_livreur_screen.dart';
 class ProfilLivreurScreen extends StatefulWidget {
   const ProfilLivreurScreen({super.key});
 
@@ -265,6 +265,10 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                 _buildMenuItem(
                   icon: Icons.history,
                   label: 'Historique paiements / Payment history',
+                  onTap: () {
+                    Navigator.push(context,
+                      MaterialPageRoute(builder: (_) => const StatsLivreurScreen()));
+                  },
                 ),
                 _buildMenuItem(
                   icon: Icons.credit_card,
