@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'stats_livreur_screen.dart';
 import 'login_screen.dart';
 
 class ProfilLivreurScreen extends StatefulWidget {
@@ -40,6 +39,7 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                   ),
                   child: Stack(
                     children: [
+                      // Cercles décoratifs
                       Positioned(
                         top: -20,
                         right: -20,
@@ -64,6 +64,7 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                           ),
                         ),
                       ),
+                      // Bouton changer couverture
                       Positioned(
                         top: 12,
                         right: 12,
@@ -104,8 +105,7 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                         height: 90,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          border:
-                              Border.all(color: Colors.white, width: 3),
+                          border: Border.all(color: Colors.white, width: 3),
                           color: const Color(0xFFE0E0E0),
                         ),
                         child: const CircleAvatar(
@@ -139,7 +139,7 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
 
             const SizedBox(height: 55),
 
-            // ── Nom, email ──
+            // ── Nom, email, statut ──
             const Text(
               'Madi Konaté',
               style: TextStyle(
@@ -164,8 +164,8 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(20),
                 ),
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 24, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
               ),
               child: const Text(
                 'Modifier profil',
@@ -187,8 +187,7 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
-                    _buildStat(
-                        '47', 'Livraisons', Icons.delivery_dining),
+                    _buildStat('47', 'Livraisons', Icons.delivery_dining),
                     _buildDivider(),
                     _buildStat('4.8 ⭐', 'Note', Icons.star_rounded),
                     _buildDivider(),
@@ -204,8 +203,8 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Container(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 16, vertical: 14),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 decoration: BoxDecoration(
                   color: const Color(0xFFF5F7FA),
                   borderRadius: BorderRadius.circular(14),
@@ -225,7 +224,9 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        _isAvailable ? 'Disponible' : 'Occupé',
+                        _isAvailable
+                            ? 'Disponible'
+                            : 'Occupé',
                         style: TextStyle(
                           fontWeight: FontWeight.w600,
                           color: _isAvailable
@@ -265,13 +266,6 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                 _buildMenuItem(
                   icon: Icons.history,
                   label: 'Historique paiements',
-                  onTap: () {
-                    Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) =>
-                                const StatsLivreurScreen()));
-                  },
                 ),
                 _buildMenuItem(
                   icon: Icons.credit_card,
@@ -347,7 +341,7 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                 ),
                 _buildMenuItem(
                   icon: Icons.directions_bike_outlined,
-                  label: 'Mon engin',
+                  label: 'Mon engins',
                 ),
                 _buildMenuItem(
                   icon: Icons.badge_outlined,
@@ -365,10 +359,10 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                 width: double.infinity,
                 child: OutlinedButton.icon(
                   onPressed: () {
-                    Navigator.of(context).pushAndRemoveUntil(
+                    Navigator.of(context).push(
                       MaterialPageRoute(
-                          builder: (_) => const LoginScreen()),
-                      (route) => false,
+                        builder: (_) => const LoginScreen(),
+                      ),
                     );
                   },
                   icon: const Icon(Icons.logout, color: Colors.red),
@@ -381,8 +375,7 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    padding:
-                        const EdgeInsets.symmetric(vertical: 14),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
                 ),
               ),
@@ -410,15 +403,13 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
         ),
         const SizedBox(height: 2),
         Text(label,
-            style:
-                const TextStyle(fontSize: 11, color: Colors.grey)),
+            style: const TextStyle(fontSize: 11, color: Colors.grey)),
       ],
     );
   }
 
   Widget _buildDivider() {
-    return Container(
-        width: 1, height: 40, color: Colors.grey.shade300);
+    return Container(width: 1, height: 40, color: Colors.grey.shade300);
   }
 
   Widget _buildSection(
@@ -454,30 +445,26 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
     required IconData icon,
     required String label,
     Widget? trailing,
-    VoidCallback? onTap,
   }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.only(bottom: 14),
-        child: Row(
-          children: [
-            Icon(icon, size: 20, color: const Color(0xFF555555)),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 14,
-                  color: Color(0xFF1A1A2E),
-                ),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Row(
+        children: [
+          Icon(icon, size: 20, color: const Color(0xFF555555)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              label,
+              style: const TextStyle(
+                fontSize: 14,
+                color: Color(0xFF1A1A2E),
               ),
             ),
-            trailing ??
-                const Icon(Icons.chevron_right,
-                    color: Colors.grey, size: 20),
-          ],
-        ),
+          ),
+          trailing ??
+              const Icon(Icons.chevron_right,
+                  color: Colors.grey, size: 20),
+        ],
       ),
     );
   }
