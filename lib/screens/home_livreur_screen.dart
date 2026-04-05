@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 import 'profil_livreur_screen.dart';
-import 'historique_livraison_screen.dart';
-import 'livraison_screen.dart';
 
 class HomeLivreurScreen extends StatefulWidget {
   const HomeLivreurScreen({super.key});
@@ -10,8 +8,7 @@ class HomeLivreurScreen extends StatefulWidget {
   State<HomeLivreurScreen> createState() => _HomeLivreurScreenState();
 }
 
-class _HomeLivreurScreenState extends State<HomeLivreurScreen>
-    with SingleTickerProviderStateMixin {
+class _HomeLivreurScreenState extends State<HomeLivreurScreen> with SingleTickerProviderStateMixin {
   late AnimationController _animController;
   late Animation<double> _fadeAnim;
   late Animation<Offset> _slideAnim;
@@ -23,13 +20,11 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
       vsync: this,
       duration: const Duration(milliseconds: 800),
     );
-    _fadeAnim =
-        CurvedAnimation(parent: _animController, curve: Curves.easeOut);
+    _fadeAnim = CurvedAnimation(parent: _animController, curve: Curves.easeOut);
     _slideAnim = Tween<Offset>(
       begin: const Offset(0, 0.15),
       end: Offset.zero,
-    ).animate(
-        CurvedAnimation(parent: _animController, curve: Curves.easeOut));
+    ).animate(CurvedAnimation(parent: _animController, curve: Curves.easeOut));
     _animController.forward();
   }
 
@@ -84,27 +79,18 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              _buildNavItem(Icons.home_rounded, 'Home', true, () {}),
+              _buildNavItem(Icons.home_rounded, 'Home', true, () {
+                // TODO: Ajoutez la redirection vers Home ici
+              }),
               _buildNavItem(Icons.delivery_dining, 'Livraison', false, () {
-                Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                        builder: (_) => const LivraisonScreen()));
+                // TODO: Ajoutez la redirection vers Livraison ici
               }),
               const SizedBox(width: 48),
               _buildNavItem(Icons.history, 'Historique', false, () {
-                Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                        builder: (_) =>
-                            const HistoriqueLivraisonScreen()));
+                // TODO: Ajoutez la redirection vers Historique ici
               }),
               _buildNavItem(Icons.person_outline, 'Profil', false, () {
-                Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                        builder: (context) =>
-                            const ProfilLivreurScreen()));
+                Navigator.push(context, MaterialPageRoute(builder: (context) => const ProfilLivreurScreen()));
               }),
             ],
           ),
@@ -114,11 +100,9 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
         onPressed: () {},
         backgroundColor: const Color(0xFF2196F3),
         shape: const CircleBorder(),
-        child:
-            const Icon(Icons.fingerprint, color: Colors.white, size: 30),
+        child: const Icon(Icons.fingerprint, color: Colors.white, size: 30),
       ),
-      floatingActionButtonLocation:
-          FloatingActionButtonLocation.centerDocked,
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
       body: Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
@@ -136,42 +120,38 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
         child: SafeArea(
           child: Stack(
             children: [
+              // Decor circles
               Positioned(
                 top: -60,
                 left: -80,
-                child: _decorCircle(
-                    220, const Color(0xFFB2E8D5).withOpacity(0.35)),
+                child: _decorCircle(220, const Color(0xFFB2E8D5).withOpacity(0.35)),
               ),
               Positioned(
                 bottom: -40,
                 right: -60,
-                child: _decorCircle(
-                    180, const Color(0xFFB3D9F5).withOpacity(0.3)),
+                child: _decorCircle(180, const Color(0xFFB3D9F5).withOpacity(0.3)),
               ),
               Positioned(
                 top: 100,
                 right: -50,
-                child: _decorCircle(
-                    130, const Color(0xFFC8F0E0).withOpacity(0.25)),
+                child: _decorCircle(130, const Color(0xFFC8F0E0).withOpacity(0.25)),
               ),
+              // Content
               FadeTransition(
                 opacity: _fadeAnim,
                 child: SlideTransition(
                   position: _slideAnim,
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 20, vertical: 16),
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         // Header
                         Row(
-                          mainAxisAlignment:
-                              MainAxisAlignment.spaceBetween,
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Column(
-                              crossAxisAlignment:
-                                  CrossAxisAlignment.start,
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: const [
                                 Text(
                                   'Bienvenu, Madi!',
@@ -193,24 +173,20 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                             ),
                             Row(
                               children: [
+                                // Bouton Cadeaux
                                 Container(
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 12, vertical: 6),
                                   decoration: BoxDecoration(
                                     gradient: const LinearGradient(
-                                      colors: [
-                                        Color(0xFFE8F5F0),
-                                        Color(0xFFF7FBFF)
-                                      ],
+                                      colors: [Color(0xFFE8F5F0), Color(0xFFF7FBFF)],
                                     ),
-                                    borderRadius:
-                                        BorderRadius.circular(20),
+                                    borderRadius: BorderRadius.circular(20),
                                   ),
                                   child: Row(
                                     children: const [
                                       Icon(Icons.card_giftcard,
-                                          color: Color(0xFF00BFA5),
-                                          size: 18),
+                                          color: Color(0xFF00BFA5), size: 18),
                                       SizedBox(width: 4),
                                       Text(
                                         'Cadeaux',
@@ -224,12 +200,11 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                                   ),
                                 ),
                                 const SizedBox(width: 10),
+                                // Cloche notification
                                 Stack(
                                   children: [
-                                    const Icon(
-                                        Icons.notifications_outlined,
-                                        size: 28,
-                                        color: Color(0xFF1A1A2E)),
+                                    const Icon(Icons.notifications_outlined,
+                                        size: 28, color: Color(0xFF1A1A2E)),
                                     Positioned(
                                       right: 0,
                                       top: 0,
@@ -248,7 +223,7 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                             ),
                           ],
                         ),
-
+//le logo qui est en haut la
                         const SizedBox(height: 20),
 
                         // Carte solde
@@ -259,10 +234,7 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                             gradient: const LinearGradient(
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
-                              colors: [
-                                Color(0xFF2196F3),
-                                Color(0xFF00BFA5)
-                              ],
+                              colors: [Color(0xFF2196F3), Color(0xFF00BFA5)],
                             ),
                             borderRadius: BorderRadius.circular(20),
                             boxShadow: [
@@ -274,12 +246,10 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                             ],
                           ),
                           child: Column(
-                            crossAxisAlignment:
-                                CrossAxisAlignment.start,
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
                                   const Text(
                                     '7500 FCFA',
@@ -291,8 +261,7 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                                   ),
                                   Icon(
                                     Icons.grid_view_rounded,
-                                    color:
-                                        Colors.white.withOpacity(0.7),
+                                    color: Colors.white.withOpacity(0.7),
                                     size: 28,
                                   ),
                                 ],
@@ -316,8 +285,7 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                               ),
                               const SizedBox(height: 4),
                               Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
                                   const Text(
                                     '56891214',
@@ -331,22 +299,17 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                                   ElevatedButton(
                                     onPressed: () {},
                                     style: ElevatedButton.styleFrom(
-                                      backgroundColor:
-                                          Colors.black.withOpacity(0.2),
+                                      backgroundColor: Colors.black.withOpacity(0.2),
                                       foregroundColor: Colors.white,
                                       shape: RoundedRectangleBorder(
-                                        borderRadius:
-                                            BorderRadius.circular(20),
+                                        borderRadius: BorderRadius.circular(20),
                                       ),
-                                      padding:
-                                          const EdgeInsets.symmetric(
-                                              horizontal: 20,
-                                              vertical: 10),
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 20, vertical: 10),
                                     ),
                                     child: const Text(
                                       'Add money',
-                                      style: TextStyle(
-                                          fontWeight: FontWeight.w600),
+                                      style: TextStyle(fontWeight: FontWeight.w600),
                                     ),
                                   ),
                                 ],
@@ -359,18 +322,12 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
 
                         // Boutons d'action
                         Row(
-                          mainAxisAlignment:
-                              MainAxisAlignment.spaceAround,
+                          mainAxisAlignment: MainAxisAlignment.spaceAround,
                           children: [
-                            _buildActionButton(
-                                Icons.sync_rounded, 'En cours'),
-                            _buildActionButton(
-                                Icons.task_alt_rounded, 'Executer'),
-                            _buildActionButton(
-                                Icons.account_balance_wallet_outlined,
-                                'Retirer'),
-                            _buildActionButton(
-                                Icons.more_horiz, 'Plus'),
+                            _buildActionButton(Icons.sync_rounded, 'En cours'),
+                            _buildActionButton(Icons.task_alt_rounded, 'Executer'),
+                            _buildActionButton(Icons.account_balance_wallet_outlined, 'Retirer'),
+                            _buildActionButton(Icons.more_horiz, 'Plus'),
                           ],
                         ),
 
@@ -378,8 +335,7 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
 
                         // Historiques
                         Row(
-                          mainAxisAlignment:
-                              MainAxisAlignment.spaceBetween,
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             const Text(
                               'Historiques',
@@ -404,10 +360,8 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
 
                         const SizedBox(height: 8),
 
-                        ...historiques
-                            .map((item) =>
-                                _buildHistoriqueItem(item))
-                            .toList(),
+                        // Liste historiques
+                        ...historiques.map((item) => _buildHistoriqueItem(item)).toList(),
                       ],
                     ),
                   ),
@@ -437,14 +391,12 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
               ),
             ],
           ),
-          child:
-              Icon(icon, color: const Color(0xFF1A1A2E), size: 26),
+          child: Icon(icon, color: const Color(0xFF1A1A2E), size: 26),
         ),
         const SizedBox(height: 6),
         Text(
           label,
-          style: const TextStyle(
-              fontSize: 12, color: Color(0xFF6B7280)),
+          style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280)),
         ),
       ],
     );
@@ -453,8 +405,7 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
   Widget _buildHistoriqueItem(Map<String, dynamic> item) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.symmetric(
-          horizontal: 16, vertical: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
         color: Colors.white.withOpacity(0.92),
         borderRadius: BorderRadius.circular(18),
@@ -468,6 +419,7 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
       ),
       child: Row(
         children: [
+          // Icône check
           Container(
             width: 36,
             height: 36,
@@ -482,6 +434,7 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
             ),
           ),
           const SizedBox(width: 12),
+          // Titre et date
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -497,12 +450,12 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                 const SizedBox(height: 3),
                 Text(
                   item['date'],
-                  style: const TextStyle(
-                      fontSize: 12, color: Color(0xFF6B7280)),
+                  style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280)),
                 ),
               ],
             ),
           ),
+          // Montant et statut
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
@@ -517,8 +470,7 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
               const SizedBox(height: 3),
               Text(
                 item['statut'],
-                style: const TextStyle(
-                    fontSize: 12, color: Color(0xFF6B7280)),
+                style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280)),
               ),
             ],
           ),
@@ -527,8 +479,7 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
     );
   }
 
-  Widget _buildNavItem(
-      IconData icon, String label, bool isActive, VoidCallback onTap) {
+  Widget _buildNavItem(IconData icon, String label, bool isActive, VoidCallback onTap) {
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
@@ -537,20 +488,15 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
         children: [
           Icon(
             icon,
-            color: isActive
-                ? const Color(0xFF2196F3)
-                : const Color(0xFF9CA3AF),
+            color: isActive ? const Color(0xFF2196F3) : const Color(0xFF9CA3AF),
             size: 24,
           ),
           Text(
             label,
             style: TextStyle(
               fontSize: 11,
-              color: isActive
-                  ? const Color(0xFF2196F3)
-                  : const Color(0xFF9CA3AF),
-              fontWeight:
-                  isActive ? FontWeight.w600 : FontWeight.normal,
+              color: isActive ? const Color(0xFF2196F3) : const Color(0xFF9CA3AF),
+              fontWeight: isActive ? FontWeight.w600 : FontWeight.normal,
             ),
           ),
         ],
