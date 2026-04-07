@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'profil_vendeur_screen.dart';
 import 'profil_acheteur_screen.dart';
+import 'chekete/liste_livreurs_screen.dart';
 
 // ─── Modèle produit ──────────────────────────────────────────────────────────
 class Product {
@@ -695,7 +696,12 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
             break;
           case 1:
             // TODO: Redirection vers Livreurs
-            // Navigator.push(context, MaterialPageRoute(builder: (_) => const LivreursScreen()));
+            //Navigator.push(context, MaterialPageRoute(builder: (_) => const ListeLivreursScreen());
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => const ListeLivreursScreen(),
+              ),
+            );
             setState(() => _selectedNavIndex = index);
             break;
           case 2:

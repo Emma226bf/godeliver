@@ -99,7 +99,7 @@ class _RegisterScreenState extends State<RegisterScreen>
           ),
         ),
         child: SafeArea(
-          child: Stack(
+          child: Stack(  
             children: [
               // Cercles décoratifs
               Positioned(

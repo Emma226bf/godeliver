@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'login_screen.dart';
+import 'chekete/stats_livreur_screen.dart';
 
 class ProfilLivreurScreen extends StatefulWidget {
   const ProfilLivreurScreen({super.key});
@@ -346,6 +347,10 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                 _buildMenuItem(
                   icon: Icons.badge_outlined,
                   label: 'Mes documents',
+                ),
+                _buildMenuItem(
+                  icon: Icons.query_stats_rounded,
+                  label: 'Mes statistiques',
                 ),
               ],
             ),

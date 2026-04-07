@@ -5,6 +5,7 @@ import 'home_livreur_screen.dart';
 import 'profil_livreur_screen.dart';
 import 'profil_vendeur_screen.dart';
 import 'profil_acheteur_screen.dart';
+import 'chekete/suivi_livraison_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -329,7 +330,7 @@ class _LoginScreenState extends State<LoginScreen>
                 onPressed: () {
                   Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => const ProfilAcheteurScreen(),//const RegisterScreen(),//const ProfilVendeurScreen(), //const HomeAcheteurScreen (),//const RegisterScreen(),
+                      builder: (_) => const HomeLivreurScreen(),//const RegisterScreen(),//const ProfilVendeurScreen(), //const HomeAcheteurScreen (),//const RegisterScreen(),
                     ),
                   );
                 },
