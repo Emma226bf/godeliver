@@ -285,14 +285,37 @@ class _LoginScreenState extends State<LoginScreen>
                   ],
                 ),
                 child: ElevatedButton(
-                  onPressed: //_isLoading ? null : _handleLogin,
-                  (){
-                    Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => const HomeAcheteurScreen(), //const ProfilAcheteurScreen(),
-                    ),
-                  );
-                  },
+                  onPressed: () {
+  showDialog(
+    context: context,
+    builder: (_) => AlertDialog(
+      title: const Text('Qui êtes-vous ?'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(
+            leading: const Icon(Icons.delivery_dining, color: Color(0xFF2196F3)),
+            title: const Text('Livreur'),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.pushReplacement(context,
+                MaterialPageRoute(builder: (_) => const HomeLivreurScreen()));
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.shopping_bag, color: Color(0xFF2196F3)),
+            title: const Text('Acheteur'),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.pushReplacement(context,
+                MaterialPageRoute(builder: (_) => const HomeAcheteurScreen()));
+            },
+          ),
+        ],
+      ),
+    ),
+  );
+},
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.transparent,
                     shadowColor: Colors.transparent,
