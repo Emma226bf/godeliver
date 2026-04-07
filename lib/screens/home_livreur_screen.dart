@@ -1,7 +1,13 @@
 import 'package:flutter/material.dart';
 import 'profil_livreur_screen.dart';
-import 'historique_livraison_screen.dart';
-import 'livraison_screen.dart';
+import 'chekete/historique_livraison_screen.dart';
+import 'chekete/livraison_screen.dart';
+import 'chekete/suivi_livraison_screen.dart';
+import 'chekete/nouvelle_demande_screen.dart';
+import 'chekete/detail_livraison_screen.dart';
+import 'chekete/profil_public_livreur_screen.dart';
+import 'chekete/stats_livreur_screen.dart';
+
 class HomeLivreurScreen extends StatefulWidget {
   const HomeLivreurScreen({super.key});
 
@@ -84,13 +90,20 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen> with SingleTicker
                 // TODO: Ajoutez la redirection vers Home ici
               }),
               _buildNavItem(Icons.delivery_dining, 'Livraison', false, () {
-                Navigator.push(context,
-                  MaterialPageRoute(builder: (_) => const LivraisonScreen()));
+                // TODO: Ajoutez la redirection vers Livraison ici
+                Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const LivraisonScreen(),//const HistoriqueLivraisonScreen(),//const LivraisonScreen(),//const HistoriqueLivraisonScreen()
+                    ),
+               );
               }),
               const SizedBox(width: 48),
-               _buildNavItem(Icons.history, 'Historique', false, () {
-                Navigator.push(context,
-                  MaterialPageRoute(builder: (_) => const HistoriqueLivraisonScreen()));
+              _buildNavItem(Icons.history, 'Historique', false, () {
+               Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const HistoriqueLivraisonScreen(), //const LivraisonScreen(),//const HistoriqueLivraisonScreen()
+                    ),
+               );
               }),
               _buildNavItem(Icons.person_outline, 'Profil', false, () {
                 Navigator.push(context, MaterialPageRoute(builder: (context) => const ProfilLivreurScreen()));
