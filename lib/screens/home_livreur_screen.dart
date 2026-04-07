@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'profil_livreur_screen.dart';
-
+import 'historique_livraison_screen.dart';
+import 'livraison_screen.dart';
 class HomeLivreurScreen extends StatefulWidget {
   const HomeLivreurScreen({super.key});
 
@@ -83,11 +84,13 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen> with SingleTicker
                 // TODO: Ajoutez la redirection vers Home ici
               }),
               _buildNavItem(Icons.delivery_dining, 'Livraison', false, () {
-                // TODO: Ajoutez la redirection vers Livraison ici
+                Navigator.push(context,
+                  MaterialPageRoute(builder: (_) => const LivraisonScreen()));
               }),
               const SizedBox(width: 48),
-              _buildNavItem(Icons.history, 'Historique', false, () {
-                // TODO: Ajoutez la redirection vers Historique ici
+               _buildNavItem(Icons.history, 'Historique', false, () {
+                Navigator.push(context,
+                  MaterialPageRoute(builder: (_) => const HistoriqueLivraisonScreen()));
               }),
               _buildNavItem(Icons.person_outline, 'Profil', false, () {
                 Navigator.push(context, MaterialPageRoute(builder: (context) => const ProfilLivreurScreen()));
