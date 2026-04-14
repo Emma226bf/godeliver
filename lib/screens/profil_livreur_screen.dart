@@ -14,82 +14,9 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
   String _selectedLanguage = 'Français';
   String _selectedTheme = 'Clair';
   bool _isAvailable = true;
-  String _periodeGains = 'Semaine';
-
-  // Données statiques gains
-  final Map<String, List<Map<String, dynamic>>> _donneesGains = {
-    'Semaine': [
-      {'label': 'Lun', 'valeur': 2500},
-      {'label': 'Mar', 'valeur': 4000},
-      {'label': 'Mer', 'valeur': 1500},
-      {'label': 'Jeu', 'valeur': 5000},
-      {'label': 'Ven', 'valeur': 3500},
-      {'label': 'Sam', 'valeur': 6000},
-      {'label': 'Dim', 'valeur': 2000},
-    ],
-    'Mois': [
-      {'label': 'S1', 'valeur': 18000},
-      {'label': 'S2', 'valeur': 22000},
-      {'label': 'S3', 'valeur': 15000},
-      {'label': 'S4', 'valeur': 28000},
-    ],
-    'Année': [
-      {'label': 'Jan', 'valeur': 55000},
-      {'label': 'Fév', 'valeur': 48000},
-      {'label': 'Mar', 'valeur': 72000},
-      {'label': 'Avr', 'valeur': 63000},
-      {'label': 'Mai', 'valeur': 85000},
-      {'label': 'Jun', 'valeur': 70000},
-    ],
-  };
-
-  // Calcul du badge de niveau selon le nombre de livraisons
-  Map<String, dynamic> get _badgeNiveau {
-    const int livraisons = 47;
-    if (livraisons >= 100) {
-      return {
-        'label': 'Expert',
-        'icon': Icons.military_tech,
-        'couleur': const Color(0xFFFFD700),
-        'description': '100+ livraisons',
-        'progression': 1.0,
-        'prochainNiveau': null,
-        'restant': 0,
-      };
-    } else if (livraisons >= 50) {
-      return {
-        'label': 'Confirmé',
-        'icon': Icons.verified,
-        'couleur': const Color(0xFF2979FF),
-        'description': '50+ livraisons',
-        'progression': livraisons / 100.0,
-        'prochainNiveau': 'Expert',
-        'restant': 100 - livraisons,
-      };
-    } else {
-      return {
-        'label': 'Débutant',
-        'icon': Icons.star_outline,
-        'couleur': const Color(0xFF43A047),
-        'description': 'Moins de 50 livraisons',
-        'progression': livraisons / 50.0,
-        'prochainNiveau': 'Confirmé',
-        'restant': 50 - livraisons,
-      };
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
-    final badge = _badgeNiveau;
-    final donnees = _donneesGains[_periodeGains]!;
-    final maxVal = donnees
-        .map((d) => d['valeur'] as int)
-        .reduce((a, b) => a > b ? a : b);
-    final totalGains = donnees
-        .map((d) => d['valeur'] as int)
-        .reduce((a, b) => a + b);
-
     return Scaffold(
       backgroundColor: Colors.white,
       body: SingleChildScrollView(
@@ -100,6 +27,7 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
               clipBehavior: Clip.none,
               alignment: Alignment.bottomCenter,
               children: [
+                // Couverture
                 Container(
                   height: 180,
                   width: double.infinity,
@@ -112,6 +40,7 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                   ),
                   child: Stack(
                     children: [
+                      // Cercles décoratifs
                       Positioned(
                         top: -20,
                         right: -20,
@@ -136,6 +65,7 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                           ),
                         ),
                       ),
+                      // Bouton changer couverture
                       Positioned(
                         top: 12,
                         right: 12,
@@ -153,10 +83,11 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                                 Icon(Icons.camera_alt,
                                     color: Colors.white, size: 14),
                                 SizedBox(width: 4),
-                                Text('Couverture',
-                                    style: TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 11)),
+                                Text(
+                                  'Couverture',
+                                  style: TextStyle(
+                                      color: Colors.white, fontSize: 11),
+                                ),
                               ],
                             ),
                           ),
@@ -165,6 +96,7 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                     ],
                   ),
                 ),
+                // Photo de profil
                 Positioned(
                   bottom: -45,
                   child: Stack(
@@ -174,8 +106,7 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                         height: 90,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          border:
-                              Border.all(color: Colors.white, width: 3),
+                          border: Border.all(color: Colors.white, width: 3),
                           color: const Color(0xFFE0E0E0),
                         ),
                         child: const CircleAvatar(
@@ -209,7 +140,7 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
 
             const SizedBox(height: 55),
 
-            // ── Nom + email ──
+            // ── Nom, email, statut ──
             const Text(
               'Madi Konaté',
               style: TextStyle(
@@ -221,11 +152,11 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
             const SizedBox(height: 4),
             const Text(
               'madi.konate@gmail.com',
-              style:
-                  TextStyle(fontSize: 13, color: Colors.grey),
+              style: TextStyle(fontSize: 13, color: Colors.grey),
             ),
             const SizedBox(height: 12),
 
+            // Bouton Edit profile
             OutlinedButton(
               onPressed: () {},
               style: OutlinedButton.styleFrom(
@@ -234,126 +165,16 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(20),
                 ),
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 24, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
               ),
-              child: const Text('Modifier profil',
-                  style: TextStyle(fontWeight: FontWeight.w600)),
+              child: const Text(
+                'Modifier profil',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
             ),
 
             const SizedBox(height: 20),
-
-            // ── Badge de niveau ── (nouveau)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      (badge['couleur'] as Color).withOpacity(0.15),
-                      (badge['couleur'] as Color).withOpacity(0.05),
-                    ],
-                  ),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color:
-                        (badge['couleur'] as Color).withOpacity(0.3),
-                  ),
-                ),
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 50,
-                          height: 50,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: badge['couleur'] as Color,
-                          ),
-                          child: Icon(
-                            badge['icon'] as IconData,
-                            color: Colors.white,
-                            size: 26,
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment:
-                                CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Text(
-                                    'Niveau : ${badge['label']}',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 16,
-                                      color:
-                                          badge['couleur'] as Color,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              Text(
-                                badge['description'] as String,
-                                style: const TextStyle(
-                                    fontSize: 12,
-                                    color: Colors.grey),
-                              ),
-                              if (badge['prochainNiveau'] != null)
-                                Text(
-                                  'Encore ${badge['restant']} livraisons pour ${badge['prochainNiveau']}',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: badge['couleur'] as Color,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    // Barre de progression
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment:
-                              MainAxisAlignment.spaceBetween,
-                          children: [
-                            const Text('Débutant',
-                                style: TextStyle(
-                                    fontSize: 10, color: Colors.grey)),
-                            if (badge['prochainNiveau'] != null)
-                              Text(badge['prochainNiveau'] as String,
-                                  style: const TextStyle(
-                                      fontSize: 10,
-                                      color: Colors.grey)),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(10),
-                          child: LinearProgressIndicator(
-                            value: badge['progression'] as double,
-                            backgroundColor: Colors.grey.shade200,
-                            color: badge['couleur'] as Color,
-                            minHeight: 8,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 16),
 
             // ── Stats livreur ──
             Padding(
@@ -367,8 +188,7 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
-                    _buildStat(
-                        '47', 'Livraisons', Icons.delivery_dining),
+                    _buildStat('47', 'Livraisons', Icons.delivery_dining),
                     _buildDivider(),
                     _buildStat('4.8 ⭐', 'Note', Icons.star_rounded),
                     _buildDivider(),
@@ -380,152 +200,12 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
 
             const SizedBox(height: 16),
 
-            // ── Graphique gains ── (nouveau)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF5F7FA),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Icon(Icons.bar_chart,
-                            color: Color(0xFF2979FF), size: 20),
-                        const SizedBox(width: 8),
-                        const Text(
-                          'Gains / Earnings',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 15,
-                            color: Color(0xFF1A1A2E),
-                          ),
-                        ),
-                        const Spacer(),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF2979FF)
-                                .withOpacity(0.1),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            'Total: ${(totalGains / 1000).toStringAsFixed(0)}K F',
-                            style: const TextStyle(
-                              color: Color(0xFF2979FF),
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-
-                    // Filtres période
-                    Row(
-                      children: ['Semaine', 'Mois', 'Année']
-                          .map((p) => GestureDetector(
-                                onTap: () => setState(
-                                    () => _periodeGains = p),
-                                child: Container(
-                                  margin:
-                                      const EdgeInsets.only(right: 8),
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 12, vertical: 5),
-                                  decoration: BoxDecoration(
-                                    color: _periodeGains == p
-                                        ? const Color(0xFF2979FF)
-                                        : Colors.white,
-                                    borderRadius:
-                                        BorderRadius.circular(20),
-                                  ),
-                                  child: Text(
-                                    p,
-                                    style: TextStyle(
-                                      color: _periodeGains == p
-                                          ? Colors.white
-                                          : Colors.grey,
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                              ))
-                          .toList(),
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Graphique en barres
-                    SizedBox(
-                      height: 120,
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: donnees.map((d) {
-                          final hauteur =
-                              (d['valeur'] as int) / maxVal * 100;
-                          return Expanded(
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.end,
-                              children: [
-                                Text(
-                                  '${((d['valeur'] as int) / 1000).toStringAsFixed(0)}K',
-                                  style: const TextStyle(
-                                    fontSize: 8,
-                                    color: Color(0xFF2979FF),
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Container(
-                                  height: hauteur,
-                                  margin: const EdgeInsets.symmetric(
-                                      horizontal: 3),
-                                  decoration: BoxDecoration(
-                                    gradient: const LinearGradient(
-                                      begin: Alignment.topCenter,
-                                      end: Alignment.bottomCenter,
-                                      colors: [
-                                        Color(0xFF2979FF),
-                                        Color(0xFF90CAF9),
-                                      ],
-                                    ),
-                                    borderRadius:
-                                        BorderRadius.circular(6),
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  d['label'],
-                                  style: const TextStyle(
-                                    fontSize: 9,
-                                    color: Colors.grey,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          );
-                        }).toList(),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 16),
-
             // ── Statut disponibilité ──
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Container(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 16, vertical: 14),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 decoration: BoxDecoration(
                   color: const Color(0xFFF5F7FA),
                   borderRadius: BorderRadius.circular(14),
@@ -545,7 +225,9 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        _isAvailable ? 'Disponible' : 'Occupé',
+                        _isAvailable
+                            ? 'Disponible'
+                            : 'Occupé',
                         style: TextStyle(
                           fontWeight: FontWeight.w600,
                           color: _isAvailable
@@ -585,11 +267,6 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                 _buildMenuItem(
                   icon: Icons.history,
                   label: 'Historique paiements',
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                        builder: (_) => const StatsLivreurScreen()),
-                  ),
                 ),
                 _buildMenuItem(
                   icon: Icons.credit_card,
@@ -641,8 +318,8 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                   label: 'Notifications',
                   trailing: Switch(
                     value: _notificationsEnabled,
-                    onChanged: (val) => setState(
-                        () => _notificationsEnabled = val),
+                    onChanged: (val) =>
+                        setState(() => _notificationsEnabled = val),
                     activeColor: const Color(0xFF2979FF),
                   ),
                 ),
@@ -665,7 +342,7 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                 ),
                 _buildMenuItem(
                   icon: Icons.directions_bike_outlined,
-                  label: 'Mon engin',
+                  label: 'Mon engins',
                 ),
                 _buildMenuItem(
                   icon: Icons.badge_outlined,
@@ -674,11 +351,6 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                 _buildMenuItem(
                   icon: Icons.query_stats_rounded,
                   label: 'Mes statistiques',
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                        builder: (_) => const StatsLivreurScreen()),
-                  ),
                 ),
               ],
             ),
@@ -692,10 +364,10 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                 width: double.infinity,
                 child: OutlinedButton.icon(
                   onPressed: () {
-                    Navigator.of(context).pushAndRemoveUntil(
+                    Navigator.of(context).push(
                       MaterialPageRoute(
-                          builder: (_) => const LoginScreen()),
-                      (route) => false,
+                        builder: (_) => const LoginScreen(),
+                      ),
                     );
                   },
                   icon: const Icon(Icons.logout, color: Colors.red),
@@ -726,11 +398,14 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
       children: [
         Icon(icon, color: const Color(0xFF2979FF), size: 22),
         const SizedBox(height: 6),
-        Text(value,
-            style: const TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 15,
-                color: Color(0xFF1A1A2E))),
+        Text(
+          value,
+          style: const TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 15,
+            color: Color(0xFF1A1A2E),
+          ),
+        ),
         const SizedBox(height: 2),
         Text(label,
             style: const TextStyle(fontSize: 11, color: Colors.grey)),
@@ -739,8 +414,7 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
   }
 
   Widget _buildDivider() {
-    return Container(
-        width: 1, height: 40, color: Colors.grey.shade300);
+    return Container(width: 1, height: 40, color: Colors.grey.shade300);
   }
 
   Widget _buildSection(
@@ -756,11 +430,14 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title,
-                style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 15,
-                    color: Color(0xFF1A1A2E))),
+            Text(
+              title,
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 15,
+                color: Color(0xFF1A1A2E),
+              ),
+            ),
             const SizedBox(height: 12),
             ...items,
           ],
@@ -773,26 +450,26 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
     required IconData icon,
     required String label,
     Widget? trailing,
-    VoidCallback? onTap,
   }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.only(bottom: 14),
-        child: Row(
-          children: [
-            Icon(icon, size: 20, color: const Color(0xFF555555)),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(label,
-                  style: const TextStyle(
-                      fontSize: 14, color: Color(0xFF1A1A2E))),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Row(
+        children: [
+          Icon(icon, size: 20, color: const Color(0xFF555555)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              label,
+              style: const TextStyle(
+                fontSize: 14,
+                color: Color(0xFF1A1A2E),
+              ),
             ),
-            trailing ??
-                const Icon(Icons.chevron_right,
-                    color: Colors.grey, size: 20),
-          ],
-        ),
+          ),
+          trailing ??
+              const Icon(Icons.chevron_right,
+                  color: Colors.grey, size: 20),
+        ],
       ),
     );
   }
