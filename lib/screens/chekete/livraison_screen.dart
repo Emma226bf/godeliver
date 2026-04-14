@@ -1,20 +1,18 @@
 import 'package:flutter/material.dart';
 import 'detail_livraison_screen.dart';
-
+// Modèle de données pour une livraison
 class Livraison {
   final String id;
   final String nomClient;
   final String adresseDepart;
   final String adresseArrivee;
   final String natureColis;
-  final String urgence;
-  final String statut;
+  final String urgence; // 'urgent', 'normal', 'pas_presse'
+  final String statut; // 'en_attente', 'en_cours', 'termine', 'annule'
   final double montant;
   final String date;
   final String heure;
   final String telephone;
-  final double distanceKm;
-  final int tempsEstimeMin;
 
   Livraison({
     required this.id,
@@ -28,8 +26,6 @@ class Livraison {
     required this.date,
     required this.heure,
     required this.telephone,
-    required this.distanceKm,
-    required this.tempsEstimeMin,
   });
 }
 
@@ -44,7 +40,6 @@ class _LivraisonScreenState extends State<LivraisonScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
   String _filtreUrgence = 'Tous';
-  String _filtreDistance = 'Tous';
 
   final List<Livraison> _livraisons = [
     Livraison(
@@ -59,8 +54,6 @@ class _LivraisonScreenState extends State<LivraisonScreen>
       date: 'Aujourd\'hui',
       heure: '10:30',
       telephone: '+226 70 12 34 56',
-      distanceKm: 3.5,
-      tempsEstimeMin: 12,
     ),
     Livraison(
       id: 'LIV002',
@@ -74,8 +67,6 @@ class _LivraisonScreenState extends State<LivraisonScreen>
       date: 'Aujourd\'hui',
       heure: '09:15',
       telephone: '+226 76 98 76 54',
-      distanceKm: 8.2,
-      tempsEstimeMin: 25,
     ),
     Livraison(
       id: 'LIV003',
@@ -89,8 +80,6 @@ class _LivraisonScreenState extends State<LivraisonScreen>
       date: 'Aujourd\'hui',
       heure: '11:00',
       telephone: '+226 65 43 21 09',
-      distanceKm: 15.0,
-      tempsEstimeMin: 40,
     ),
     Livraison(
       id: 'LIV004',
@@ -104,8 +93,6 @@ class _LivraisonScreenState extends State<LivraisonScreen>
       date: 'Hier',
       heure: '14:30',
       telephone: '+226 71 11 22 33',
-      distanceKm: 6.8,
-      tempsEstimeMin: 20,
     ),
     Livraison(
       id: 'LIV005',
@@ -119,8 +106,6 @@ class _LivraisonScreenState extends State<LivraisonScreen>
       date: 'Hier',
       heure: '16:45',
       telephone: '+226 79 55 66 77',
-      distanceKm: 12.3,
-      tempsEstimeMin: 35,
     ),
   ];
 
@@ -163,18 +148,6 @@ class _LivraisonScreenState extends State<LivraisonScreen>
       }).toList();
     }
 
-    if (_filtreDistance != 'Tous') {
-      result = result.where((l) {
-        if (_filtreDistance == '< 5 km') return l.distanceKm < 5;
-        if (_filtreDistance == '5-10 km') return l.distanceKm >= 5 && l.distanceKm <= 10;
-        if (_filtreDistance == '> 10 km') return l.distanceKm > 10;
-        return true;
-      }).toList();
-    }
-
-    // Trier par distance croissante (les plus proches en premier)
-    result.sort((a, b) => a.distanceKm.compareTo(b.distanceKm));
-
     return result;
   }
 
@@ -198,7 +171,8 @@ class _LivraisonScreenState extends State<LivraisonScreen>
           indicatorColor: Colors.white,
           labelColor: Colors.white,
           unselectedLabelColor: Colors.white60,
-          labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+          labelStyle:
+              const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
           onTap: (_) => setState(() {}),
           tabs: const [
             Tab(text: 'Tous'),
@@ -211,7 +185,7 @@ class _LivraisonScreenState extends State<LivraisonScreen>
       body: Column(
         children: [
           _buildStatsRapides(),
-          _buildFiltres(),
+          _buildFiltreUrgence(),
           Expanded(
             child: _livraisonsFiltrees.isEmpty
                 ? _buildEmpty()
@@ -219,7 +193,8 @@ class _LivraisonScreenState extends State<LivraisonScreen>
                     padding: const EdgeInsets.all(16),
                     itemCount: _livraisonsFiltrees.length,
                     itemBuilder: (context, index) {
-                      return _buildCarteLivraison(_livraisonsFiltrees[index]);
+                      return _buildCarteLivraison(
+                          _livraisonsFiltrees[index]);
                     },
                   ),
           ),
@@ -229,10 +204,13 @@ class _LivraisonScreenState extends State<LivraisonScreen>
   }
 
   Widget _buildStatsRapides() {
-    final terminees = _livraisons.where((l) => l.statut == 'termine').length;
-    final enCours = _livraisons.where((l) => l.statut == 'en_cours').length;
+    final terminees =
+        _livraisons.where((l) => l.statut == 'termine').length;
+    final enCours =
+        _livraisons.where((l) => l.statut == 'en_cours').length;
     final gainJour = _livraisons
-        .where((l) => l.statut == 'termine' && l.date == 'Aujourd\'hui')
+        .where((l) =>
+            l.statut == 'termine' && l.date == 'Aujourd\'hui')
         .fold(0.0, (sum, l) => sum + l.montant);
 
     return Container(
@@ -240,7 +218,8 @@ class _LivraisonScreenState extends State<LivraisonScreen>
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       child: Row(
         children: [
-          _buildStat('$terminees', 'Terminées', Icons.check_circle_outline),
+          _buildStat(
+              '$terminees', 'Terminées', Icons.check_circle_outline),
           _buildStat('$enCours', 'En cours', Icons.delivery_dining),
           _buildStat('${gainJour.toInt()} F', 'Gains/jour',
               Icons.account_balance_wallet_outlined),
@@ -268,109 +247,59 @@ class _LivraisonScreenState extends State<LivraisonScreen>
                     fontWeight: FontWeight.bold,
                     fontSize: 14)),
             Text(label,
-                style: const TextStyle(color: Colors.white70, fontSize: 10)),
+                style: const TextStyle(
+                    color: Colors.white70, fontSize: 10)),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildFiltres() {
+  Widget _buildFiltreUrgence() {
     return Container(
       color: Colors.white,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          // Filtre urgence
-          Row(
-            children: [
-              const Text('Urgence:',
-                  style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 12,
-                      color: Color(0xFF1A1A2E))),
-              const SizedBox(width: 8),
-              Expanded(
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: ['Tous', 'Urgent', 'Normal', 'Pas pressé']
-                        .map((f) => GestureDetector(
-                              onTap: () => setState(() => _filtreUrgence = f),
-                              child: Container(
-                                margin: const EdgeInsets.only(right: 8),
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 12, vertical: 5),
-                                decoration: BoxDecoration(
-                                  color: _filtreUrgence == f
-                                      ? const Color(0xFF2979FF)
-                                      : const Color(0xFFF0F0F0),
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Text(f,
-                                    style: TextStyle(
-                                      color: _filtreUrgence == f
-                                          ? Colors.white
-                                          : Colors.grey,
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                    )),
+          const Text('Urgence:',
+              style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                  color: Color(0xFF1A1A2E))),
+          const SizedBox(width: 10),
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: ['Tous', 'Urgent', 'Normal', 'Pas pressé']
+                    .map((f) => GestureDetector(
+                          onTap: () =>
+                              setState(() => _filtreUrgence = f),
+                          child: Container(
+                            margin: const EdgeInsets.only(right: 8),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 14, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: _filtreUrgence == f
+                                  ? const Color(0xFF2979FF)
+                                  : const Color(0xFFF0F0F0),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              f,
+                              style: TextStyle(
+                                color: _filtreUrgence == f
+                                    ? Colors.white
+                                    : Colors.grey,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
                               ),
-                            ))
-                        .toList(),
-                  ),
-                ),
+                            ),
+                          ),
+                        ))
+                    .toList(),
               ),
-            ],
-          ),
-
-          const SizedBox(height: 8),
-
-          // Filtre distance
-          Row(
-            children: [
-              const Icon(Icons.route, size: 15, color: Color(0xFF43A047)),
-              const SizedBox(width: 6),
-              const Text('Distance:',
-                  style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 12,
-                      color: Color(0xFF1A1A2E))),
-              const SizedBox(width: 8),
-              Expanded(
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: ['Tous', '< 5 km', '5-10 km', '> 10 km']
-                        .map((f) => GestureDetector(
-                              onTap: () =>
-                                  setState(() => _filtreDistance = f),
-                              child: Container(
-                                margin: const EdgeInsets.only(right: 8),
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 12, vertical: 5),
-                                decoration: BoxDecoration(
-                                  color: _filtreDistance == f
-                                      ? const Color(0xFF43A047)
-                                      : const Color(0xFFF0F0F0),
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Text(f,
-                                    style: TextStyle(
-                                      color: _filtreDistance == f
-                                          ? Colors.white
-                                          : Colors.grey,
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                    )),
-                              ),
-                            ))
-                        .toList(),
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
         ],
       ),
@@ -393,12 +322,15 @@ class _LivraisonScreenState extends State<LivraisonScreen>
       ),
       child: Column(
         children: [
+          // En-tête
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            padding: const EdgeInsets.symmetric(
+                horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
-              color: _couleurStatut(livraison.statut).withOpacity(0.08),
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(16)),
+              color:
+                  _couleurStatut(livraison.statut).withOpacity(0.08),
+              borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(16)),
             ),
             child: Row(
               children: [
@@ -415,10 +347,12 @@ class _LivraisonScreenState extends State<LivraisonScreen>
             ),
           ),
 
+          // Corps
           Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
               children: [
+                // Client + heure
                 Row(
                   children: [
                     const Icon(Icons.person_outline,
@@ -431,12 +365,13 @@ class _LivraisonScreenState extends State<LivraisonScreen>
                             color: Color(0xFF1A1A2E))),
                     const Spacer(),
                     Text('${livraison.date} ${livraison.heure}',
-                        style:
-                            const TextStyle(fontSize: 11, color: Colors.grey)),
+                        style: const TextStyle(
+                            fontSize: 11, color: Colors.grey)),
                   ],
                 ),
                 const SizedBox(height: 12),
 
+                // Trajet
                 Row(
                   children: [
                     Column(
@@ -470,60 +405,9 @@ class _LivraisonScreenState extends State<LivraisonScreen>
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
 
-                // Distance + Temps estimé
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF2979FF).withOpacity(0.08),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.route,
-                              size: 13, color: Color(0xFF2979FF)),
-                          const SizedBox(width: 4),
-                          Text(
-                            '${livraison.distanceKm} km',
-                            style: const TextStyle(
-                                fontSize: 11,
-                                color: Color(0xFF2979FF),
-                                fontWeight: FontWeight.w600),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: Colors.orange.withOpacity(0.08),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.access_time,
-                              size: 13, color: Colors.orange),
-                          const SizedBox(width: 4),
-                          Text(
-                            '~${livraison.tempsEstimeMin} min',
-                            style: const TextStyle(
-                                fontSize: 11,
-                                color: Colors.orange,
-                                fontWeight: FontWeight.w600),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-
+                // Nature colis
                 Container(
                   padding: const EdgeInsets.symmetric(
                       horizontal: 10, vertical: 6),
@@ -540,7 +424,8 @@ class _LivraisonScreenState extends State<LivraisonScreen>
                         child: Text(
                           'Colis: ${livraison.natureColis}',
                           style: const TextStyle(
-                              fontSize: 12, color: Color(0xFF1A1A2E)),
+                              fontSize: 12,
+                              color: Color(0xFF1A1A2E)),
                         ),
                       ),
                     ],
@@ -548,6 +433,7 @@ class _LivraisonScreenState extends State<LivraisonScreen>
                 ),
                 const SizedBox(height: 12),
 
+                // Montant + boutons
                 Row(
                   children: [
                     Text(
@@ -588,15 +474,15 @@ class _LivraisonScreenState extends State<LivraisonScreen>
                       ),
                     ] else
                       OutlinedButton(
-                        onPressed: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => DetailLivraisonScreen(
-                                livraison: livraison),
-                          ),
-                        ),
+                       onPressed: () => Navigator.push(
+  context,
+  MaterialPageRoute(
+    builder: (_) => DetailLivraisonScreen(livraison: livraison),
+  ),
+),
                         style: OutlinedButton.styleFrom(
-                          side: const BorderSide(color: Color(0xFF2979FF)),
+                          side: const BorderSide(
+                              color: Color(0xFF2979FF)),
                           foregroundColor: const Color(0xFF2979FF),
                           padding: const EdgeInsets.symmetric(
                               horizontal: 12, vertical: 8),
@@ -641,7 +527,9 @@ class _LivraisonScreenState extends State<LivraisonScreen>
       ),
       child: Text(label,
           style: TextStyle(
-              color: color, fontSize: 10, fontWeight: FontWeight.w600)),
+              color: color,
+              fontSize: 10,
+              fontWeight: FontWeight.w600)),
     );
   }
 
@@ -669,7 +557,9 @@ class _LivraisonScreenState extends State<LivraisonScreen>
       ),
       child: Text(label,
           style: TextStyle(
-              color: color, fontSize: 10, fontWeight: FontWeight.w600)),
+              color: color,
+              fontSize: 10,
+              fontWeight: FontWeight.w600)),
     );
   }
 
