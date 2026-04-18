@@ -353,7 +353,7 @@ class _LoginScreenState extends State<LoginScreen>
                 onPressed: () {
                   Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => const HomeLivreurScreen(),//const RegisterScreen(),//const ProfilVendeurScreen(), //const HomeAcheteurScreen (),//const RegisterScreen(),
+                      builder: (_) => const RegisterScreen(),//const ProfilVendeurScreen(), //const HomeAcheteurScreen (),//const RegisterScreen(),
                     ),
                   );
                 },

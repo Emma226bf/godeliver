@@ -1,11 +1,7 @@
-import 'package:flutter/material.dart';
+//ça donne pas +
+/*import 'package:flutter/material.dart';
 
-void main() {
-  runApp(const MaterialApp(
-    home: VerificationPage(),
-    debugShowCheckedModeBanner: false,
-  ));
-}
+
 
 class VerificationPage extends StatefulWidget {
   const VerificationPage({super.key});
