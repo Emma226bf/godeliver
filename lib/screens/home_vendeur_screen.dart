@@ -1,7 +1,11 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'profil_vendeur_screen.dart';
+import 'notification_vendeur_screen.dart';
+import 'nouvelle_annonce_screen.dart';
 import 'profil_acheteur_screen.dart';
+import 'detail_produit_screen.dart';
+import 'chekete/liste_livreurs_screen.dart';
 
 // ─── Modèle produit ──────────────────────────────────────────────────────────
 class Product {
@@ -523,13 +527,38 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  p.category,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: _textGrey,
-                    fontWeight: FontWeight.w400,
-                  ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      p.category,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: _textGrey,
+                        fontWeight: FontWeight.w400,
+                      ),
+                    ),
+                    GestureDetector(
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => DetailProduitScreen(
+                              productName: p.name,
+                              productPrice: p.price,
+                              category: p.category,
+                              icon: p.icon,
+                            ),
+                          ),
+                        );
+                      },
+                      child: const Icon(
+                        Icons.more_horiz,
+                        size: 18,
+                        color: _textGrey,
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -594,9 +623,16 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
 
   // ─── FAB panier ───────────────────────────────────────────────────────────
   Widget _buildFabCart() {
-    return Container(
-      width: 56,
-      height: 56,
+    return GestureDetector(
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (context) => const NouvelleAnnonceScreen()),
+        );
+      },
+      child: Container(
+        width: 56,
+        height: 56,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         gradient: const LinearGradient(
@@ -641,8 +677,9 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
             ),
         ],
       ),
-    );
-  }
+    ),
+  );
+}
 
   // ─── Bottom Navigation Bar ────────────────────────────────────────────────
   Widget _buildBottomBar() {
@@ -695,12 +732,19 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
             break;
           case 1:
             // TODO: Redirection vers Livreurs
-            // Navigator.push(context, MaterialPageRoute(builder: (_) => const LivreursScreen()));
+             //Navigator.push(context, MaterialPageRoute(builder: (_) => const liste_livreurs_screen()));
+            Navigator.of(context).push(
+              MaterialPageRoute (
+                builder: (context) => const ListeLivreursScreen(),)
+            );
             setState(() => _selectedNavIndex = index);
             break;
           case 2:
-            // TODO: Redirection vers Alertes
-            // Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen()));
+            // Redirection vers Notifications Vendeur
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const NotificationVendeurScreen()),
+            );
             setState(() => _selectedNavIndex = index);
             break;
           case 3:
