@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'profil_livreur_screen.dart';
+import 'notification_livreur_screen.dart';
+
 import 'chekete/historique_livraison_screen.dart';
 import 'chekete/livraison_screen.dart';
 
@@ -279,26 +281,36 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                                   ),
                                 ),
                                 const SizedBox(width: 10),
-                                Stack(
-                                  children: [
-                                    const Icon(
-                                        Icons.notifications_outlined,
-                                        size: 28,
-                                        color: Color(0xFF1A1A2E)),
-                                    Positioned(
-                                      right: 0,
-                                      top: 0,
-                                      child: Container(
-                                        width: 8,
-                                        height: 8,
-                                        decoration:
-                                            const BoxDecoration(
-                                          color: Colors.red,
-                                          shape: BoxShape.circle,
+                                GestureDetector(
+                                  onTap: () {
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (context) => const NotificationLivreurScreen(),
+                                      ),
+                                    );
+                                  },
+                                  child: Stack(
+                                    children: [
+                                      const Icon(
+                                          Icons.notifications_outlined,
+                                          size: 28,
+                                          color: Color(0xFF1A1A2E)),
+                                      Positioned(
+                                        right: 0,
+                                        top: 0,
+                                        child: Container(
+                                          width: 8,
+                                          height: 8,
+                                          decoration:
+                                              const BoxDecoration(
+                                            color: Colors.red,
+                                            shape: BoxShape.circle,
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
                               ],
                             ),

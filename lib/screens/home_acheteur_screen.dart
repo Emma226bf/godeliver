@@ -2,6 +2,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'profil_vendeur_screen.dart';
 import 'profil_acheteur_screen.dart';
+import 'detail_produit_screen.dart';
+import 'panier_screen.dart';
 import 'chekete/liste_livreurs_screen.dart';
 
 // ─── Modèle produit ──────────────────────────────────────────────────────────
@@ -524,13 +526,38 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  p.category,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: _textGrey,
-                    fontWeight: FontWeight.w400,
-                  ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      p.category,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: _textGrey,
+                        fontWeight: FontWeight.w400,
+                      ),
+                    ),
+                    GestureDetector(
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => DetailProduitScreen(
+                              productName: p.name,
+                              productPrice: p.price,
+                              category: p.category,
+                              icon: p.icon,
+                            ),
+                          ),
+                        );
+                      },
+                      child: const Icon(
+                        Icons.more_horiz,
+                        size: 18,
+                        color: _textGrey,
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -595,52 +622,59 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
 
   // ─── FAB panier ───────────────────────────────────────────────────────────
   Widget _buildFabCart() {
-    return Container(
-      width: 56,
-      height: 56,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [_blue, _teal],
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: _blue.withOpacity(0.4),
-            blurRadius: 14,
-            offset: const Offset(0, 5),
+    return GestureDetector(
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (context) => const PanierScreen()),
+        );
+      },
+      child: Container(
+        width: 56,
+        height: 56,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [_blue, _teal],
           ),
-        ],
-      ),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          const Icon(Icons.shopping_bag_rounded,
-              color: Colors.white, size: 26),
-          if (_cartCount > 0)
-            Positioned(
-              top: 6,
-              right: 6,
-              child: Container(
-                width: 16,
-                height: 16,
-                decoration: const BoxDecoration(
-                  color: Colors.redAccent,
-                  shape: BoxShape.circle,
-                ),
-                child: Center(
-                  child: Text(
-                    '$_cartCount',
-                    style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 9,
-                        fontWeight: FontWeight.bold),
+          boxShadow: [
+            BoxShadow(
+              color: _blue.withOpacity(0.4),
+              blurRadius: 14,
+              offset: const Offset(0, 5),
+            ),
+          ],
+        ),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            const Icon(Icons.shopping_bag_rounded, color: Colors.white, size: 26),
+            if (_cartCount > 0)
+              Positioned(
+                top: 6,
+                right: 6,
+                child: Container(
+                  width: 16,
+                  height: 16,
+                  decoration: const BoxDecoration(
+                    color: Colors.redAccent,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Center(
+                    child: Text(
+                      '$_cartCount',
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 9,
+                          fontWeight: FontWeight.bold),
+                    ),
                   ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
