@@ -6,7 +6,7 @@ import 'profil_livreur_screen.dart';
 import 'profil_vendeur_screen.dart';
 import 'profil_acheteur_screen.dart';
 import 'chekete/suivi_livraison_screen.dart';
-import 'admin_dashboard_screen.dart';
+
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -309,24 +309,6 @@ class _LoginScreenState extends State<LoginScreen>
               Navigator.pop(context);
               Navigator.pushReplacement(context,
                 MaterialPageRoute(builder: (_) => const HomeAcheteurScreen()));
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.store_outlined, color: Color(0xFF2196F3)),
-            title: const Text('Vendeur'),
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.pushReplacement(context,
-                MaterialPageRoute(builder: (_) => const HomeVendeurScreen()));
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.admin_panel_settings_outlined, color: Color(0xFF1A237E)),
-            title: const Text('Admin'),
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.pushReplacement(context,
-              MaterialPageRoute(builder: (_) => const AdminDashboardScreen()));
             },
           ),
         ],
