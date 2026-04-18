@@ -1,10 +1,20 @@
 import 'package:flutter/material.dart';
 import 'screens/welcome_screen.dart';
 import 'screens/admin_dashboard_screen.dart';
-void main() {
+import 'services/notification_service.dart';
+import 'package:firebase_core/firebase_core.dart';
+void main() async {
+  // Obligatoire avant Firebase
+  WidgetsFlutterBinding.ensureInitialized();
+
+  // Initialiser Firebase
+  await Firebase.initializeApp();
+
+  // Initialiser les notifications
+  await NotificationService().initialiser();
+
   runApp(const MyApp());
 }
-
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
@@ -17,10 +27,3 @@ class MyApp extends StatelessWidget {
     );
   }
 }
-
-import 'screens/admin_dashboard_screen.dart';
-
-// Navigation vers l'admin
-Navigator.push(context, MaterialPageRoute(
-  builder: (_) => const AdminDashboardScreen(),
-));

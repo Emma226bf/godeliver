@@ -3,7 +3,7 @@ import 'login_screen.dart';
 import 'profil_acheteur_screen.dart';
 import 'home_vendeur_screen.dart';
 import 'home_acheteur_screen.dart';
-
+import 'interface_vendeur_screen.dart';
 class ProfilVendeurScreen extends StatefulWidget {
   const ProfilVendeurScreen({super.key});
 
@@ -87,7 +87,14 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                 _buildMenuItem(
                   icon: Icons.inventory_2_outlined,
                   label: 'Gérer mes produits',
-                  onTap: () {},
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const InterfaceVendeurScreen(),
+                      ),
+                    );
+                  },
                 ),
                 _buildMenuItem(
                   icon: Icons.analytics_outlined,
