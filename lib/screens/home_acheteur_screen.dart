@@ -5,6 +5,8 @@ import 'profil_acheteur_screen.dart';
 import 'detail_produit_screen.dart';
 import 'panier_screen.dart';
 import 'chekete/liste_livreurs_screen.dart';
+import 'inscription_livreur_screen.dart';
+import 'inscription_vendeur_screen.dart';
 
 // ─── Modèle produit ──────────────────────────────────────────────────────────
 class Product {
@@ -72,7 +74,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
       buttonLabel: 'Voir tout',
       gradient: [Color(0xFF4527A0), Color(0xFF7C4DFF), Color(0xFF9575CD)],
     ),
-     BannerData(
+    BannerData(
       title: 'Nouveautés\nTextile & Mode',
       subtitle: 'Découvrez la collection',
       buttonLabel: 'Voir tout',
@@ -83,7 +85,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
   late AnimationController _animController;
   late Animation<double> _fadeAnim;
 
-  // ── Palettes (même thème que login / register) ──
+  // ── Palettes ──
   static const _blue = Color(0xFF2196F3);
   static const _teal = Color(0xFF00BFA5);
   static const _bgLight = Color(0xFFF4F7FB);
@@ -137,7 +139,6 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
         CurvedAnimation(parent: _animController, curve: Curves.easeOut);
     _animController.forward();
 
-    // Carousel auto-scroll
     _bannerController = PageController(viewportFraction: 0.92);
     _bannerTimer = Timer.periodic(const Duration(seconds: 4), (_) {
       final next = (_currentBanner + 1) % _banners.length;
@@ -167,7 +168,6 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
         child: SafeArea(
           child: Column(
             children: [
-              // Contenu scrollable
               Expanded(
                 child: SingleChildScrollView(
                   physics: const BouncingScrollPhysics(),
@@ -178,6 +178,8 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                       _buildTopBar(),
                       const SizedBox(height: 16),
                       _buildBannerCarousel(),
+                      const SizedBox(height: 20),
+                      _buildDevenirCard(), // ← NOUVEAU
                       const SizedBox(height: 24),
                       _buildSectionTitle('Catégories'),
                       const SizedBox(height: 12),
@@ -194,10 +196,196 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
           ),
         ),
       ),
-      // ─── Bottom Nav Bar ─────────────────────────────────────────────────
       floatingActionButton: _buildFabCart(),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
       bottomNavigationBar: _buildBottomBar(),
+    );
+  }
+
+  // ─── NOUVEAU : Card "Devenir livreur / vendeur" ───────────────────────────
+  Widget _buildDevenirCard() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Container(
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF1565C0), Color(0xFF00BFA5)],
+          ),
+          borderRadius: BorderRadius.circular(18),
+          boxShadow: [
+            BoxShadow(
+              color: _blue.withOpacity(0.3),
+              blurRadius: 18,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: Stack(
+          clipBehavior: Clip.hardEdge,
+          children: [
+            // Cercles décoratifs
+            Positioned(
+              right: -20,
+              top: -20,
+              child: Container(
+                width: 110,
+                height: 110,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white.withOpacity(0.07),
+                ),
+              ),
+            ),
+            Positioned(
+              right: 30,
+              bottom: -30,
+              child: Container(
+                width: 80,
+                height: 80,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white.withOpacity(0.05),
+                ),
+              ),
+            ),
+            // Contenu
+            Padding(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(7),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.15),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(
+                          Icons.rocket_launch_rounded,
+                          color: Colors.white,
+                          size: 20,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      const Text(
+                        'Rejoignez GoDeliver !',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Gagnez de l\'argent en livrant ou en vendant vos produits.',
+                    style: TextStyle(
+                      color: Colors.white.withOpacity(0.85),
+                      fontSize: 12.5,
+                      height: 1.4,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      // Bouton Livreur
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  const InscriptionLivreurScreen(),
+                            ),
+                          ),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(12),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withOpacity(0.1),
+                                  blurRadius: 6,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: const [
+                                Icon(Icons.delivery_dining_rounded,
+                                    color: Color(0xFF1565C0), size: 18),
+                                SizedBox(width: 6),
+                                Text(
+                                  'Livreur',
+                                  style: TextStyle(
+                                    color: Color(0xFF1565C0),
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      // Bouton Vendeur
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  const InscriptionVendeurScreen(),
+                            ),
+                          ),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(12),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withOpacity(0.1),
+                                  blurRadius: 6,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: const [
+                                Icon(Icons.storefront_rounded,
+                                    color: Color(0xFF00BFA5), size: 18),
+                                SizedBox(width: 6),
+                                Text(
+                                  'Vendeur',
+                                  style: TextStyle(
+                                    color: Color(0xFF00BFA5),
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -208,10 +396,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          // Hamburger
           _iconButton(Icons.menu_rounded, onTap: () {}),
-
-          // Logo texte centré
           const Text(
             'GoDeliver',
             style: TextStyle(
@@ -221,8 +406,6 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
               letterSpacing: 0.3,
             ),
           ),
-
-          // Recherche
           _iconButton(Icons.search_rounded, onTap: () {}),
         ],
       ),
@@ -266,7 +449,6 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
           ),
         ),
         const SizedBox(height: 10),
-        // Indicateurs de points
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: List.generate(_banners.length, (i) {
@@ -312,7 +494,6 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
         child: Stack(
           clipBehavior: Clip.hardEdge,
           children: [
-            // Cercles décoratifs
             Positioned(
               right: -25,
               top: -25,
@@ -337,7 +518,6 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                 ),
               ),
             ),
-            // Contenu
             Padding(
               padding:
                   const EdgeInsets.symmetric(horizontal: 22, vertical: 18),
@@ -457,8 +637,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                 _categories[i],
                 style: TextStyle(
                   fontSize: 13,
-                  fontWeight:
-                      selected ? FontWeight.w600 : FontWeight.w400,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                   color: selected ? Colors.white : _textGrey,
                 ),
               ),
@@ -504,22 +683,20 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Zone image / icône
           Expanded(
             child: Container(
               width: double.infinity,
-              decoration: BoxDecoration(
-                color: const Color(0xFFF0F6FF),
+              decoration: const BoxDecoration(
+                color: Color(0xFFF0F6FF),
                 borderRadius:
-                    const BorderRadius.vertical(top: Radius.circular(16)),
+                    BorderRadius.vertical(top: Radius.circular(16)),
               ),
               child: Center(
-                child: Icon(p.icon, size: 52, color: _blue.withOpacity(0.55)),
+                child:
+                    Icon(p.icon, size: 52, color: _blue.withOpacity(0.55)),
               ),
             ),
           ),
-
-          // Infos
           Padding(
             padding:
                 const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
@@ -584,7 +761,6 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                         ),
                       ),
                     ),
-                    // Bouton panier
                     GestureDetector(
                       onTap: () => setState(() => _cartCount++),
                       child: Container(
@@ -650,7 +826,8 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
         child: Stack(
           alignment: Alignment.center,
           children: [
-            const Icon(Icons.shopping_bag_rounded, color: Colors.white, size: 26),
+            const Icon(Icons.shopping_bag_rounded,
+                color: Colors.white, size: 26),
             if (_cartCount > 0)
               Positioned(
                 top: 6,
@@ -697,17 +874,12 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
         height: 60,
         child: Row(
           children: [
-            // 2 items à gauche
             ...items.sublist(0, 2).asMap().entries.map((e) {
               final idx = e.key;
               final item = e.value;
               return Expanded(child: _navItem(item.$1, item.$2, idx));
             }),
-
-            // Espace pour le FAB
             const Expanded(child: SizedBox()),
-
-            // 2 items à droite (index 2 et 3)
             ...items.sublist(2).asMap().entries.map((e) {
               final idx = e.key + 2;
               final item = e.value;
@@ -725,12 +897,9 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
       onTap: () {
         switch (index) {
           case 0:
-            // TODO: Redirection vers Accueil si nécessaire
             setState(() => _selectedNavIndex = index);
             break;
           case 1:
-            // TODO: Redirection vers Livreurs
-            //Navigator.push(context, MaterialPageRoute(builder: (_) => const ListeLivreursScreen());
             Navigator.of(context).push(
               MaterialPageRoute(
                 builder: (_) => const ListeLivreursScreen(),
@@ -739,15 +908,13 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
             setState(() => _selectedNavIndex = index);
             break;
           case 2:
-            // TODO: Redirection vers Alertes
-            // Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen()));
             setState(() => _selectedNavIndex = index);
             break;
           case 3:
-            // Redirection vers l'écran Profil Vendeur
             Navigator.push(
               context,
-              MaterialPageRoute(builder: (context) => const ProfilAcheteurScreen()),
+              MaterialPageRoute(
+                  builder: (context) => const ProfilAcheteurScreen()),
             );
             break;
           default:
@@ -772,8 +939,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
               duration: const Duration(milliseconds: 200),
               style: TextStyle(
                 fontSize: 10,
-                fontWeight:
-                    selected ? FontWeight.w600 : FontWeight.w400,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                 color: selected
                     ? Colors.white
                     : Colors.white.withOpacity(0.55),
