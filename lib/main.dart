@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'screens/welcome_screen.dart';
+import 'screens/admin_dashboard_screen.dart';
 
 void main() {
   runApp(const MyApp());

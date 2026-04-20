@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'home_acheteur_screen.dart';
 import 'home_livreur_screen.dart';
 import 'login_screen.dart';
-
+import 'inscription_livreur_screen.dart';
+import 'inscription_vendeur_screen.dart';
 enum UserRole { clientVendeur, livreur }
 
 class RegisterScreen extends StatefulWidget {
@@ -58,29 +59,30 @@ class _RegisterScreenState extends State<RegisterScreen>
   }
 
   void _handleRegister() async {
-    if (_formKey.currentState!.validate()) {
-      setState(() => _isLoading = true);
-      await Future.delayed(const Duration(seconds: 2));
-      setState(() => _isLoading = false);
+  if (_formKey.currentState!.validate()) {
+    setState(() => _isLoading = true);
+    await Future.delayed(const Duration(milliseconds: 800));
+    setState(() => _isLoading = false);
 
-      if (!mounted) return;
+    if (!mounted) return;
 
-      if (_selectedRole == UserRole.clientVendeur) {
-        // Client / Vendeur → accès au Home Acheteur
-        Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const HomeAcheteurScreen()),
-          (route) => false,
-        );
-      } else {
-        // Livreur → accès au Home Livreur
-        Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const HomeLivreurScreen()),
-          (route) => false,
-        );
-      }
+    if (_selectedRole == UserRole.livreur) {
+      // Livreur → inscription complète avec vérification
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+            builder: (_) => const InscriptionLivreurScreen()),
+      );
+    } else {
+      // Client/Vendeur → inscription complète boutique
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+            builder: (_) => const InscriptionVendeurScreen()),
+      );
     }
   }
-
+}
   @override
   Widget build(BuildContext context) {
     return Scaffold(

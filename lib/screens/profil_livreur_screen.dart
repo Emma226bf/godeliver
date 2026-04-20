@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'login_screen.dart';
+import 'home_acheteur_screen.dart';
+import 'home_vendeur_screen.dart';
 import 'chekete/stats_livreur_screen.dart';
 
 class ProfilLivreurScreen extends StatefulWidget {
@@ -16,7 +18,8 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
   bool _isAvailable = true;
   String _periodeGains = 'Semaine';
 
-  // Données statiques gains
+  static const Color _blue = Color(0xFF2979FF);
+
   final Map<String, List<Map<String, dynamic>>> _donneesGains = {
     'Semaine': [
       {'label': 'Lun', 'valeur': 2500},
@@ -43,7 +46,6 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
     ],
   };
 
-  // Calcul du badge de niveau selon le nombre de livraisons
   Map<String, dynamic> get _badgeNiveau {
     const int livraisons = 47;
     if (livraisons >= 100) {
@@ -79,6 +81,161 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
     }
   }
 
+  // ─── Bottom sheet : changer de compte ─────────────────────────
+  void _ouvrirChangerCompte() {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade300,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
+            const Text('Changer de compte',
+                style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF1A1A2E))),
+            const SizedBox(height: 6),
+            const Text('Sélectionnez le type de compte',
+                style: TextStyle(fontSize: 13, color: Colors.grey)),
+            const SizedBox(height: 20),
+
+            // ── Acheteur ──
+            _ligneCompte(
+              icone: Icons.shopping_bag_outlined,
+              label: 'Acheteur',
+              description: 'Parcourir et acheter des produits',
+              actif: false,
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => const HomeAcheteurScreen()),
+                );
+              },
+            ),
+            const SizedBox(height: 10),
+
+            // ── Livreur (actif) ──
+            _ligneCompte(
+              icone: Icons.delivery_dining,
+              label: 'Livreur',
+              description: 'Effectuer des livraisons',
+              actif: true,
+              onTap: () => Navigator.pop(context),
+            ),
+            const SizedBox(height: 10),
+
+            // ── Vendeur ──
+            _ligneCompte(
+              icone: Icons.store_outlined,
+              label: 'Vendeur',
+              description: 'Gérer votre boutique',
+              actif: false,
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => const HomeVendeurScreen()),
+                );
+              },
+            ),
+            const SizedBox(height: 20),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _ligneCompte({
+    required IconData icone,
+    required String label,
+    required String description,
+    required bool actif,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: actif ? _blue.withOpacity(0.08) : Colors.grey.shade50,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: actif ? _blue : Colors.grey.shade200,
+            width: actif ? 1.5 : 1,
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: actif
+                    ? _blue.withOpacity(0.15)
+                    : Colors.grey.shade100,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icone,
+                  color: actif ? _blue : Colors.grey, size: 22),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label,
+                      style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: actif ? _blue : const Color(0xFF1A1A2E))),
+                  Text(description,
+                      style: const TextStyle(
+                          fontSize: 12, color: Colors.grey)),
+                ],
+              ),
+            ),
+            if (actif)
+              Container(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: _blue,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Text('Actif',
+                    style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold)),
+              )
+            else
+              const Icon(Icons.arrow_forward_ios_rounded,
+                  size: 14, color: Colors.grey),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final badge = _badgeNiveau;
@@ -95,7 +252,7 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
       body: SingleChildScrollView(
         child: Column(
           children: [
-            // ── Photo de couverture + photo de profil ──
+            // ── Photo de couverture + profil ──
             Stack(
               clipBehavior: Clip.none,
               alignment: Alignment.bottomCenter,
@@ -113,11 +270,9 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                   child: Stack(
                     children: [
                       Positioned(
-                        top: -20,
-                        right: -20,
+                        top: -20, right: -20,
                         child: Container(
-                          width: 120,
-                          height: 120,
+                          width: 120, height: 120,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: Colors.white.withOpacity(0.1),
@@ -125,38 +280,39 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                         ),
                       ),
                       Positioned(
-                        bottom: -10,
-                        left: 20,
+                        bottom: -10, left: 20,
                         child: Container(
-                          width: 80,
-                          height: 80,
+                          width: 80, height: 80,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: Colors.white.withOpacity(0.08),
                           ),
                         ),
                       ),
+                      // ── Bouton Changer de compte ──
                       Positioned(
-                        top: 12,
-                        right: 12,
+                        top: 12, right: 12,
                         child: GestureDetector(
-                          onTap: () {},
+                          onTap: _ouvrirChangerCompte,
                           child: Container(
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 10, vertical: 6),
                             decoration: BoxDecoration(
-                              color: Colors.black.withOpacity(0.3),
+                              color: Colors.white.withOpacity(0.2),
                               borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                  color: Colors.white.withOpacity(0.4)),
                             ),
                             child: const Row(
                               children: [
-                                Icon(Icons.camera_alt,
+                                Icon(Icons.swap_horiz_rounded,
                                     color: Colors.white, size: 14),
                                 SizedBox(width: 4),
-                                Text('Couverture',
+                                Text('Changer',
                                     style: TextStyle(
                                         color: Colors.white,
-                                        fontSize: 11)),
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600)),
                               ],
                             ),
                           ),
@@ -170,12 +326,10 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                   child: Stack(
                     children: [
                       Container(
-                        width: 90,
-                        height: 90,
+                        width: 90, height: 90,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          border:
-                              Border.all(color: Colors.white, width: 3),
+                          border: Border.all(color: Colors.white, width: 3),
                           color: const Color(0xFFE0E0E0),
                         ),
                         child: const CircleAvatar(
@@ -185,20 +339,15 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                         ),
                       ),
                       Positioned(
-                        bottom: 0,
-                        right: 0,
-                        child: GestureDetector(
-                          onTap: () {},
-                          child: Container(
-                            width: 28,
-                            height: 28,
-                            decoration: const BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: Color(0xFF2979FF),
-                            ),
-                            child: const Icon(Icons.camera_alt,
-                                color: Colors.white, size: 16),
+                        bottom: 0, right: 0,
+                        child: Container(
+                          width: 28, height: 28,
+                          decoration: const BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Color(0xFF2979FF),
                           ),
+                          child: const Icon(Icons.camera_alt,
+                              color: Colors.white, size: 16),
                         ),
                       ),
                     ],
@@ -210,20 +359,14 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
             const SizedBox(height: 55),
 
             // ── Nom + email ──
-            const Text(
-              'Madi Konaté',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF1A1A2E),
-              ),
-            ),
+            const Text('Madi Konaté',
+                style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF1A1A2E))),
             const SizedBox(height: 4),
-            const Text(
-              'madi.konate@gmail.com',
-              style:
-                  TextStyle(fontSize: 13, color: Colors.grey),
-            ),
+            const Text('madi.konate@gmail.com',
+                style: TextStyle(fontSize: 13, color: Colors.grey)),
             const SizedBox(height: 12),
 
             OutlinedButton(
@@ -232,8 +375,7 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                 side: const BorderSide(color: Color(0xFF2979FF)),
                 foregroundColor: const Color(0xFF2979FF),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20),
-                ),
+                    borderRadius: BorderRadius.circular(20)),
                 padding: const EdgeInsets.symmetric(
                     horizontal: 24, vertical: 8),
               ),
@@ -243,74 +385,53 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
 
             const SizedBox(height: 20),
 
-            // ── Badge de niveau ── (nouveau)
+            // ── Badge de niveau ──
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      (badge['couleur'] as Color).withOpacity(0.15),
-                      (badge['couleur'] as Color).withOpacity(0.05),
-                    ],
-                  ),
+                  gradient: LinearGradient(colors: [
+                    (badge['couleur'] as Color).withOpacity(0.15),
+                    (badge['couleur'] as Color).withOpacity(0.05),
+                  ]),
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
-                    color:
-                        (badge['couleur'] as Color).withOpacity(0.3),
-                  ),
+                      color: (badge['couleur'] as Color).withOpacity(0.3)),
                 ),
                 child: Column(
                   children: [
                     Row(
                       children: [
                         Container(
-                          width: 50,
-                          height: 50,
+                          width: 50, height: 50,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: badge['couleur'] as Color,
                           ),
-                          child: Icon(
-                            badge['icon'] as IconData,
-                            color: Colors.white,
-                            size: 26,
-                          ),
+                          child: Icon(badge['icon'] as IconData,
+                              color: Colors.white, size: 26),
                         ),
                         const SizedBox(width: 14),
                         Expanded(
                           child: Column(
-                            crossAxisAlignment:
-                                CrossAxisAlignment.start,
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Row(
-                                children: [
-                                  Text(
-                                    'Niveau : ${badge['label']}',
-                                    style: TextStyle(
+                              Text('Niveau : ${badge['label']}',
+                                  style: TextStyle(
                                       fontWeight: FontWeight.bold,
                                       fontSize: 16,
-                                      color:
-                                          badge['couleur'] as Color,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              Text(
-                                badge['description'] as String,
-                                style: const TextStyle(
-                                    fontSize: 12,
-                                    color: Colors.grey),
-                              ),
+                                      color: badge['couleur'] as Color)),
+                              Text(badge['description'] as String,
+                                  style: const TextStyle(
+                                      fontSize: 12, color: Colors.grey)),
                               if (badge['prochainNiveau'] != null)
                                 Text(
                                   'Encore ${badge['restant']} livraisons pour ${badge['prochainNiveau']}',
                                   style: TextStyle(
-                                    fontSize: 11,
-                                    color: badge['couleur'] as Color,
-                                    fontWeight: FontWeight.w500,
-                                  ),
+                                      fontSize: 11,
+                                      color: badge['couleur'] as Color,
+                                      fontWeight: FontWeight.w500),
                                 ),
                             ],
                           ),
@@ -318,13 +439,11 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                       ],
                     ),
                     const SizedBox(height: 12),
-                    // Barre de progression
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
-                          mainAxisAlignment:
-                              MainAxisAlignment.spaceBetween,
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             const Text('Débutant',
                                 style: TextStyle(
@@ -332,8 +451,7 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                             if (badge['prochainNiveau'] != null)
                               Text(badge['prochainNiveau'] as String,
                                   style: const TextStyle(
-                                      fontSize: 10,
-                                      color: Colors.grey)),
+                                      fontSize: 10, color: Colors.grey)),
                           ],
                         ),
                         const SizedBox(height: 4),
@@ -367,8 +485,7 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
-                    _buildStat(
-                        '47', 'Livraisons', Icons.delivery_dining),
+                    _buildStat('47', 'Livraisons', Icons.delivery_dining),
                     _buildDivider(),
                     _buildStat('4.8 ⭐', 'Note', Icons.star_rounded),
                     _buildDivider(),
@@ -380,7 +497,7 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
 
             const SizedBox(height: 16),
 
-            // ── Graphique gains ── (nouveau)
+            // ── Graphique gains ──
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Container(
@@ -394,74 +511,60 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                   children: [
                     Row(
                       children: [
-                        const Icon(Icons.bar_chart,
-                            color: Color(0xFF2979FF), size: 20),
+                        const Icon(Icons.bar_chart, color: _blue, size: 20),
                         const SizedBox(width: 8),
-                        const Text(
-                          'Gains / Earnings',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 15,
-                            color: Color(0xFF1A1A2E),
-                          ),
-                        ),
+                        const Text('Gains / Earnings',
+                            style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 15,
+                                color: Color(0xFF1A1A2E))),
                         const Spacer(),
                         Container(
                           padding: const EdgeInsets.symmetric(
                               horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF2979FF)
-                                .withOpacity(0.1),
+                            color: _blue.withOpacity(0.1),
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Text(
                             'Total: ${(totalGains / 1000).toStringAsFixed(0)}K F',
                             style: const TextStyle(
-                              color: Color(0xFF2979FF),
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                            ),
+                                color: _blue,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600),
                           ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 12),
-
-                    // Filtres période
                     Row(
                       children: ['Semaine', 'Mois', 'Année']
                           .map((p) => GestureDetector(
-                                onTap: () => setState(
-                                    () => _periodeGains = p),
+                                onTap: () =>
+                                    setState(() => _periodeGains = p),
                                 child: Container(
-                                  margin:
-                                      const EdgeInsets.only(right: 8),
+                                  margin: const EdgeInsets.only(right: 8),
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 12, vertical: 5),
                                   decoration: BoxDecoration(
                                     color: _periodeGains == p
-                                        ? const Color(0xFF2979FF)
+                                        ? _blue
                                         : Colors.white,
                                     borderRadius:
                                         BorderRadius.circular(20),
                                   ),
-                                  child: Text(
-                                    p,
-                                    style: TextStyle(
-                                      color: _periodeGains == p
-                                          ? Colors.white
-                                          : Colors.grey,
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
+                                  child: Text(p,
+                                      style: TextStyle(
+                                          color: _periodeGains == p
+                                              ? Colors.white
+                                              : Colors.grey,
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600)),
                                 ),
                               ))
                           .toList(),
                     ),
                     const SizedBox(height: 16),
-
-                    // Graphique en barres
                     SizedBox(
                       height: 120,
                       child: Row(
@@ -476,10 +579,9 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                                 Text(
                                   '${((d['valeur'] as int) / 1000).toStringAsFixed(0)}K',
                                   style: const TextStyle(
-                                    fontSize: 8,
-                                    color: Color(0xFF2979FF),
-                                    fontWeight: FontWeight.bold,
-                                  ),
+                                      fontSize: 8,
+                                      color: _blue,
+                                      fontWeight: FontWeight.bold),
                                 ),
                                 const SizedBox(height: 2),
                                 Container(
@@ -495,18 +597,13 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                                         Color(0xFF90CAF9),
                                       ],
                                     ),
-                                    borderRadius:
-                                        BorderRadius.circular(6),
+                                    borderRadius: BorderRadius.circular(6),
                                   ),
                                 ),
                                 const SizedBox(height: 4),
-                                Text(
-                                  d['label'],
-                                  style: const TextStyle(
-                                    fontSize: 9,
-                                    color: Colors.grey,
-                                  ),
-                                ),
+                                Text(d['label'],
+                                    style: const TextStyle(
+                                        fontSize: 9, color: Colors.grey)),
                               ],
                             ),
                           );
@@ -520,7 +617,7 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
 
             const SizedBox(height: 16),
 
-            // ── Statut disponibilité ──
+            // ── Disponibilité ──
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Container(
@@ -533,8 +630,7 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                 child: Row(
                   children: [
                     Container(
-                      width: 10,
-                      height: 10,
+                      width: 10, height: 10,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         color: _isAvailable
@@ -567,121 +663,91 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
 
             const SizedBox(height: 16),
 
-            // ── Payment info ──
-            _buildSection(
-              title: 'Paiement',
-              items: [
-                _buildMenuItem(
-                  icon: Icons.account_balance_wallet_outlined,
-                  label: 'Solde',
-                  trailing: const Text(
-                    '7 500 FCFA',
+            _buildSection(title: 'Paiement', items: [
+              _buildMenuItem(
+                icon: Icons.account_balance_wallet_outlined,
+                label: 'Solde',
+                trailing: const Text('7 500 FCFA',
                     style: TextStyle(
-                      color: Color(0xFF2979FF),
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-                _buildMenuItem(
-                  icon: Icons.history,
-                  label: 'Historique paiements',
-                  onTap: () => Navigator.push(
-                    context,
+                        color: _blue, fontWeight: FontWeight.bold)),
+              ),
+              _buildMenuItem(
+                icon: Icons.history,
+                label: 'Historique paiements',
+                onTap: () => Navigator.push(context,
                     MaterialPageRoute(
-                        builder: (_) => const StatsLivreurScreen()),
-                  ),
-                ),
-                _buildMenuItem(
+                        builder: (_) => const StatsLivreurScreen())),
+              ),
+              _buildMenuItem(
                   icon: Icons.credit_card,
-                  label: 'Méthodes de paiement',
-                ),
-              ],
-            ),
+                  label: 'Méthodes de paiement'),
+            ]),
 
             const SizedBox(height: 12),
 
-            // ── Settings ──
-            _buildSection(
-              title: 'Paramètres',
-              items: [
-                _buildMenuItem(
-                  icon: Icons.language,
-                  label: 'Langue',
-                  trailing: DropdownButton<String>(
-                    value: _selectedLanguage,
-                    underline: const SizedBox(),
-                    style: const TextStyle(
-                        color: Colors.grey, fontSize: 13),
-                    items: ['Français', 'English']
-                        .map((e) => DropdownMenuItem(
-                            value: e, child: Text(e)))
-                        .toList(),
-                    onChanged: (val) =>
-                        setState(() => _selectedLanguage = val!),
-                  ),
+            _buildSection(title: 'Paramètres', items: [
+              _buildMenuItem(
+                icon: Icons.language,
+                label: 'Langue',
+                trailing: DropdownButton<String>(
+                  value: _selectedLanguage,
+                  underline: const SizedBox(),
+                  style: const TextStyle(color: Colors.grey, fontSize: 13),
+                  items: ['Français', 'English']
+                      .map((e) =>
+                          DropdownMenuItem(value: e, child: Text(e)))
+                      .toList(),
+                  onChanged: (val) =>
+                      setState(() => _selectedLanguage = val!),
                 ),
-                _buildMenuItem(
-                  icon: Icons.palette_outlined,
-                  label: 'Thème',
-                  trailing: DropdownButton<String>(
-                    value: _selectedTheme,
-                    underline: const SizedBox(),
-                    style: const TextStyle(
-                        color: Colors.grey, fontSize: 13),
-                    items: ['Clair', 'Sombre']
-                        .map((e) => DropdownMenuItem(
-                            value: e, child: Text(e)))
-                        .toList(),
-                    onChanged: (val) =>
-                        setState(() => _selectedTheme = val!),
-                  ),
+              ),
+              _buildMenuItem(
+                icon: Icons.palette_outlined,
+                label: 'Thème',
+                trailing: DropdownButton<String>(
+                  value: _selectedTheme,
+                  underline: const SizedBox(),
+                  style: const TextStyle(color: Colors.grey, fontSize: 13),
+                  items: ['Clair', 'Sombre']
+                      .map((e) =>
+                          DropdownMenuItem(value: e, child: Text(e)))
+                      .toList(),
+                  onChanged: (val) =>
+                      setState(() => _selectedTheme = val!),
                 ),
-                _buildMenuItem(
-                  icon: Icons.notifications_outlined,
-                  label: 'Notifications',
-                  trailing: Switch(
-                    value: _notificationsEnabled,
-                    onChanged: (val) => setState(
-                        () => _notificationsEnabled = val),
-                    activeColor: const Color(0xFF2979FF),
-                  ),
+              ),
+              _buildMenuItem(
+                icon: Icons.notifications_outlined,
+                label: 'Notifications',
+                trailing: Switch(
+                  value: _notificationsEnabled,
+                  onChanged: (val) =>
+                      setState(() => _notificationsEnabled = val),
+                  activeColor: _blue,
                 ),
-                _buildMenuItem(
+              ),
+              _buildMenuItem(
                   icon: Icons.headset_mic_outlined,
-                  label: 'Contact support',
-                ),
-              ],
-            ),
+                  label: 'Contact support'),
+            ]),
 
             const SizedBox(height: 12),
 
-            // ── Gestion livreur ──
-            _buildSection(
-              title: 'Gestion livreur',
-              items: [
-                _buildMenuItem(
-                  icon: Icons.map_outlined,
-                  label: 'Zone de livraison',
-                ),
-                _buildMenuItem(
-                  icon: Icons.directions_bike_outlined,
-                  label: 'Mon engin',
-                ),
-                _buildMenuItem(
-                  icon: Icons.badge_outlined,
-                  label: 'Mes documents',
-                ),
-                _buildMenuItem(
-                  icon: Icons.query_stats_rounded,
-                  label: 'Mes statistiques',
-                  onTap: () => Navigator.push(
-                    context,
+            _buildSection(title: 'Gestion livreur', items: [
+              _buildMenuItem(
+                  icon: Icons.map_outlined, label: 'Zone de livraison'),
+              _buildMenuItem(
+                  icon: Icons.directions_bike_outlined, label: 'Mon engin'),
+              _buildMenuItem(
+                  icon: Icons.badge_outlined, label: 'Mes documents'),
+              _buildMenuItem(
+                icon: Icons.query_stats_rounded,
+                label: 'Mes statistiques',
+                onTap: () => Navigator.push(context,
                     MaterialPageRoute(
-                        builder: (_) => const StatsLivreurScreen()),
-                  ),
-                ),
-              ],
-            ),
+                        builder: (_) => const StatsLivreurScreen())),
+              ),
+            ]),
 
             const SizedBox(height: 12),
 
@@ -699,15 +765,12 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                     );
                   },
                   icon: const Icon(Icons.logout, color: Colors.red),
-                  label: const Text(
-                    'Déconnexion',
-                    style: TextStyle(color: Colors.red),
-                  ),
+                  label: const Text('Déconnexion',
+                      style: TextStyle(color: Colors.red)),
                   style: OutlinedButton.styleFrom(
                     side: const BorderSide(color: Colors.red),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
+                        borderRadius: BorderRadius.circular(12)),
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
                 ),
@@ -724,7 +787,7 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
   Widget _buildStat(String value, String label, IconData icon) {
     return Column(
       children: [
-        Icon(icon, color: const Color(0xFF2979FF), size: 22),
+        Icon(icon, color: _blue, size: 22),
         const SizedBox(height: 6),
         Text(value,
             style: const TextStyle(
@@ -739,8 +802,7 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
   }
 
   Widget _buildDivider() {
-    return Container(
-        width: 1, height: 40, color: Colors.grey.shade300);
+    return Container(width: 1, height: 40, color: Colors.grey.shade300);
   }
 
   Widget _buildSection(
