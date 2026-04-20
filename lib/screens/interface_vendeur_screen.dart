@@ -3,9 +3,9 @@ import 'package:flutter/material.dart';
 // ─── Modèles ───────────────────────────────────────────────────────────────
 class ProduitVendeur {
   final String id;
-  final String nom;
+  String nom;
   final String categorie;
-  final String prix;
+  String prix;
   final String emoji;
   int stock;
 
@@ -23,7 +23,7 @@ class CommandeVendeur {
   final String id;
   final String produit;
   final String client;
-  final String prix;
+  String prix;
   String statut;
 
   CommandeVendeur({

@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'login_screen.dart';
-import 'profil_vendeur_screen.dart';
 import 'home_acheteur_screen.dart';
+import 'home_livreur_screen.dart';
+import 'home_vendeur_screen.dart';
 
 class ProfilAcheteurScreen extends StatefulWidget {
   const ProfilAcheteurScreen({super.key});
@@ -13,14 +14,176 @@ class ProfilAcheteurScreen extends StatefulWidget {
 class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
   bool _notificationsEnabled = true;
 
-  // Couleurs du thème harmonisées avec ProfilVendeurScreen
-  static const Color _primaryColor = Color(0xFF2196F3); // Bleu
-  static const Color _accentColor = Color(0xFF00BFA5);  // Teal/Vert
+  static const Color _primaryColor   = Color(0xFF2196F3);
+  static const Color _accentColor    = Color(0xFF00BFA5);
   static const Color _backgroundColor = Color(0xFFF4F7FB);
-  static const Color _cardColor = Colors.white;
-  static const Color _textDark = Color(0xFF1A1A2E);
-  static const Color _textGrey = Color(0xFF6B7280);
+  static const Color _cardColor      = Colors.white;
+  static const Color _textDark       = Color(0xFF1A1A2E);
+  static const Color _textGrey       = Color(0xFF6B7280);
 
+  // ─── Bottom sheet : changer de compte ─────────────────────────
+  void _ouvrirChangerCompte() {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Barre indicatrice
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade300,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
+            const Text(
+              'Changer de compte',
+              style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: _textDark),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'Sélectionnez le type de compte',
+              style: TextStyle(fontSize: 13, color: _textGrey),
+            ),
+            const SizedBox(height: 20),
+
+            // ── Acheteur (actif) ──
+            _ligneCompte(
+              icone: Icons.shopping_bag_outlined,
+              label: 'Acheteur',
+              description: 'Parcourir et acheter des produits',
+              actif: true,
+              onTap: () => Navigator.pop(context),
+            ),
+            const SizedBox(height: 10),
+
+            // ── Livreur ──
+            _ligneCompte(
+              icone: Icons.delivery_dining,
+              label: 'Livreur',
+              description: 'Effectuer des livraisons',
+              actif: false,
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => const HomeLivreurScreen()),
+                );
+              },
+            ),
+            const SizedBox(height: 10),
+
+            // ── Vendeur ──
+            _ligneCompte(
+              icone: Icons.store_outlined,
+              label: 'Vendeur',
+              description: 'Gérer votre boutique',
+              actif: false,
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => const HomeVendeurScreen()),
+                );
+              },
+            ),
+            const SizedBox(height: 20),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _ligneCompte({
+    required IconData icone,
+    required String label,
+    required String description,
+    required bool actif,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: actif
+              ? _primaryColor.withOpacity(0.08)
+              : Colors.grey.shade50,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: actif ? _primaryColor : Colors.grey.shade200,
+            width: actif ? 1.5 : 1,
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: actif
+                    ? _primaryColor.withOpacity(0.15)
+                    : Colors.grey.shade100,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icone,
+                  color: actif ? _primaryColor : Colors.grey, size: 22),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label,
+                      style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: actif ? _primaryColor : _textDark)),
+                  Text(description,
+                      style: const TextStyle(
+                          fontSize: 12, color: _textGrey)),
+                ],
+              ),
+            ),
+            if (actif)
+              Container(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: _primaryColor,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Text('Actif',
+                    style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold)),
+              )
+            else
+              const Icon(Icons.arrow_forward_ios_rounded,
+                  size: 14, color: _textGrey),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ─── BUILD ─────────────────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -29,31 +192,33 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: _textDark, size: 20),
-          onPressed: () => Navigator.of(context).push(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded,
+              color: _textDark, size: 20),
+          onPressed: () => Navigator.pushReplacement(
+            context,
             MaterialPageRoute(
-              builder: (_) => const HomeAcheteurScreen(),
-            ),
+                builder: (_) => const HomeAcheteurScreen()),
           ),
         ),
         title: const Text(
           'Profil',
-          style: TextStyle(color: _textDark, fontWeight: FontWeight.bold, fontSize: 18),
+          style: TextStyle(
+              color: _textDark,
+              fontWeight: FontWeight.bold,
+              fontSize: 18),
         ),
         centerTitle: true,
         actions: [
-          IconButton(
-            icon: const Icon(Icons.sync_alt_rounded, color: _primaryColor),
-            tooltip: 'Passer en mode vendeur',
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const ProfilVendeurScreen()),
-              );
-            },
-          ),
-          IconButton(
-            icon: const Icon(Icons.more_horiz_rounded, color: _textDark),
-            onPressed: () {},
+          // ── Bouton changer de compte ──
+          TextButton.icon(
+            onPressed: _ouvrirChangerCompte,
+            icon: const Icon(Icons.swap_horiz_rounded,
+                color: _primaryColor, size: 18),
+            label: const Text('Changer',
+                style: TextStyle(
+                    color: _primaryColor,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600)),
           ),
         ],
       ),
@@ -62,23 +227,12 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
         child: Column(
           children: [
             const SizedBox(height: 10),
-            
-            // ─── Header Profil ───
             _buildProfileHeader(),
-
             const SizedBox(height: 25),
-
-            // ─── Divider Pointillé ───
             _buildDashedDivider(),
-
             const SizedBox(height: 25),
-
-            // ─── Boutons d'Action Rapide ───
             _buildQuickActions(),
-
             const SizedBox(height: 30),
-
-            // ─── Section Menu 1 ───
             _buildMenuSection([
               _buildMenuItem(
                 icon: Icons.storefront_outlined,
@@ -101,10 +255,7 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
                 onTap: () {},
               ),
             ]),
-
             const SizedBox(height: 20),
-
-            // ─── Section Menu 2 ───
             _buildMenuSection([
               _buildMenuItem(
                 icon: Icons.info_outline_rounded,
@@ -117,7 +268,8 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
                 trailing: Switch.adaptive(
                   value: _notificationsEnabled,
                   activeColor: _accentColor,
-                  onChanged: (val) => setState(() => _notificationsEnabled = val),
+                  onChanged: (val) =>
+                      setState(() => _notificationsEnabled = val),
                 ),
               ),
               _buildMenuItem(
@@ -126,13 +278,13 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
                 labelColor: Colors.redAccent,
                 onTap: () {
                   Navigator.of(context).pushAndRemoveUntil(
-                    MaterialPageRoute(builder: (_) => const LoginScreen()),
+                    MaterialPageRoute(
+                        builder: (_) => const LoginScreen()),
                     (route) => false,
                   );
                 },
               ),
             ]),
-
             const SizedBox(height: 40),
           ],
         ),
@@ -164,7 +316,8 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
               child: const CircleAvatar(
                 radius: 50,
                 backgroundColor: Colors.white,
-                child: Icon(Icons.person_rounded, size: 60, color: Color(0xFFE0E0E0)),
+                child: Icon(Icons.person_rounded,
+                    size: 60, color: Color(0xFFE0E0E0)),
               ),
             ),
             Container(
@@ -172,9 +325,12 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
               decoration: const BoxDecoration(
                 color: Colors.white,
                 shape: BoxShape.circle,
-                boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 4)],
+                boxShadow: [
+                  BoxShadow(color: Colors.black12, blurRadius: 4)
+                ],
               ),
-              child: const Icon(Icons.camera_alt_rounded, size: 18, color: _primaryColor),
+              child: const Icon(Icons.camera_alt_rounded,
+                  size: 18, color: _primaryColor),
             ),
           ],
         ),
@@ -182,10 +338,9 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
         const Text(
           'Idogo Emmanuel',
           style: TextStyle(
-            fontSize: 22,
-            fontWeight: FontWeight.bold,
-            color: _textDark,
-          ),
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+              color: _textDark),
         ),
         const SizedBox(height: 4),
         const Text(
@@ -261,9 +416,7 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
             ),
           ],
         ),
-        child: Column(
-          children: items,
-        ),
+        child: Column(children: items),
       ),
     );
   }
@@ -288,13 +441,16 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
       title: Text(
         label,
         style: TextStyle(
-          fontSize: 14, 
-          fontWeight: FontWeight.w500, 
+          fontSize: 14,
+          fontWeight: FontWeight.w500,
           color: labelColor ?? _textDark,
         ),
       ),
-      trailing: trailing ?? const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: _textGrey),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      trailing: trailing ??
+          const Icon(Icons.arrow_forward_ios_rounded,
+              size: 14, color: _textGrey),
+      contentPadding:
+          const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
     );
   }
 }
