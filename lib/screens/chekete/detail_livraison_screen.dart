@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'livraison_screen.dart';
+import 'accepter_livraison_screen.dart';
+import 'refuser_livraison_screen.dart';
 
 class DetailLivraisonScreen extends StatefulWidget {
   final Livraison livraison;
@@ -327,8 +329,16 @@ class _DetailLivraisonScreenState extends State<DetailLivraisonScreen> {
                 children: [
                   Expanded(
                     child: OutlinedButton(
-                      onPressed: () =>
-                          setState(() => _statut = 'annule'),
+                      onPressed: () async {
+                        final bool? result = await Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => RefuserLivraisonScreen(livraison: widget.livraison)),
+                        );
+                        if (result == true) {
+                          setState(() => _statut = 'annule');
+                          widget.livraison.statut = 'annule';
+                        }
+                      },
                       style: OutlinedButton.styleFrom(
                         side: const BorderSide(color: Colors.red),
                         foregroundColor: Colors.red,
@@ -343,8 +353,16 @@ class _DetailLivraisonScreenState extends State<DetailLivraisonScreen> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: ElevatedButton(
-                      onPressed: () =>
-                          setState(() => _statut = 'en_cours'),
+                      onPressed: () async {
+                        final bool? result = await Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => AccepterLivraisonScreen(livraison: widget.livraison)),
+                        );
+                        if (result == true) {
+                          setState(() => _statut = 'en_cours');
+                          widget.livraison.statut = 'en_cours';
+                        }
+                      },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF43A047),
                         foregroundColor: Colors.white,
