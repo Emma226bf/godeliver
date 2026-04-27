@@ -4,9 +4,11 @@ import 'profil_vendeur_screen.dart';
 import 'profil_acheteur_screen.dart';
 import 'detail_produit_screen.dart';
 import 'panier_screen.dart';
+import 'nouvelle_livraison_screen.dart';
 import 'chekete/liste_livreurs_screen.dart';
 import 'inscription_livreur_screen.dart';
 import 'inscription_vendeur_screen.dart';
+import 'alerte_screen.dart';
 
 class Product {
   final String name;
@@ -147,7 +149,9 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                       const SizedBox(height: 20),
                       // Card dismissible — visible seulement si pas fermée
                       if (_showDevenirCard) _buildDevenirCard(),
-                      if (_showDevenirCard) const SizedBox(height: 24),
+                      if (_showDevenirCard) const SizedBox(height: 20),
+                      _buildDemandeLivraisonCard(),
+                      const SizedBox(height: 24),
                       _buildSectionTitle('Catégories'),
                       const SizedBox(height: 12),
                       _buildCategoryChips(),
@@ -633,6 +637,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
             setState(() => _selectedNavIndex = index);
             break;
           case 2:
+            Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AlerteScreen()));
             setState(() => _selectedNavIndex = index);
             break;
           case 3:
@@ -657,6 +662,65 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
               child: Text(label),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  // ─── Card "Faire une demande de livraison" ──────────────────────────────
+  Widget _buildDemandeLivraisonCard() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: GestureDetector(
+        onTap: () => Navigator.push(context, 
+            MaterialPageRoute(builder: (_) => const NouvelleLivraisonScreen())),
+        child: Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: [
+              BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 15, offset: const Offset(0, 5)),
+            ],
+            border: Border.all(color: _blue.withOpacity(0.1), width: 1),
+          ),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: _blue.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: const Icon(Icons.local_shipping_rounded, color: _blue, size: 28),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Faire une demande livraison',
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: _textDark),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Envoyez un colis rapidement partout.',
+                      style: TextStyle(fontSize: 12, color: _textGrey),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: _bgLight,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.arrow_forward_ios_rounded, color: _blue, size: 14),
+              ),
+            ],
+          ),
         ),
       ),
     );
