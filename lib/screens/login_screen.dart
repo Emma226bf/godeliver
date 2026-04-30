@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/supabase_service.dart';
 import 'register_screen.dart';
 import 'home_acheteur_screen.dart';
 import 'home_livreur_screen.dart';
@@ -53,13 +54,45 @@ class _LoginScreenState extends State<LoginScreen>
   void _handleLogin() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _isLoading = true);
-    await Future.delayed(const Duration(milliseconds: 800));
-    setState(() => _isLoading = false);
-    if (!mounted) return;
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: (_) => const HomeAcheteurScreen()),
-    );
+    
+    try {
+      await SupabaseService.signIn(
+        _emailController.text.trim(),
+        _passwordController.text.trim(),
+      );
+
+      // Récupérer le profil pour connaître le rôle
+      final profile = await SupabaseService.getProfile();
+      
+      if (!mounted) return;
+
+      if (profile == null) {
+        throw Exception("Profil introuvable");
+      }
+
+      final role = profile['role'];
+
+      Widget nextScreen;
+      if (role == 'livreur') {
+        nextScreen = const HomeLivreurScreen();
+      } else if (role == 'admin') {
+        nextScreen = const AdminDashboardScreen();
+      } else {
+        // Par défaut ou client_vendeur
+        nextScreen = const HomeAcheteurScreen();
+      }
+
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => nextScreen),
+      );
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Erreur : ${e.toString()}'), backgroundColor: Colors.red),
+      );
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   @override

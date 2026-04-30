@@ -3,6 +3,11 @@ import 'login_screen.dart';
 import 'home_acheteur_screen.dart';
 import 'home_vendeur_screen.dart';
 import 'chekete/stats_livreur_screen.dart';
+import 'historique_paiements_screen.dart';
+import 'transfert_argent_screen.dart';
+import 'kyc_verification_screen.dart';
+
+
 
 class ProfilLivreurScreen extends StatefulWidget {
   const ProfilLivreurScreen({super.key});
@@ -513,7 +518,7 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                       children: [
                         const Icon(Icons.bar_chart, color: _blue, size: 20),
                         const SizedBox(width: 8),
-                        const Text('Gains / Earnings',
+                        const Text('Gains',
                             style: TextStyle(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 15,
@@ -676,11 +681,15 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                 label: 'Historique paiements',
                 onTap: () => Navigator.push(context,
                     MaterialPageRoute(
-                        builder: (_) => const StatsLivreurScreen())),
+                        builder: (_) => HistoriquePaiementsScreen())),
               ),
               _buildMenuItem(
                   icon: Icons.credit_card,
-                  label: 'Méthodes de paiement'),
+                  label: 'Méthodes de paiement',
+                  onTap: () => Navigator.push(context,
+                     MaterialPageRoute(
+                         builder: (_) => const TransfertArgentScreen())),
+                     ),
             ]),
 
             const SizedBox(height: 12),
@@ -737,9 +746,16 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
               _buildMenuItem(
                   icon: Icons.map_outlined, label: 'Zone de livraison'),
               _buildMenuItem(
-                  icon: Icons.directions_bike_outlined, label: 'Mon engin'),
-              _buildMenuItem(
-                  icon: Icons.badge_outlined, label: 'Mes documents'),
+                icon: Icons.badge_outlined,
+                label: 'Mes documents',
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const KycVerificationScreen(),
+                  ),
+                ),
+              ),
+
               _buildMenuItem(
                 icon: Icons.query_stats_rounded,
                 label: 'Mes statistiques',
