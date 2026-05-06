@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/supabase_service.dart';
 import 'register_screen.dart';
 import 'home_livreur_screen.dart';
 import 'home_vendeur_screen.dart';

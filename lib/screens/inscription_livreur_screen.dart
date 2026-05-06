@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/supabase_service.dart';
 import 'home_livreur_screen.dart';
 
 class InscriptionLivreurScreen extends StatefulWidget {
@@ -108,61 +109,83 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
     }
   }
 
-  void _soumettre() {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 64,
-              height: 64,
-              decoration: BoxDecoration(
-                color: const Color(0xFFE8F5E9),
-                borderRadius: BorderRadius.circular(32),
-              ),
-              child: const Icon(Icons.check_circle_outline,
-                  color: Color(0xFF2E7D32), size: 36),
-            ),
-            const SizedBox(height: 16),
-            const Text('Demande envoyée !',
-                style: TextStyle(
-                    fontSize: 18, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 10),
-            const Text(
-              'Votre dossier a été soumis à l\'administrateur.\n'
-              'Vous recevrez une confirmation dans les 24-48h.',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: Color(0xFF6B7280)),
-            ),
-            const SizedBox(height: 20),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () {
-                  Navigator.pop(context);
-                  Navigator.pushReplacement(
-                    context,
-                    MaterialPageRoute(
-                        builder: (_) => const HomeLivreurScreen()),
-                  );
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: _primary,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10)),
+  void _soumettre() async {
+    try {
+      // 1. Mettre à jour le profil
+      await SupabaseService.updateProfile({
+        'birth_date': _dateNaissCtrl.text,
+        'profession': _professionCtrl.text,
+        'country': _pays,
+        'city': _villeCtrl.text,
+      });
+
+      // 2. Créer le véhicule
+      await SupabaseService.createVehicle({
+        'type': _typeVehicule,
+        'license_plate': _immaCtrl.text,
+      });
+
+      if (!mounted) return;
+
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 64,
+                height: 64,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE8F5E9),
+                  borderRadius: BorderRadius.circular(32),
                 ),
-                child: const Text('Continuer',
-                    style: TextStyle(color: Colors.white)),
+                child: const Icon(Icons.check_circle_outline,
+                    color: Color(0xFF2E7D32), size: 36),
               ),
-            ),
-          ],
+              const SizedBox(height: 16),
+              const Text('Inscription terminée !',
+                  style: TextStyle(
+                      fontSize: 18, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 10),
+              const Text(
+                'Votre dossier a été enregistré avec succès.\n'
+                'Vous pouvez maintenant commencer à livrer.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 13, color: Color(0xFF6B7280)),
+              ),
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: () {
+                    Navigator.pop(context);
+                    Navigator.pushReplacement(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => const HomeLivreurScreen()),
+                    );
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _primary,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10)),
+                  ),
+                  child: const Text('Commencer',
+                      style: TextStyle(color: Colors.white)),
+                ),
+              ),
+            ],
+          ),
         ),
-      ),
-    );
+      );
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Erreur : ${e.toString()}'), backgroundColor: Colors.red),
+      );
+    }
   }
 
   // ─── BUILD ─────────────────────────────────────────────────────

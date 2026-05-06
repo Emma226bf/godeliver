@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/supabase_service.dart';
 import 'home_acheteur_screen.dart';
 import 'home_livreur_screen.dart';
 import 'login_screen.dart';
@@ -59,30 +60,47 @@ class _RegisterScreenState extends State<RegisterScreen>
   }
 
   void _handleRegister() async {
-  if (_formKey.currentState!.validate()) {
-    setState(() => _isLoading = true);
-    await Future.delayed(const Duration(milliseconds: 800));
-    setState(() => _isLoading = false);
+    if (_formKey.currentState!.validate()) {
+      setState(() => _isLoading = true);
+      
+      try {
+        final role = _selectedRole == UserRole.livreur ? 'livreur' : 'client_vendeur';
+        
+        await SupabaseService.signUp(
+          email: _emailController.text.trim(),
+          password: _passwordController.text.trim(),
+          firstName: _firstNameController.text.trim(),
+          lastName: _lastNameController.text.trim(),
+          phone: _phoneController.text.trim(),
+          role: role,
+        );
 
-    if (!mounted) return;
+        if (!mounted) return;
 
-    if (_selectedRole == UserRole.livreur) {
-      // Livreur → inscription complète avec vérification
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-            builder: (_) => const InscriptionLivreurScreen()),
-      );
-    } else {
-      // Client/Vendeur → inscription complète boutique
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-            builder: (_) => const InscriptionVendeurScreen()),
-      );
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Inscription réussie ! Veuillez vérifier votre email.')),
+        );
+
+        if (_selectedRole == UserRole.livreur) {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const InscriptionLivreurScreen()),
+          );
+        } else {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const InscriptionVendeurScreen()),
+          );
+        }
+      } catch (e) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erreur : ${e.toString()}'), backgroundColor: Colors.red),
+        );
+      } finally {
+        if (mounted) setState(() => _isLoading = false);
+      }
     }
   }
-}
   @override
   Widget build(BuildContext context) {
     return Scaffold(
