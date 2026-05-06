@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
+import '../services/supabase_service.dart';
 import 'register_screen.dart';
-import 'home_acheteur_screen.dart';
 import 'home_livreur_screen.dart';
-import 'profil_livreur_screen.dart';
-import 'profil_vendeur_screen.dart';
-import 'profil_acheteur_screen.dart';
-import 'chekete/suivi_livraison_screen.dart';
+import 'home_vendeur_screen.dart';
+import 'admin_dashboard_screen.dart';
+import 'categories_acheteur_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -21,6 +20,7 @@ class _LoginScreenState extends State<LoginScreen>
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
   bool _isLoading = false;
+
   late AnimationController _animController;
   late Animation<double> _fadeAnim;
   late Animation<Offset> _slideAnim;
@@ -48,17 +48,17 @@ class _LoginScreenState extends State<LoginScreen>
     super.dispose();
   }
 
+  // ─── Connexion directe → Catégories acheteur (pas de backend) ────────
   void _handleLogin() async {
-    if (_formKey.currentState!.validate()) {
-      setState(() => _isLoading = true);
-      await Future.delayed(const Duration(seconds: 2));
-      setState(() => _isLoading = false);
-      // TODO: navigation après connexion
-       Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (context) => const HomeAcheteurScreen()),
-       );
-    }
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _isLoading = true);
+    await Future.delayed(const Duration(milliseconds: 800));
+    setState(() => _isLoading = false);
+    if (!mounted) return;
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(builder: (_) => const CategoriesAcheteurScreen()),
+    );
   }
 
   @override
@@ -70,10 +70,10 @@ class _LoginScreenState extends State<LoginScreen>
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              Color(0xFFEDF6FB), 
-              Color(0xFFE8F5F0), 
-              Color(0xFFF7FBFF), 
-              Color(0xFFEAF7F0), 
+              Color(0xFFEDF6FB),
+              Color(0xFFE8F5F0),
+              Color(0xFFF7FBFF),
+              Color(0xFFEAF7F0),
             ],
             stops: [0.0, 0.35, 0.65, 1.0],
           ),
@@ -81,27 +81,36 @@ class _LoginScreenState extends State<LoginScreen>
         child: SafeArea(
           child: Stack(
             children: [
-              // Cercles décoratifs flous en arrière-plan
               Positioned(
                 top: -60,
                 left: -80,
-                child: _decorCircle(220, const Color(0xFFB2E8D5).withOpacity(0.35)),
+                child: _decorCircle(
+                  220,
+                  const Color(0xFFB2E8D5).withOpacity(0.35),
+                ),
               ),
               Positioned(
                 bottom: -40,
                 right: -60,
-                child: _decorCircle(180, const Color(0xFFB3D9F5).withOpacity(0.3)),
+                child: _decorCircle(
+                  180,
+                  const Color(0xFFB3D9F5).withOpacity(0.3),
+                ),
               ),
               Positioned(
                 top: 100,
                 right: -50,
-                child: _decorCircle(130, const Color(0xFFC8F0E0).withOpacity(0.25)),
+                child: _decorCircle(
+                  130,
+                  const Color(0xFFC8F0E0).withOpacity(0.25),
+                ),
               ),
-
-              // Contenu principal
               Center(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 24,
+                    vertical: 32,
+                  ),
                   child: FadeTransition(
                     opacity: _fadeAnim,
                     child: SlideTransition(
@@ -109,11 +118,8 @@ class _LoginScreenState extends State<LoginScreen>
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          // Logo
                           _buildLogo(),
                           const SizedBox(height: 12),
-
-                          // Titre app
                           const Text(
                             'GoDeliver',
                             style: TextStyle(
@@ -125,7 +131,7 @@ class _LoginScreenState extends State<LoginScreen>
                           ),
                           const SizedBox(height: 4),
                           const Text(
-                            'Soyez Livreur et devenez independant',
+                            'Soyez Livreur et devenez indépendant',
                             style: TextStyle(
                               fontSize: 13.5,
                               color: Color(0xFF6B7280),
@@ -133,14 +139,9 @@ class _LoginScreenState extends State<LoginScreen>
                             ),
                           ),
                           const SizedBox(height: 36),
-
-                          // Carte de formulaire
                           _buildFormCard(),
-
-                          const SizedBox(height: 24),
-
-                          // Badge bas de page
-                          _buildBadge(),
+                          const SizedBox(height: 16),
+                          _buildAccesRapide(),
                         ],
                       ),
                     ),
@@ -158,13 +159,10 @@ class _LoginScreenState extends State<LoginScreen>
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: color,
-      ),
+      decoration: BoxDecoration(shape: BoxShape.circle, color: color),
     );
   }
-//le logo qui est en haut la
+
   Widget _buildLogo() {
     return Container(
       width: 64,
@@ -184,11 +182,7 @@ class _LoginScreenState extends State<LoginScreen>
           ),
         ],
       ),
-      child: const Icon( //c'est liconde livreur en haut 
-        Icons.delivery_dining,
-        color: Colors.white,
-        size: 34,
-      ),
+      child: const Icon(Icons.delivery_dining, color: Colors.white, size: 34),
     );
   }
 
@@ -224,7 +218,7 @@ class _LoginScreenState extends State<LoginScreen>
             ),
             const SizedBox(height: 28),
 
-            // Champ Email
+            // ── Email ──────────────────────────────────────────
             _buildLabel('Email'),
             const SizedBox(height: 6),
             _buildTextField(
@@ -232,16 +226,14 @@ class _LoginScreenState extends State<LoginScreen>
               hint: 'Entrer votre email',
               keyboardType: TextInputType.emailAddress,
               validator: (v) {
-                if (v == null || v.isEmpty) return 'Veuillez saisir votre email';
-                if (!RegExp(r'^[\w-.]+@([\w-]+\.)+[\w]{2,4}$').hasMatch(v)) {
-                  return 'Email invalide';
-                }
+                if (v == null || v.isEmpty)
+                  return 'Veuillez saisir votre email';
                 return null;
               },
             ),
             const SizedBox(height: 18),
 
-            // Champ Mot de passe
+            // ── Mot de passe ───────────────────────────────────
             _buildLabel('Mot de passe'),
             const SizedBox(height: 6),
             _buildTextField(
@@ -258,15 +250,14 @@ class _LoginScreenState extends State<LoginScreen>
                     setState(() => _obscurePassword = !_obscurePassword),
               ),
               validator: (v) {
-                if (v == null || v.isEmpty) {
+                if (v == null || v.isEmpty)
                   return 'Veuillez saisir votre mot de passe';
-                }
                 return null;
               },
             ),
             const SizedBox(height: 28),
 
-            // Bouton Se connecter
+            // ── Bouton Se connecter → HomeAcheteur ─────────────
             SizedBox(
               width: double.infinity,
               height: 46,
@@ -285,37 +276,7 @@ class _LoginScreenState extends State<LoginScreen>
                   ],
                 ),
                 child: ElevatedButton(
-                  onPressed: () {
-  showDialog(
-    context: context,
-    builder: (_) => AlertDialog(
-      title: const Text('Qui êtes-vous ?'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ListTile(
-            leading: const Icon(Icons.delivery_dining, color: Color(0xFF2196F3)),
-            title: const Text('Livreur'),
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.pushReplacement(context,
-                MaterialPageRoute(builder: (_) => const HomeLivreurScreen()));
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.shopping_bag, color: Color(0xFF2196F3)),
-            title: const Text('Acheteur'),
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.pushReplacement(context,
-                MaterialPageRoute(builder: (_) => const HomeAcheteurScreen()));
-            },
-          ),
-        ],
-      ),
-    ),
-  );
-},
+                  onPressed: _isLoading ? null : _handleLogin,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.transparent,
                     shadowColor: Colors.transparent,
@@ -332,7 +293,6 @@ class _LoginScreenState extends State<LoginScreen>
                             color: Colors.white,
                           ),
                         )
-                        
                       : const Text(
                           'Se connecter',
                           style: TextStyle(
@@ -347,18 +307,17 @@ class _LoginScreenState extends State<LoginScreen>
             ),
             const SizedBox(height: 18),
 
-            // Lien inscription
+            // ── Lien inscription ───────────────────────────────
             Center(
               child: TextButton(
                 onPressed: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => const RegisterScreen(),//const ProfilVendeurScreen(), //const HomeAcheteurScreen (),//const RegisterScreen(),
-                    ),
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const RegisterScreen()),
                   );
                 },
                 child: const Text(
-                  'Pas encore de compte ? S\'inscrire',
+                  "Pas encore de compte ? S'inscrire",
                   style: TextStyle(
                     color: Color(0xFF2196F3),
                     fontSize: 13.5,
@@ -373,9 +332,93 @@ class _LoginScreenState extends State<LoginScreen>
     );
   }
 
+  // ─── Accès rapide autres interfaces (mode démo) ───────────────
+  Widget _buildAccesRapide() {
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 480),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(0.7),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFFFCC02)),
+      ),
+      child: Column(
+        children: [
+          const Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.info_outline, size: 14, color: Color(0xFF856404)),
+              SizedBox(width: 6),
+              Text(
+                'Mode démo — Accès rapide',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Color(0xFF856404),
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              _boutonAcces('Livreur', Icons.delivery_dining, () {
+                Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute(builder: (_) => const HomeLivreurScreen()),
+                );
+              }),
+              const SizedBox(width: 8),
+              _boutonAcces('Vendeur', Icons.store_outlined, () {
+                Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute(builder: (_) => const HomeVendeurScreen()),
+                );
+              }),
+              const SizedBox(width: 8),
+              _boutonAcces('Admin', Icons.admin_panel_settings_outlined, () {
+                Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const AdminDashboardScreen(),
+                  ),
+                );
+              }),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _boutonAcces(String label, IconData icon, VoidCallback onTap) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: Colors.grey.shade300),
+          ),
+          child: Column(
+            children: [
+              Icon(icon, size: 20, color: const Color(0xFF2196F3)),
+              const SizedBox(height: 4),
+              Text(
+                label,
+                style: const TextStyle(fontSize: 11, color: Color(0xFF374151)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildLabel(String text) {
     return Text(
-      
       text,
       style: const TextStyle(
         fontSize: 13.5,
@@ -403,8 +446,10 @@ class _LoginScreenState extends State<LoginScreen>
         hintText: hint,
         hintStyle: const TextStyle(color: Color(0xFFD1D5DB)),
         suffixIcon: suffixIcon,
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 12,
+        ),
         filled: true,
         fillColor: Colors.white,
         enabledBorder: OutlineInputBorder(
@@ -424,18 +469,6 @@ class _LoginScreenState extends State<LoginScreen>
           borderSide: const BorderSide(color: Color(0xFFEF4444), width: 1.6),
         ),
       ),
-    );
-  }
-
-  Widget _buildBadge() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.7),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.black12),
-      ),
-
     );
   }
 }

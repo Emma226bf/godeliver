@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'login_screen.dart';
-import 'profil_acheteur_screen.dart';
 import 'home_vendeur_screen.dart';
 import 'home_acheteur_screen.dart';
+import 'home_livreur_screen.dart';
 import 'interface_vendeur_screen.dart';
+
 class ProfilVendeurScreen extends StatefulWidget {
   const ProfilVendeurScreen({super.key});
 
@@ -14,16 +15,173 @@ class ProfilVendeurScreen extends StatefulWidget {
 class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
   bool _notificationsEnabled = true;
   String _selectedLanguage = 'Français';
-  String _selectedTheme = 'Clair';
 
-  // Couleurs du thème (cohérentes avec les autres écrans)
-  static const Color _primaryColor = Color(0xFF2196F3); // Bleu
-  static const Color _accentColor = Color(0xFF00BFA5);  // Teal/Vert
+  static const Color _primaryColor    = Color(0xFF2196F3);
+  static const Color _accentColor     = Color(0xFF00BFA5);
   static const Color _backgroundColor = Color(0xFFF4F7FB);
-  static const Color _cardColor = Colors.white;
-  static const Color _textDark = Color(0xFF1A1A2E);
-  static const Color _textGrey = Color(0xFF6B7280);
+  static const Color _cardColor       = Colors.white;
+  static const Color _textDark        = Color(0xFF1A1A2E);
+  static const Color _textGrey        = Color(0xFF6B7280);
 
+  // ─── Bottom sheet : changer de compte ─────────────────────────
+  void _ouvrirChangerCompte() {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade300,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
+            const Text('Changer de compte',
+                style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: _textDark)),
+            const SizedBox(height: 6),
+            const Text('Sélectionnez le type de compte',
+                style: TextStyle(fontSize: 13, color: _textGrey)),
+            const SizedBox(height: 20),
+
+            // ── Acheteur ──
+            _ligneCompte(
+              icone: Icons.shopping_bag_outlined,
+              label: 'Acheteur',
+              description: 'Parcourir et acheter des produits',
+              actif: false,
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => const HomeAcheteurScreen()),
+                );
+              },
+            ),
+            const SizedBox(height: 10),
+
+            // ── Livreur ──
+            _ligneCompte(
+              icone: Icons.delivery_dining,
+              label: 'Livreur',
+              description: 'Effectuer des livraisons',
+              actif: false,
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => const HomeLivreurScreen()),
+                );
+              },
+            ),
+            const SizedBox(height: 10),
+
+            // ── Vendeur (actif) ──
+            _ligneCompte(
+              icone: Icons.store_outlined,
+              label: 'Vendeur',
+              description: 'Gérer votre boutique',
+              actif: true,
+              onTap: () => Navigator.pop(context),
+            ),
+            const SizedBox(height: 20),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _ligneCompte({
+    required IconData icone,
+    required String label,
+    required String description,
+    required bool actif,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: actif
+              ? _primaryColor.withOpacity(0.08)
+              : Colors.grey.shade50,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: actif ? _primaryColor : Colors.grey.shade200,
+            width: actif ? 1.5 : 1,
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: actif
+                    ? _primaryColor.withOpacity(0.15)
+                    : Colors.grey.shade100,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icone,
+                  color: actif ? _primaryColor : Colors.grey,
+                  size: 22),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label,
+                      style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: actif ? _primaryColor : _textDark)),
+                  Text(description,
+                      style: const TextStyle(
+                          fontSize: 12, color: _textGrey)),
+                ],
+              ),
+            ),
+            if (actif)
+              Container(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: _primaryColor,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Text('Actif',
+                    style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold)),
+              )
+            else
+              const Icon(Icons.arrow_forward_ios_rounded,
+                  size: 14, color: _textGrey),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ─── BUILD ─────────────────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -32,31 +190,30 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: _textDark, size: 20),
-          onPressed: () => Navigator.of(context).push(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded,
+              color: _textDark, size: 20),
+          onPressed: () => Navigator.pushReplacement(
+            context,
             MaterialPageRoute(
-              builder:(_) => const HomeVendeurScreen(),
-            ),
+                builder: (_) => const HomeVendeurScreen()),
           ),
         ),
-        title: const Text(
-          'Profil',
-          style: TextStyle(color: _textDark, fontWeight: FontWeight.bold, fontSize: 18),
-        ),
+        title: const Text('Profil',
+            style: TextStyle(
+                color: _textDark,
+                fontWeight: FontWeight.bold,
+                fontSize: 18)),
         centerTitle: true,
         actions: [
-          IconButton(
-            icon: const Icon(Icons.sync_alt_rounded, color: _primaryColor),
-            tooltip: 'Passer en mode acheteur',
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const ProfilAcheteurScreen()),
-              );
-            },
-          ),
-          IconButton(
-            icon: const Icon(Icons.more_horiz_rounded, color: _textDark),
-            onPressed: () {},
+          TextButton.icon(
+            onPressed: _ouvrirChangerCompte,
+            icon: const Icon(Icons.swap_horiz_rounded,
+                color: _primaryColor, size: 18),
+            label: const Text('Changer',
+                style: TextStyle(
+                    color: _primaryColor,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600)),
           ),
         ],
       ),
@@ -65,17 +222,11 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
         child: Column(
           children: [
             const SizedBox(height: 10),
-            // ─── Header Profil ───
             _buildProfileHeader(),
-
             const SizedBox(height: 30),
-
-            // ─── Statistiques ───
             _buildStatsSection(),
-
             const SizedBox(height: 24),
 
-            // ─── Menu Sections ───
             _buildMenuSection(
               title: 'Ma Boutique',
               items: [
@@ -91,8 +242,8 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (_) => const InterfaceVendeurScreen(),
-                      ),
+                          builder: (_) =>
+                              const InterfaceVendeurScreen()),
                     );
                   },
                 ),
@@ -103,7 +254,6 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                 ),
               ],
             ),
-
             const SizedBox(height: 16),
 
             _buildMenuSection(
@@ -112,10 +262,10 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                 _buildMenuItem(
                   icon: Icons.account_balance_wallet_outlined,
                   label: 'Portefeuille',
-                  trailing: const Text(
-                    '45 000 FCFA',
-                    style: TextStyle(color: _primaryColor, fontWeight: FontWeight.bold),
-                  ),
+                  trailing: const Text('45 000 FCFA',
+                      style: TextStyle(
+                          color: _primaryColor,
+                          fontWeight: FontWeight.bold)),
                 ),
                 _buildMenuItem(
                   icon: Icons.payments_outlined,
@@ -127,7 +277,6 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                 ),
               ],
             ),
-
             const SizedBox(height: 16),
 
             _buildMenuSection(
@@ -139,7 +288,8 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                   trailing: Switch.adaptive(
                     value: _notificationsEnabled,
                     activeColor: _accentColor,
-                    onChanged: (val) => setState(() => _notificationsEnabled = val),
+                    onChanged: (val) =>
+                        setState(() => _notificationsEnabled = val),
                   ),
                 ),
                 _buildMenuItem(
@@ -149,9 +299,14 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                     value: _selectedLanguage,
                     underline: const SizedBox(),
                     items: ['Français', 'English']
-                        .map((e) => DropdownMenuItem(value: e, child: Text(e, style: const TextStyle(fontSize: 13))))
+                        .map((e) => DropdownMenuItem(
+                            value: e,
+                            child: Text(e,
+                                style:
+                                    const TextStyle(fontSize: 13))))
                         .toList(),
-                    onChanged: (val) => setState(() => _selectedLanguage = val!),
+                    onChanged: (val) =>
+                        setState(() => _selectedLanguage = val!),
                   ),
                 ),
                 _buildMenuItem(
@@ -160,10 +315,9 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                 ),
               ],
             ),
-
             const SizedBox(height: 32),
 
-            // ─── Bouton Déconnexion ───
+            // ── Déconnexion ──
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
               child: SizedBox(
@@ -171,26 +325,29 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                 child: TextButton.icon(
                   onPressed: () {
                     Navigator.of(context).pushAndRemoveUntil(
-                      MaterialPageRoute(builder: (_) => const LoginScreen()),
+                      MaterialPageRoute(
+                          builder: (_) => const LoginScreen()),
                       (route) => false,
                     );
                   },
-                  icon: const Icon(Icons.logout_rounded, color: Colors.redAccent),
-                  label: const Text(
-                    'Se déconnecter',
-                    style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.w600),
-                  ),
+                  icon: const Icon(Icons.logout_rounded,
+                      color: Colors.redAccent),
+                  label: const Text('Se déconnecter',
+                      style: TextStyle(
+                          color: Colors.redAccent,
+                          fontWeight: FontWeight.w600)),
                   style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    padding:
+                        const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
-                      side: BorderSide(color: Colors.redAccent.withOpacity(0.2)),
+                      side: BorderSide(
+                          color: Colors.redAccent.withOpacity(0.2)),
                     ),
                   ),
                 ),
               ),
             ),
-
             const SizedBox(height: 40),
           ],
         ),
@@ -209,8 +366,7 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 gradient: const LinearGradient(
-                  colors: [_primaryColor, _accentColor],
-                ),
+                    colors: [_primaryColor, _accentColor]),
                 boxShadow: [
                   BoxShadow(
                     color: _primaryColor.withOpacity(0.2),
@@ -222,7 +378,8 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
               child: const CircleAvatar(
                 radius: 50,
                 backgroundColor: Colors.white,
-                child: Icon(Icons.person_rounded, size: 60, color: Color(0xFFE0E0E0)),
+                child: Icon(Icons.person_rounded,
+                    size: 60, color: Color(0xFFE0E0E0)),
               ),
             ),
             Container(
@@ -230,26 +387,24 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
               decoration: const BoxDecoration(
                 color: Colors.white,
                 shape: BoxShape.circle,
-                boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 4)],
+                boxShadow: [
+                  BoxShadow(color: Colors.black12, blurRadius: 4)
+                ],
               ),
-              child: const Icon(Icons.camera_alt_rounded, size: 18, color: _primaryColor),
+              child: const Icon(Icons.camera_alt_rounded,
+                  size: 18, color: _primaryColor),
             ),
           ],
         ),
         const SizedBox(height: 16),
-        const Text(
-          'Boutique Sahel',
-          style: TextStyle(
-            fontSize: 22,
-            fontWeight: FontWeight.bold,
-            color: _textDark,
-          ),
-        ),
+        const Text('Boutique Sahel',
+            style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.bold,
+                color: _textDark)),
         const SizedBox(height: 4),
-        const Text(
-          'sahel.store@godeliver.com',
-          style: TextStyle(fontSize: 14, color: _textGrey),
-        ),
+        const Text('sahel.store@godeliver.com',
+            style: TextStyle(fontSize: 14, color: _textGrey)),
       ],
     );
   }
@@ -289,31 +444,26 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
       children: [
         Icon(icon, color: _accentColor, size: 20),
         const SizedBox(height: 8),
-        Text(
-          value,
-          style: const TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.bold,
-            color: _textDark,
-          ),
-        ),
-        Text(
-          label,
-          style: const TextStyle(fontSize: 12, color: _textGrey),
-        ),
+        Text(value,
+            style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: _textDark)),
+        Text(label,
+            style: const TextStyle(fontSize: 12, color: _textGrey)),
       ],
     );
   }
 
   Widget _buildVerticalDivider() {
     return Container(
-      height: 30,
-      width: 1,
-      color: Colors.grey.withOpacity(0.2),
-    );
+        height: 30,
+        width: 1,
+        color: Colors.grey.withOpacity(0.2));
   }
 
-  Widget _buildMenuSection({required String title, required List<Widget> items}) {
+  Widget _buildMenuSection(
+      {required String title, required List<Widget> items}) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Column(
@@ -321,14 +471,11 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
         children: [
           Padding(
             padding: const EdgeInsets.only(left: 4, bottom: 12),
-            child: Text(
-              title,
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.bold,
-                color: _textDark,
-              ),
-            ),
+            child: Text(title,
+                style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                    color: _textDark)),
           ),
           Container(
             decoration: BoxDecoration(
@@ -342,9 +489,7 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                 ),
               ],
             ),
-            child: Column(
-              children: items,
-            ),
+            child: Column(children: items),
           ),
         ],
       ),
@@ -367,12 +512,16 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
         ),
         child: Icon(icon, size: 20, color: _primaryColor),
       ),
-      title: Text(
-        label,
-        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: _textDark),
-      ),
-      trailing: trailing ?? const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: _textGrey),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      title: Text(label,
+          style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w500,
+              color: _textDark)),
+      trailing: trailing ??
+          const Icon(Icons.arrow_forward_ios_rounded,
+              size: 14, color: _textGrey),
+      contentPadding:
+          const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
     );
   }
 }
