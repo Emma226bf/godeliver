@@ -1,25 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'screens/welcome_screen.dart';
-<<<<<<< HEAD
-import 'screens/admin_dashboard_screen.dart';
-import 'services/notification_service.dart';
-import 'package:firebase_core/firebase_core.dart';
-void main() async {
-  // Obligatoire avant Firebase
+
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Initialiser Firebase
-  await Firebase.initializeApp();
+  await Supabase.initialize(
+    url: 'https://heggnetpnzlwsujxijnj.supabase.co',
+    anonKey: 'sb_publishable_94sc-gcVJYctrhp_JRqL1A_RFmoQSv2',
+  );
 
-  // Initialiser les notifications
-  await NotificationService().initialiser();
-
-=======
-
-void main() {
->>>>>>> 82a511f5417aba4eac64ba34e5761506f78ea331
   runApp(const MyApp());
 }
+
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
