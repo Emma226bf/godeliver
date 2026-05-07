@@ -4,7 +4,7 @@ import 'profil_vendeur_screen.dart';
 import 'profil_acheteur_screen.dart';
 import 'detail_produit_screen.dart';
 import 'panier_screen.dart';
-import 'chekete/liste_livreurs_screen.dart';
+import 'liste_livreurs_screen.dart';
 import 'inscription_livreur_screen.dart';
 import 'inscription_vendeur_screen.dart';
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'chat_screen.dart';
 import 'profil_public_livreur_screen.dart';
+
 class Livreur {
   final String id;
   final String nom;
@@ -40,7 +41,17 @@ class ListeLivreursScreen extends StatefulWidget {
 
 class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
   String _recherche = '';
+  String _quartierSelectionne = 'Tous';
+  bool _seulementDisponibles = false;
   final TextEditingController _rechercheController = TextEditingController();
+
+  final List<String> _quartiers = [
+    'Tous',
+    'Secteur 15 - SIAO',
+    'Patte d\'Oie - Pissy',
+    'Gounghin - Ouaga 2000',
+    'Zone du Bois - Wemtenga',
+  ];
 
   final List<Livreur> _livreurs = [
     Livreur(
@@ -48,8 +59,7 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
       nom: 'Madi Konaté',
       email: 'madi.konate@gmail.com',
       telephone: '+226 70 12 34 56',
-      biographie:
-          'Livreur expérimenté avec 2 ans d\'expérience à Ouagadougou. Rapide et fiable.',
+      biographie: 'Livreur expérimenté avec 2 ans d\'expérience à Ouagadougou. Rapide et fiable.',
       noteClients: 4.8,
       noteApp: 4.5,
       tauxSatisfaction: 92.5,
@@ -63,8 +73,7 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
       nom: 'Adama Sawadogo',
       email: 'adama.saw@gmail.com',
       telephone: '+226 76 98 76 54',
-      biographie:
-          'Spécialiste des livraisons urgentes. Connaissance parfaite de Ouagadougou.',
+      biographie: 'Spécialiste des livraisons urgentes. Connaissance parfaite de Ouagadougou.',
       noteClients: 4.6,
       noteApp: 4.7,
       tauxSatisfaction: 88.0,
@@ -78,8 +87,7 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
       nom: 'Fatou Traoré',
       email: 'fatou.traore@gmail.com',
       telephone: '+226 65 43 21 09',
-      biographie:
-          'Livreuse sérieuse et ponctuelle. Spécialisée dans les colis fragiles.',
+      biographie: 'Livreuse sérieuse et ponctuelle. Spécialisée dans les colis fragiles.',
       noteClients: 4.9,
       noteApp: 4.8,
       tauxSatisfaction: 95.0,
@@ -93,8 +101,7 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
       nom: 'Issouf Compaoré',
       email: 'issouf.comp@gmail.com',
       telephone: '+226 71 11 22 33',
-      biographie:
-          'Nouveau livreur motivé. Disponible 7j/7 pour toutes vos livraisons.',
+      biographie: 'Nouveau livreur motivé. Disponible 7j/7 pour toutes vos livraisons.',
       noteClients: 4.3,
       noteApp: 4.2,
       tauxSatisfaction: 82.0,
@@ -108,15 +115,18 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
   List<Livreur> get _livreursFiltres {
     return _livreurs.where((l) {
       final rechercheLower = _recherche.toLowerCase();
-      return l.nom.toLowerCase().contains(rechercheLower) ||
+      final matchRecherche = l.nom.toLowerCase().contains(rechercheLower) ||
           l.zone.toLowerCase().contains(rechercheLower);
+      final matchQuartier =
+          _quartierSelectionne == 'Tous' || l.zone == _quartierSelectionne;
+      final matchDispo = !_seulementDisponibles || l.disponible;
+      return matchRecherche && matchQuartier && matchDispo;
     }).toList();
   }
 
   @override
   Widget build(BuildContext context) {
-    final disponibles =
-        _livreurs.where((l) => l.disponible).length;
+    final disponibles = _livreurs.where((l) => l.disponible).length;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FA),
@@ -128,35 +138,26 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
           onPressed: () => Navigator.pop(context),
         ),
         title: const Text(
-          'Livreurs disponibles / Available drivers',
-          style: TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.bold,
-            fontSize: 16,
-          ),
+          'Livreurs disponibles',
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
         ),
       ),
       body: Column(
         children: [
-          // ── Header stats + recherche ──
+          // ── Header bleu ──
           Container(
             color: const Color(0xFF2979FF),
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
             child: Column(
               children: [
-                // Stats
                 Row(
                   children: [
-                    _buildStatHeader(
-                        '$disponibles', 'Disponibles', Icons.check_circle_outline),
-                    _buildStatHeader(
-                        '${_livreurs.length}', 'Total livreurs', Icons.people_outline),
-                    _buildStatHeader(
-                        '4.7⭐', 'Note moyenne', Icons.star_outline),
+                    _buildStatHeader('$disponibles', 'Disponibles', Icons.check_circle_outline),
+                    _buildStatHeader('${_livreurs.length}', 'Total livreurs', Icons.people_outline),
+                    _buildStatHeader('4.7⭐', 'Note moyenne', Icons.star_outline),
                   ],
                 ),
                 const SizedBox(height: 12),
-                // Barre de recherche
                 Container(
                   decoration: BoxDecoration(
                     color: Colors.white,
@@ -167,7 +168,7 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
                     onChanged: (v) => setState(() => _recherche = v),
                     style: const TextStyle(fontSize: 14),
                     decoration: const InputDecoration(
-                      hintText: 'Rechercher / Search...',
+                      hintText: 'Rechercher...',
                       hintStyle: TextStyle(color: Colors.grey),
                       prefixIcon: Icon(Icons.search, color: Colors.grey),
                       border: InputBorder.none,
@@ -179,12 +180,100 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
             ),
           ),
 
-          // ── Liste livreurs ──
+          // ── Barre de filtres ──
+          Container(
+            color: Colors.white,
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.tune, size: 16, color: Color(0xFF2979FF)),
+                    const SizedBox(width: 6),
+                    const Text('Filtres',
+                        style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                            color: Color(0xFF1A1A2E))),
+                    const Spacer(),
+                    const Text('Disponibles seulement',
+                        style: TextStyle(fontSize: 12, color: Colors.grey)),
+                    const SizedBox(width: 4),
+                    Transform.scale(
+                      scale: 0.8,
+                      child: Switch(
+                        value: _seulementDisponibles,
+                        onChanged: (v) => setState(() => _seulementDisponibles = v),
+                        activeColor: const Color(0xFF43A047),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: 34,
+                  child: ListView.builder(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: _quartiers.length,
+                    itemBuilder: (context, index) {
+                      final q = _quartiers[index];
+                      final selected = q == _quartierSelectionne;
+                      return GestureDetector(
+                        onTap: () => setState(() => _quartierSelectionne = q),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          margin: const EdgeInsets.only(right: 8),
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: selected
+                                ? const Color(0xFF2979FF)
+                                : const Color(0xFFF0F4FF),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: selected
+                                  ? const Color(0xFF2979FF)
+                                  : Colors.transparent,
+                            ),
+                          ),
+                          child: Text(
+                            q,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: selected ? Colors.white : const Color(0xFF2979FF),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          // ── Compteur résultats ──
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Row(
+              children: [
+                Text(
+                  '${_livreursFiltres.length} livreur(s) trouvé(s)',
+                  style: const TextStyle(
+                      fontSize: 12,
+                      color: Colors.grey,
+                      fontWeight: FontWeight.w500),
+                ),
+              ],
+            ),
+          ),
+
           Expanded(
             child: _livreursFiltres.isEmpty
                 ? _buildEmpty()
                 : ListView.builder(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                     itemCount: _livreursFiltres.length,
                     itemBuilder: (context, index) {
                       return _buildCarteLivreur(_livreursFiltres[index]);
@@ -211,12 +300,8 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
             const SizedBox(height: 3),
             Text(value,
                 style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 13)),
-            Text(label,
-                style: const TextStyle(
-                    color: Colors.white70, fontSize: 9)),
+                    color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
+            Text(label, style: const TextStyle(color: Colors.white70, fontSize: 9)),
           ],
         ),
       ),
@@ -241,63 +326,46 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
         ),
         child: Column(
           children: [
-            // En-tête avec statut disponibilité
             Container(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: 16, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               decoration: BoxDecoration(
                 color: livreur.disponible
                     ? const Color(0xFF43A047).withOpacity(0.08)
                     : Colors.red.withOpacity(0.08),
-                borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(16)),
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
               ),
               child: Row(
                 children: [
                   Container(
-                    width: 8,
-                    height: 8,
+                    width: 8, height: 8,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: livreur.disponible
-                          ? const Color(0xFF43A047)
-                          : Colors.red,
+                      color: livreur.disponible ? const Color(0xFF43A047) : Colors.red,
                     ),
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    livreur.disponible
-                        ? 'Disponible / Available'
-                        : 'Occupé / Busy',
+                    livreur.disponible ? 'Disponible' : 'Occupé',
                     style: TextStyle(
-                      color: livreur.disponible
-                          ? const Color(0xFF43A047)
-                          : Colors.red,
+                      color: livreur.disponible ? const Color(0xFF43A047) : Colors.red,
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                   const Spacer(),
-                  Text(
-                    livreur.zone,
-                    style: const TextStyle(
-                        fontSize: 11, color: Colors.grey),
-                  ),
+                  Text(livreur.zone,
+                      style: const TextStyle(fontSize: 11, color: Colors.grey)),
                 ],
               ),
             ),
-
-            // Corps
             Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
                 children: [
                   Row(
                     children: [
-                      // Avatar
                       Container(
-                        width: 56,
-                        height: 56,
+                        width: 56, height: 56,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           color: const Color(0xFF2979FF).withOpacity(0.1),
@@ -306,12 +374,9 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
                             width: 2,
                           ),
                         ),
-                        child: const Icon(Icons.person,
-                            color: Color(0xFF2979FF), size: 30),
+                        child: const Icon(Icons.person, color: Color(0xFF2979FF), size: 30),
                       ),
                       const SizedBox(width: 12),
-
-                      // Infos
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -323,84 +388,46 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
                                     color: Color(0xFF1A1A2E))),
                             const SizedBox(height: 3),
                             Text(livreur.email,
-                                style: const TextStyle(
-                                    fontSize: 11, color: Colors.grey)),
+                                style: const TextStyle(fontSize: 11, color: Colors.grey)),
                             const SizedBox(height: 3),
                             Text(livreur.telephone,
-                                style: const TextStyle(
-                                    fontSize: 11, color: Colors.grey)),
+                                style: const TextStyle(fontSize: 11, color: Colors.grey)),
                           ],
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 12),
-
-                  // Biographie
                   Text(
                     livreur.biographie,
-                    style: const TextStyle(
-                        fontSize: 12,
-                        color: Colors.grey,
-                        height: 1.4),
+                    style: const TextStyle(fontSize: 12, color: Colors.grey, height: 1.4),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 12),
-
-                  // Stats livreur
                   Row(
                     children: [
-                      _buildMiniStat('${livreur.noteClients}⭐',
-                          'Note clients'),
-                      _buildMiniStat(
-                          '${livreur.tauxSatisfaction}%', 'Satisfaction'),
-                      _buildMiniStat(
-                          '${livreur.totalLivraisons}', 'Livraisons'),
+                      _buildMiniStat('${livreur.noteClients}⭐', 'Note clients'),
+                      _buildMiniStat('${livreur.tauxSatisfaction}%', 'Satisfaction'),
+                      _buildMiniStat('${livreur.totalLivraisons}', 'Livraisons'),
                     ],
                   ),
                   const SizedBox(height: 12),
-
-                  // Boutons
                   Row(
                     children: [
-                      // Bouton Chat
                       Expanded(
                         child: OutlinedButton.icon(
                           onPressed: () => _ouvrirChat(livreur),
-                          icon: const Icon(Icons.chat_bubble_outline,
-                              size: 16),
-                          label: const Text('Chat',
-                              style: TextStyle(fontSize: 12)),
-                          style: OutlinedButton.styleFrom(
-                            side: const BorderSide(
-                                color: Color(0xFF2979FF)),
-                            foregroundColor: const Color(0xFF2979FF),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10)),
-                            padding:
-                                const EdgeInsets.symmetric(vertical: 10),
-                          ),
+                          icon: const Icon(Icons.chat_bubble_outline, size: 16),
+                          label: const Text('Discuter', style: TextStyle(fontSize: 12)),
                         ),
                       ),
                       const SizedBox(width: 10),
-                      // Bouton Choisir
                       Expanded(
                         child: ElevatedButton.icon(
-                          onPressed: livreur.disponible
-                              ? () => _choisirLivreur(livreur)
-                              : null,
+                          onPressed: livreur.disponible ? () => _choisirLivreur(livreur) : null,
                           icon: const Icon(Icons.check, size: 16),
-                          label: const Text('Choisir / Select',
-                              style: TextStyle(fontSize: 12)),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF2979FF),
-                            foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10)),
-                            padding:
-                                const EdgeInsets.symmetric(vertical: 10),
-                          ),
+                          label: const Text('Choisir', style: TextStyle(fontSize: 12)),
                         ),
                       ),
                     ],
@@ -427,13 +454,9 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
           children: [
             Text(value,
                 style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 13,
-                    color: Color(0xFF1A1A2E))),
+                    fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF1A1A2E))),
             const SizedBox(height: 2),
-            Text(label,
-                style:
-                    const TextStyle(fontSize: 9, color: Colors.grey)),
+            Text(label, style: const TextStyle(fontSize: 9, color: Colors.grey)),
           ],
         ),
       ),
@@ -441,38 +464,44 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
   }
 
   void _voirProfil(Livreur livreur) {
-    Navigator.push(context,
-      MaterialPageRoute(builder: (_) => ProfilPublicLivreurScreen(
-        nom: livreur.nom,
-        email: livreur.email,
-        telephone: livreur.telephone,
-        biographie: livreur.biographie,
-        noteClients: livreur.noteClients,
-        noteApp: livreur.noteApp,
-        tauxSatisfaction: livreur.tauxSatisfaction,
-        totalLivraisons: livreur.totalLivraisons,
-        distanceTotale: livreur.distanceTotale,
-        disponible: livreur.disponible,
-        zone: livreur.zone,
-      )));
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ProfilPublicLivreurScreen(
+          nom: livreur.nom,
+          email: livreur.email,
+          telephone: livreur.telephone,
+          biographie: livreur.biographie,
+          noteClients: livreur.noteClients,
+          noteApp: livreur.noteApp,
+          tauxSatisfaction: livreur.tauxSatisfaction,
+          totalLivraisons: livreur.totalLivraisons,
+          distanceTotale: livreur.distanceTotale,
+          disponible: livreur.disponible,
+          zone: livreur.zone,
+        ),
+      ),
+    );
   }
 
   void _ouvrirChat(Livreur livreur) {
-    Navigator.push(context,
-      MaterialPageRoute(builder: (_) => ChatScreen(
-        nomInterlocuteur: livreur.nom,
-        interlocuteurDisponible: livreur.disponible,
-      )));
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ChatScreen(
+          nomInterlocuteur: livreur.nom,
+          interlocuteurDisponible: livreur.disponible,
+        ),
+      ),
+    );
   }
 
   void _choisirLivreur(Livreur livreur) {
     showDialog(
       context: context,
       builder: (_) => AlertDialog(
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('✅ Livreur choisi !',
-            style: TextStyle(fontWeight: FontWeight.bold)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text('Livreur choisi', style: TextStyle(fontWeight: FontWeight.bold)),
         content: Text(
           '${livreur.nom} a été sélectionné pour votre livraison.',
           style: const TextStyle(fontSize: 13),
@@ -480,13 +509,7 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
         actions: [
           ElevatedButton(
             onPressed: () => Navigator.pop(context),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF2979FF),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10)),
-            ),
-            child: const Text('OK',
-                style: TextStyle(color: Colors.white)),
+            child: const Text('OK'),
           ),
         ],
       ),
