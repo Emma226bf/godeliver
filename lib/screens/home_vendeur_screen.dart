@@ -6,6 +6,11 @@ import 'nouvelle_annonce_screen.dart';
 import 'profil_acheteur_screen.dart';
 import 'detail_produit_screen.dart';
 import 'chekete/liste_livreurs_screen.dart';
+import 'home_acheteur_screen.dart';
+import 'panier_screen.dart';
+import 'commandes_vendeur_screen.dart';
+import 'messagerie_vendeur_screen.dart';
+
 
 // ─── Modèle produit ──────────────────────────────────────────────────────────
 class Product {
@@ -47,7 +52,7 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
     with TickerProviderStateMixin {
   int _selectedNavIndex = 0;
   int _selectedCategoryIndex = 0;
-  int _cartCount = 0;
+  int get _cartCount => globalCartItems.fold(0, (sum, item) => sum + item.quantity);
 
   // ── Carousel bannières ──
   late PageController _bannerController;
@@ -179,6 +184,8 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
                       _buildTopBar(),
                       const SizedBox(height: 16),
                       _buildBannerCarousel(),
+                      const SizedBox(height: 20),
+                      _buildCarteRechercherLivreur(),
                       const SizedBox(height: 24),
                       _buildSectionTitle('Catégories'),
                       const SizedBox(height: 12),
@@ -203,6 +210,92 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
   }
 
   // ─── Top Bar ──────────────────────────────────────────────────────────────
+
+  // ─── Carte "Trouver un livreur" ──────────────────────────────────────────
+  Widget _buildCarteRechercherLivreur() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: GestureDetector(
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const ListeLivreursScreen()),
+          );
+        },
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF1565C0), Color(0xFF00BFA5)],
+            ),
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF2196F3).withOpacity(0.35),
+                blurRadius: 18,
+                offset: const Offset(0, 7),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.2),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Icon(Icons.delivery_dining_rounded, color: Colors.white, size: 28),
+              ),
+              const SizedBox(width: 14),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Trouver un livreur',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
+                    ),
+                    SizedBox(height: 4),
+                    Text(
+                      'Voir les livreurs disponibles près de vous',
+                      style: TextStyle(
+                        color: Colors.white70,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.2),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.arrow_forward_ios_rounded, color: Colors.white, size: 16),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+
+  void _switchToBuyerMode() {
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(builder: (_) => const HomeAcheteurScreen()),
+    );
+  }
+
   Widget _buildTopBar() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
@@ -210,7 +303,7 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           // Hamburger
-          _iconButton(Icons.menu_rounded, onTap: () {}),
+          _iconButton(Icons.menu_rounded, onTap: _switchToBuyerMode),
 
           // Logo texte centré
           const Text(
@@ -224,7 +317,7 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
           ),
 
           // Recherche
-          _iconButton(Icons.search_rounded, onTap: () {}),
+          _iconButton(Icons.search_rounded, onTap: _switchToBuyerMode),
         ],
       ),
     );
@@ -587,7 +680,21 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
                     ),
                     // Bouton panier
                     GestureDetector(
-                      onTap: () => setState(() => _cartCount++),
+                      onTap: () {
+                        int parsedPrice = int.tryParse(p.price.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+                        globalCartItems.add(
+                          CartItem(
+                            name: p.name,
+                            brand: p.category,
+                            detail: '1 unité',
+                            price: parsedPrice,
+                            quantity: 1,
+                            icon: p.icon,
+                          ),
+                        );
+                        setState(() {});
+                        _switchToBuyerMode();
+                      },
                       child: Container(
                         width: 30,
                         height: 30,
@@ -682,10 +789,13 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
 }
 
   // ─── Bottom Navigation Bar ────────────────────────────────────────────────
+  // Nombre de commandes en attente (simulation)
+  int get _pendingOrdersCount => 2;
+
   Widget _buildBottomBar() {
     final items = [
       (Icons.home_rounded, 'Accueil'),
-      (Icons.people_rounded, 'Livreurs'),
+      (Icons.delivery_dining_rounded, 'Livreurs'),
       (Icons.chat_rounded, 'Messages'),
       (Icons.person_rounded, 'Profil'),
     ];
@@ -709,7 +819,7 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
             // Espace pour le FAB
             const Expanded(child: SizedBox()),
 
-            // 2 items à droite (index 2 et 3)
+            // 3 items à droite (index 2, 3, 4)
             ...items.sublist(2).asMap().entries.map((e) {
               final idx = e.key + 2;
               final item = e.value;
@@ -723,32 +833,30 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
 
   Widget _navItem(IconData icon, String label, int index) {
     final selected = _selectedNavIndex == index;
+    final hasBadge = false; // Badge géré directement dans l'écran Messagerie
     return GestureDetector(
       onTap: () {
         switch (index) {
           case 0:
-            // TODO: Redirection vers Accueil si nécessaire
             setState(() => _selectedNavIndex = index);
             break;
           case 1:
-            // TODO: Redirection vers Livreurs
-             //Navigator.push(context, MaterialPageRoute(builder: (_) => const liste_livreurs_screen()));
+            // Livreurs disponibles
             Navigator.of(context).push(
-              MaterialPageRoute (
-                builder: (context) => const ListeLivreursScreen(),)
+              MaterialPageRoute(builder: (context) => const ListeLivreursScreen()),
             );
             setState(() => _selectedNavIndex = index);
             break;
           case 2:
-            // Redirection vers Notifications Vendeur
+            // Messages + Commandes
             Navigator.push(
               context,
-              MaterialPageRoute(builder: (context) => const NotificationVendeurScreen()),
+              MaterialPageRoute(builder: (context) => const MessagerieVendeurScreen()),
             );
             setState(() => _selectedNavIndex = index);
             break;
           case 3:
-            // Redirection vers l'écran Profil Vendeur
+            // Profil
             Navigator.push(
               context,
               MaterialPageRoute(builder: (context) => const ProfilVendeurScreen()),
@@ -758,34 +866,54 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
             setState(() => _selectedNavIndex = index);
         }
       },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              icon,
-              color: selected
-                  ? Colors.white
-                  : Colors.white.withOpacity(0.55),
-              size: 22,
-            ),
-            const SizedBox(height: 2),
-            AnimatedDefaultTextStyle(
-              duration: const Duration(milliseconds: 200),
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight:
-                    selected ? FontWeight.w600 : FontWeight.w400,
-                color: selected
-                    ? Colors.white
-                    : Colors.white.withOpacity(0.55),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          if (hasBadge)
+            Positioned(
+              top: 2,
+              right: 6,
+              child: Container(
+                width: 16,
+                height: 16,
+                decoration: const BoxDecoration(color: Colors.orange, shape: BoxShape.circle),
+                child: Center(
+                  child: Text(
+                    '$_pendingOrdersCount',
+                    style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
+                  ),
+                ),
               ),
-              child: Text(label),
             ),
-          ],
-        ),
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  icon,
+                  color: selected
+                      ? Colors.white
+                      : Colors.white.withOpacity(0.55),
+                  size: 22,
+                ),
+                const SizedBox(height: 2),
+                AnimatedDefaultTextStyle(
+                  duration: const Duration(milliseconds: 200),
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                    color: selected
+                        ? Colors.white
+                        : Colors.white.withOpacity(0.55),
+                  ),
+                  child: Text(label),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

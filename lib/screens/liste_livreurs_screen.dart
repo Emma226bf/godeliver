@@ -1,34 +1,26 @@
 import 'package:flutter/material.dart';
-import 'chat_screen.dart';
-import 'profil_public_livreur_screen.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 
 class Livreur {
   final String id;
   final String nom;
-  final String email;
-  final String telephone;
   final String biographie;
   final double noteClients;
-  final double noteApp;
-  final double tauxSatisfaction;
   final int totalLivraisons;
-  final double distanceTotale;
   final bool disponible;
-  final String zone;
+  final String quartier;
+  final LatLng position;
 
   Livreur({
     required this.id,
     required this.nom,
-    required this.email,
-    required this.telephone,
     required this.biographie,
     required this.noteClients,
-    required this.noteApp,
-    required this.tauxSatisfaction,
     required this.totalLivraisons,
-    required this.distanceTotale,
     required this.disponible,
-    required this.zone,
+    required this.quartier,
+    required this.position,
   });
 }
 
@@ -40,492 +32,409 @@ class ListeLivreursScreen extends StatefulWidget {
 }
 
 class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
-  String _recherche = '';
-  String _quartierSelectionne = 'Tous';
-  bool _seulementDisponibles = false;
-  final TextEditingController _rechercheController = TextEditingController();
+  final MapController _mapController = MapController();
+  Livreur? _livreurSelectionne;
+  final TextEditingController _preoccupationsController = TextEditingController();
 
-  final List<String> _quartiers = [
-    'Tous',
-    'Secteur 15 - SIAO',
-    'Patte d\'Oie - Pissy',
-    'Gounghin - Ouaga 2000',
-    'Zone du Bois - Wemtenga',
-  ];
+  String _recherche = '';
 
   final List<Livreur> _livreurs = [
     Livreur(
       id: 'L001',
       nom: 'Madi Konaté',
-      email: 'madi.konate@gmail.com',
-      telephone: '+226 70 12 34 56',
       biographie: 'Livreur expérimenté avec 2 ans d\'expérience à Ouagadougou. Rapide et fiable.',
       noteClients: 4.8,
-      noteApp: 4.5,
-      tauxSatisfaction: 92.5,
       totalLivraisons: 47,
-      distanceTotale: 320,
       disponible: true,
-      zone: 'Secteur 15 - SIAO',
+      quartier: 'Secteur 15 - SIAO',
+      position: const LatLng(12.3681, -1.5275), // Centre approximatif
     ),
     Livreur(
       id: 'L002',
       nom: 'Adama Sawadogo',
-      email: 'adama.saw@gmail.com',
-      telephone: '+226 76 98 76 54',
-      biographie: 'Spécialiste des livraisons urgentes. Connaissance parfaite de Ouagadougou.',
+      biographie: 'Spécialiste des livraisons urgentes.',
       noteClients: 4.6,
-      noteApp: 4.7,
-      tauxSatisfaction: 88.0,
       totalLivraisons: 63,
-      distanceTotale: 510,
       disponible: true,
-      zone: 'Patte d\'Oie - Pissy',
+      quartier: 'Patte d\'Oie - Pissy',
+      position: const LatLng(12.3750, -1.5300),
     ),
     Livreur(
       id: 'L003',
       nom: 'Fatou Traoré',
-      email: 'fatou.traore@gmail.com',
-      telephone: '+226 65 43 21 09',
-      biographie: 'Livreuse sérieuse et ponctuelle. Spécialisée dans les colis fragiles.',
+      biographie: 'Livreuse sérieuse et ponctuelle.',
       noteClients: 4.9,
-      noteApp: 4.8,
-      tauxSatisfaction: 95.0,
       totalLivraisons: 89,
-      distanceTotale: 720,
       disponible: false,
-      zone: 'Gounghin - Ouaga 2000',
+      quartier: 'Gounghin - Ouaga 2000',
+      position: const LatLng(12.3600, -1.5200),
     ),
     Livreur(
       id: 'L004',
       nom: 'Issouf Compaoré',
-      email: 'issouf.comp@gmail.com',
-      telephone: '+226 71 11 22 33',
-      biographie: 'Nouveau livreur motivé. Disponible 7j/7 pour toutes vos livraisons.',
+      biographie: 'Disponible 7j/7 pour toutes vos livraisons.',
       noteClients: 4.3,
-      noteApp: 4.2,
-      tauxSatisfaction: 82.0,
       totalLivraisons: 21,
-      distanceTotale: 180,
       disponible: true,
-      zone: 'Zone du Bois - Wemtenga',
+      quartier: 'Zone du Bois - Wemtenga',
+      position: const LatLng(12.3700, -1.5150),
     ),
   ];
 
   List<Livreur> get _livreursFiltres {
-    return _livreurs.where((l) {
-      final rechercheLower = _recherche.toLowerCase();
-      final matchRecherche = l.nom.toLowerCase().contains(rechercheLower) ||
-          l.zone.toLowerCase().contains(rechercheLower);
-      final matchQuartier =
-          _quartierSelectionne == 'Tous' || l.zone == _quartierSelectionne;
-      final matchDispo = !_seulementDisponibles || l.disponible;
-      return matchRecherche && matchQuartier && matchDispo;
-    }).toList();
+    if (_recherche.trim().isEmpty) return _livreurs;
+    final r = _recherche.toLowerCase();
+    return _livreurs.where((l) =>
+        l.nom.toLowerCase().contains(r) ||
+        l.quartier.toLowerCase().contains(r)).toList();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final disponibles = _livreurs.where((l) => l.disponible).length;
-
-    return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FA),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF2979FF),
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: const Text(
-          'Livreurs disponibles',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
-        ),
-      ),
-      body: Column(
-        children: [
-          // ── Header bleu ──
-          Container(
-            color: const Color(0xFF2979FF),
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    _buildStatHeader('$disponibles', 'Disponibles', Icons.check_circle_outline),
-                    _buildStatHeader('${_livreurs.length}', 'Total livreurs', Icons.people_outline),
-                    _buildStatHeader('4.7⭐', 'Note moyenne', Icons.star_outline),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Container(
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: TextField(
-                    controller: _rechercheController,
-                    onChanged: (v) => setState(() => _recherche = v),
-                    style: const TextStyle(fontSize: 14),
-                    decoration: const InputDecoration(
-                      hintText: 'Rechercher...',
-                      hintStyle: TextStyle(color: Colors.grey),
-                      prefixIcon: Icon(Icons.search, color: Colors.grey),
-                      border: InputBorder.none,
-                      contentPadding: EdgeInsets.symmetric(vertical: 12),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          // ── Barre de filtres ──
-          Container(
-            color: Colors.white,
-            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Icon(Icons.tune, size: 16, color: Color(0xFF2979FF)),
-                    const SizedBox(width: 6),
-                    const Text('Filtres',
-                        style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 13,
-                            color: Color(0xFF1A1A2E))),
-                    const Spacer(),
-                    const Text('Disponibles seulement',
-                        style: TextStyle(fontSize: 12, color: Colors.grey)),
-                    const SizedBox(width: 4),
-                    Transform.scale(
-                      scale: 0.8,
-                      child: Switch(
-                        value: _seulementDisponibles,
-                        onChanged: (v) => setState(() => _seulementDisponibles = v),
-                        activeColor: const Color(0xFF43A047),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                SizedBox(
-                  height: 34,
-                  child: ListView.builder(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: _quartiers.length,
-                    itemBuilder: (context, index) {
-                      final q = _quartiers[index];
-                      final selected = q == _quartierSelectionne;
-                      return GestureDetector(
-                        onTap: () => setState(() => _quartierSelectionne = q),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          margin: const EdgeInsets.only(right: 8),
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: selected
-                                ? const Color(0xFF2979FF)
-                                : const Color(0xFFF0F4FF),
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: selected
-                                  ? const Color(0xFF2979FF)
-                                  : Colors.transparent,
-                            ),
-                          ),
-                          child: Text(
-                            q,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: selected ? Colors.white : const Color(0xFF2979FF),
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          // ── Compteur résultats ──
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Row(
-              children: [
-                Text(
-                  '${_livreursFiltres.length} livreur(s) trouvé(s)',
-                  style: const TextStyle(
-                      fontSize: 12,
-                      color: Colors.grey,
-                      fontWeight: FontWeight.w500),
-                ),
-              ],
-            ),
-          ),
-
-          Expanded(
-            child: _livreursFiltres.isEmpty
-                ? _buildEmpty()
-                : ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                    itemCount: _livreursFiltres.length,
-                    itemBuilder: (context, index) {
-                      return _buildCarteLivreur(_livreursFiltres[index]);
-                    },
-                  ),
-          ),
-        ],
-      ),
-    );
+  void _selectionnerLivreur(Livreur livreur) {
+    setState(() {
+      _livreurSelectionne = livreur;
+    });
+    _mapController.move(livreur.position, 14.5);
+    _afficherBottomSheetLivreur(livreur);
   }
 
-  Widget _buildStatHeader(String value, String label, IconData icon) {
-    return Expanded(
+  void _afficherBottomSheetLivreur(Livreur livreur) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => _buildBottomSheetContent(livreur),
+    ).whenComplete(() {
+      setState(() {
+        _livreurSelectionne = null;
+      });
+      _preoccupationsController.clear();
+    });
+  }
+
+  Widget _buildBottomSheetContent(Livreur livreur) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 4),
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.15),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Column(
-          children: [
-            Icon(icon, color: Colors.white, size: 18),
-            const SizedBox(height: 3),
-            Text(value,
-                style: const TextStyle(
-                    color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
-            Text(label, style: const TextStyle(color: Colors.white70, fontSize: 9)),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCarteLivreur(Livreur livreur) {
-    return GestureDetector(
-      onTap: () => _voirProfil(livreur),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 14),
-        decoration: BoxDecoration(
+        decoration: const BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.05),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
+        padding: const EdgeInsets.all(20),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              decoration: BoxDecoration(
-                color: livreur.disponible
-                    ? const Color(0xFF43A047).withOpacity(0.08)
-                    : Colors.red.withOpacity(0.08),
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 8, height: 8,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: livreur.disponible ? const Color(0xFF43A047) : Colors.red,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    livreur.disponible ? 'Disponible' : 'Occupé',
-                    style: TextStyle(
-                      color: livreur.disponible ? const Color(0xFF43A047) : Colors.red,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const Spacer(),
-                  Text(livreur.zone,
-                      style: const TextStyle(fontSize: 11, color: Colors.grey)),
-                ],
+            Center(
+              child: Container(
+                width: 40,
+                height: 5,
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade300,
+                  borderRadius: BorderRadius.circular(10),
+                ),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                children: [
-                  Row(
+            const SizedBox(height: 20),
+            Row(
+              children: [
+                Container(
+                  width: 60, height: 60,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: const Color(0xFF2979FF).withOpacity(0.1),
+                  ),
+                  child: const Icon(Icons.motorcycle, color: Color(0xFF2979FF), size: 30),
+                ),
+                const SizedBox(width: 15),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        width: 56, height: 56,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: const Color(0xFF2979FF).withOpacity(0.1),
-                          border: Border.all(
-                            color: const Color(0xFF2979FF).withOpacity(0.3),
-                            width: 2,
+                      Text(
+                        livreur.nom,
+                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 5),
+                      Row(
+                        children: [
+                          const Icon(Icons.star, color: Colors.amber, size: 16),
+                          const SizedBox(width: 4),
+                          Text('${livreur.noteClients} (${livreur.totalLivraisons} courses)'),
+                        ],
+                      ),
+                      const SizedBox(height: 5),
+                      Row(
+                        children: [
+                          Icon(Icons.location_on, color: Colors.grey.shade500, size: 14),
+                          const SizedBox(width: 4),
+                          Text(livreur.quartier, style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
+                          const Spacer(),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: livreur.disponible ? Colors.green.shade50 : Colors.red.shade50,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              livreur.disponible ? 'Disponible' : 'Occupé',
+                              style: TextStyle(
+                                color: livreur.disponible ? Colors.green : Colors.red,
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
                           ),
-                        ),
-                        child: const Icon(Icons.person, color: Color(0xFF2979FF), size: 30),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(livreur.nom,
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 15,
-                                    color: Color(0xFF1A1A2E))),
-                            const SizedBox(height: 3),
-                            Text(livreur.email,
-                                style: const TextStyle(fontSize: 11, color: Colors.grey)),
-                            const SizedBox(height: 3),
-                            Text(livreur.telephone,
-                                style: const TextStyle(fontSize: 11, color: Colors.grey)),
-                          ],
-                        ),
+                        ],
                       ),
                     ],
                   ),
-                  const SizedBox(height: 12),
-                  Text(
-                    livreur.biographie,
-                    style: const TextStyle(fontSize: 12, color: Colors.grey, height: 1.4),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      _buildMiniStat('${livreur.noteClients}⭐', 'Note clients'),
-                      _buildMiniStat('${livreur.tauxSatisfaction}%', 'Satisfaction'),
-                      _buildMiniStat('${livreur.totalLivraisons}', 'Livraisons'),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () => _ouvrirChat(livreur),
-                          icon: const Icon(Icons.chat_bubble_outline, size: 16),
-                          label: const Text('Discuter', style: TextStyle(fontSize: 12)),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: ElevatedButton.icon(
-                          onPressed: livreur.disponible ? () => _choisirLivreur(livreur) : null,
-                          icon: const Icon(Icons.check, size: 16),
-                          label: const Text('Choisir', style: TextStyle(fontSize: 12)),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
+            const SizedBox(height: 15),
+            Text(
+              livreur.biographie,
+              style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+            ),
+            const SizedBox(height: 20),
+            if (livreur.disponible) ...[
+              const Text(
+                'Vos préoccupations / instructions :',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _preoccupationsController,
+                maxLines: 3,
+                decoration: InputDecoration(
+                  hintText: 'Ex: Je suis au portail rouge, veuillez m\'appeler à votre arrivée...',
+                  hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 13),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: Colors.grey.shade300),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: Colors.grey.shade300),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: Color(0xFF2979FF)),
+                  ),
+                  filled: true,
+                  fillColor: Colors.grey.shade50,
+                ),
+              ),
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF2979FF),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  onPressed: () {
+                    Navigator.pop(context); // close bottom sheet
+                    _confirmerLivraison(livreur);
+                  },
+                  child: const Text(
+                    'Confirmer le livreur',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+                  ),
+                ),
+              ),
+            ] else ...[
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.red.shade50,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Text(
+                  'Ce livreur est actuellement occupé et ne peut pas prendre votre course.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.red),
+                ),
+              ),
+            ],
+            const SizedBox(height: 10),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildMiniStat(String value, String label) {
-    return Expanded(
-      child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 3),
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        decoration: BoxDecoration(
-          color: const Color(0xFFF5F7FA),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Column(
+  void _confirmerLivraison(Livreur livreur) async {
+    // Afficher un état de chargement pour l'envoi
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => AlertDialog(
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Text(value,
-                style: const TextStyle(
-                    fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF1A1A2E))),
-            const SizedBox(height: 2),
-            Text(label, style: const TextStyle(fontSize: 9, color: Colors.grey)),
+            const CircularProgressIndicator(color: Color(0xFF2979FF)),
+            const SizedBox(height: 16),
+            Text('Transmission de la demande à ${livreur.nom}...', textAlign: TextAlign.center),
           ],
         ),
       ),
     );
-  }
 
-  void _voirProfil(Livreur livreur) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => ProfilPublicLivreurScreen(
-          nom: livreur.nom,
-          email: livreur.email,
-          telephone: livreur.telephone,
-          biographie: livreur.biographie,
-          noteClients: livreur.noteClients,
-          noteApp: livreur.noteApp,
-          tauxSatisfaction: livreur.tauxSatisfaction,
-          totalLivraisons: livreur.totalLivraisons,
-          distanceTotale: livreur.distanceTotale,
-          disponible: livreur.disponible,
-          zone: livreur.zone,
-        ),
-      ),
-    );
-  }
+    // Attendre 1.5 seconde juste pour l'animation d'envoi
+    await Future.delayed(const Duration(milliseconds: 1500));
+    if (!mounted) return;
+    Navigator.pop(context); // Ferme le dialog d'envoi
 
-  void _ouvrirChat(Livreur livreur) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => ChatScreen(
-          nomInterlocuteur: livreur.nom,
-          interlocuteurDisponible: livreur.disponible,
-        ),
-      ),
-    );
-  }
-
-  void _choisirLivreur(Livreur livreur) {
+    // Afficher que la demande est en attente du livreur
     showDialog(
       context: context,
       builder: (_) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Livreur choisi', style: TextStyle(fontWeight: FontWeight.bold)),
-        content: Text(
-          '${livreur.nom} a été sélectionné pour votre livraison.',
-          style: const TextStyle(fontSize: 13),
-        ),
+        title: const Text('Demande envoyée ! ⏳', style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF2979FF))),
+        content: Text('Votre demande a bien été notifiée à ${livreur.nom}. Vous recevrez une alerte dès qu\'il acceptera la course.'),
         actions: [
           ElevatedButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('OK'),
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2979FF)),
+            onPressed: () {
+              Navigator.pop(context); // Ferme le dialog
+              Navigator.pop(context); // Retour à l'accueil
+            },
+            child: const Text('Retour à l\'accueil', style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildEmpty() {
-    return const Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      extendBodyBehindAppBar: true,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        leading: Padding(
+          padding: const EdgeInsets.all(8.0),
+          child: Container(
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+            ),
+            child: IconButton(
+              icon: const Icon(Icons.arrow_back, color: Colors.black),
+              onPressed: () => Navigator.pop(context),
+            ),
+          ),
+        ),
+        title: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.1),
+                blurRadius: 10,
+              ),
+            ],
+          ),
+          child: const Text(
+            'Livreurs à proximité',
+            style: TextStyle(color: Colors.black, fontSize: 14, fontWeight: FontWeight.bold),
+          ),
+        ),
+        centerTitle: true,
+      ),
+      body: Stack(
         children: [
-          Icon(Icons.people_outline, size: 60, color: Colors.grey),
-          SizedBox(height: 12),
-          Text('Aucun livreur trouvé',
-              style: TextStyle(color: Colors.grey, fontSize: 15)),
+          FlutterMap(
+            mapController: _mapController,
+            options: const MapOptions(
+              initialCenter: LatLng(12.3681, -1.5275), // Ouagadougou
+              initialZoom: 13.5,
+            ),
+            children: [
+              TileLayer(
+                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                userAgentPackageName: 'com.godeliver.app',
+              ),
+              MarkerLayer(
+                markers: _livreursFiltres.map((livreur) {
+                  final isSelected = _livreurSelectionne?.id == livreur.id;
+                  return Marker(
+                    point: livreur.position,
+                    width: isSelected ? 60 : 40,
+                    height: isSelected ? 60 : 40,
+                    child: GestureDetector(
+                      onTap: () => _selectionnerLivreur(livreur),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 300),
+                        curve: Curves.elasticOut,
+                        decoration: BoxDecoration(
+                          color: livreur.disponible ? const Color(0xFF2979FF) : Colors.grey,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 2),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.2),
+                              blurRadius: 6,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        child: Icon(
+                          Icons.motorcycle,
+                          color: Colors.white,
+                          size: isSelected ? 30 : 20,
+                        ),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ],
+          ),
+          Positioned(
+            top: 110,
+            left: 20,
+            right: 20,
+            child: Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(15),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.1),
+                    blurRadius: 10,
+                    offset: const Offset(0, 5),
+                  ),
+                ],
+              ),
+              child: TextField(
+                onChanged: (val) => setState(() => _recherche = val),
+                decoration: const InputDecoration(
+                  hintText: 'Rechercher un quartier, une ville, un livreur...',
+                  hintStyle: TextStyle(color: Colors.grey, fontSize: 14),
+                  prefixIcon: Icon(Icons.search, color: Colors.grey),
+                  border: InputBorder.none,
+                  contentPadding: EdgeInsets.symmetric(horizontal: 15, vertical: 15),
+                ),
+              ),
+            ),
+          ),
         ],
+      ),
+      floatingActionButton: FloatingActionButton(
+        backgroundColor: Colors.white,
+        child: const Icon(Icons.my_location, color: Colors.black),
+        onPressed: () {
+          _mapController.move(const LatLng(12.3681, -1.5275), 13.5);
+        },
       ),
     );
   }

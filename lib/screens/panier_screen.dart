@@ -43,6 +43,10 @@ class CartItem {
   }
 }
 
+// ─── Variables globales ──────────────────────────────────────────────────────
+
+List<CartItem> globalCartItems = [];
+
 // ─── Écran principal ─────────────────────────────────────────────────────────
 
 class PanierScreen extends StatefulWidget {
@@ -71,32 +75,7 @@ class _PanierScreenState extends State<PanierScreen> {
     return '${buffer.toString()} FCFA';
   }
 
-  List<CartItem> _cartItems = [
-    const CartItem(
-      name: 'Faso Danfani',
-      brand: 'Burkina Textile',
-      detail: '2 m',
-      price: 4500,
-      quantity: 2,
-      icon: Icons.style_rounded,
-    ),
-    const CartItem(
-      name: 'Robe en laine',
-      brand: 'Mode Sahel',
-      detail: 'L / Bleu',
-      price: 3000,
-      quantity: 1,
-      icon: Icons.checkroom_rounded,
-    ),
-    const CartItem(
-      name: 'Fauteuil 3 places',
-      brand: 'Mobilier Faso',
-      detail: 'Gris Anthracite',
-      price: 90000,
-      quantity: 1,
-      icon: Icons.weekend_rounded,
-    ),
-  ];
+  List<CartItem> get _cartItems => globalCartItems;
 
   // ── Calculs mis en cache via getters simples ──────────────────────────────
 
@@ -110,17 +89,17 @@ class _PanierScreenState extends State<PanierScreen> {
 
   void _incrementQuantity(int index) {
     setState(() {
-      _cartItems[index] =
-          _cartItems[index].copyWith(quantity: _cartItems[index].quantity + 1);
+      globalCartItems[index] =
+          globalCartItems[index].copyWith(quantity: globalCartItems[index].quantity + 1);
     });
   }
 
   /// Décrémente la quantité. Si elle atteint 0, propose la suppression.
   void _decrementQuantity(int index) {
-    if (_cartItems[index].quantity > 1) {
+    if (globalCartItems[index].quantity > 1) {
       setState(() {
-        _cartItems[index] =
-            _cartItems[index].copyWith(quantity: _cartItems[index].quantity - 1);
+        globalCartItems[index] =
+            globalCartItems[index].copyWith(quantity: globalCartItems[index].quantity - 1);
       });
     } else {
       _confirmRemove(index);
@@ -128,7 +107,7 @@ class _PanierScreenState extends State<PanierScreen> {
   }
 
   void _removeItem(int index) {
-    setState(() => _cartItems.removeAt(index));
+    setState(() => globalCartItems.removeAt(index));
   }
 
   Future<void> _confirmRemove(int index) async {

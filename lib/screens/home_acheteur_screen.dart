@@ -7,6 +7,7 @@ import 'liste_livreurs_screen.dart';
 import 'inscription_livreur_screen.dart';
 import 'inscription_vendeur_screen.dart';
 import 'alerte_screen.dart';
+import 'nouvelle_livraison_screen.dart';
 
 class Product {
   final String name;
@@ -175,7 +176,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
     with TickerProviderStateMixin {
   int _selectedNavIndex = 0;
   int _selectedCategoryIndex = 0;
-  int _cartCount = 0;
+  int get _cartCount => globalCartItems.fold(0, (sum, item) => sum + item.quantity);
 
   // ── Card dismissible ──
   bool _showDevenirCard = true;
@@ -926,7 +927,20 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                       ),
                     ),
                     GestureDetector(
-                      onTap: () => setState(() => _cartCount++),
+                      onTap: () {
+                        int parsedPrice = int.tryParse(p.price.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+                        globalCartItems.add(
+                          CartItem(
+                            name: p.name,
+                            brand: p.category,
+                            detail: '1 unité',
+                            price: parsedPrice,
+                            quantity: 1,
+                            icon: p.icon,
+                          ),
+                        );
+                        setState(() {});
+                      },
                       child: Container(
                         width: 30,
                         height: 30,
@@ -1127,7 +1141,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
       child: GestureDetector(
         onTap: () => Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => const NouvelleLivraisonScreen()),
+          MaterialPageRoute(builder: (_) => NouvelleLivraisonScreen()),
         ),
         child: Container(
           padding: const EdgeInsets.all(20),

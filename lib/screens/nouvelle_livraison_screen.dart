@@ -3,7 +3,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
-import 'chekete/liste_livreurs_screen.dart';
+import 'liste_livreurs_screen.dart';
 
 class NouvelleLivraisonScreen extends StatefulWidget {
   const NouvelleLivraisonScreen({super.key});
