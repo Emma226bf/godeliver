@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:image_picker/image_picker.dart';
 import '../services/supabase_service.dart';
 import 'home_acheteur_screen.dart';
 
@@ -42,8 +45,8 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
   // ─── Contrôleurs Étape 3 — Documents ───────────────────────────
   String _typeDocument    = 'CNIB';
   final _numDocCtrl       = TextEditingController();
-  bool _cnibUploaded      = false;
-  bool _photoUploaded     = false;
+  XFile? _cnibFile;
+  XFile? _photoBoutiqueFile;
   final _formKey3         = GlobalKey<FormState>();
 
   // ─── Listes ────────────────────────────────────────────────────
@@ -116,13 +119,28 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
   }
 
   void _soumettre() async {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(child: CircularProgressIndicator()),
+    );
     try {
+      String? cnibUrl, photoBoutiqueUrl;
+
+      if (_cnibFile != null) {
+        cnibUrl = await SupabaseService.uploadImage(_cnibFile!, 'documents', 'cnib_${DateTime.now().millisecondsSinceEpoch}.jpg');
+      }
+      if (_photoBoutiqueFile != null) {
+        photoBoutiqueUrl = await SupabaseService.uploadImage(_photoBoutiqueFile!, 'boutiques', 'boutique_${DateTime.now().millisecondsSinceEpoch}.jpg');
+      }
+
       // 1. Mettre à jour le profil avec les infos personnelles
       await SupabaseService.updateProfile({
         'birth_date': _dateNaissCtrl.text,
         'profession': _professionCtrl.text,
         'country': _pays,
         'city': _villeCtrl.text,
+        if (cnibUrl != null) 'document_url': cnibUrl,
       });
 
       // 2. Créer la boutique
@@ -131,9 +149,11 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
         'description': _descCtrl.text,
         'category': _categorieBoutique,
         'address': _adresseCtrl.text,
+        if (photoBoutiqueUrl != null) 'photo_url': photoBoutiqueUrl,
       });
 
       if (!mounted) return;
+      Navigator.pop(context); // Close loading
 
       showDialog(
         context: context,
@@ -191,6 +211,7 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
         ),
       );
     } catch (e) {
+      Navigator.pop(context); // fermer le loading en cas d'erreur
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Erreur : ${e.toString()}'), backgroundColor: Colors.red),
       );
@@ -499,10 +520,10 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
           _buildLabel('Photo de la boutique (optionnel)'),
           const SizedBox(height: 8),
           _uploadZone(
-            label: 'Ajouter photo de la boutique',
-            icone: Icons.add_a_photo_outlined,
-            uploaded: _photoUploaded,
-            onTap: () => setState(() => _photoUploaded = true),
+            label: 'Prendre photo de la boutique',
+            icone: Icons.camera_alt_outlined,
+            file: _photoBoutiqueFile,
+            onTap: () => _prendrePhoto((f) => setState(() => _photoBoutiqueFile = f)),
           ),
         ],
       ),
@@ -551,10 +572,10 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
           _buildLabel('Photo $_typeDocument (recto-verso)'),
           const SizedBox(height: 8),
           _uploadZone(
-            label: 'Ajouter photo $_typeDocument',
-            icone: Icons.credit_card_outlined,
-            uploaded: _cnibUploaded,
-            onTap: () => setState(() => _cnibUploaded = true),
+            label: 'Prendre photo $_typeDocument',
+            icone: Icons.camera_alt_outlined,
+            file: _cnibFile,
+            onTap: () => _prendrePhoto((f) => setState(() => _cnibFile = f)),
           ),
           const SizedBox(height: 12),
 
@@ -611,7 +632,7 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
           _ligneRecap('Nom', _nomBoutiqueCtrl.text),
           _ligneRecap('Catégorie', _categorieBoutique),
           _ligneRecap('Adresse', _adresseCtrl.text),
-          _ligneRecap('Photo', _photoUploaded ? '✅ Ajoutée' : 'Non ajoutée'),
+          _ligneRecap('Photo', _photoBoutiqueFile != null ? '✅ Ajoutée' : 'Non ajoutée'),
         ]),
         const SizedBox(height: 12),
 
@@ -619,7 +640,7 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
           _ligneRecap('Type', _typeDocument),
           _ligneRecap('Numéro', _numDocCtrl.text),
           _ligneRecap(_typeDocument,
-              _cnibUploaded ? '✅ Ajouté' : '❌ Manquant'),
+              _cnibFile != null ? '✅ Ajouté' : '❌ Manquant'),
         ]),
         const SizedBox(height: 16),
 
@@ -735,6 +756,14 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
     );
   }
 
+  Future<void> _prendrePhoto(Function(XFile) onPicked) async {
+    final ImagePicker picker = ImagePicker();
+    final XFile? image = await picker.pickImage(source: ImageSource.camera);
+    if (image != null) {
+      onPicked(image);
+    }
+  }
+
   Widget _buildLabel(String text) {
     return Text(text,
         style: const TextStyle(
@@ -803,17 +832,20 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
   Widget _uploadZone({
     required String label,
     required IconData icone,
-    required bool uploaded,
+    required XFile? file,
     required VoidCallback onTap,
   }) {
+    final uploaded = file != null;
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 300),
         width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 20),
+        padding: uploaded ? EdgeInsets.zero : const EdgeInsets.symmetric(vertical: 20),
         decoration: BoxDecoration(
-          color: uploaded ? const Color(0xFFE8F5E9) : Colors.white,
+          color: uploaded
+              ? const Color(0xFFE8F5E9)
+              : Colors.white,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
             color: uploaded
@@ -822,34 +854,45 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
             width: uploaded ? 2 : 1,
           ),
         ),
-        child: Column(
-          children: [
-            Icon(
-              uploaded ? Icons.check_circle : icone,
-              color:
-                  uploaded ? const Color(0xFF2E7D32) : Colors.grey,
-              size: 32,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              uploaded ? 'Document ajouté ✅' : label,
-              style: TextStyle(
-                fontSize: 13,
-                color: uploaded
-                    ? const Color(0xFF2E7D32)
-                    : Colors.grey,
-                fontWeight: uploaded
-                    ? FontWeight.bold
-                    : FontWeight.normal,
+        child: uploaded
+            ? ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: kIsWeb
+                    ? Image.network(
+                        file.path,
+                        height: 120,
+                        width: double.infinity,
+                        fit: BoxFit.cover,
+                      )
+                    : Image.file(
+                        File(file.path),
+                        height: 120,
+                        width: double.infinity,
+                        fit: BoxFit.cover,
+                      ),
+              )
+            : Column(
+                children: [
+                  Icon(
+                    icone,
+                    color: Colors.grey,
+                    size: 32,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    label,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: Colors.grey,
+                      fontWeight: FontWeight.normal,
+                    ),
+                  ),
+                  const Text(
+                    'Appuyez pour prendre la photo',
+                    style: TextStyle(fontSize: 11, color: Colors.grey),
+                  ),
+                ],
               ),
-            ),
-            if (!uploaded)
-              const Text(
-                'Appuyez pour ajouter',
-                style: TextStyle(fontSize: 11, color: Colors.grey),
-              ),
-          ],
-        ),
       ),
     );
   }

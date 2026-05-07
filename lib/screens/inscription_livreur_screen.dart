@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:image_picker/image_picker.dart';
 import '../services/supabase_service.dart';
 import 'home_livreur_screen.dart';
 
@@ -35,14 +38,14 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
   // ─── Contrôleurs Étape 2 — Documents identité ──────────────────
   String _typeDocument = 'CNIB';
   final _numDocCtrl    = TextEditingController();
-  bool _cnibUploaded   = false;
-  bool _permisUploaded = false;
+  XFile? _cnibFile;
+  XFile? _permisFile;
   final _formKey2      = GlobalKey<FormState>();
 
   // ─── Contrôleurs Étape 3 — Véhicule ────────────────────────────
   String _typeVehicule = 'Moto';
   final _immaCtrl      = TextEditingController();
-  bool _photoVehiculeUploaded = false;
+  XFile? _photoVehiculeFile;
   final _formKey3      = GlobalKey<FormState>();
 
   // ─── Listes ────────────────────────────────────────────────────
@@ -110,22 +113,43 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
   }
 
   void _soumettre() async {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(child: CircularProgressIndicator()),
+    );
     try {
+      String? cnibUrl, permisUrl, vehiculeUrl;
+
+      if (_cnibFile != null) {
+        cnibUrl = await SupabaseService.uploadImage(_cnibFile!, 'documents', 'cnib_${DateTime.now().millisecondsSinceEpoch}.jpg');
+      }
+      if (_permisFile != null) {
+        permisUrl = await SupabaseService.uploadImage(_permisFile!, 'documents', 'permis_${DateTime.now().millisecondsSinceEpoch}.jpg');
+      }
+      if (_photoVehiculeFile != null) {
+        vehiculeUrl = await SupabaseService.uploadImage(_photoVehiculeFile!, 'documents', 'vehicule_${DateTime.now().millisecondsSinceEpoch}.jpg');
+      }
+
       // 1. Mettre à jour le profil
       await SupabaseService.updateProfile({
         'birth_date': _dateNaissCtrl.text,
         'profession': _professionCtrl.text,
         'country': _pays,
         'city': _villeCtrl.text,
+        if (cnibUrl != null) 'document_url': cnibUrl, // on met cnib_url dans document_url par ex
+        if (permisUrl != null) 'permis_url': permisUrl,
       });
 
       // 2. Créer le véhicule
       await SupabaseService.createVehicle({
         'type': _typeVehicule,
         'license_plate': _immaCtrl.text,
+        if (vehiculeUrl != null) 'photo_url': vehiculeUrl,
       });
 
       if (!mounted) return;
+      Navigator.pop(context); // fermer le loading
 
       showDialog(
         context: context,
@@ -182,6 +206,7 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
         ),
       );
     } catch (e) {
+      Navigator.pop(context); // fermer le loading en cas d'erreur
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Erreur : ${e.toString()}'), backgroundColor: Colors.red),
       );
@@ -464,10 +489,10 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
           _buildLabel('Photo $_typeDocument (recto-verso)'),
           const SizedBox(height: 8),
           _uploadZone(
-            label: 'Ajouter photo $_typeDocument',
-            icone: Icons.credit_card_outlined,
-            uploaded: _cnibUploaded,
-            onTap: () => setState(() => _cnibUploaded = true),
+            label: 'Prendre photo $_typeDocument',
+            icone: Icons.camera_alt_outlined,
+            file: _cnibFile,
+            onTap: () => _prendrePhoto((f) => setState(() => _cnibFile = f)),
           ),
           const SizedBox(height: 16),
 
@@ -475,10 +500,10 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
           _buildLabel('Permis de conduire'),
           const SizedBox(height: 8),
           _uploadZone(
-            label: 'Ajouter photo permis de conduire',
+            label: 'Prendre photo permis',
             icone: Icons.drive_eta_outlined,
-            uploaded: _permisUploaded,
-            onTap: () => setState(() => _permisUploaded = true),
+            file: _permisFile,
+            onTap: () => _prendrePhoto((f) => setState(() => _permisFile = f)),
           ),
           const SizedBox(height: 12),
 
@@ -590,10 +615,10 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
           _buildLabel('Photo du véhicule'),
           const SizedBox(height: 8),
           _uploadZone(
-            label: 'Ajouter photo du véhicule',
-            icone: Icons.add_a_photo_outlined,
-            uploaded: _photoVehiculeUploaded,
-            onTap: () => setState(() => _photoVehiculeUploaded = true),
+            label: 'Prendre photo véhicule',
+            icone: Icons.camera_alt_outlined,
+            file: _photoVehiculeFile,
+            onTap: () => _prendrePhoto((f) => setState(() => _photoVehiculeFile = f)),
           ),
         ],
       ),
@@ -625,15 +650,15 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
         _carteRecap('Documents', [
           _ligneRecap('Type', _typeDocument),
           _ligneRecap('Numéro', _numDocCtrl.text),
-          _ligneRecap('$_typeDocument', _cnibUploaded ? '✅ Ajouté' : '❌ Manquant'),
-          _ligneRecap('Permis', _permisUploaded ? '✅ Ajouté' : '❌ Manquant'),
+          _ligneRecap('$_typeDocument', _cnibFile != null ? '✅ Ajouté' : '❌ Manquant'),
+          _ligneRecap('Permis', _permisFile != null ? '✅ Ajouté' : '❌ Manquant'),
         ]),
         const SizedBox(height: 12),
 
         _carteRecap('Véhicule', [
           _ligneRecap('Type', _typeVehicule),
           _ligneRecap('Immatriculation', _immaCtrl.text),
-          _ligneRecap('Photo', _photoVehiculeUploaded ? '✅ Ajoutée' : '❌ Manquante'),
+          _ligneRecap('Photo', _photoVehiculeFile != null ? '✅ Ajoutée' : '❌ Manquante'),
         ]),
         const SizedBox(height: 16),
 
@@ -810,18 +835,27 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
     );
   }
 
+  Future<void> _prendrePhoto(Function(XFile) onPicked) async {
+    final ImagePicker picker = ImagePicker();
+    final XFile? image = await picker.pickImage(source: ImageSource.camera);
+    if (image != null) {
+      onPicked(image);
+    }
+  }
+
   Widget _uploadZone({
     required String label,
     required IconData icone,
-    required bool uploaded,
+    required XFile? file,
     required VoidCallback onTap,
   }) {
+    final uploaded = file != null;
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 300),
         width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 20),
+        padding: uploaded ? EdgeInsets.zero : const EdgeInsets.symmetric(vertical: 20),
         decoration: BoxDecoration(
           color: uploaded
               ? const Color(0xFFE8F5E9)
@@ -835,33 +869,45 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
             style: BorderStyle.solid,
           ),
         ),
-        child: Column(
-          children: [
-            Icon(
-              uploaded ? Icons.check_circle : icone,
-              color: uploaded ? const Color(0xFF2E7D32) : Colors.grey,
-              size: 32,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              uploaded ? 'Document ajouté ✅' : label,
-              style: TextStyle(
-                fontSize: 13,
-                color: uploaded
-                    ? const Color(0xFF2E7D32)
-                    : Colors.grey,
-                fontWeight: uploaded
-                    ? FontWeight.bold
-                    : FontWeight.normal,
+        child: uploaded
+            ? ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: kIsWeb
+                    ? Image.network(
+                        file.path,
+                        height: 120,
+                        width: double.infinity,
+                        fit: BoxFit.cover,
+                      )
+                    : Image.file(
+                        File(file.path),
+                        height: 120,
+                        width: double.infinity,
+                        fit: BoxFit.cover,
+                      ),
+              )
+            : Column(
+                children: [
+                  Icon(
+                    icone,
+                    color: Colors.grey,
+                    size: 32,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    label,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: Colors.grey,
+                      fontWeight: FontWeight.normal,
+                    ),
+                  ),
+                  const Text(
+                    'Appuyez pour prendre la photo',
+                    style: TextStyle(fontSize: 11, color: Colors.grey),
+                  ),
+                ],
               ),
-            ),
-            if (!uploaded)
-              const Text(
-                'Appuyez pour ajouter',
-                style: TextStyle(fontSize: 11, color: Colors.grey),
-              ),
-          ],
-        ),
       ),
     );
   }

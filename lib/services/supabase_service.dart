@@ -1,4 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:image_picker/image_picker.dart';
 
 class SupabaseService {
   static final SupabaseClient client = Supabase.instance.client;
@@ -80,5 +81,22 @@ class SupabaseService {
 
   static Future<void> insertData(String tableName, Map<String, dynamic> data) async {
     await client.from(tableName).insert(data);
+  }
+
+  // --- STORAGE ---
+  static Future<String> uploadImage(XFile file, String folder, String fileName) async {
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) throw Exception("Non authentifié");
+
+    final path = '$folder/$userId/$fileName';
+    final bytes = await file.readAsBytes();
+    
+    await client.storage.from('documents').uploadBinary(
+      path, 
+      bytes,
+      fileOptions: const FileOptions(upsert: true),
+    );
+
+    return client.storage.from('documents').getPublicUrl(path);
   }
 }

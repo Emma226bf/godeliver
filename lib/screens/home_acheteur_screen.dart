@@ -7,6 +7,7 @@ import 'liste_livreurs_screen.dart';
 import 'inscription_livreur_screen.dart';
 import 'inscription_vendeur_screen.dart';
 import 'alerte_screen.dart';
+import 'nouvelle_livraison_screen.dart';
 
 class Product {
   final String name;
@@ -14,6 +15,7 @@ class Product {
   final String price;
   final IconData icon;
   const Product({
+    
     required this.name,
     required this.category,
     required this.price,
@@ -1127,7 +1129,9 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
       child: GestureDetector(
         onTap: () => Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => const NouvelleLivraisonScreen()),
+          MaterialPageRoute(
+            builder: (_) => const NouvelleLivraisonScreen(),
+          ),
         ),
         child: Container(
           padding: const EdgeInsets.all(20),
