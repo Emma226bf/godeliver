@@ -17,36 +17,36 @@ class _HistoriquePaiementsScreenState extends State<HistoriquePaiementsScreen> {
       'name': 'Retrait Orange Money',
       'category': 'Retrait',
       'date': '07/08/2022 9:40 PM',
-      'amount': -3000.00,
-      'currency': 'XOF',
+      'amount': -3000,
+      'currency': 'FCFA',
     },
     {
-      'name': 'Retrait Orange Money',
+      'name': 'Retrait Moov Money',
       'category': 'Retrait',
       'date': '07/08/2022 8:34 PM',
-      'amount': -3000.00,
-      'currency': 'XOF',
+      'amount': -3000,
+      'currency': 'FCFA',
     },
     {
-      'name': 'Leah Gitti..',
-      'category': 'Payment',
+      'name': 'Paiement Client',
+      'category': 'Paiement',
       'date': '07/08/2022 3:18 AM',
-      'amount': 5000.00,
-      'currency': 'XOF',
+      'amount': 5000,
+      'currency': 'FCFA',
     },
     {
-      'name': 'Retrait Orange Money',
+      'name': 'Retrait Télécel',
       'category': 'Retrait',
       'date': '07/08/2022 2:45 AM',
-      'amount': -3000.00,
-      'currency': 'XOF',
+      'amount': -3000,
+      'currency': 'FCFA',
     },
     {
-      'name': 'John Doe',
-      'category': 'Payment',
+      'name': 'Paiement Client',
+      'category': 'Paiement',
       'date': '06/08/2022 11:20 PM',
-      'amount': 4500.00,
-      'currency': 'XOF',
+      'amount': 4500,
+      'currency': 'FCFA',
     },
   ];
 
@@ -82,7 +82,7 @@ class _HistoriquePaiementsScreenState extends State<HistoriquePaiementsScreen> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Container(
-              height: 110,
+              height: 90,
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(20),
@@ -148,8 +148,8 @@ class _HistoriquePaiementsScreenState extends State<HistoriquePaiementsScreen> {
                       children: [
                         // Avatar
                         Container(
-                          width: 55,
-                          height: 55,
+                          width: 48,
+                          height: 48,
                           decoration: BoxDecoration(
                             color: _blue.withOpacity(0.1),
                             shape: BoxShape.circle,
@@ -157,10 +157,10 @@ class _HistoriquePaiementsScreenState extends State<HistoriquePaiementsScreen> {
                           child: const Icon(
                             Icons.person_outline_rounded,
                             color: _blue,
-                            size: 28,
+                            size: 24,
                           ),
                         ),
-                        const SizedBox(width: 15),
+                        const SizedBox(width: 12),
                         // Details
                         Expanded(
                           child: Column(
@@ -169,7 +169,7 @@ class _HistoriquePaiementsScreenState extends State<HistoriquePaiementsScreen> {
                               Text(
                                 tx['name'],
                                 style: const TextStyle(
-                                  fontSize: 16,
+                                  fontSize: 14,
                                   fontWeight: FontWeight.bold,
                                   color: _darkBlue,
                                 ),
@@ -178,7 +178,7 @@ class _HistoriquePaiementsScreenState extends State<HistoriquePaiementsScreen> {
                               Text(
                                 tx['category'],
                                 style: TextStyle(
-                                  fontSize: 13,
+                                  fontSize: 12,
                                   color: Colors.grey.shade500,
                                 ),
                               ),
@@ -192,15 +192,15 @@ class _HistoriquePaiementsScreenState extends State<HistoriquePaiementsScreen> {
                             Text(
                               tx['date'],
                               style: TextStyle(
-                                fontSize: 11,
+                                fontSize: 10,
                                 color: Colors.grey.shade400,
                               ),
                             ),
-                            const SizedBox(height: 6),
+                            const SizedBox(height: 4),
                             Text(
-                              '${isNegative ? "-" : "+"} ${tx['currency']}${tx['amount'].abs().toStringAsFixed(2)}',
+                              '${isNegative ? "-" : "+"}${tx['amount'].abs().toStringAsFixed(0)} ${tx['currency']}',
                               style: TextStyle(
-                                fontSize: 16,
+                                fontSize: 15,
                                 fontWeight: FontWeight.bold,
                                 color: isNegative ? Colors.redAccent : Colors.greenAccent.shade700,
                               ),
@@ -242,7 +242,7 @@ class _HistoriquePaiementsScreenState extends State<HistoriquePaiementsScreen> {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Container(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
               color: isSelected ? _blue.withOpacity(0.1) : Colors.grey.shade50,
               shape: BoxShape.circle,
@@ -250,14 +250,14 @@ class _HistoriquePaiementsScreenState extends State<HistoriquePaiementsScreen> {
             child: Icon(
               icon,
               color: isSelected ? _blue : Colors.grey,
-              size: 26,
+              size: 22,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Text(
             label,
             style: TextStyle(
-              fontSize: 14,
+              fontSize: 12,
               fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
               color: isSelected ? _blue : Colors.grey.shade600,
             ),
