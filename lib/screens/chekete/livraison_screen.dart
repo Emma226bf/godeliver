@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'detail_livraison_screen.dart';
+import 'accepter_livraison_screen.dart';
+import 'refuser_livraison_screen.dart';
 
 class Livraison {
   final String id;
@@ -187,56 +189,26 @@ class _LivraisonScreenState extends State<LivraisonScreen>
   }
 
   // ─── Accepter ─────────────────────────────────────────────────────────────
-  void _accepterLivraison(Livraison livraison) {
-    setState(() => livraison.statut = 'en_cours');
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Row(children: [
-        const Icon(Icons.check_circle, color: Colors.white, size: 18),
-        const SizedBox(width: 10),
-        Text('✅ Livraison ${livraison.id} acceptée !'),
-      ]),
-      backgroundColor: const Color(0xFF43A047),
-      behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      duration: const Duration(seconds: 2),
-    ));
-    _tabController.animateTo(2);
+  void _accepterLivraison(Livraison livraison) async {
+    final bool? result = await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => AccepterLivraisonScreen(livraison: livraison)),
+    );
+    if (result == true) {
+      setState(() => livraison.statut = 'en_cours');
+      _tabController.animateTo(2);
+    }
   }
 
   // ─── Refuser ──────────────────────────────────────────────────────────────
-  void _refuserLivraison(Livraison livraison) {
-    showDialog(
-      context: context,
-      builder: (_) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Refuser la livraison ?',
-            style: TextStyle(fontWeight: FontWeight.bold)),
-        content: Text(
-            'Refuser la livraison ${livraison.id} de ${livraison.nomClient} ?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Annuler', style: TextStyle(color: Colors.grey)),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(context);
-              setState(() => livraison.statut = 'annule');
-              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                content: const Text('❌ Livraison refusée'),
-                backgroundColor: Colors.red,
-                behavior: SnackBarBehavior.floating,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12)),
-              ));
-            },
-            style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.red, foregroundColor: Colors.white),
-            child: const Text('Refuser'),
-          ),
-        ],
-      ),
+  void _refuserLivraison(Livraison livraison) async {
+    final bool? result = await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => RefuserLivraisonScreen(livraison: livraison)),
     );
+    if (result == true) {
+      setState(() => livraison.statut = 'annule');
+    }
   }
 
   // ─── Marquer livré ────────────────────────────────────────────────────────
