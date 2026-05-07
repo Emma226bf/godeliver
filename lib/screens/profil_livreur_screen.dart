@@ -6,6 +6,7 @@ import 'chekete/stats_livreur_screen.dart';
 import 'historique_paiements_screen.dart';
 import 'transfert_argent_screen.dart';
 import 'kyc_verification_screen.dart';
+import 'chat_screen.dart';
 
 
 
@@ -296,7 +297,7 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                       ),
                       // ── Bouton Changer de compte ──
                       Positioned(
-                        top: 12, right: 12,
+                        top: 60, right: 20,
                         child: GestureDetector(
                           onTap: _ouvrirChangerCompte,
                           child: Container(
@@ -375,7 +376,11 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
             const SizedBox(height: 12),
 
             OutlinedButton(
-              onPressed: () {},
+              onPressed: () {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Fonctionnalité "Modifier profil" bientôt disponible')),
+                );
+              },
               style: OutlinedButton.styleFrom(
                 side: const BorderSide(color: Color(0xFF2979FF)),
                 foregroundColor: const Color(0xFF2979FF),
@@ -675,6 +680,11 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                 trailing: const Text('7 500 FCFA',
                     style: TextStyle(
                         color: _blue, fontWeight: FontWeight.bold)),
+                onTap: () {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Détails du solde bientôt disponibles')),
+                  );
+                },
               ),
               _buildMenuItem(
                 icon: Icons.history,
@@ -737,14 +747,33 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
               ),
               _buildMenuItem(
                   icon: Icons.headset_mic_outlined,
-                  label: 'Contact support'),
+                  label: 'Contact support',
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const ChatScreen(
+                          nomInterlocuteur: 'Support GoDeliver',
+                          interlocuteurDisponible: true,
+                        ),
+                      ),
+                    );
+                  },
+              ),
             ]),
 
             const SizedBox(height: 12),
 
             _buildSection(title: 'Gestion livreur', items: [
               _buildMenuItem(
-                  icon: Icons.map_outlined, label: 'Zone de livraison'),
+                  icon: Icons.map_outlined, 
+                  label: 'Zone de livraison',
+                  onTap: () {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Configuration de la zone de livraison (bientôt disponible)')),
+                    );
+                  },
+              ),
               _buildMenuItem(
                 icon: Icons.badge_outlined,
                 label: 'Mes documents',

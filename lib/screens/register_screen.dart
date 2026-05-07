@@ -75,6 +75,14 @@ class _RegisterScreenState extends State<RegisterScreen>
           role: role,
         );
 
+        // Si la session est nulle (par exemple si l'email existe déjà), on force la connexion
+        if (SupabaseService.client.auth.currentUser == null) {
+          await SupabaseService.signIn(
+            _emailController.text.trim(),
+            _passwordController.text.trim(),
+          );
+        }
+
         if (!mounted) return;
 
         ScaffoldMessenger.of(context).showSnackBar(

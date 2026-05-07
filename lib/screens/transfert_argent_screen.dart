@@ -14,9 +14,8 @@ class _TransfertArgentScreenState extends State<TransfertArgentScreen> {
 
   final List<Map<String, dynamic>> _methods = [
     {'name': 'Orange Money', 'icon': Icons.phone_android, 'color': Colors.orange},
-    {'name': 'MTN Momo', 'icon': Icons.account_balance_wallet, 'color': Colors.yellow.shade700},
-    {'name': 'Wave', 'icon': Icons.water_drop, 'color': Colors.blue},
-    {'name': 'Banque', 'icon': Icons.account_balance, 'color': Colors.green},
+    {'name': 'Moov Money', 'icon': Icons.account_balance_wallet, 'color': Colors.blue.shade700},
+    {'name': 'Télécel Money', 'icon': Icons.phone_iphone, 'color': Colors.red},
   ];
 
   static const Color _blue = Color(0xFF2979FF);

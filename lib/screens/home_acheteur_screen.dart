@@ -15,6 +15,7 @@ class Product {
   final String price;
   final IconData icon;
   const Product({
+    
     required this.name,
     required this.category,
     required this.price,
