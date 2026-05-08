@@ -83,6 +83,66 @@ class SupabaseService {
     await client.from(tableName).insert(data);
   }
 
+  // --- ADMIN : GESTION UTILISATEURS ---
+
+  /// Récupère tous les profils avec leurs infos complètes, triés par date de création
+  static Future<List<Map<String, dynamic>>> fetchUsersWithRoles() async {
+    final response = await client
+        .from('profiles')
+        .select('*')
+        .order('created_at', ascending: false);
+    print('SUPABASE_DEBUG: ${response.length} utilisateurs récupérés.');
+    return response;
+  }
+
+  /// Change le rôle d'un utilisateur (livreur, client_vendeur, admin)
+  static Future<void> updateUserRole(String userId, String newRole) async {
+    await client.from('profiles').update({'role': newRole}).eq('id', userId);
+  }
+
+  /// Active ou désactive un compte utilisateur
+  static Future<void> toggleUserActive(String userId, bool isActive) async {
+    await client.from('profiles').update({'is_active': isActive}).eq('id', userId);
+  }
+
+  // --- ADMIN : GESTION INVENTAIRE ---
+
+  /// Récupère tous les produits avec les infos de la boutique associée
+  static Future<List<Map<String, dynamic>>> fetchProducts() async {
+    return await client
+        .from('products')
+        .select('*, shops(name, city)')
+        .order('created_at', ascending: false);
+  }
+
+  /// Récupère l'ID de la boutique du vendeur actuel (ou en crée une par défaut)
+  static Future<String> getOrCreateSellerShop() async {
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) throw Exception("Non authentifié");
+
+    // Chercher une boutique existante
+    final shops = await client.from('shops').select('id').eq('owner_id', userId);
+    
+    if (shops.isNotEmpty) {
+      return shops[0]['id'];
+    }
+
+    // Créer une boutique par défaut si aucune n'existe
+    final profile = await client.from('profiles').select('first_name, city').eq('id', userId).single();
+    final newShop = await client.from('shops').insert({
+      'name': 'Boutique de ${profile['first_name'] ?? 'Vendeur'}',
+      'city': profile['city'] ?? 'Non spécifiée',
+      'owner_id': userId,
+    }).select('id').single();
+
+    return newShop['id'];
+  }
+
+  /// Ajoute un nouveau produit dans la base
+  static Future<void> addProduct(Map<String, dynamic> productData) async {
+    await client.from('products').insert(productData);
+  }
+
   // --- STORAGE ---
   static Future<String> uploadImage(XFile file, String folder, String fileName) async {
     final userId = client.auth.currentUser?.id;
