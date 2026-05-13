@@ -1,7 +1,15 @@
 import 'package:flutter/material.dart';
-import 'screens/welcome_screen.dart'; // ← ton fichier
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'screens/welcome_screen.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  await Supabase.initialize(
+    url: 'https://heggnetpnzlwsujxijnj.supabase.co',
+    anonKey: 'sb_publishable_94sc-gcVJYctrhp_JRqL1A_RFmoQSv2',
+  );
+
   runApp(const MyApp());
 }
 
@@ -13,7 +21,7 @@ class MyApp extends StatelessWidget {
     return const MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'GoDeliver',
-      home: WelcomeScreen(), // ← ta page s'affiche en premier
+      home: WelcomeScreen(),
     );
   }
 }

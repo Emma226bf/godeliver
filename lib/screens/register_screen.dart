@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import '../services/supabase_service.dart';
 import 'home_acheteur_screen.dart';
+import 'home_livreur_screen.dart';
 import 'login_screen.dart';
-
+import 'inscription_livreur_screen.dart';
+import 'inscription_vendeur_screen.dart';
 enum UserRole { clientVendeur, livreur }
 
 class RegisterScreen extends StatefulWidget {
@@ -59,65 +62,53 @@ class _RegisterScreenState extends State<RegisterScreen>
   void _handleRegister() async {
     if (_formKey.currentState!.validate()) {
       setState(() => _isLoading = true);
-      await Future.delayed(const Duration(seconds: 2));
-      setState(() => _isLoading = false);
-
-      if (!mounted) return;
-
-      if (_selectedRole == UserRole.clientVendeur) {
-        // Client / Vendeur → accès au Home
-        Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const HomeAcheteurScreen()),
-          (route) => false,
+      
+      try {
+        final role = _selectedRole == UserRole.livreur ? 'livreur' : 'client_vendeur';
+        
+        await SupabaseService.signUp(
+          email: _emailController.text.trim(),
+          password: _passwordController.text.trim(),
+          firstName: _firstNameController.text.trim(),
+          lastName: _lastNameController.text.trim(),
+          phone: _phoneController.text.trim(),
+          role: role,
         );
-      } else {
-        //  Livreur → accès refusé, message informatif
-        showDialog(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            title: Row(
-              children: const [
-                Icon(Icons.info_outline_rounded,
-                    color: Color(0xFF2196F3), size: 22),
-                SizedBox(width: 8),
-                Text(
-                  'Accès restreint',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-            content: const Text(
-              'Le compte Livreur est en cours de validation.\nVeuillez sélectionner la catégorie Client / Vendeur pour accéder à l\'application.',
-              style: TextStyle(
-                fontSize: 13.5,
-                color: Color(0xFF6B7280),
-                height: 1.5,
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(),
-                child: const Text(
-                  'Compris',
-                  style: TextStyle(
-                    color: Color(0xFF2196F3),
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
-          ),
+
+        // Si la session est nulle (par exemple si l'email existe déjà), on force la connexion
+        if (SupabaseService.client.auth.currentUser == null) {
+          await SupabaseService.signIn(
+            _emailController.text.trim(),
+            _passwordController.text.trim(),
+          );
+        }
+
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Inscription réussie ! Veuillez vérifier votre email.')),
         );
+
+        if (_selectedRole == UserRole.livreur) {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const InscriptionLivreurScreen()),
+          );
+        } else {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const InscriptionVendeurScreen()),
+          );
+        }
+      } catch (e) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erreur : ${e.toString()}'), backgroundColor: Colors.red),
+        );
+      } finally {
+        if (mounted) setState(() => _isLoading = false);
       }
     }
   }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -136,7 +127,7 @@ class _RegisterScreenState extends State<RegisterScreen>
           ),
         ),
         child: SafeArea(
-          child: Stack(
+          child: Stack(  
             children: [
               // Cercles décoratifs
               Positioned(

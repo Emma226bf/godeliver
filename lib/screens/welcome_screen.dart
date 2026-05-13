@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'login_screen.dart';
 import 'register_screen.dart';
+import 'home_acheteur_screen.dart';
 
 class WelcomeScreen extends StatefulWidget {
   const WelcomeScreen({super.key});
@@ -27,7 +28,6 @@ class _WelcomeScreenState extends State<WelcomeScreen>
       begin: const Offset(0, 0.15),
       end: Offset.zero,
     ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOut));
-
     _controller.forward();
   }
 
@@ -70,21 +70,24 @@ class _WelcomeScreenState extends State<WelcomeScreen>
         child: SafeArea(
           child: Stack(
             children: [
-              // Cercles décoratifs flous — même style que login_screen
+              // Cercles décoratifs
               Positioned(
                 top: -60,
                 left: -80,
-                child: _decorCircle(220, const Color(0xFFB2E8D5).withOpacity(0.35)),
+                child: _decorCircle(
+                    220, const Color(0xFFB2E8D5).withOpacity(0.35)),
               ),
               Positioned(
                 bottom: -40,
                 right: -60,
-                child: _decorCircle(180, const Color(0xFFB3D9F5).withOpacity(0.3)),
+                child: _decorCircle(
+                    180, const Color(0xFFB3D9F5).withOpacity(0.3)),
               ),
               Positioned(
                 top: 100,
                 right: -50,
-                child: _decorCircle(130, const Color(0xFFC8F0E0).withOpacity(0.25)),
+                child: _decorCircle(
+                    130, const Color(0xFFC8F0E0).withOpacity(0.25)),
               ),
 
               // Contenu principal
@@ -97,7 +100,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                     children: [
                       const Spacer(flex: 3),
 
-                      // Logo — identique au login_screen
+                      // Logo
                       Container(
                         width: 72,
                         height: 72,
@@ -124,7 +127,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                       ),
                       const SizedBox(height: 20),
 
-                      // Titre GoDeliver
+                      // Titre
                       const Text(
                         'GoDeliver',
                         style: TextStyle(
@@ -138,7 +141,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
 
                       // Sous-titre
                       const Text(
-                        'Soyez Livreur et devenez independant',
+                        'Achetez, vendez et livrez en toute simplicité',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 14,
@@ -150,9 +153,10 @@ class _WelcomeScreenState extends State<WelcomeScreen>
 
                       const Spacer(flex: 3),
 
-                      // Carte des boutons — style carte blanche du login
+                      // Carte des boutons
                       Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 24.0),
+                        padding:
+                            const EdgeInsets.symmetric(horizontal: 24.0),
                         child: Container(
                           width: double.infinity,
                           padding: const EdgeInsets.symmetric(
@@ -170,7 +174,8 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                           ),
                           child: Column(
                             children: [
-                              // Bouton Se connecter — gradient bleu / teal
+
+                              // ── Bouton principal : Commencer ──
                               SizedBox(
                                 width: double.infinity,
                                 height: 48,
@@ -194,11 +199,12 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                                   ),
                                   child: ElevatedButton(
                                     onPressed: () {
-                                      Navigator.push(
+                                      // → Accès direct à la page acheteur
+                                      Navigator.pushReplacement(
                                         context,
                                         MaterialPageRoute(
-                                          builder: (context) =>
-                                              const LoginScreen(),
+                                          builder: (_) =>
+                                              const HomeAcheteurScreen(),
                                         ),
                                       );
                                     },
@@ -206,11 +212,12 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                                       backgroundColor: Colors.transparent,
                                       shadowColor: Colors.transparent,
                                       shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(30),
+                                        borderRadius:
+                                            BorderRadius.circular(30),
                                       ),
                                     ),
                                     child: const Text(
-                                      'Se connecter',
+                                      'Commencer',
                                       style: TextStyle(
                                         color: Colors.white,
                                         fontSize: 15,
@@ -224,7 +231,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
 
                               const SizedBox(height: 14),
 
-                              // Bouton S'inscrire — contour bleu
+                              // ── Bouton secondaire : J'ai déjà un compte ──
                               SizedBox(
                                 width: double.infinity,
                                 height: 48,
@@ -233,21 +240,23 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                                     Navigator.push(
                                       context,
                                       MaterialPageRoute(
-                                        builder: (context) =>
-                                            const RegisterScreen(),
+                                        builder: (_) => const LoginScreen(),
                                       ),
                                     );
                                   },
                                   style: OutlinedButton.styleFrom(
                                     side: const BorderSide(
-                                        color: Color(0xFF2196F3), width: 1.6),
-                                    foregroundColor: const Color(0xFF2196F3),
+                                        color: Color(0xFF2196F3),
+                                        width: 1.6),
+                                    foregroundColor:
+                                        const Color(0xFF2196F3),
                                     shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(30),
+                                      borderRadius:
+                                          BorderRadius.circular(30),
                                     ),
                                   ),
                                   child: const Text(
-                                    "S'inscrire",
+                                    'J\'ai déjà un compte',
                                     style: TextStyle(
                                       fontSize: 15,
                                       fontWeight: FontWeight.w600,
@@ -257,9 +266,32 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                                 ),
                               ),
 
-                              const SizedBox(height: 12),
+                              const SizedBox(height: 14),
 
-                              // Texte bas
+                              // ── Lien S'inscrire ──
+                              TextButton(
+                                onPressed: () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) =>
+                                          const RegisterScreen(),
+                                    ),
+                                  );
+                                },
+                                child: const Text(
+                                  "Pas encore de compte ? S'inscrire",
+                                  style: TextStyle(
+                                    color: Color(0xFF2196F3),
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+
+                              const SizedBox(height: 4),
+
+                              // ── Texte bas ──
                               const Text(
                                 'Rejoignez des milliers de livreurs indépendants',
                                 textAlign: TextAlign.center,

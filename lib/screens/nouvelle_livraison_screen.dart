@@ -1,0 +1,455 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import 'liste_livreurs_screen.dart';
+
+class NouvelleLivraisonScreen extends StatefulWidget {
+  const NouvelleLivraisonScreen({super.key});
+
+  @override
+  State<NouvelleLivraisonScreen> createState() => _NouvelleLivraisonScreenState();
+}
+
+class _NouvelleLivraisonScreenState extends State<NouvelleLivraisonScreen> {
+  final TextEditingController _descriptionController = TextEditingController();
+  final TextEditingController _phoneController = TextEditingController();
+  
+  LatLng? _departCoords;
+  LatLng? _arriveeCoords;
+  String _departAddress = '';
+  String _arriveeAddress = '';
+
+  bool _isSelectingDepart = false;
+  bool _isSelectingArrivee = false;
+
+  static const Color _primaryColor = Color(0xFF2196F3);
+  static const Color _accentColor = Color(0xFF00BFA5);
+  static const Color _bgLight = Color(0xFFF4F7FB);
+  static const Color _textDark = Color(0xFF1A1A2E);
+  static const Color _textGrey = Color(0xFF6B7280);
+
+  double? _distanceKm;
+  List<LatLng> _routePoints = [];
+
+  Future<String> _getAddressFromCoords(LatLng coords) async {
+    try {
+      final url = Uri.parse(
+        'https://nominatim.openstreetmap.org/reverse?format=json&lat=${coords.latitude}&lon=${coords.longitude}&zoom=18&addressdetails=1',
+      );
+      final resp = await http.get(url, headers: {'User-Agent': 'GoDeliver/1.0'});
+      if (resp.statusCode == 200) {
+        final data = jsonDecode(resp.body);
+        return data['display_name'] ?? 'Position sélectionnée';
+      }
+    } catch (e) {
+      debugPrint('Error reverse geocoding: $e');
+    }
+    return '${coords.latitude.toStringAsFixed(4)}, ${coords.longitude.toStringAsFixed(4)}';
+  }
+
+  Future<void> _calculateDistance() async {
+    if (_departCoords == null || _arriveeCoords == null) return;
+
+    try {
+      final url = Uri.parse(
+        'https://router.project-osrm.org/route/v1/driving/${_departCoords!.longitude},${_departCoords!.latitude};${_arriveeCoords!.longitude},${_arriveeCoords!.latitude}?overview=full&geometries=geojson',
+      );
+      final resp = await http.get(url);
+      if (resp.statusCode == 200) {
+        final data = jsonDecode(resp.body);
+        if (data['routes'] != null && data['routes'].isNotEmpty) {
+          final route = data['routes'][0];
+          final distance = route['distance'] / 1000.0; // meters to km
+          final coordinates = route['geometry']['coordinates'] as List;
+          
+          setState(() {
+            _distanceKm = distance;
+            _routePoints = coordinates
+                .map((c) => LatLng(c[1].toDouble(), c[0].toDouble()))
+                .toList();
+          });
+        }
+      }
+    } catch (e) {
+      debugPrint('Error calculating distance: $e');
+      // Fallback to straight line distance if OSRM fails
+      final Distance distance = const Distance();
+      final double km = distance.as(LengthUnit.Kilometer, _departCoords!, _arriveeCoords!);
+      setState(() {
+        _distanceKm = km;
+        _routePoints = [_departCoords!, _arriveeCoords!];
+      });
+    }
+  }
+
+  void _onMapTap(LatLng point) async {
+    if (_isSelectingDepart) {
+      final address = await _getAddressFromCoords(point);
+      setState(() {
+        _departCoords = point;
+        _departAddress = address;
+        _isSelectingDepart = false;
+      });
+      _calculateDistance();
+    } else if (_isSelectingArrivee) {
+      final address = await _getAddressFromCoords(point);
+      setState(() {
+        _arriveeCoords = point;
+        _arriveeAddress = address;
+        _isSelectingArrivee = false;
+      });
+      _calculateDistance();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_isSelectingDepart || _isSelectingArrivee) {
+      return _buildMapPicker();
+    }
+
+    return Scaffold(
+      backgroundColor: _bgLight,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: _textDark, size: 20),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: const Text('Nouvelle demande',
+            style: TextStyle(color: _textDark, fontWeight: FontWeight.bold, fontSize: 18)),
+        centerTitle: true,
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(24.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildSectionHeader('Description du colis', Icons.description_outlined),
+            const SizedBox(height: 12),
+            _buildTextField(
+              controller: _descriptionController,
+              hint: 'Que voulez-vous livrer ? (ex: Repas, documents...)',
+              maxLines: 3,
+            ),
+            const SizedBox(height: 24),
+
+            _buildSectionHeader('Adresses', Icons.map_outlined),
+            const SizedBox(height: 12),
+            _buildLocationField(
+              label: 'Adresse de départ',
+              value: _departAddress,
+              icon: Icons.my_location_rounded,
+              color: _primaryColor,
+              onTap: () => setState(() => _isSelectingDepart = true),
+            ),
+            const SizedBox(height: 16),
+            _buildLocationField(
+              label: 'Adresse d\'arrivée',
+              value: _arriveeAddress,
+              icon: Icons.location_on_rounded,
+              color: Colors.redAccent,
+              onTap: () => setState(() => _isSelectingArrivee = true),
+            ),
+            if (_distanceKm != null) ...[
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: _accentColor.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: _accentColor.withOpacity(0.2)),
+                ),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.route_rounded, color: _accentColor, size: 20),
+                        const SizedBox(width: 12),
+                        Text(
+                          'Distance estimée : ',
+                          style: TextStyle(fontSize: 13, color: _textDark.withOpacity(0.7)),
+                        ),
+                        Text(
+                          '${_distanceKm!.toStringAsFixed(2)} km',
+                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: _accentColor),
+                        ),
+                      ],
+                    ),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 8.0),
+                      child: Divider(),
+                    ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(Icons.payments_outlined, color: _accentColor, size: 20),
+                            const SizedBox(width: 12),
+                            Text(
+                              'Tarif estimé : ',
+                              style: TextStyle(fontSize: 13, color: _textDark.withOpacity(0.7)),
+                            ),
+                          ],
+                        ),
+                        Text(
+                          '${(1000 + (_distanceKm! * 200)).toStringAsFixed(0)} FCFA',
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: _textDark),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: 24),
+
+            _buildSectionHeader('Contact du destinataire', Icons.phone_android_rounded),
+            const SizedBox(height: 12),
+            _buildTextField(
+              controller: _phoneController,
+              hint: 'Numéro de téléphone du receveur',
+              keyboardType: TextInputType.phone,
+            ),
+            const SizedBox(height: 40),
+
+            _buildSubmitButton(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSectionHeader(String title, IconData icon) {
+    return Row(
+      children: [
+        Icon(icon, size: 20, color: _primaryColor),
+        const SizedBox(width: 10),
+        Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: _textDark)),
+      ],
+    );
+  }
+
+  Widget _buildTextField({
+    required TextEditingController controller,
+    required String hint,
+    int maxLines = 1,
+    TextInputType keyboardType = TextInputType.text,
+  }) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 10, offset: const Offset(0, 4))],
+      ),
+      child: TextField(
+        controller: controller,
+        maxLines: maxLines,
+        keyboardType: keyboardType,
+        style: const TextStyle(fontSize: 14),
+        decoration: InputDecoration(
+          hintText: hint,
+          hintStyle: const TextStyle(color: _textGrey, fontSize: 13),
+          contentPadding: const EdgeInsets.all(16),
+          border: InputBorder.none,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLocationField({
+    required String label,
+    required String value,
+    required IconData icon,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 10, offset: const Offset(0, 4))],
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(color: color.withOpacity(0.1), borderRadius: BorderRadius.circular(10)),
+              child: Icon(icon, color: color, size: 20),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: const TextStyle(fontSize: 12, color: _textGrey)),
+                  const SizedBox(height: 4),
+                  Text(
+                    value.isEmpty ? 'Sélectionner sur la carte' : value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: value.isEmpty ? _textGrey.withOpacity(0.5) : _textDark,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right_rounded, color: _textGrey, size: 20),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSubmitButton() {
+    return Container(
+      width: double.infinity,
+      height: 56,
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(colors: [_primaryColor, _accentColor]),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(color: _primaryColor.withOpacity(0.3), blurRadius: 12, offset: const Offset(0, 6)),
+        ],
+      ),
+      child: ElevatedButton(
+        onPressed: _validateAndSubmit,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: Colors.transparent,
+          shadowColor: Colors.transparent,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        ),
+        child: const Text(
+          'Valider la demande',
+          style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+        ),
+      ),
+    );
+  }
+
+  void _validateAndSubmit() {
+    if (_descriptionController.text.isEmpty ||
+        _departCoords == null ||
+        _arriveeCoords == null ||
+        _phoneController.text.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Veuillez remplir tous les champs et sélectionner les positions.')),
+      );
+      return;
+    }
+
+    // Afficher un état de chargement simulé
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const CircularProgressIndicator(color: _primaryColor),
+            const SizedBox(height: 20),
+            const Text('Envoi de la demande aux livreurs...',
+                style: TextStyle(fontWeight: FontWeight.w500)),
+            const SizedBox(height: 8),
+            Text('Distance: ${_distanceKm!.toStringAsFixed(2)} km', 
+                style: const TextStyle(fontSize: 12, color: _textGrey)),
+          ],
+        ),
+      ),
+    );
+
+    // Simuler un délai réseau puis rediriger vers la liste des livreurs
+    Future.delayed(const Duration(seconds: 2), () {
+      Navigator.pop(context); // Fermer le dialog de chargement
+      
+      // Naviguer vers la liste des livreurs disponibles
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (context) => const ListeLivreursScreen()),
+      );
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Demande envoyée ! Voici les livreurs disponibles près de chez vous.'),
+          backgroundColor: _accentColor,
+        ),
+      );
+    });
+  }
+
+  Widget _buildMapPicker() {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_isSelectingDepart ? 'Point de départ' : 'Point d\'arrivée'),
+        backgroundColor: _primaryColor,
+        foregroundColor: Colors.white,
+      ),
+      body: Stack(
+        children: [
+          FlutterMap(
+            options: MapOptions(
+              initialCenter: const LatLng(12.3714, -1.5197), // Ouagadougou
+              initialZoom: 13,
+              onTap: (tapPosition, point) => _onMapTap(point),
+            ),
+            children: [
+              TileLayer(
+                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                userAgentPackageName: 'com.example.godeliver',
+              ),
+              if (_routePoints.isNotEmpty)
+                PolylineLayer(
+                  polylines: [
+                    Polyline(
+                      points: _routePoints,
+                      strokeWidth: 4,
+                      color: _primaryColor.withOpacity(0.7),
+                    ),
+                  ],
+                ),
+              if (_departCoords != null)
+                MarkerLayer(markers: [
+                  Marker(
+                    point: _departCoords!,
+                    width: 40, height: 40,
+                    child: const Icon(Icons.my_location_rounded, color: _primaryColor, size: 30),
+                  ),
+                ]),
+              if (_arriveeCoords != null)
+                MarkerLayer(markers: [
+                  Marker(
+                    point: _arriveeCoords!,
+                    width: 40, height: 40,
+                    child: const Icon(Icons.location_on_rounded, color: Colors.redAccent, size: 30),
+                  ),
+                ]),
+            ],
+          ),
+          const Positioned(
+            top: 20, left: 20, right: 20,
+            child: Card(
+              child: Padding(
+                padding: EdgeInsets.all(12),
+                child: Text(
+                  'Touchez la carte pour sélectionner la position exacte.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontWeight: FontWeight.w500),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
