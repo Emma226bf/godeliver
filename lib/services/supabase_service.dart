@@ -118,29 +118,52 @@ class SupabaseService {
   /// Récupère l'ID de la boutique du vendeur actuel (ou en crée une par défaut)
   static Future<String> getOrCreateSellerShop() async {
     final userId = client.auth.currentUser?.id;
-    if (userId == null) throw Exception("Non authentifié");
+    if (userId == null) throw Exception("Vous devez être connecté (Non authentifié)");
 
     // Chercher une boutique existante
-    final shops = await client.from('shops').select('id').eq('owner_id', userId);
-    
-    if (shops.isNotEmpty) {
-      return shops[0]['id'];
+    try {
+      final shops = await client.from('shops').select('id').eq('owner_id', userId);
+      if (shops.isNotEmpty) {
+        return shops[0]['id'];
+      }
+    } catch (e) {
+      print('Erreur recherche boutique: $e');
     }
 
     // Créer une boutique par défaut si aucune n'existe
-    final profile = await client.from('profiles').select('first_name, city').eq('id', userId).single();
-    final newShop = await client.from('shops').insert({
-      'name': 'Boutique de ${profile['first_name'] ?? 'Vendeur'}',
-      'city': profile['city'] ?? 'Non spécifiée',
-      'owner_id': userId,
-    }).select('id').single();
+    String shopName = 'Boutique de Vendeur';
+    String shopCity = 'Non spécifiée';
 
-    return newShop['id'];
+    try {
+      final profile = await client.from('profiles').select('first_name').eq('id', userId).maybeSingle();
+      if (profile != null && profile['first_name'] != null) {
+        shopName = 'Boutique de ${profile['first_name']}';
+      }
+    } catch (e) {
+      print('Erreur lecture profile pour boutique: $e');
+    }
+
+    try {
+      final newShop = await client.from('shops').insert({
+        'name': shopName,
+        'city': shopCity,
+        'owner_id': userId,
+      }).select('id').single();
+      return newShop['id'];
+    } catch (e) {
+      print('Erreur création boutique: $e');
+      throw Exception("Erreur lors de la création de la boutique : $e");
+    }
   }
 
   /// Ajoute un nouveau produit dans la base
   static Future<void> addProduct(Map<String, dynamic> productData) async {
-    await client.from('products').insert(productData);
+    try {
+      await client.from('products').insert(productData);
+    } catch (e) {
+      print('Erreur insertion produit: $e');
+      throw Exception("Erreur d'insertion du produit : $e");
+    }
   }
 
   // --- STORAGE ---

@@ -9,7 +9,7 @@ import 'inscription_livreur_screen.dart';
 import 'inscription_vendeur_screen.dart';
 import 'alerte_screen.dart';
 import 'nouvelle_livraison_screen.dart';
-
+import '../services/supabase_service.dart';
 // ─── Modèle produit étendu avec image réseau ──────────────────────────────
 class Product {
   final String name;
@@ -180,7 +180,8 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
     {'label': 'Aliments',       'emoji': '🍔',  'bg': const Color(0xFFFCEBEB)},
   ];
 
-  late final List<Product> _products = buildCatalogueAcheteurDemo();
+  List<Product> _products = [];
+  bool _isLoadingProducts = true;
 
   late AnimationController _animController;
   late Animation<double> _fadeAnim;
@@ -206,6 +207,32 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
           duration: const Duration(milliseconds: 500),
           curve: Curves.easeInOut);
     });
+    
+    _loadProducts();
+  }
+
+  Future<void> _loadProducts() async {
+    try {
+      final data = await SupabaseService.fetchProducts();
+      if (mounted) {
+        setState(() {
+          _products = data.map((item) {
+            return Product(
+              name: item['name'] ?? 'Produit',
+              category: item['category'] ?? 'Autre',
+              price: '${item['price'] ?? 0} FCFA',
+              icon: Icons.image_outlined,
+              imageUrl: item['image_url'] ?? 'https://picsum.photos/seed/${item['id'] ?? 'default'}/400/300',
+              isNew: item['state'] == 'Neuf',
+            );
+          }).toList();
+          _isLoadingProducts = false;
+        });
+      }
+    } catch (e) {
+      debugPrint('Erreur chargement produits: $e');
+      if (mounted) setState(() => _isLoadingProducts = false);
+    }
   }
 
   @override
@@ -631,6 +658,15 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
 
   // ─── GRILLE PRODUITS AVEC VRAIES IMAGES ──────────────────────
   Widget _buildProductsGrid() {
+    if (_isLoadingProducts) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(20.0),
+          child: CircularProgressIndicator(),
+        ),
+      );
+    }
+
     final visible = _visibleProducts();
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
