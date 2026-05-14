@@ -3,6 +3,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'checkout_screen.dart';
 import 'chekete/chat_screen.dart';
+import '../services/godeliver_state.dart';
 
 // ─── Modèle CartItem ──────────────────────────────────────────────────────────
 class CartItem {
@@ -199,6 +200,19 @@ class _PanierScreenState extends State<PanierScreen> {
   }
 
   void _passerCommande() {
+    // ── Envoyer la demande au livreur via état global ──
+    if (_livreurChoisi != null) {
+      goDeliverState.envoyerDemande(
+        livreurId: _livreurChoisi!.id,
+        livreurNom: _livreurChoisi!.nom,
+        articles: _cartItems.map((i) => '${i.name} x${i.quantity}').toList(),
+        montantTotal: _total,
+        fraisLivraison: _livreurChoisi!.prixLivraison,
+        adresseLivraison: 'Ouagadougou, BF',
+        acheteurNom: 'Vous',
+      );
+    }
+
     Navigator.push(
       context,
       MaterialPageRoute(
