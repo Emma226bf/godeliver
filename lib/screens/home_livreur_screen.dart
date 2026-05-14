@@ -4,6 +4,8 @@ import 'notification_livreur_screen.dart';
 import 'cadeaux_screen.dart';
 import 'chekete/historique_livraison_screen.dart';
 import 'chekete/livraison_screen.dart';
+import 'demandes_livraison_screen.dart';
+import '../services/godeliver_state.dart';
 
 class HomeLivreurScreen extends StatefulWidget {
   const HomeLivreurScreen({super.key});
@@ -19,7 +21,9 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
   late Animation<Offset> _slideAnim;
 
   bool _isAvailable = true;
-  int _nouvellesDemandes = 3;
+
+  // ── Getter dynamique connecté à l'état global ──
+  int get _nouvellesDemandes => goDeliverState.demandesEnAttente.length;
 
   @override
   void initState() {
@@ -40,7 +44,6 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
     super.dispose();
   }
 
-  // ─── Bottom sheet : Portefeuille (Recharger / Retirer) ───────────────────
   void _ouvrirPortefeuille() {
     showModalBottomSheet(
       context: context,
@@ -80,19 +83,14 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                 style: TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
             const SizedBox(height: 20),
             Row(children: [
-              // Recharger
               Expanded(
                 child: GestureDetector(
-                  onTap: () {
-                    Navigator.pop(context);
-                    _ouvrirRecharge();
-                  },
+                  onTap: () { Navigator.pop(context); _ouvrirRecharge(); },
                   child: Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
+                        begin: Alignment.topLeft, end: Alignment.bottomRight,
                         colors: [Color(0xFF43A047), Color(0xFF66BB6A)],
                       ),
                       borderRadius: BorderRadius.circular(14),
@@ -104,9 +102,8 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.2),
-                          shape: BoxShape.circle,
-                        ),
+                            color: Colors.white.withOpacity(0.2),
+                            shape: BoxShape.circle),
                         child: const Icon(Icons.add_rounded, color: Colors.white, size: 26),
                       ),
                       const SizedBox(height: 10),
@@ -121,19 +118,14 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                 ),
               ),
               const SizedBox(width: 14),
-              // Retirer
               Expanded(
                 child: GestureDetector(
-                  onTap: () {
-                    Navigator.pop(context);
-                    _ouvrirRetrait();
-                  },
+                  onTap: () { Navigator.pop(context); _ouvrirRetrait(); },
                   child: Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
+                        begin: Alignment.topLeft, end: Alignment.bottomRight,
                         colors: [Color(0xFF2196F3), Color(0xFF00BFA5)],
                       ),
                       borderRadius: BorderRadius.circular(14),
@@ -145,9 +137,8 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.2),
-                          shape: BoxShape.circle,
-                        ),
+                            color: Colors.white.withOpacity(0.2),
+                            shape: BoxShape.circle),
                         child: const Icon(Icons.arrow_upward_rounded,
                             color: Colors.white, size: 26),
                       ),
@@ -170,7 +161,6 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
     );
   }
 
-  // ─── Bottom sheet : Recharge ──────────────────────────────────────────────
   void _ouvrirRecharge() {
     final TextEditingController montantCtrl = TextEditingController();
     showModalBottomSheet(
@@ -209,9 +199,11 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                   border: Border.all(color: const Color(0xFFD1D5DB))),
               child: Row(children: [
                 Container(width: 36, height: 36,
-                    decoration: BoxDecoration(color: Colors.orange.withOpacity(0.15),
+                    decoration: BoxDecoration(
+                        color: Colors.orange.withOpacity(0.15),
                         borderRadius: BorderRadius.circular(8)),
-                    child: const Icon(Icons.phone_android_rounded, color: Colors.orange, size: 20)),
+                    child: const Icon(Icons.phone_android_rounded,
+                        color: Colors.orange, size: 20)),
                 const SizedBox(width: 12),
                 const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('Orange Money', style: TextStyle(fontWeight: FontWeight.bold,
@@ -251,7 +243,8 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                   ));
                 },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF43A047), foregroundColor: Colors.white,
+                  backgroundColor: const Color(0xFF43A047),
+                  foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 ),
@@ -265,7 +258,6 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
     );
   }
 
-  // ─── Bottom sheet : Retrait ───────────────────────────────────────────────
   void _ouvrirRetrait() {
     final TextEditingController montantCtrl = TextEditingController();
     showModalBottomSheet(
@@ -290,14 +282,17 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(colors: [Color(0xFF2196F3), Color(0xFF00BFA5)]),
+                  gradient: const LinearGradient(
+                      colors: [Color(0xFF2196F3), Color(0xFF00BFA5)]),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(Icons.account_balance_wallet_rounded, color: Colors.white, size: 20),
+                child: const Icon(Icons.account_balance_wallet_rounded,
+                    color: Colors.white, size: 20),
               ),
               const SizedBox(width: 12),
               const Text('Retirer des fonds',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Color(0xFF1A1A2E))),
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold,
+                      color: Color(0xFF1A1A2E))),
             ]),
             const SizedBox(height: 6),
             const Text('Solde disponible : 7 500 FCFA',
@@ -312,9 +307,11 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
               ),
               child: Row(children: [
                 Container(width: 36, height: 36,
-                    decoration: BoxDecoration(color: Colors.orange.withOpacity(0.15),
+                    decoration: BoxDecoration(
+                        color: Colors.orange.withOpacity(0.15),
                         borderRadius: BorderRadius.circular(8)),
-                    child: const Icon(Icons.phone_android_rounded, color: Colors.orange, size: 20)),
+                    child: const Icon(Icons.phone_android_rounded,
+                        color: Colors.orange, size: 20)),
                 const SizedBox(width: 12),
                 const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('Orange Money', style: TextStyle(fontWeight: FontWeight.bold,
@@ -354,7 +351,8 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                   ));
                 },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF2196F3), foregroundColor: Colors.white,
+                  backgroundColor: const Color(0xFF2196F3),
+                  foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 ),
@@ -368,7 +366,6 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
     );
   }
 
-  // ─── Bottom sheet : Plus ──────────────────────────────────────────────────
   void _ouvrirPlus() {
     showModalBottomSheet(
       context: context,
@@ -385,7 +382,8 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                     borderRadius: BorderRadius.circular(2)))),
             const SizedBox(height: 20),
             const Text('Plus d\'options',
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Color(0xFF1A1A2E))),
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold,
+                    color: Color(0xFF1A1A2E))),
             const SizedBox(height: 16),
             _optionItem(Icons.map_rounded, 'Carte GPS', 'Voir les zones de livraison',
                 const Color(0xFF2196F3), () => Navigator.pop(context)),
@@ -402,7 +400,6 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
     );
   }
 
-  // ─── Bottom sheet : Tableau de bord express ───────────────────────────────
   void _ouvrirTableauDeBord() {
     showModalBottomSheet(
       context: context,
@@ -422,32 +419,39 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(colors: [Color(0xFF2196F3), Color(0xFF00BFA5)]),
+                  gradient: const LinearGradient(
+                      colors: [Color(0xFF2196F3), Color(0xFF00BFA5)]),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: const Icon(Icons.dashboard_rounded, color: Colors.white, size: 20),
               ),
               const SizedBox(width: 12),
               const Text('Tableau de bord',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Color(0xFF1A1A2E))),
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold,
+                      color: Color(0xFF1A1A2E))),
             ]),
             const SizedBox(height: 20),
             Row(children: [
-              _statCard('7 500', 'FCFA', 'Solde', Icons.account_balance_wallet_rounded, const Color(0xFF2196F3)),
+              _statCard('7 500', 'FCFA', 'Solde',
+                  Icons.account_balance_wallet_rounded, const Color(0xFF2196F3)),
               const SizedBox(width: 12),
-              _statCard('3', 'livraisons', 'Aujourd\'hui', Icons.delivery_dining_rounded, const Color(0xFF00BFA5)),
+              _statCard('3', 'livraisons', 'Aujourd\'hui',
+                  Icons.delivery_dining_rounded, const Color(0xFF00BFA5)),
             ]),
             const SizedBox(height: 12),
             Row(children: [
-              _statCard('1', 'en cours', 'Active', Icons.sync_rounded, const Color(0xFF7C4DFF)),
+              _statCard('1', 'en cours', 'Active',
+                  Icons.sync_rounded, const Color(0xFF7C4DFF)),
               const SizedBox(width: 12),
-              _statCard('4.8', '/ 5', 'Note', Icons.star_rounded, const Color(0xFFFFB300)),
+              _statCard('4.8', '/ 5', 'Note',
+                  Icons.star_rounded, const Color(0xFFFFB300)),
             ]),
             const SizedBox(height: 20),
             Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                 const Text('Objectif journalier',
-                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: Color(0xFF1A1A2E))),
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13,
+                        color: Color(0xFF1A1A2E))),
                 const Text('7 500 / 15 000 FCFA',
                     style: TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
               ]),
@@ -455,8 +459,7 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
               ClipRRect(
                 borderRadius: BorderRadius.circular(6),
                 child: const LinearProgressIndicator(
-                  value: 0.5,
-                  minHeight: 10,
+                  value: 0.5, minHeight: 10,
                   backgroundColor: Color(0xFFE0E0E0),
                   valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF2196F3)),
                 ),
@@ -472,7 +475,8 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
     );
   }
 
-  Widget _statCard(String value, String unit, String label, IconData icon, Color color) {
+  Widget _statCard(String value, String unit, String label,
+      IconData icon, Color color) {
     return Expanded(
       child: Container(
         padding: const EdgeInsets.all(14),
@@ -482,19 +486,22 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
           border: Border.all(color: color.withOpacity(0.15)),
         ),
         child: Row(children: [
-          Container(padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(color: color.withOpacity(0.15),
+          Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                  color: color.withOpacity(0.15),
                   borderRadius: BorderRadius.circular(10)),
               child: Icon(icon, color: color, size: 20)),
           const SizedBox(width: 10),
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             RichText(text: TextSpan(children: [
-              TextSpan(text: value, style: TextStyle(fontWeight: FontWeight.bold,
-                  fontSize: 16, color: color)),
-              TextSpan(text: ' $unit', style: const TextStyle(fontSize: 10,
-                  color: Color(0xFF6B7280))),
+              TextSpan(text: value, style: TextStyle(
+                  fontWeight: FontWeight.bold, fontSize: 16, color: color)),
+              TextSpan(text: ' $unit', style: const TextStyle(
+                  fontSize: 10, color: Color(0xFF6B7280))),
             ])),
-            Text(label, style: const TextStyle(fontSize: 11, color: Color(0xFF6B7280))),
+            Text(label, style: const TextStyle(
+                fontSize: 11, color: Color(0xFF6B7280))),
           ]),
         ]),
       ),
@@ -515,14 +522,16 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
         ),
         child: Row(children: [
           Container(width: 40, height: 40,
-              decoration: BoxDecoration(color: couleur.withOpacity(0.12),
+              decoration: BoxDecoration(
+                  color: couleur.withOpacity(0.12),
                   borderRadius: BorderRadius.circular(10)),
               child: Icon(icon, color: couleur, size: 22)),
           const SizedBox(width: 14),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(titre, style: const TextStyle(fontWeight: FontWeight.bold,
                 fontSize: 14, color: Color(0xFF1A1A2E))),
-            Text(sousTitre, style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
+            Text(sousTitre, style: const TextStyle(
+                fontSize: 12, color: Color(0xFF6B7280))),
           ])),
           Icon(Icons.arrow_forward_ios_rounded, size: 14, color: couleur),
         ]),
@@ -537,340 +546,425 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
 
   @override
   Widget build(BuildContext context) {
-    final List<Map<String, dynamic>> historiques = [
-      {'titre': 'Livraison SIAO', 'date': 'Hier  10:35', 'montant': '+2500', 'statut': 'Payé'},
-      {'titre': 'Livraison SAABA', 'date': 'Hier  9:30', 'montant': '+3500', 'statut': 'Payé'},
-      {'titre': 'Livraison ZAD', 'date': 'Jeudi  8:15', 'montant': '+1500', 'statut': 'Payé'},
-    ];
+    // ── AnimatedBuilder pour réagir aux changements de goDeliverState ──
+    return AnimatedBuilder(
+      animation: goDeliverState,
+      builder: (context, _) {
+        final List<Map<String, dynamic>> historiques = [
+          {'titre': 'Livraison SIAO', 'date': 'Hier  10:35', 'montant': '+2500', 'statut': 'Payé'},
+          {'titre': 'Livraison SAABA', 'date': 'Hier  9:30', 'montant': '+3500', 'statut': 'Payé'},
+          {'titre': 'Livraison ZAD', 'date': 'Jeudi  8:15', 'montant': '+1500', 'statut': 'Payé'},
+        ];
 
-    return Scaffold(
-      bottomNavigationBar: BottomAppBar(
-        color: Colors.white.withOpacity(0.92),
-        elevation: 10,
-        shape: const CircularNotchedRectangle(),
-        notchMargin: 8,
-        child: SizedBox(
-          height: 60,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              _buildNavItem(Icons.home_rounded, 'Home', true, () {}),
-              GestureDetector(
-                onTap: () {
-                  setState(() => _nouvellesDemandes = 0);
-                  Navigator.push(context, MaterialPageRoute(
-                      builder: (_) => const LivraisonScreen(ongletInitial: 1)));
-                },
-                behavior: HitTestBehavior.opaque,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Column(mainAxisSize: MainAxisSize.min, children: const [
-                      Icon(Icons.delivery_dining, color: Color(0xFF9CA3AF), size: 24),
-                      Text('Livraison', style: TextStyle(fontSize: 11, color: Color(0xFF9CA3AF))),
-                    ]),
-                    if (_nouvellesDemandes > 0)
-                      Positioned(
-                        top: -4, right: -8,
-                        child: Container(
-                          padding: const EdgeInsets.all(3),
-                          decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle),
-                          child: Text('$_nouvellesDemandes',
-                              style: const TextStyle(color: Colors.white,
-                                  fontSize: 9, fontWeight: FontWeight.bold)),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 48),
-              _buildNavItem(Icons.history, 'Historique', false, () {
-                Navigator.push(context, MaterialPageRoute(
-                    builder: (_) => const HistoriqueLivraisonScreen()));
-              }),
-              _buildNavItem(Icons.person_outline, 'Profil', false, () {
-                Navigator.push(context, MaterialPageRoute(
-                    builder: (context) => const ProfilLivreurScreen()));
-              }),
-            ],
-          ),
-        ),
-      ),
-
-      // ── FAB → Tableau de bord ──
-      floatingActionButton: GestureDetector(
-        onTap: _ouvrirTableauDeBord,
-        child: Container(
-          width: 56, height: 56,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: const LinearGradient(
-                colors: [Color(0xFF2196F3), Color(0xFF00BFA5)]),
-            boxShadow: [BoxShadow(
-                color: const Color(0xFF2196F3).withOpacity(0.4),
-                blurRadius: 12, offset: const Offset(0, 4))],
-          ),
-          child: const Icon(Icons.dashboard_rounded, color: Colors.white, size: 28),
-        ),
-      ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
-
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFFEDF6FB), Color(0xFFE8F5F0), Color(0xFFF7FBFF), Color(0xFFEAF7F0)],
-            stops: [0.0, 0.35, 0.65, 1.0],
-          ),
-        ),
-        child: SafeArea(
-          child: Stack(
-            children: [
-              Positioned(top: -60, left: -80,
-                  child: _decorCircle(220, const Color(0xFFB2E8D5).withOpacity(0.35))),
-              Positioned(bottom: -40, right: -60,
-                  child: _decorCircle(180, const Color(0xFFB3D9F5).withOpacity(0.3))),
-              Positioned(top: 100, right: -50,
-                  child: _decorCircle(130, const Color(0xFFC8F0E0).withOpacity(0.25))),
-              FadeTransition(
-                opacity: _fadeAnim,
-                child: SlideTransition(
-                  position: _slideAnim,
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+        return Scaffold(
+          bottomNavigationBar: BottomAppBar(
+            color: Colors.white.withOpacity(0.92),
+            elevation: 10,
+            shape: const CircularNotchedRectangle(),
+            notchMargin: 8,
+            child: SizedBox(
+              height: 60,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+                  _buildNavItem(Icons.home_rounded, 'Home', true, () {}),
+                  // ── Bouton Livraison → DemandesLivraisonScreen ──
+                  GestureDetector(
+                    onTap: () => Navigator.push(context, MaterialPageRoute(
+                        builder: (_) => const DemandesLivraisonScreen())),
+                    behavior: HitTestBehavior.opaque,
+                    child: Stack(
+                      clipBehavior: Clip.none,
                       children: [
-                        // ── Header ──
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Column(crossAxisAlignment: CrossAxisAlignment.start, children: const [
-                              Text('Bienvenu, Madi!',
-                                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold,
-                                      color: Color(0xFF1A1A2E))),
-                              SizedBox(height: 4),
-                              Text('Prêt à se faire de l\'argent ?',
-                                  style: TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
-                            ]),
-                            Row(children: [
-                              GestureDetector(
-                                onTap: () => Navigator.push(context, MaterialPageRoute(
-                                    builder: (_) => const CadeauxScreen())),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                  decoration: BoxDecoration(
-                                    gradient: const LinearGradient(
-                                        colors: [Color(0xFFE8F5F0), Color(0xFFF7FBFF)]),
-                                    borderRadius: BorderRadius.circular(20),
-                                  ),
-                                  child: Row(children: const [
-                                    Icon(Icons.card_giftcard, color: Color(0xFF00BFA5), size: 18),
-                                    SizedBox(width: 4),
-                                    Text('Cadeaux', style: TextStyle(color: Color(0xFF00BFA5),
-                                        fontWeight: FontWeight.w600, fontSize: 13)),
-                                  ]),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              GestureDetector(
-                                onTap: () => Navigator.push(context, MaterialPageRoute(
-                                    builder: (context) => const NotificationLivreurScreen())),
-                                child: Stack(children: [
-                                  const Icon(Icons.notifications_outlined,
-                                      size: 28, color: Color(0xFF1A1A2E)),
-                                  Positioned(right: 0, top: 0,
-                                      child: Container(width: 8, height: 8,
-                                          decoration: const BoxDecoration(
-                                              color: Colors.red, shape: BoxShape.circle))),
-                                ]),
-                              ),
-                            ]),
-                          ],
-                        ),
-
-                        const SizedBox(height: 16),
-
-                        // ── Disponibilité ──
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                          decoration: BoxDecoration(
-                            color: _isAvailable
-                                ? const Color(0xFF43A047).withOpacity(0.1)
-                                : Colors.red.withOpacity(0.1),
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: _isAvailable
-                                  ? const Color(0xFF43A047).withOpacity(0.3)
-                                  : Colors.red.withOpacity(0.3),
-                            ),
-                          ),
-                          child: Row(children: [
-                            Container(width: 10, height: 10,
-                                decoration: BoxDecoration(shape: BoxShape.circle,
-                                    color: _isAvailable ? const Color(0xFF43A047) : Colors.red)),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                _isAvailable ? '🟢 Disponible pour les livraisons' : '🔴 Indisponible',
-                                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13,
-                                    color: _isAvailable ? const Color(0xFF43A047) : Colors.red),
-                              ),
-                            ),
-                            Switch(
-                              value: _isAvailable,
-                              onChanged: (val) => setState(() => _isAvailable = val),
-                              activeColor: const Color(0xFF43A047),
-                            ),
-                          ]),
-                        ),
-
-                        const SizedBox(height: 16),
-
-                        // ── Badge nouvelles demandes ──
-                        if (_nouvellesDemandes > 0)
-                          GestureDetector(
-                            onTap: () {
-                              setState(() => _nouvellesDemandes = 0);
-                              Navigator.push(context, MaterialPageRoute(
-                                  builder: (_) => const LivraisonScreen(ongletInitial: 1)));
-                            },
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                              decoration: BoxDecoration(
-                                color: Colors.orange.withOpacity(0.1),
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(color: Colors.orange.withOpacity(0.3)),
-                              ),
-                              child: Row(children: [
-                                Container(
-                                  width: 32, height: 32,
-                                  decoration: BoxDecoration(color: Colors.orange,
-                                      borderRadius: BorderRadius.circular(8)),
-                                  child: Center(child: Text('$_nouvellesDemandes',
-                                      style: const TextStyle(color: Colors.white,
-                                          fontWeight: FontWeight.bold, fontSize: 14))),
-                                ),
-                                const SizedBox(width: 12),
-                                const Expanded(child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text('Nouvelles demandes !',
-                                        style: TextStyle(fontWeight: FontWeight.bold,
-                                            fontSize: 13, color: Color(0xFF1A1A2E))),
-                                    Text('Appuyez pour voir les livraisons',
-                                        style: TextStyle(fontSize: 11, color: Colors.grey)),
-                                  ],
-                                )),
-                                const Icon(Icons.arrow_forward_ios, size: 14, color: Colors.orange),
-                              ]),
-                            ),
-                          ),
-
-                        if (_nouvellesDemandes > 0) const SizedBox(height: 16),
-
-                        // ── Carte solde ──
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(20),
-                          decoration: BoxDecoration(
-                            gradient: const LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: [Color(0xFF2196F3), Color(0xFF00BFA5)],
-                            ),
-                            borderRadius: BorderRadius.circular(20),
-                            boxShadow: [BoxShadow(color: Colors.blue.withOpacity(0.07),
-                                blurRadius: 30, offset: const Offset(0, 10))],
-                          ),
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                              const Text('7500 FCFA',
-                                  style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold,
-                                      color: Colors.white)),
-                              Icon(Icons.grid_view_rounded,
-                                  color: Colors.white.withOpacity(0.7), size: 28),
-                            ]),
-                            const SizedBox(height: 6),
-                            const Text('+3.50% de plus qu\'hier',
-                                style: TextStyle(color: Color(0xFFB3D9F5), fontSize: 13)),
-                            const SizedBox(height: 16),
-                            const Text('ORANGE MONEY',
-                                style: TextStyle(color: Colors.white60, fontSize: 11, letterSpacing: 1.2)),
-                            const SizedBox(height: 4),
-                            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                              const Text('56891214',
-                                  style: TextStyle(color: Colors.white, fontSize: 16,
-                                      fontWeight: FontWeight.w600, letterSpacing: 1.5)),
-                              // ── Bouton Gérer (remplace Add money) ──
-                              ElevatedButton.icon(
-                                onPressed: _ouvrirPortefeuille,
-                                icon: const Icon(Icons.account_balance_wallet_rounded,
-                                    size: 16, color: Colors.white),
-                                label: const Text('Gérer',
-                                    style: TextStyle(fontWeight: FontWeight.w600, color: Colors.white)),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: Colors.black.withOpacity(0.2),
-                                  foregroundColor: Colors.white,
-                                  elevation: 0,
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                                ),
-                              ),
-                            ]),
-                          ]),
-                        ),
-
-                        const SizedBox(height: 24),
-
-                        // ── Boutons d'action ──
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceAround,
-                          children: [
-                            _buildActionButton(Icons.sync_rounded, 'En cours', onTap: () {
-                              Navigator.push(context, MaterialPageRoute(
-                                  builder: (_) => const LivraisonScreen(ongletInitial: 2)));
-                            }),
-                            _buildActionButton(Icons.task_alt_rounded, 'Executer', onTap: () {
-                              Navigator.push(context, MaterialPageRoute(
-                                  builder: (_) => const LivraisonScreen(ongletInitial: 1)));
-                            }),
-                            _buildActionButton(Icons.account_balance_wallet_outlined, 'Retirer',
-                                onTap: _ouvrirRetrait),
-                            _buildActionButton(Icons.more_horiz, 'Plus', onTap: _ouvrirPlus),
-                          ],
-                        ),
-
-                        const SizedBox(height: 28),
-
-                        // ── Historiques ──
-                        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                          const Text('Historiques',
-                              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold,
-                                  color: Color(0xFF1A1A2E))),
-                          TextButton(
-                            onPressed: () => Navigator.push(context, MaterialPageRoute(
-                                builder: (_) => const HistoriqueLivraisonScreen())),
-                            child: const Text('Tout voir',
-                                style: TextStyle(color: Color(0xFF2196F3), fontWeight: FontWeight.w600)),
-                          ),
+                        Column(mainAxisSize: MainAxisSize.min, children: const [
+                          Icon(Icons.delivery_dining,
+                              color: Color(0xFF9CA3AF), size: 24),
+                          Text('Livraison',
+                              style: TextStyle(fontSize: 11, color: Color(0xFF9CA3AF))),
                         ]),
-                        const SizedBox(height: 8),
-                        ...historiques.map((item) => _buildHistoriqueItem(item)).toList(),
+                        if (_nouvellesDemandes > 0)
+                          Positioned(
+                            top: -4, right: -8,
+                            child: Container(
+                              padding: const EdgeInsets.all(3),
+                              decoration: const BoxDecoration(
+                                  color: Colors.red, shape: BoxShape.circle),
+                              child: Text('$_nouvellesDemandes',
+                                  style: const TextStyle(color: Colors.white,
+                                      fontSize: 9, fontWeight: FontWeight.bold)),
+                            ),
+                          ),
                       ],
                     ),
                   ),
-                ),
+                  const SizedBox(width: 48),
+                  _buildNavItem(Icons.history, 'Historique', false, () {
+                    Navigator.push(context, MaterialPageRoute(
+                        builder: (_) => const HistoriqueLivraisonScreen()));
+                  }),
+                  _buildNavItem(Icons.person_outline, 'Profil', false, () {
+                    Navigator.push(context, MaterialPageRoute(
+                        builder: (context) => const ProfilLivreurScreen()));
+                  }),
+                ],
               ),
-            ],
+            ),
           ),
-        ),
-      ),
+
+          floatingActionButton: GestureDetector(
+            onTap: _ouvrirTableauDeBord,
+            child: Container(
+              width: 56, height: 56,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: const LinearGradient(
+                    colors: [Color(0xFF2196F3), Color(0xFF00BFA5)]),
+                boxShadow: [BoxShadow(
+                    color: const Color(0xFF2196F3).withOpacity(0.4),
+                    blurRadius: 12, offset: const Offset(0, 4))],
+              ),
+              child: const Icon(Icons.dashboard_rounded,
+                  color: Colors.white, size: 28),
+            ),
+          ),
+          floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
+
+          body: Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft, end: Alignment.bottomRight,
+                colors: [Color(0xFFEDF6FB), Color(0xFFE8F5F0),
+                  Color(0xFFF7FBFF), Color(0xFFEAF7F0)],
+                stops: [0.0, 0.35, 0.65, 1.0],
+              ),
+            ),
+            child: SafeArea(
+              child: Stack(
+                children: [
+                  Positioned(top: -60, left: -80,
+                      child: _decorCircle(220,
+                          const Color(0xFFB2E8D5).withOpacity(0.35))),
+                  Positioned(bottom: -40, right: -60,
+                      child: _decorCircle(180,
+                          const Color(0xFFB3D9F5).withOpacity(0.3))),
+                  Positioned(top: 100, right: -50,
+                      child: _decorCircle(130,
+                          const Color(0xFFC8F0E0).withOpacity(0.25))),
+                  FadeTransition(
+                    opacity: _fadeAnim,
+                    child: SlideTransition(
+                      position: _slideAnim,
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 20, vertical: 16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // ── Header ──
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: const [
+                                      Text('Bienvenu, Madi!',
+                                          style: TextStyle(fontSize: 22,
+                                              fontWeight: FontWeight.bold,
+                                              color: Color(0xFF1A1A2E))),
+                                      SizedBox(height: 4),
+                                      Text('Prêt à se faire de l\'argent ?',
+                                          style: TextStyle(fontSize: 13,
+                                              color: Color(0xFF6B7280))),
+                                    ]),
+                                Row(children: [
+                                  GestureDetector(
+                                    onTap: () => Navigator.push(context,
+                                        MaterialPageRoute(
+                                            builder: (_) => const CadeauxScreen())),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 12, vertical: 6),
+                                      decoration: BoxDecoration(
+                                        gradient: const LinearGradient(colors: [
+                                          Color(0xFFE8F5F0), Color(0xFFF7FBFF)
+                                        ]),
+                                        borderRadius: BorderRadius.circular(20),
+                                      ),
+                                      child: Row(children: const [
+                                        Icon(Icons.card_giftcard,
+                                            color: Color(0xFF00BFA5), size: 18),
+                                        SizedBox(width: 4),
+                                        Text('Cadeaux',
+                                            style: TextStyle(
+                                                color: Color(0xFF00BFA5),
+                                                fontWeight: FontWeight.w600,
+                                                fontSize: 13)),
+                                      ]),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  GestureDetector(
+                                    onTap: () => Navigator.push(context,
+                                        MaterialPageRoute(builder: (context) =>
+                                            const NotificationLivreurScreen())),
+                                    child: Stack(children: [
+                                      const Icon(Icons.notifications_outlined,
+                                          size: 28, color: Color(0xFF1A1A2E)),
+                                      Positioned(right: 0, top: 0,
+                                          child: Container(width: 8, height: 8,
+                                              decoration: const BoxDecoration(
+                                                  color: Colors.red,
+                                                  shape: BoxShape.circle))),
+                                    ]),
+                                  ),
+                                ]),
+                              ],
+                            ),
+
+                            const SizedBox(height: 16),
+
+                            // ── Disponibilité ──
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 16, vertical: 12),
+                              decoration: BoxDecoration(
+                                color: _isAvailable
+                                    ? const Color(0xFF43A047).withOpacity(0.1)
+                                    : Colors.red.withOpacity(0.1),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: _isAvailable
+                                      ? const Color(0xFF43A047).withOpacity(0.3)
+                                      : Colors.red.withOpacity(0.3),
+                                ),
+                              ),
+                              child: Row(children: [
+                                Container(width: 10, height: 10,
+                                    decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        color: _isAvailable
+                                            ? const Color(0xFF43A047)
+                                            : Colors.red)),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    _isAvailable
+                                        ? '🟢 Disponible pour les livraisons'
+                                        : '🔴 Indisponible',
+                                    style: TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: 13,
+                                        color: _isAvailable
+                                            ? const Color(0xFF43A047)
+                                            : Colors.red),
+                                  ),
+                                ),
+                                Switch(
+                                  value: _isAvailable,
+                                  onChanged: (val) =>
+                                      setState(() => _isAvailable = val),
+                                  activeColor: const Color(0xFF43A047),
+                                ),
+                              ]),
+                            ),
+
+                            const SizedBox(height: 16),
+
+                            // ── Badge nouvelles demandes → DemandesLivraisonScreen ──
+                            if (_nouvellesDemandes > 0)
+                              GestureDetector(
+                                onTap: () => Navigator.push(context,
+                                    MaterialPageRoute(builder: (_) =>
+                                        const DemandesLivraisonScreen())),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 16, vertical: 12),
+                                  decoration: BoxDecoration(
+                                    color: Colors.orange.withOpacity(0.1),
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                        color: Colors.orange.withOpacity(0.3)),
+                                  ),
+                                  child: Row(children: [
+                                    Container(
+                                      width: 32, height: 32,
+                                      decoration: BoxDecoration(
+                                          color: Colors.orange,
+                                          borderRadius: BorderRadius.circular(8)),
+                                      child: Center(
+                                          child: Text('$_nouvellesDemandes',
+                                              style: const TextStyle(
+                                                  color: Colors.white,
+                                                  fontWeight: FontWeight.bold,
+                                                  fontSize: 14))),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    const Expanded(child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text('Nouvelles demandes !',
+                                            style: TextStyle(
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 13,
+                                                color: Color(0xFF1A1A2E))),
+                                        Text('Appuyez pour voir et répondre',
+                                            style: TextStyle(
+                                                fontSize: 11, color: Colors.grey)),
+                                      ],
+                                    )),
+                                    const Icon(Icons.arrow_forward_ios,
+                                        size: 14, color: Colors.orange),
+                                  ]),
+                                ),
+                              ),
+
+                            if (_nouvellesDemandes > 0) const SizedBox(height: 16),
+
+                            // ── Carte solde ──
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(20),
+                              decoration: BoxDecoration(
+                                gradient: const LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: [Color(0xFF2196F3), Color(0xFF00BFA5)],
+                                ),
+                                borderRadius: BorderRadius.circular(20),
+                                boxShadow: [BoxShadow(
+                                    color: Colors.blue.withOpacity(0.07),
+                                    blurRadius: 30,
+                                    offset: const Offset(0, 10))],
+                              ),
+                              child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          const Text('7500 FCFA',
+                                              style: TextStyle(
+                                                  fontSize: 28,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: Colors.white)),
+                                          Icon(Icons.grid_view_rounded,
+                                              color: Colors.white.withOpacity(0.7),
+                                              size: 28),
+                                        ]),
+                                    const SizedBox(height: 6),
+                                    const Text('+3.50% de plus qu\'hier',
+                                        style: TextStyle(
+                                            color: Color(0xFFB3D9F5),
+                                            fontSize: 13)),
+                                    const SizedBox(height: 16),
+                                    const Text('ORANGE MONEY',
+                                        style: TextStyle(
+                                            color: Colors.white60,
+                                            fontSize: 11,
+                                            letterSpacing: 1.2)),
+                                    const SizedBox(height: 4),
+                                    Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          const Text('56891214',
+                                              style: TextStyle(
+                                                  color: Colors.white,
+                                                  fontSize: 16,
+                                                  fontWeight: FontWeight.w600,
+                                                  letterSpacing: 1.5)),
+                                          ElevatedButton.icon(
+                                            onPressed: _ouvrirPortefeuille,
+                                            icon: const Icon(
+                                                Icons.account_balance_wallet_rounded,
+                                                size: 16,
+                                                color: Colors.white),
+                                            label: const Text('Gérer',
+                                                style: TextStyle(
+                                                    fontWeight: FontWeight.w600,
+                                                    color: Colors.white)),
+                                            style: ElevatedButton.styleFrom(
+                                              backgroundColor:
+                                                  Colors.black.withOpacity(0.2),
+                                              foregroundColor: Colors.white,
+                                              elevation: 0,
+                                              shape: RoundedRectangleBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(20)),
+                                              padding: const EdgeInsets.symmetric(
+                                                  horizontal: 16, vertical: 10),
+                                            ),
+                                          ),
+                                        ]),
+                                  ]),
+                            ),
+
+                            const SizedBox(height: 24),
+
+                            // ── Boutons d'action ──
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceAround,
+                              children: [
+                                _buildActionButton(Icons.sync_rounded, 'En cours',
+                                    onTap: () => Navigator.push(context,
+                                        MaterialPageRoute(builder: (_) =>
+                                            const LivraisonScreen(ongletInitial: 2)))),
+                                _buildActionButton(Icons.task_alt_rounded, 'Demandes',
+                                    onTap: () => Navigator.push(context,
+                                        MaterialPageRoute(builder: (_) =>
+                                            const DemandesLivraisonScreen()))),
+                                _buildActionButton(
+                                    Icons.account_balance_wallet_outlined,
+                                    'Retirer',
+                                    onTap: _ouvrirRetrait),
+                                _buildActionButton(Icons.more_horiz, 'Plus',
+                                    onTap: _ouvrirPlus),
+                              ],
+                            ),
+
+                            const SizedBox(height: 28),
+
+                            // ── Historiques ──
+                            Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  const Text('Historiques',
+                                      style: TextStyle(
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.bold,
+                                          color: Color(0xFF1A1A2E))),
+                                  TextButton(
+                                    onPressed: () => Navigator.push(context,
+                                        MaterialPageRoute(builder: (_) =>
+                                            const HistoriqueLivraisonScreen())),
+                                    child: const Text('Tout voir',
+                                        style: TextStyle(
+                                            color: Color(0xFF2196F3),
+                                            fontWeight: FontWeight.w600)),
+                                  ),
+                                ]),
+                            const SizedBox(height: 8),
+                            ...historiques
+                                .map((item) => _buildHistoriqueItem(item))
+                                .toList(),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 
-  Widget _buildActionButton(IconData icon, String label, {required VoidCallback onTap}) {
+  Widget _buildActionButton(IconData icon, String label,
+      {required VoidCallback onTap}) {
     return GestureDetector(
       onTap: onTap,
       child: Column(children: [
@@ -879,13 +973,16 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
           decoration: BoxDecoration(
             color: Colors.white.withOpacity(0.92),
             borderRadius: BorderRadius.circular(16),
-            boxShadow: [BoxShadow(color: Colors.blue.withOpacity(0.07),
-                blurRadius: 30, offset: const Offset(0, 10))],
+            boxShadow: [BoxShadow(
+                color: Colors.blue.withOpacity(0.07),
+                blurRadius: 30,
+                offset: const Offset(0, 10))],
           ),
           child: Icon(icon, color: const Color(0xFF1A1A2E), size: 26),
         ),
         const SizedBox(height: 6),
-        Text(label, style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
+        Text(label,
+            style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
       ]),
     );
   }
@@ -897,41 +994,56 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
       decoration: BoxDecoration(
         color: Colors.white.withOpacity(0.92),
         borderRadius: BorderRadius.circular(18),
-        boxShadow: [BoxShadow(color: Colors.blue.withOpacity(0.07),
-            blurRadius: 30, offset: const Offset(0, 10))],
+        boxShadow: [BoxShadow(
+            color: Colors.blue.withOpacity(0.07),
+            blurRadius: 30,
+            offset: const Offset(0, 10))],
       ),
       child: Row(children: [
         Container(width: 36, height: 36,
-            decoration: BoxDecoration(color: const Color(0xFFE8F5F0),
+            decoration: BoxDecoration(
+                color: const Color(0xFFE8F5F0),
                 borderRadius: BorderRadius.circular(10)),
-            child: const Icon(Icons.check_circle_outline, color: Color(0xFF00BFA5), size: 22)),
+            child: const Icon(Icons.check_circle_outline,
+                color: Color(0xFF00BFA5), size: 22)),
         const SizedBox(width: 12),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(item['titre'], style: const TextStyle(fontWeight: FontWeight.w600,
-              fontSize: 14, color: Color(0xFF1A1A2E))),
-          const SizedBox(height: 3),
-          Text(item['date'], style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
-        ])),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(item['titre'], style: const TextStyle(
+                  fontWeight: FontWeight.w600, fontSize: 14,
+                  color: Color(0xFF1A1A2E))),
+              const SizedBox(height: 3),
+              Text(item['date'], style: const TextStyle(
+                  fontSize: 12, color: Color(0xFF6B7280))),
+            ])),
         Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Text(item['montant'], style: const TextStyle(color: Color(0xFF00BFA5),
+          Text(item['montant'], style: const TextStyle(
+              color: Color(0xFF00BFA5),
               fontWeight: FontWeight.bold, fontSize: 15)),
           const SizedBox(height: 3),
-          Text(item['statut'], style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
+          Text(item['statut'], style: const TextStyle(
+              fontSize: 12, color: Color(0xFF6B7280))),
         ]),
       ]),
     );
   }
 
-  Widget _buildNavItem(IconData icon, String label, bool isActive, VoidCallback onTap) {
+  Widget _buildNavItem(IconData icon, String label,
+      bool isActive, VoidCallback onTap) {
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Icon(icon,
-            color: isActive ? const Color(0xFF2196F3) : const Color(0xFF9CA3AF),
+            color: isActive
+                ? const Color(0xFF2196F3)
+                : const Color(0xFF9CA3AF),
             size: 24),
-        Text(label, style: TextStyle(fontSize: 11,
-            color: isActive ? const Color(0xFF2196F3) : const Color(0xFF9CA3AF),
+        Text(label, style: TextStyle(
+            fontSize: 11,
+            color: isActive
+                ? const Color(0xFF2196F3)
+                : const Color(0xFF9CA3AF),
             fontWeight: isActive ? FontWeight.w600 : FontWeight.normal)),
       ]),
     );
