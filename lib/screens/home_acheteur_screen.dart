@@ -9,6 +9,8 @@ import 'inscription_livreur_screen.dart';
 import 'inscription_vendeur_screen.dart';
 import 'alerte_screen.dart';
 import 'nouvelle_livraison_screen.dart';
+import 'liste_boutiques_screen.dart';
+import 'historique_achats_screen.dart';
 
 // ─── Modèle produit étendu avec image réseau ──────────────────────────────
 class Product {
@@ -483,10 +485,10 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
   // ─── SERVICES ────────────────────────────────────────────────
   Widget _buildServices() {
     final services = [
-      {'label': 'Livraison', 'icon': Icons.delivery_dining_rounded,    'bg': const Color(0xFFE6F1FB), 'color': _blue},
       {'label': 'Achats',    'icon': Icons.shopping_cart_outlined,     'bg': const Color(0xFFEAF3DE), 'color': const Color(0xFF3B6D11)},
-      {'label': 'Colis',     'icon': Icons.inventory_2_outlined,       'bg': const Color(0xFFFAEEDA), 'color': const Color(0xFF854F0B)},
       {'label': 'Boutiques', 'icon': Icons.storefront_outlined,        'bg': const Color(0xFFEEEDFE), 'color': const Color(0xFF534AB7)},
+      {'label': 'Colis',     'icon': Icons.inventory_2_outlined,       'bg': const Color(0xFFFAEEDA), 'color': const Color(0xFF854F0B)},
+      {'label': 'Favoris',   'icon': Icons.favorite_border_rounded,    'bg': const Color(0xFFFCEBEB), 'color': const Color(0xFFE53935)},
     ];
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -494,7 +496,23 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
         children: services.map((s) {
           return Expanded(
             child: GestureDetector(
-              onTap: () {},
+              onTap: () {
+                if (s['label'] == 'Boutiques') {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const ListeBoutiquesScreen(),
+                    ),
+                  );
+                } else if (s['label'] == 'Achats') {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const HistoriqueAchatsScreen(),
+                    ),
+                  );
+                }
+              },
               child: Column(
                 children: [
                   Container(

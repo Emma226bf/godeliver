@@ -105,32 +105,7 @@ class _StatsLivreurScreenState extends State<StatsLivreurScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
 
-            // ── Notes ──
-            Row(
-              children: [
-                Expanded(
-                  child: _buildCarteNote(
-                    titre: 'Note clients\nCustomer rating',
-                    note: 4.8,
-                    total: 5,
-                    couleur: const Color(0xFF2979FF),
-                    icon: Icons.star_rounded,
-                    description: '127 avis / reviews',
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _buildCarteNote(
-                    titre: 'Note application\nApp rating',
-                    note: 4.5,
-                    total: 5,
-                    couleur: const Color(0xFF7C4DFF),
-                    icon: Icons.phone_android,
-                    description: 'Basé sur rapidité',
-                  ),
-                ),
-              ],
-            ),
+
 
             const SizedBox(height: 14),
 
@@ -491,7 +466,6 @@ class _StatsLivreurScreenState extends State<StatsLivreurScreen> {
               _buildResumeItem('47', 'Livraisons\ntotales'),
               _buildResumeItem('320 km', 'Distance\ntotale'),
               _buildResumeItem('92.5%', 'Satisfaction\nclient'),
-              _buildResumeItem('4.8⭐', 'Note\nmoyenne'),
             ],
           ),
         ],
