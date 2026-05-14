@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'livraison_screen.dart';
 import 'accepter_livraison_screen.dart';
 import 'refuser_livraison_screen.dart';
+import '../confirmation_flow.dart';
 
 class DetailLivraisonScreen extends StatefulWidget {
   final Livraison livraison;
@@ -379,8 +380,24 @@ class _DetailLivraisonScreenState extends State<DetailLivraisonScreen> {
             ] else if (_statut == 'en_cours') ...[
               SizedBox(
                 width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () => setState(() => _statut = 'termine'),
+                child: ElevatedButton.icon(
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => LivreurCodeScreen(
+                          codeAttendu: widget.livraison.codeConfirmation ?? '12345',
+                          onValidated: () {
+                            setState(() {
+                              _statut = 'termine';
+                              widget.livraison.statut = 'termine';
+                            });
+                          },
+                        ),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.lock_open_outlined, color: Colors.white),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF2979FF),
                     foregroundColor: Colors.white,
@@ -388,8 +405,8 @@ class _DetailLivraisonScreenState extends State<DetailLivraisonScreen> {
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12)),
                   ),
-                  child: const Text(
-                    '🏁 Marquer comme terminé / Mark as done',
+                  label: const Text(
+                    '🏁 Saisir le code client / Enter code',
                     style: TextStyle(
                         fontWeight: FontWeight.bold, fontSize: 15),
                   ),
