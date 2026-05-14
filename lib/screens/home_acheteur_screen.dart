@@ -376,7 +376,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
     return Column(
       children: [
         SizedBox(
-          height: 130,
+          height: 150,
           child: PageView.builder(
             controller: _bannerController,
             itemCount: _banners.length,
@@ -433,45 +433,57 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                 ),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(b.subtitle,
-                          style: TextStyle(
-                              color: Colors.white.withOpacity(0.75),
-                              fontSize: 11)),
-                      const SizedBox(height: 4),
-                      Text(b.title,
-                          style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 15,
-                              fontWeight: FontWeight.bold,
-                              height: 1.3)),
-                    ],
-                  ),
-                  GestureDetector(
-                    onTap: () {},
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(20),
+            Positioned.fill(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Expanded(
+                      child: SingleChildScrollView(
+                        physics: const NeverScrollableScrollPhysics(),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(b.subtitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    color: Colors.white.withOpacity(0.75),
+                                    fontSize: 11)),
+                            const SizedBox(height: 2),
+                            Text(b.title,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.bold,
+                                    height: 1.2)),
+                          ],
+                        ),
                       ),
-                      child: Text(b.buttonLabel,
-                          style: TextStyle(
-                              color: b.gradient[0],
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold)),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 8),
+                    GestureDetector(
+                      onTap: () {},
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(b.buttonLabel,
+                            style: TextStyle(
+                                color: b.gradient[0],
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold)),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
@@ -508,6 +520,8 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                   ),
                   const SizedBox(height: 6),
                   Text(s['label'] as String,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w500,
@@ -756,24 +770,28 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(p.category,
-                              style: const TextStyle(
-                                  fontSize: 10,
-                                  color: _textGrey,
-                                  letterSpacing: 0.3)),
-                          const SizedBox(height: 2),
-                          Text(p.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: _textDark,
-                                  letterSpacing: -0.2)),
-                        ],
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(p.category,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    fontSize: 10,
+                                    color: _textGrey,
+                                    letterSpacing: 0.3)),
+                            const SizedBox(height: 2),
+                            Text(p.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: _textDark,
+                                    letterSpacing: -0.2)),
+                          ],
+                        ),
                       ),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
