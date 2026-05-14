@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'detail_livraison_screen.dart';
 import 'accepter_livraison_screen.dart';
 import 'refuser_livraison_screen.dart';
+import '../confirmation_flow.dart';
 
 class Livraison {
   final String id;
@@ -18,6 +19,7 @@ class Livraison {
   final double distanceKm;
   final int tempsEstimeMin;
   bool arriveeConfirmee;
+  String? codeConfirmation;
 
   Livraison({
     required this.id,
@@ -34,7 +36,12 @@ class Livraison {
     required this.distanceKm,
     required this.tempsEstimeMin,
     this.arriveeConfirmee = false,
+    this.codeConfirmation,
   });
+
+  static String genererCode() {
+    return (10000 + (DateTime.now().millisecond * 90)).toString().substring(0, 5);
+  }
 }
 
 class LivraisonScreen extends StatefulWidget {
@@ -81,6 +88,7 @@ class _LivraisonScreenState extends State<LivraisonScreen>
       telephone: '+226 76 98 76 54',
       distanceKm: 8.2,
       tempsEstimeMin: 25,
+      codeConfirmation: '54321',
     ),
     Livraison(
       id: 'LIV003',
@@ -213,45 +221,26 @@ class _LivraisonScreenState extends State<LivraisonScreen>
 
   // ─── Marquer livré ────────────────────────────────────────────────────────
   void _marquerLivre(Livraison livraison) {
-    showDialog(
-      context: context,
-      builder: (_) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Confirmer la livraison ?',
-            style: TextStyle(fontWeight: FontWeight.bold)),
-        content: Text(
-            'Confirmer que ${livraison.id} a bien été remise à ${livraison.nomClient} ?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child:
-                const Text('Pas encore', style: TextStyle(color: Colors.grey)),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(context);
-              setState(() => livraison.statut = 'termine');
-              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                content: Row(children: [
-                  const Icon(Icons.check_circle, color: Colors.white, size: 18),
-                  const SizedBox(width: 10),
-                  Text(
-                      '🎉 Terminée ! +${livraison.montant.toInt()} FCFA'),
-                ]),
-                backgroundColor: const Color(0xFF43A047),
-                behavior: SnackBarBehavior.floating,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12)),
-                duration: const Duration(seconds: 3),
-              ));
-              _tabController.animateTo(3);
-            },
-            style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF43A047),
-                foregroundColor: Colors.white),
-            child: const Text('Confirmer'),
-          ),
-        ],
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => LivreurCodeScreen(
+          codeAttendu: livraison.codeConfirmation ?? '12345',
+          onValidated: () {
+            setState(() => livraison.statut = 'termine');
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+              content: Row(children: [
+                const Icon(Icons.check_circle, color: Colors.white, size: 18),
+                const SizedBox(width: 10),
+                Text('🎉 Livraison ${livraison.id} terminée !'),
+              ]),
+              backgroundColor: const Color(0xFF43A047),
+              behavior: SnackBarBehavior.floating,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ));
+            _tabController.animateTo(3);
+          },
+        ),
       ),
     );
   }
