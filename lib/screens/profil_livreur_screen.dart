@@ -497,8 +497,6 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                   children: [
                     _buildStat('47', 'Livraisons', Icons.delivery_dining),
                     _buildDivider(),
-                    _buildStat('4.8 ⭐', 'Note', Icons.star_rounded),
-                    _buildDivider(),
                     _buildStat('320 km', 'Distance', Icons.route),
                   ],
                 ),

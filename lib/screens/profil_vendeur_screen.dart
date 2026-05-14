@@ -4,6 +4,10 @@ import 'home_vendeur_screen.dart';
 import 'home_acheteur_screen.dart';
 import 'home_livreur_screen.dart';
 import 'interface_vendeur_screen.dart';
+import 'commandes_vendeur_screen.dart';
+import 'transfert_argent_screen.dart';
+import 'historique_paiements_screen.dart';
+import 'en_construction_screen.dart';
 
 class ProfilVendeurScreen extends StatefulWidget {
   const ProfilVendeurScreen({super.key});
@@ -233,7 +237,12 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                 _buildMenuItem(
                   icon: Icons.storefront_rounded,
                   label: 'Paramètres boutique',
-                  onTap: () {},
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const EnConstructionScreen(title: 'Paramètres boutique')),
+                    );
+                  },
                 ),
                 _buildMenuItem(
                   icon: Icons.inventory_2_outlined,
@@ -250,7 +259,12 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                 _buildMenuItem(
                   icon: Icons.analytics_outlined,
                   label: 'Rapports de ventes',
-                  onTap: () {},
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const CommandesVendeurScreen()),
+                    );
+                  },
                 ),
               ],
             ),
@@ -266,14 +280,32 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                       style: TextStyle(
                           color: _primaryColor,
                           fontWeight: FontWeight.bold)),
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const TransfertArgentScreen()),
+                    );
+                  },
                 ),
                 _buildMenuItem(
                   icon: Icons.payments_outlined,
                   label: 'Historique des transactions',
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const HistoriquePaiementsScreen()),
+                    );
+                  },
                 ),
                 _buildMenuItem(
                   icon: Icons.credit_card_rounded,
                   label: 'Méthodes de retrait',
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const EnConstructionScreen(title: 'Méthodes de retrait')),
+                    );
+                  },
                 ),
               ],
             ),
@@ -312,6 +344,12 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                 _buildMenuItem(
                   icon: Icons.help_outline_rounded,
                   label: 'Centre d\'aide',
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const EnConstructionScreen(title: 'Centre d\'aide')),
+                    );
+                  },
                 ),
               ],
             ),
@@ -431,8 +469,6 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
             _buildStatItem('5', 'Produits', Icons.inventory_rounded),
             _buildVerticalDivider(),
             _buildStatItem('12', 'Ventes', Icons.shopping_bag_rounded),
-            _buildVerticalDivider(),
-            _buildStatItem('2.9', 'Note', Icons.star_rounded),
           ],
         ),
       ),
