@@ -4,6 +4,8 @@ import 'home_vendeur_screen.dart';
 import 'home_acheteur_screen.dart';
 import 'home_livreur_screen.dart';
 import 'interface_vendeur_screen.dart';
+import 'package:image_picker/image_picker.dart';
+import '../services/supabase_service.dart';
 import 'commandes_vendeur_screen.dart';
 import 'transfert_argent_screen.dart';
 import 'historique_paiements_screen.dart';
@@ -26,6 +28,73 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
   static const Color _cardColor       = Colors.white;
   static const Color _textDark        = Color(0xFF1A1A2E);
   static const Color _textGrey        = Color(0xFF6B7280);
+
+  Map<String, dynamic>? _profileData;
+  String? _email;
+  bool _isLoadingProfile = true;
+  bool _isUploadingAvatar = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProfile();
+  }
+
+  Future<void> _loadProfile() async {
+    try {
+      final profile = await SupabaseService.getProfile();
+      final user = SupabaseService.client.auth.currentUser;
+      if (mounted) {
+        setState(() {
+          _profileData = profile;
+          _email = user?.email;
+          _isLoadingProfile = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isLoadingProfile = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _pickAndUploadAvatar() async {
+    final picker = ImagePicker();
+    final pickedFile = await picker.pickImage(source: ImageSource.gallery);
+    
+    if (pickedFile != null) {
+      setState(() => _isUploadingAvatar = true);
+      try {
+        final url = await SupabaseService.uploadImage(
+          pickedFile,
+          'avatars',
+          'profile_${DateTime.now().millisecondsSinceEpoch}.jpg',
+        );
+        await SupabaseService.updateProfile({'avatar_url': url});
+        
+        setState(() {
+          if (_profileData != null) {
+            _profileData!['avatar_url'] = url;
+          }
+        });
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Photo de profil mise à jour !')),
+          );
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Erreur: $e')),
+          );
+        }
+      } finally {
+        if (mounted) setState(() => _isUploadingAvatar = false);
+      }
+    }
+  }
 
   // ─── Bottom sheet : changer de compte ─────────────────────────
   void _ouvrirChangerCompte() {
@@ -394,55 +463,76 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
   }
 
   Widget _buildProfileHeader() {
+    String nom = 'Boutique Sahel';
+    if (_profileData != null) {
+      final prenom = _profileData!['first_name'] ?? '';
+      final nomFamille = _profileData!['last_name'] ?? '';
+      nom = 'Boutique de $prenom $nomFamille'.trim();
+    }
+    String avatarUrl = _profileData?['avatar_url'] ?? '';
+    String email = _email ?? 'sahel.store@godeliver.com';
+
     return Column(
       children: [
-        Stack(
-          alignment: Alignment.bottomRight,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: const LinearGradient(
-                    colors: [_primaryColor, _accentColor]),
-                boxShadow: [
-                  BoxShadow(
-                    color: _primaryColor.withOpacity(0.2),
-                    blurRadius: 20,
-                    offset: const Offset(0, 10),
-                  ),
-                ],
+        GestureDetector(
+          onTap: _pickAndUploadAvatar,
+          child: Stack(
+            alignment: Alignment.bottomRight,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: const LinearGradient(
+                      colors: [_primaryColor, _accentColor]),
+                  boxShadow: [
+                    BoxShadow(
+                      color: _primaryColor.withOpacity(0.2),
+                      blurRadius: 20,
+                      offset: const Offset(0, 10),
+                    ),
+                  ],
+                ),
+                child: CircleAvatar(
+                  radius: 50,
+                  backgroundColor: Colors.white,
+                  backgroundImage: avatarUrl.isNotEmpty ? NetworkImage(avatarUrl) : null,
+                  child: avatarUrl.isEmpty 
+                    ? const Icon(Icons.person_rounded, size: 60, color: Color(0xFFE0E0E0))
+                    : null,
+                ),
               ),
-              child: const CircleAvatar(
-                radius: 50,
-                backgroundColor: Colors.white,
-                child: Icon(Icons.person_rounded,
-                    size: 60, color: Color(0xFFE0E0E0)),
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(color: Colors.black12, blurRadius: 4)
+                  ],
+                ),
+                child: _isUploadingAvatar 
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.camera_alt_rounded, size: 18, color: _primaryColor),
               ),
-            ),
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(color: Colors.black12, blurRadius: 4)
-                ],
-              ),
-              child: const Icon(Icons.camera_alt_rounded,
-                  size: 18, color: _primaryColor),
-            ),
-          ],
+            ],
+          ),
         ),
         const SizedBox(height: 16),
-        const Text('Boutique Sahel',
-            style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-                color: _textDark)),
-        const SizedBox(height: 4),
-        const Text('sahel.store@godeliver.com',
-            style: TextStyle(fontSize: 14, color: _textGrey)),
+        _isLoadingProfile 
+          ? const CircularProgressIndicator()
+          : Column(
+              children: [
+                Text(nom,
+                    style: const TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                        color: _textDark)),
+                const SizedBox(height: 4),
+                Text(email,
+                    style: const TextStyle(fontSize: 14, color: _textGrey)),
+              ],
+            ),
       ],
     );
   }
