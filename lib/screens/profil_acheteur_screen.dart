@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'login_screen.dart';
 import 'home_acheteur_screen.dart';
 import 'home_livreur_screen.dart';
@@ -24,57 +25,206 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
   static const Color _textDark        = Color(0xFF1A1A2E);
   static const Color _textGrey        = Color(0xFF6B7280);
 
-  void _ouvrirChangerCompte() {
+  void _ouvrirSupport() {
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (_) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+      builder: (context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        height: MediaQuery.of(context).size.height * 0.6,
+        child: ListView(
+          shrinkWrap: true,
           children: [
-            Center(
-              child: Container(
-                width: 40, height: 4,
-                decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2)),
-              ),
-            ),
-            const SizedBox(height: 20),
-            const Text('Changer de compte',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: _textDark)),
-            const SizedBox(height: 6),
-            const Text('Sélectionnez le type de compte',
-                style: TextStyle(fontSize: 13, color: _textGrey)),
-            const SizedBox(height: 20),
-            _ligneCompte(icone: Icons.shopping_bag_outlined, label: 'Acheteur',
-                description: 'Parcourir et acheter des produits', actif: true, onTap: () => Navigator.pop(context)),
-            const SizedBox(height: 10),
-            _ligneCompte(icone: Icons.delivery_dining, label: 'Livreur',
-                description: 'Effectuer des livraisons', actif: false,
-                onTap: () {
-                  Navigator.pop(context);
-                  Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const HomeLivreurScreen()));
-                }),
-            const SizedBox(height: 10),
-            _ligneCompte(icone: Icons.store_outlined, label: 'Vendeur',
-                description: 'Gérer votre boutique', actif: false,
-                onTap: () {
-                  Navigator.pop(context);
-                  Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const HomeVendeurScreen()));
-                }),
-            const SizedBox(height: 20),
+            const SizedBox(height: 30),
+            const Text('Support Assistance',
+                style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: _textDark)),
+            const SizedBox(height: 8),
+            const Text('Comment pouvons-nous vous aider aujourd\'hui ?',
+                style: TextStyle(fontSize: 14, color: _textGrey)),
+            const SizedBox(height: 24),
+            _buildSupportOption(
+                icon: Icons.chat_rounded,
+                color: const Color(0xFF25D366),
+                title: 'WhatsApp Support',
+                subtitle: 'Discutez avec nous en direct',
+                onTap: () => _launchURL('https://wa.me/22600000000')),
+            const SizedBox(height: 12),
+            _buildSupportOption(
+                icon: Icons.phone_in_talk_rounded,
+                color: _primaryColor,
+                title: 'Appeler le Support',
+                subtitle: 'Disponible 24h/24 et 7j/7',
+                onTap: () => _launchURL('tel:+22600000000')),
+            const SizedBox(height: 12),
+            _buildSupportOption(
+                icon: Icons.mail_outline_rounded,
+                color: Colors.orange,
+                title: 'Envoyer un Email',
+                subtitle: 'Réponse sous 24h',
+                onTap: () => _launchURL('mailto:support@godeliver.com')),
+            const SizedBox(height: 30),
           ],
         ),
       ),
     );
   }
 
+  Widget _buildSupportOption({
+    required IconData icon,
+    required Color color,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: color.withOpacity(0.05),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: color.withOpacity(0.1)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: color,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(icon, color: Colors.white, size: 22),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title,
+                      style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                          color: _textDark)),
+                  Text(subtitle,
+                      style: const TextStyle(fontSize: 12, color: _textGrey)),
+                ],
+              ),
+            ),
+            Icon(Icons.arrow_forward_ios_rounded,
+                size: 14, color: color.withOpacity(0.5)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _launchURL(String urlString) async {
+    final Uri url = Uri.parse(urlString);
+    try {
+      if (await canLaunchUrl(url)) {
+        await launchUrl(url, mode: LaunchMode.externalApplication);
+      } else {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Impossible d\'ouvrir $urlString')),
+          );
+        }
+      }
+    } catch (e) {
+      debugPrint('Error launching URL: $e');
+    }
+  }
+
+  void _ouvrirChangerCompte() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true, // ← permet au sheet de s'adapter au contenu
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetCtx) => Padding(
+        // ← évite que le clavier écrase le contenu
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.of(sheetCtx).viewInsets.bottom,
+        ),
+        child: SingleChildScrollView( // ← empêche le RenderFlex overflow
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40, height: 4,
+                    decoration: BoxDecoration(
+                        color: Colors.grey.shade300,
+                        borderRadius: BorderRadius.circular(2)),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                const Text('Changer de compte',
+                    style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: _textDark)),
+                const SizedBox(height: 6),
+                const Text('Sélectionnez le type de compte',
+                    style: TextStyle(fontSize: 13, color: _textGrey)),
+                const SizedBox(height: 20),
+                _ligneCompte(
+                    icone: Icons.shopping_bag_outlined,
+                    label: 'Acheteur',
+                    description: 'Parcourir et acheter des produits',
+                    actif: true,
+                    onTap: () => Navigator.pop(context)),
+                const SizedBox(height: 10),
+                _ligneCompte(
+                    icone: Icons.delivery_dining,
+                    label: 'Livreur',
+                    description: 'Effectuer des livraisons',
+                    actif: false,
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.pushReplacement(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => const HomeLivreurScreen()));
+                    }),
+                const SizedBox(height: 10),
+                _ligneCompte(
+                    icone: Icons.store_outlined,
+                    label: 'Vendeur',
+                    description: 'Gérer votre boutique',
+                    actif: false,
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.pushReplacement(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => const HomeVendeurScreen()));
+                    }),
+                const SizedBox(height: 20),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _ligneCompte({
-    required IconData icone, required String label,
-    required String description, required bool actif, required VoidCallback onTap,
+    required IconData icone,
+    required String label,
+    required String description,
+    required bool actif,
+    required VoidCallback onTap,
   }) {
     return GestureDetector(
       onTap: onTap,
@@ -83,33 +233,55 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
         decoration: BoxDecoration(
           color: actif ? _primaryColor.withOpacity(0.08) : Colors.grey.shade50,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: actif ? _primaryColor : Colors.grey.shade200, width: actif ? 1.5 : 1),
+          border: Border.all(
+              color: actif ? _primaryColor : Colors.grey.shade200,
+              width: actif ? 1.5 : 1),
         ),
         child: Row(
           children: [
             Container(
-              width: 42, height: 42,
+              width: 42,
+              height: 42,
               decoration: BoxDecoration(
-                color: actif ? _primaryColor.withOpacity(0.15) : Colors.grey.shade100,
+                color: actif
+                    ? _primaryColor.withOpacity(0.15)
+                    : Colors.grey.shade100,
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: Icon(icone, color: actif ? _primaryColor : Colors.grey, size: 22),
+              child:
+                  Icon(icone, color: actif ? _primaryColor : Colors.grey, size: 22),
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: actif ? _primaryColor : _textDark)),
-                Text(description, style: const TextStyle(fontSize: 12, color: _textGrey)),
-              ]),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(label,
+                        style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                            color: actif ? _primaryColor : _textDark)),
+                    Text(description,
+                        style:
+                            const TextStyle(fontSize: 12, color: _textGrey)),
+                  ]),
             ),
             if (actif)
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(color: _primaryColor, borderRadius: BorderRadius.circular(10)),
-                child: const Text('Actif', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                    color: _primaryColor,
+                    borderRadius: BorderRadius.circular(10)),
+                child: const Text('Actif',
+                    style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold)),
               )
             else
-              const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: _textGrey),
+              const Icon(Icons.arrow_forward_ios_rounded,
+                  size: 14, color: _textGrey),
           ],
         ),
       ),
@@ -124,19 +296,27 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: _textDark, size: 20),
+          icon: const Icon(Icons.arrow_back_ios_new_rounded,
+              color: _textDark, size: 20),
           onPressed: () => Navigator.pushReplacement(context,
               MaterialPageRoute(builder: (_) => const HomeAcheteurScreen())),
         ),
         title: const Text('Profil',
-            style: TextStyle(color: _textDark, fontWeight: FontWeight.bold, fontSize: 18)),
+            style: TextStyle(
+                color: _textDark,
+                fontWeight: FontWeight.bold,
+                fontSize: 18)),
         centerTitle: true,
         actions: [
           TextButton.icon(
             onPressed: _ouvrirChangerCompte,
-            icon: const Icon(Icons.swap_horiz_rounded, color: _primaryColor, size: 18),
+            icon: const Icon(Icons.swap_horiz_rounded,
+                color: _primaryColor, size: 18),
             label: const Text('Changer',
-                style: TextStyle(color: _primaryColor, fontSize: 12, fontWeight: FontWeight.w600)),
+                style: TextStyle(
+                    color: _primaryColor,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600)),
           ),
         ],
       ),
@@ -152,28 +332,47 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
             _buildQuickActions(),
             const SizedBox(height: 30),
             _buildMenuSection([
-              _buildMenuItem(icon: Icons.local_shipping_outlined, label: 'Faire une demande livraison', 
-                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NouvelleLivraisonScreen()))),
-              _buildMenuItem(icon: Icons.storefront_outlined, label: 'Abonnement', onTap: () {}),
-              _buildMenuItem(icon: Icons.credit_card_rounded, label: 'Paiements', onTap: () {}),
-              _buildMenuItem(icon: Icons.chat_bubble_outline_rounded, label: 'Feedback', onTap: () {}),
-              _buildMenuItem(icon: Icons.shopping_cart_outlined, label: 'Mes commandes', onTap: () {}),
+              _buildMenuItem(
+                  icon: Icons.local_shipping_outlined,
+                  label: 'Faire une demande livraison',
+                  onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) =>
+                              const NouvelleLivraisonScreen()))),
+              _buildMenuItem(
+                  icon: Icons.storefront_outlined,
+                  label: 'Abonnement',
+                  onTap: () {}),
+              _buildMenuItem(
+                  icon: Icons.credit_card_rounded,
+                  label: 'Paiements',
+                  onTap: () {}),
+              _buildMenuItem(
+                  icon: Icons.chat_bubble_outline_rounded,
+                  label: 'Feedback',
+                  onTap: () {}),
+              _buildMenuItem(
+                  icon: Icons.shopping_cart_outlined,
+                  label: 'Mes commandes',
+                  onTap: () {}),
             ]),
             const SizedBox(height: 20),
-
-            // ── NOUVELLE SECTION : Évoluer sur GoDeliver ──
             _buildEvoluerSection(),
             const SizedBox(height: 20),
-
             _buildMenuSection([
-              _buildMenuItem(icon: Icons.info_outline_rounded, label: 'Centre d\'aide', onTap: () {}),
+              _buildMenuItem(
+                  icon: Icons.help_outline_rounded,
+                  label: 'Support Assistance',
+                  onTap: _ouvrirSupport),
               _buildMenuItem(
                 icon: Icons.notifications_none_rounded,
                 label: 'Notifications',
                 trailing: Switch.adaptive(
                   value: _notificationsEnabled,
                   activeColor: _accentColor,
-                  onChanged: (val) => setState(() => _notificationsEnabled = val),
+                  onChanged: (val) =>
+                      setState(() => _notificationsEnabled = val),
                 ),
               ),
               _buildMenuItem(
@@ -181,7 +380,8 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
                 label: 'Se déconnecter',
                 labelColor: Colors.redAccent,
                 onTap: () => Navigator.of(context).pushAndRemoveUntil(
-                    MaterialPageRoute(builder: (_) => const LoginScreen()), (route) => false),
+                    MaterialPageRoute(builder: (_) => const LoginScreen()),
+                    (route) => false),
               ),
             ]),
             const SizedBox(height: 40),
@@ -191,28 +391,31 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
     );
   }
 
-  // ─── Section Évoluer sur GoDeliver ────────────────────────────────────────
   Widget _buildEvoluerSection() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Titre de section
           Row(
             children: [
               Container(
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(colors: [Color(0xFF1565C0), Color(0xFF00BFA5)]),
+                  gradient: const LinearGradient(
+                      colors: [Color(0xFF1565C0), Color(0xFF00BFA5)]),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: const Icon(Icons.rocket_launch_rounded, color: Colors.white, size: 16),
+                child: const Icon(Icons.rocket_launch_rounded,
+                    color: Colors.white, size: 16),
               ),
               const SizedBox(width: 10),
               const Text(
                 'Évoluer sur GoDeliver',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF1A1A2E)),
+                style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF1A1A2E)),
               ),
             ],
           ),
@@ -222,15 +425,15 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
             style: TextStyle(fontSize: 12, color: Color(0xFF6B7280)),
           ),
           const SizedBox(height: 14),
-
-          // Deux cards côte à côte
           Row(
             children: [
-              // Card Livreur
               Expanded(
                 child: GestureDetector(
-                  onTap: () => Navigator.push(context,
-                      MaterialPageRoute(builder: (_) => const InscriptionLivreurScreen())),
+                  onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) =>
+                              const InscriptionLivreurScreen())),
                   child: Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
@@ -241,8 +444,11 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
                       ),
                       borderRadius: BorderRadius.circular(16),
                       boxShadow: [
-                        BoxShadow(color: const Color(0xFF1565C0).withOpacity(0.3),
-                            blurRadius: 12, offset: const Offset(0, 4)),
+                        BoxShadow(
+                            color:
+                                const Color(0xFF1565C0).withOpacity(0.3),
+                            blurRadius: 12,
+                            offset: const Offset(0, 4)),
                       ],
                     ),
                     child: Column(
@@ -254,22 +460,36 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
                             color: Colors.white.withOpacity(0.2),
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          child: const Icon(Icons.delivery_dining_rounded, color: Colors.white, size: 22),
+                          child: const Icon(
+                              Icons.delivery_dining_rounded,
+                              color: Colors.white,
+                              size: 22),
                         ),
                         const SizedBox(height: 12),
                         const Text('Devenir\nLivreur',
-                            style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold, height: 1.3)),
+                            style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                                height: 1.3)),
                         const SizedBox(height: 6),
-                        Text('Livrez et gagnez', style: TextStyle(color: Colors.white.withOpacity(0.8), fontSize: 11)),
+                        Text('Livrez et gagnez',
+                            style: TextStyle(
+                                color: Colors.white.withOpacity(0.8),
+                                fontSize: 11)),
                         const SizedBox(height: 12),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 5),
                           decoration: BoxDecoration(
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: const Text('S\'inscrire',
-                              style: TextStyle(color: Color(0xFF1565C0), fontSize: 11, fontWeight: FontWeight.w700)),
+                              style: TextStyle(
+                                  color: Color(0xFF1565C0),
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700)),
                         ),
                       ],
                     ),
@@ -277,11 +497,13 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
                 ),
               ),
               const SizedBox(width: 14),
-              // Card Vendeur
               Expanded(
                 child: GestureDetector(
-                  onTap: () => Navigator.push(context,
-                      MaterialPageRoute(builder: (_) => const InscriptionVendeurScreen())),
+                  onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) =>
+                              const InscriptionVendeurScreen())),
                   child: Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
@@ -292,8 +514,11 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
                       ),
                       borderRadius: BorderRadius.circular(16),
                       boxShadow: [
-                        BoxShadow(color: const Color(0xFF00BFA5).withOpacity(0.3),
-                            blurRadius: 12, offset: const Offset(0, 4)),
+                        BoxShadow(
+                            color:
+                                const Color(0xFF00BFA5).withOpacity(0.3),
+                            blurRadius: 12,
+                            offset: const Offset(0, 4)),
                       ],
                     ),
                     child: Column(
@@ -305,22 +530,34 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
                             color: Colors.white.withOpacity(0.2),
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          child: const Icon(Icons.storefront_rounded, color: Colors.white, size: 22),
+                          child: const Icon(Icons.storefront_rounded,
+                              color: Colors.white, size: 22),
                         ),
                         const SizedBox(height: 12),
                         const Text('Devenir\nVendeur',
-                            style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold, height: 1.3)),
+                            style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                                height: 1.3)),
                         const SizedBox(height: 6),
-                        Text('Ouvrez votre boutique', style: TextStyle(color: Colors.white.withOpacity(0.8), fontSize: 11)),
+                        Text('Ouvrez votre boutique',
+                            style: TextStyle(
+                                color: Colors.white.withOpacity(0.8),
+                                fontSize: 11)),
                         const SizedBox(height: 12),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 5),
                           decoration: BoxDecoration(
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: const Text('S\'inscrire',
-                              style: TextStyle(color: Color(0xFF00897B), fontSize: 11, fontWeight: FontWeight.w700)),
+                              style: TextStyle(
+                                  color: Color(0xFF00897B),
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700)),
                         ),
                       ],
                     ),
@@ -344,26 +581,41 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
               padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: const LinearGradient(colors: [_primaryColor, _accentColor]),
-                boxShadow: [BoxShadow(color: _primaryColor.withOpacity(0.2), blurRadius: 20, offset: const Offset(0, 10))],
+                gradient: const LinearGradient(
+                    colors: [_primaryColor, _accentColor]),
+                boxShadow: [
+                  BoxShadow(
+                      color: _primaryColor.withOpacity(0.2),
+                      blurRadius: 20,
+                      offset: const Offset(0, 10))
+                ],
               ),
               child: const CircleAvatar(
                 radius: 50,
                 backgroundColor: Colors.white,
-                child: Icon(Icons.person_rounded, size: 60, color: Color(0xFFE0E0E0)),
+                child: Icon(Icons.person_rounded,
+                    size: 60, color: Color(0xFFE0E0E0)),
               ),
             ),
             Container(
               padding: const EdgeInsets.all(8),
-              decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle,
-                  boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 4)]),
-              child: const Icon(Icons.camera_alt_rounded, size: 18, color: _primaryColor),
+              decoration: const BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(color: Colors.black12, blurRadius: 4)
+                  ]),
+              child: const Icon(Icons.camera_alt_rounded,
+                  size: 18, color: _primaryColor),
             ),
           ],
         ),
         const SizedBox(height: 16),
         const Text('Idogo Emmanuel',
-            style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: _textDark)),
+            style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.bold,
+                color: _textDark)),
         const SizedBox(height: 4),
         const Text('emmaidogo6@gmail.com',
             style: TextStyle(fontSize: 14, color: _textGrey)),
@@ -375,10 +627,14 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 40),
       child: Row(
-        children: List.generate(30, (index) => Expanded(
-          child: Container(height: 1, margin: const EdgeInsets.symmetric(horizontal: 2),
-              color: Colors.grey.withOpacity(0.3)),
-        )),
+        children: List.generate(
+            30,
+            (index) => Expanded(
+                  child: Container(
+                      height: 1,
+                      margin: const EdgeInsets.symmetric(horizontal: 2),
+                      color: Colors.grey.withOpacity(0.3)),
+                )),
       ),
     );
   }
@@ -398,10 +654,17 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
 
   Widget _buildCircularButton(IconData icon) {
     return Container(
-      width: 55, height: 55,
+      width: 55,
+      height: 55,
       decoration: BoxDecoration(
-        color: Colors.white, shape: BoxShape.circle,
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, 4))],
+        color: Colors.white,
+        shape: BoxShape.circle,
+        boxShadow: [
+          BoxShadow(
+              color: Colors.black.withOpacity(0.05),
+              blurRadius: 10,
+              offset: const Offset(0, 4))
+        ],
       ),
       child: Icon(icon, color: _textGrey, size: 24),
     );
@@ -414,7 +677,12 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
         decoration: BoxDecoration(
           color: _cardColor,
           borderRadius: BorderRadius.circular(16),
-          boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 10, offset: const Offset(0, 4))],
+          boxShadow: [
+            BoxShadow(
+                color: Colors.black.withOpacity(0.03),
+                blurRadius: 10,
+                offset: const Offset(0, 4))
+          ],
         ),
         child: Column(children: items),
       ),
@@ -422,20 +690,31 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
   }
 
   Widget _buildMenuItem({
-    required IconData icon, required String label,
-    Color? labelColor, Widget? trailing, VoidCallback? onTap,
+    required IconData icon,
+    required String label,
+    Color? labelColor,
+    Widget? trailing,
+    VoidCallback? onTap,
   }) {
     return ListTile(
       onTap: onTap,
       leading: Container(
         padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(color: _backgroundColor, borderRadius: BorderRadius.circular(10)),
+        decoration: BoxDecoration(
+            color: _backgroundColor,
+            borderRadius: BorderRadius.circular(10)),
         child: Icon(icon, size: 20, color: _primaryColor),
       ),
       title: Text(label,
-          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: labelColor ?? _textDark)),
-      trailing: trailing ?? const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: _textGrey),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w500,
+              color: labelColor ?? _textDark)),
+      trailing: trailing ??
+          const Icon(Icons.arrow_forward_ios_rounded,
+              size: 14, color: _textGrey),
+      contentPadding:
+          const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
     );
   }
 }
