@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/godeliver_state.dart';
-import 'chekete/chat_screen.dart';
+import 'chat_screen.dart';
 
 class DemandesLivraisonScreen extends StatefulWidget {
   const DemandesLivraisonScreen({super.key});

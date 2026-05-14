@@ -174,6 +174,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             _buildCommandesView()
           else if (_selectedIndex == 3)
             _buildUtilisateursView()
+          else if (_selectedIndex == 4)
+            _buildMessagesView()
+          else if (_selectedIndex == 5)
+            _buildTransactionsView()
           else
             _buildDashboardView(isDesktop),
         ],
@@ -430,7 +434,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   static const Color _darkText = Color(0xFF1A1A2E);
   static const Color _greyText = Color(0xFF6B7280);
 
-  final List<Map<String, dynamic>> _commandes = [
+  Future<List<Map<String, dynamic>>>? _commandesFuture;
+
+  final List<Map<String, dynamic>> _mockCommandes = [
     {
       'id': '#CMD-00124',
       'client': 'Aminata Traoré',
@@ -503,25 +509,26 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     }
   }
 
-  IconData _statutIcone(String statut) {
-    switch (statut) {
-      case 'En cours':   return Icons.delivery_dining_rounded;
-      case 'En attente': return Icons.hourglass_top_rounded;
-      case 'Livré':      return Icons.check_circle_rounded;
-      case 'Annulé':     return Icons.cancel_rounded;
-      default:           return Icons.help_outline_rounded;
-    }
-  }
+
 
   Widget _buildCommandesView() {
-    final filtrees = _commandesFiltreIndex == 0
-        ? _commandes
-        : _commandes.where((c) => c['statut'] == _commandesFiltres[_commandesFiltreIndex]).toList();
+    _commandesFuture ??= _fetchOrdersSafely();
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _commandesFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: Padding(padding: EdgeInsets.all(40), child: CircularProgressIndicator()));
+        }
+        final _commandes = snapshot.data ?? _mockCommandes;
 
-    final enAttente = _commandes.where((c) => c['statut'] == 'En attente').length;
-    final enCours   = _commandes.where((c) => c['statut'] == 'En cours').length;
-    final livrees   = _commandes.where((c) => c['statut'] == 'Livré').length;
-    final annulees  = _commandes.where((c) => c['statut'] == 'Annulé').length;
+        final filtrees = _commandesFiltreIndex == 0
+            ? _commandes
+            : _commandes.where((c) => c['statut'] == _commandesFiltres[_commandesFiltreIndex]).toList();
+
+        final enAttente = _commandes.where((c) => c['statut'] == 'En attente').length;
+        final enCours   = _commandes.where((c) => c['statut'] == 'En cours').length;
+        final livrees   = _commandes.where((c) => c['statut'] == 'Livré').length;
+        final annulees  = _commandes.where((c) => c['statut'] == 'Annulé').length;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -672,10 +679,75 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             ),
           )
         else
-          Column(
-            children: filtrees.map((cmd) => _commandeCard(cmd)).toList(),
+          Container(
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10)],
+            ),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: DataTable(
+                headingRowColor: WidgetStateProperty.all(Colors.white),
+                dividerThickness: 0.5,
+                columnSpacing: 40,
+                horizontalMargin: 24,
+                columns: const [
+                  DataColumn(label: Text('ID Commande', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: _darkText))),
+                  DataColumn(label: Text('Clients', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: _darkText))),
+                  DataColumn(label: Text('Type de Paiement', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: _darkText))),
+                  DataColumn(label: Text('Lieu', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: _darkText))),
+                  DataColumn(label: Text('Statut', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: _darkText))),
+                  DataColumn(label: Text('Contact', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: _darkText))),
+                ],
+                rows: filtrees.map((cmd) {
+                  final Color couleur = _statutCouleur(cmd['statut']);
+                  // Mocking payment and contact for design consistency
+                  final bool isOnline = cmd['statut'] != 'En attente'; 
+                  final String paymentMethod = isOnline ? 'Online' : 'Especes';
+                  final String contact = '+226 70 ${cmd['montant'].toString().substring(0,2)} 45 62';
+                  
+                  return DataRow(
+                    cells: [
+                      DataCell(Text(cmd['id'].toString().replaceAll('#CMD-00', '#'), style: const TextStyle(fontWeight: FontWeight.w500, color: _greyText))),
+                      DataCell(
+                        Row(
+                          children: [
+                            CircleAvatar(
+                              radius: 14,
+                              backgroundImage: NetworkImage('https://i.pravatar.cc/150?u=${cmd['id']}'),
+                            ),
+                            const SizedBox(width: 12),
+                            Text(cmd['client'], style: const TextStyle(color: _darkText, fontWeight: FontWeight.w500)),
+                          ],
+                        )
+                      ),
+                      DataCell(Text(paymentMethod, style: const TextStyle(color: _greyText))),
+                      DataCell(Text(cmd['adresse'], style: const TextStyle(color: _greyText))),
+                      DataCell(
+                        Row(
+                          children: [
+                            Container(
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(shape: BoxShape.circle, color: couleur),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(cmd['statut'], style: TextStyle(color: couleur, fontWeight: FontWeight.w500)),
+                          ],
+                        )
+                      ),
+                      DataCell(Text(contact, style: const TextStyle(color: _greyText))),
+                    ],
+                  );
+                }).toList(),
+              ),
+            ),
           ),
       ],
+    );
+      },
     );
   }
 
@@ -710,211 +782,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
   }
 
-  Widget _commandeCard(Map<String, dynamic> cmd) {
-    final Color couleur = _statutCouleur(cmd['statut']);
-    final IconData icone = _statutIcone(cmd['statut']);
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, 3))],
-        border: Border.all(color: couleur.withOpacity(0.15)),
-      ),
-      child: Column(
-        children: [
-          // En-tête de la carte
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: BoxDecoration(
-              color: couleur.withOpacity(0.06),
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: couleur.withOpacity(0.15),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(icone, color: couleur, size: 18),
-                ),
-                const SizedBox(width: 10),
-                Text(cmd['id'],
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: _darkText)),
-                const Spacer(),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: couleur.withOpacity(0.12),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: couleur.withOpacity(0.3)),
-                  ),
-                  child: Text(cmd['statut'],
-                      style: TextStyle(color: couleur, fontSize: 11, fontWeight: FontWeight.bold)),
-                ),
-              ],
-            ),
-          ),
-
-          // Corps
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              children: [
-                // Client & date
-                Row(
-                  children: [
-                    Container(
-                      width: 36, height: 36,
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(colors: [_bleu, _vert]),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Center(
-                        child: Text(
-                          cmd['client'].toString().substring(0, 1),
-                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(cmd['client'],
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: _darkText)),
-                          Text(cmd['date'],
-                              style: const TextStyle(fontSize: 11, color: _greyText)),
-                        ],
-                      ),
-                    ),
-                    Text(cmd['montant'],
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: _darkText)),
-                  ],
-                ),
-
-                const SizedBox(height: 10),
-                const Divider(height: 1, color: Color(0xFFE5E7EB)),
-                const SizedBox(height: 10),
-
-                // Articles
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Icon(Icons.shopping_bag_outlined, size: 15, color: _greyText),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(cmd['articles'],
-                          style: const TextStyle(fontSize: 12, color: _greyText)),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-
-                // Adresse
-                Row(
-                  children: [
-                    const Icon(Icons.location_on_outlined, size: 15, color: _greyText),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(cmd['adresse'],
-                          style: const TextStyle(fontSize: 12, color: _greyText)),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-
-                // Livreur
-                Row(
-                  children: [
-                    Icon(Icons.delivery_dining_rounded, size: 15,
-                        color: cmd['livreur'] == 'Non assigné' ? _orange : _vert),
-                    const SizedBox(width: 6),
-                    Text(cmd['livreur'],
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: cmd['livreur'] == 'Non assigné' ? _orange : _vert,
-                        )),
-                  ],
-                ),
-
-                const SizedBox(height: 12),
-
-                // Actions
-                Row(
-                  children: [
-                    Expanded(
-                      child: GestureDetector(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFEDF6FB),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: const Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.visibility_outlined, size: 15, color: _bleu),
-                              SizedBox(width: 4),
-                              Text('Détails', style: TextStyle(color: _bleu, fontSize: 12, fontWeight: FontWeight.w600)),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    if (cmd['statut'] == 'En attente')
-                      Expanded(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          decoration: BoxDecoration(
-                            gradient: const LinearGradient(colors: [_bleu, _vert]),
-                            borderRadius: BorderRadius.circular(10),
-                            boxShadow: [BoxShadow(color: _bleu.withOpacity(0.3), blurRadius: 6, offset: const Offset(0, 2))],
-                          ),
-                          child: const Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.person_add_outlined, size: 15, color: Colors.white),
-                              SizedBox(width: 4),
-                              Text('Assigner', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
-                            ],
-                          ),
-                        ),
-                      ),
-                    if (cmd['statut'] == 'En cours')
-                      Expanded(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          decoration: BoxDecoration(
-                            color: _violet.withOpacity(0.1),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: _violet.withOpacity(0.3)),
-                          ),
-                          child: const Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.location_on_rounded, size: 15, color: _violet),
-                              SizedBox(width: 4),
-                              Text('Suivre', style: TextStyle(color: _violet, fontSize: 12, fontWeight: FontWeight.bold)),
-                            ],
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 
   // ─── UTILISATEURS VIEW ───
   String _usersSearchQuery = '';
@@ -925,11 +793,102 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   String _inventorySearchQuery = '';
   Future<List<Map<String, dynamic>>>? _inventoryFuture;
 
+  // ─── FETCH HELPERS ───
+  Future<List<Map<String, dynamic>>> _fetchOrdersSafely() async {
+    try {
+      final data = await SupabaseService.fetchOrders();
+      return data.isNotEmpty ? data : _mockCommandes;
+    } catch (e) {
+      debugPrint('Fallback orders: $e');
+      return _mockCommandes;
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> _fetchTransactionsSafely() async {
+    try {
+      final data = await SupabaseService.fetchTransactions();
+      return data.isNotEmpty ? data : _mockTransactionsList;
+    } catch (e) {
+      debugPrint('Fallback transactions: $e');
+      return _mockTransactionsList;
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> _fetchMessagesSafely() async {
+    try {
+      final data = await SupabaseService.fetchMessages();
+      if (data.isNotEmpty) {
+        return data.map((msg) {
+          final sender = msg['sender'] ?? {};
+          final nom = '${sender['first_name'] ?? 'Utilisateur'} ${sender['last_name'] ?? ''}'.trim();
+          final email = sender['email'] ?? 'Non renseigné';
+          final createdAt = DateTime.tryParse(msg['created_at'] ?? '') ?? DateTime.now();
+          final content = msg['content'] ?? '';
+          
+          return {
+            'id': msg['id'],
+            'sender_id': msg['sender_id'],
+            'Nom': nom.isEmpty ? 'Utilisateur Anonyme' : nom,
+            'email': email,
+            'avatarColor': const Color(0xFF254761), // Sidebar bg color
+            'Heure': '${createdAt.hour.toString().padLeft(2, '0')}:${createdAt.minute.toString().padLeft(2, '0')}',
+            'date': '${createdAt.day}/${createdAt.month}',
+            'Sujet': msg['subject'] ?? 'Message Support',
+            'Extrait': content.length > 50 ? '${content.substring(0, 50)}...' : content,
+            'Message Complet': content,
+            'isRead': msg['is_read'] == true,
+            'isStarred': false,
+            'tagColor': Colors.blue,
+            'isInitials': true,
+          };
+        }).toList();
+      }
+      return []; // Si la table existe mais est vide, retourner une liste vide au lieu des mocks
+    } catch (e) {
+      debugPrint('Fallback messages: $e');
+      
+      // Fallback: Si la jointure échoue (ex: pas de relation foreign key), on essaie de récupérer sans la jointure
+      try {
+        final rawData = await SupabaseService.client.from('messages').select('*').order('created_at', ascending: false);
+        if (rawData.isNotEmpty) {
+          return rawData.map((msg) {
+            final createdAt = DateTime.tryParse(msg['created_at'] ?? '') ?? DateTime.now();
+            final content = msg['content'] ?? '';
+            return {
+              'id': msg['id'],
+              'sender_id': msg['sender_id'],
+              'Nom': 'Utilisateur (ID: ${msg['sender_id']?.toString() != null && msg['sender_id'].toString().length > 4 ? msg['sender_id'].toString().substring(0, 4) : 'Inconnu'})',
+              'email': 'Inconnu',
+              'avatarColor': Colors.grey,
+              'Heure': '${createdAt.hour.toString().padLeft(2, '0')}:${createdAt.minute.toString().padLeft(2, '0')}',
+              'date': '${createdAt.day}/${createdAt.month}',
+              'Sujet': msg['subject'] ?? 'Message Support',
+              'Extrait': content.length > 50 ? '${content.substring(0, 50)}...' : content,
+              'Message Complet': content,
+              'isRead': msg['is_read'] == true,
+              'isStarred': false,
+              'tagColor': Colors.grey,
+              'isInitials': true,
+            };
+          }).toList();
+        }
+        return []; // Retourne vide si la requête a réussi mais que la table est vide
+      } catch (e2) {
+        debugPrint('Second fallback failed: $e2');
+      }
+
+      return _mockMessages; // Retourne les mocks seulement en cas d'ERREUR totale (ex: table inexistante)
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     _usersFuture = SupabaseService.fetchUsersWithRoles();
     _inventoryFuture = SupabaseService.fetchProducts();
+    _commandesFuture = _fetchOrdersSafely();
+    _transactionsFuture = _fetchTransactionsSafely();
+    _messagesFuture = _fetchMessagesSafely();
   }
 
   void _refreshUsers() {
@@ -1914,6 +1873,762 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           ),
         ],
       ),
+    );
+  }
+  // ─── MESSAGES VIEW ───
+  int _selectedMessageIndex = 0;
+  String _messageSearchQuery = '';
+  Future<List<Map<String, dynamic>>>? _messagesFuture;
+  final TextEditingController _adminReplyController = TextEditingController();
+
+  Future<void> _sendAdminReply(String receiverId) async {
+    final texte = _adminReplyController.text.trim();
+    if (texte.isEmpty) return;
+
+    try {
+      await SupabaseService.sendMessage(
+        content: texte,
+        receiverId: receiverId,
+        subject: 'Réponse du Support',
+      );
+      _adminReplyController.clear();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Message envoyé avec succès', style: TextStyle(color: Colors.white)), backgroundColor: Colors.green),
+      );
+      // Recharger les messages
+      setState(() {
+        _messagesFuture = _fetchMessagesSafely();
+      });
+    } catch (e) {
+      debugPrint('Error sending reply: $e');
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Erreur: $e', style: const TextStyle(color: Colors.white)), backgroundColor: Colors.red),
+      );
+    }
+  }
+
+  final List<Map<String, dynamic>> _mockMessages = [
+    {
+      'Nom': 'Olivia Mason',
+      'email': 'olivia.mason@company.com',
+      'avatarColor': Colors.teal,
+      'Heure': '10:24 AM',
+      'date': '19 Jun',
+      'Sujet': 'Plainte: Commande retardée',
+      'Extrait': 'Bonjour, je voudrais faire un suivi sur ma commande #124 qui devait être livrée...',
+      'Message Complet': 'Bonjour,\n\nJe voudrais faire un suivi sur ma commande #124 qui devait être livrée aujourd\'hui entre 9h et 11h.\n\nLe statut indique toujours en attente et je n\'ai aucune nouvelle du livreur.\n\nPouvez-vous me donner des informations ?\n\nMerci,\nOlivia',
+      'isRead': false,
+      'isStarred': false,
+      'tagColor': Colors.yellow,
+    },
+    {
+      'Nom': 'Ethan Ray',
+      'email': 'ethan.ray@livreur.com',
+      'avatarColor': Colors.blueGrey,
+      'Heure': '09:40 AM',
+      'date': '19 Jun',
+      'Sujet': 'Problème de véhicule',
+      'Extrait': 'Juste pour vous prévenir que j\'ai eu un soucis avec ma moto ce matin...',
+      'Message Complet': 'Juste pour vous prévenir que j\'ai eu un soucis avec ma moto ce matin. Je serai indisponible pour les 2 prochaines heures. Veuillez réassigner mes commandes en cours. Merci.',
+      'isRead': true,
+      'isStarred': false,
+      'tagColor': Colors.orange,
+    },
+    {
+      'Nom': 'Lina Armand',
+      'email': 'lina.armand@vendeur.com',
+      'avatarColor': Colors.blue,
+      'Heure': '04:59 PM',
+      'date': '18 Jun',
+      'Sujet': 'Retrait de fonds',
+      'Extrait': 'J\'ai initié un retrait de mes gains hier mais je n\'ai toujours rien reçu...',
+      'Message Complet': 'Bonjour l\'équipe,\n\nJ\'ai initié un retrait de mes gains hier mais je n\'ai toujours rien reçu sur mon compte Mobile Money.\n\nPouvez-vous vérifier le statut de la transaction ?\n\nCordialement.',
+      'isRead': false,
+      'isStarred': false,
+      'tagColor': Colors.green,
+    },
+    {
+      'Nom': 'Support Technique',
+      'email': 'support@godeliver.com',
+      'avatarColor': Colors.grey,
+      'Heure': '03:11 PM',
+      'date': '18 Jun',
+      'Sujet': 'Mise à jour système',
+      'Extrait': 'Une maintenance est prévue ce soir à 23h. Veuillez informer les utilisateurs...',
+      'Message Complet': 'Une maintenance est prévue ce soir à 23h. L\'application sera indisponible pendant environ 30 minutes. Veuillez informer les vendeurs et les livreurs.',
+      'isRead': true,
+      'isStarred': true,
+      'tagColor': Colors.grey,
+      'isInitials': true,
+    },
+  ];
+
+  Widget _buildMessagesView() {
+    _messagesFuture ??= _fetchMessagesSafely();
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _messagesFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: Padding(padding: EdgeInsets.all(40), child: CircularProgressIndicator()));
+        }
+        final _messages = snapshot.data ?? _mockMessages;
+
+        final filteredMessages = _messageSearchQuery.isEmpty
+            ? _messages
+            : _messages.where((m) =>
+                m['Nom'].toString().toLowerCase().contains(_messageSearchQuery.toLowerCase()) ||
+                m['Sujet'].toString().toLowerCase().contains(_messageSearchQuery.toLowerCase())).toList();
+
+        return Container(
+      height: 800,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10)],
+      ),
+      child: Row(
+        children: [
+          // ─── PANE GAUCHE (Liste des messages) ───
+          Container(
+            width: 350,
+            decoration: const BoxDecoration(
+              border: Border(right: BorderSide(color: Color(0xFFE5E7EB))),
+            ),
+            child: Column(
+              children: [
+                // Search bar
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF3F4F6),
+                            borderRadius: BorderRadius.circular(24),
+                          ),
+                          child: TextField(
+                            onChanged: (v) => setState(() => _messageSearchQuery = v),
+                            decoration: const InputDecoration(
+                              icon: Icon(Icons.search, color: _greyText, size: 20),
+                              hintText: 'Search email',
+                              border: InputBorder.none,
+                              hintStyle: TextStyle(color: _greyText, fontSize: 14),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFECFCCB), // Light green tint from image
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Icon(Icons.filter_list, color: Color(0xFF4D7C0F), size: 20),
+                      ),
+                    ],
+                  ),
+                ),
+                // Message List
+                Expanded(
+                  child: ListView.separated(
+                    itemCount: filteredMessages.length,
+                    separatorBuilder: (context, index) => const Divider(height: 1, color: Color(0xFFF3F4F6)),
+                    itemBuilder: (context, index) {
+                      final msg = filteredMessages[index];
+                      final isSelected = _selectedMessageIndex == index;
+                      // Background logic: Light green if unread or selected, based on the image
+                      final bgColor = isSelected ? const Color(0xFFF4FBF4) : (msg['isRead'] == false ? const Color(0xFFFAFAFA) : Colors.white);
+
+                      return GestureDetector(
+                        onTap: () {
+                          setState(() {
+                            _selectedMessageIndex = _messages.indexOf(msg);
+                            msg['isRead'] = true;
+                          });
+                        },
+                        child: Container(
+                          color: bgColor,
+                          padding: const EdgeInsets.all(16),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              CircleAvatar(
+                                backgroundColor: msg['avatarColor'],
+                                radius: 20,
+                                child: msg['isInitials'] == true 
+                                  ? Text(msg['Nom'].substring(0, 2), style: const TextStyle(color: Colors.white, fontSize: 14))
+                                  : ClipRRect(
+                                      borderRadius: BorderRadius.circular(20),
+                                      child: Image.network('https://i.pravatar.cc/150?u=${msg['Nom']}', fit: BoxFit.cover),
+                                    ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Text(msg['Nom'], style: TextStyle(fontWeight: msg['isRead'] ? FontWeight.w500 : FontWeight.bold, fontSize: 14, color: _darkText)),
+                                        const SizedBox(width: 6),
+                                        if (msg['tagColor'] != Colors.grey)
+                                          Container(
+                                            width: 12, height: 6,
+                                            decoration: BoxDecoration(color: msg['tagColor'], borderRadius: BorderRadius.circular(4)),
+                                          ),
+                                        const Spacer(),
+                                        Text(msg['Heure'], style: TextStyle(fontSize: 11, color: msg['isRead'] ? _greyText : _darkText, fontWeight: msg['isRead'] ? FontWeight.normal : FontWeight.w600)),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(msg['Sujet'], style: TextStyle(fontWeight: msg['isRead'] ? FontWeight.w500 : FontWeight.bold, fontSize: 13, color: _darkText)),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      msg['Extrait'],
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(fontSize: 12, color: _greyText),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          // ─── PANE DROIT (Détail du message) ───
+          if (_messages.isNotEmpty && _selectedMessageIndex >= 0 && _selectedMessageIndex < _messages.length)
+            Expanded(
+              child: Column(
+                children: [
+                  // Toolbar top
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                    decoration: const BoxDecoration(
+                      border: Border(bottom: BorderSide(color: Color(0xFFF3F4F6))),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.arrow_back, color: _greyText, size: 20),
+                        const SizedBox(width: 24),
+                        const Icon(Icons.archive_outlined, color: _greyText, size: 20),
+                        const SizedBox(width: 16),
+                        const Icon(Icons.delete_outline, color: _greyText, size: 20),
+                        const SizedBox(width: 16),
+                        const Icon(Icons.mark_email_unread_outlined, color: _greyText, size: 20),
+                        const Spacer(),
+                        const Text('1 from 38', style: TextStyle(color: _greyText, fontSize: 13)),
+                        const SizedBox(width: 16),
+                        const Icon(Icons.chevron_left, color: _greyText, size: 22),
+                        const SizedBox(width: 8),
+                        const Icon(Icons.chevron_right, color: _greyText, size: 22),
+                      ],
+                    ),
+                  ),
+                  
+                  // Message Content
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(32),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Sender info
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              CircleAvatar(
+                                backgroundColor: _messages[_selectedMessageIndex]['avatarColor'],
+                                radius: 24,
+                                child: _messages[_selectedMessageIndex]['isInitials'] == true 
+                                  ? Text(_messages[_selectedMessageIndex]['Nom'].substring(0, 2), style: const TextStyle(color: Colors.white, fontSize: 16))
+                                  : ClipRRect(
+                                      borderRadius: BorderRadius.circular(24),
+                                      child: Image.network('https://i.pravatar.cc/150?u=${_messages[_selectedMessageIndex]['Nom']}', fit: BoxFit.cover),
+                                    ),
+                              ),
+                              const SizedBox(width: 16),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(_messages[_selectedMessageIndex]['Nom'], style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: _darkText)),
+                                    Text(_messages[_selectedMessageIndex]['email'], style: const TextStyle(fontSize: 13, color: _greyText)),
+                                  ],
+                                ),
+                              ),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Text('${_messages[_selectedMessageIndex]['date']} - ${_messages[_selectedMessageIndex]['Heure']}', style: const TextStyle(fontSize: 12, color: _greyText)),
+                                  const SizedBox(height: 8),
+                                  Row(
+                                    children: [
+                                      OutlinedButton.icon(
+                                        onPressed: () {},
+                                        icon: const Icon(Icons.reply, size: 16, color: _darkText),
+                                        label: const Text('Reply', style: TextStyle(color: _darkText)),
+                                        style: OutlinedButton.styleFrom(
+                                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                          side: const BorderSide(color: Color(0xFFE5E7EB)),
+                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      OutlinedButton.icon(
+                                        onPressed: () {},
+                                        icon: const Icon(Icons.forward, size: 16, color: _darkText),
+                                        label: const Text('Forward', style: TextStyle(color: _darkText)),
+                                        style: OutlinedButton.styleFrom(
+                                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                          side: const BorderSide(color: Color(0xFFE5E7EB)),
+                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              )
+                            ],
+                          ),
+                          const SizedBox(height: 32),
+                          // Subject
+                          Text(
+                            _messages[_selectedMessageIndex]['Sujet'],
+                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 20, color: _darkText),
+                          ),
+                          const SizedBox(height: 24),
+                          // Body
+                          Text(
+                            _messages[_selectedMessageIndex]['Message Complet'],
+                            style: const TextStyle(fontSize: 15, height: 1.6, color: _darkText),
+                          ),
+                          const SizedBox(height: 48),
+                          
+                          // Reply Box
+                          Container(
+                            decoration: BoxDecoration(
+                              border: Border.all(color: const Color(0xFFE5E7EB)),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                // Reply Header
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                                  child: Row(
+                                    children: [
+                                      const Text('To: ', style: TextStyle(color: _greyText, fontSize: 14)),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFF3F4F6),
+                                          borderRadius: BorderRadius.circular(16),
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            Text(_messages[_selectedMessageIndex]['Nom'], style: const TextStyle(fontSize: 13, color: _darkText, fontWeight: FontWeight.w500)),
+                                            const SizedBox(width: 4),
+                                            const Icon(Icons.close, size: 14, color: _greyText),
+                                          ],
+                                        ),
+                                      ),
+                                      const Spacer(),
+                                      const Text('Cc', style: TextStyle(color: _greyText, fontSize: 13, fontWeight: FontWeight.w500)),
+                                      const SizedBox(width: 16),
+                                      const Text('Bcc', style: TextStyle(color: _greyText, fontSize: 13, fontWeight: FontWeight.w500)),
+                                      const SizedBox(width: 16),
+                                      const Icon(Icons.open_in_full, color: _greyText, size: 16),
+                                    ],
+                                  ),
+                                ),
+                                const Divider(height: 1, color: Color(0xFFE5E7EB)),
+                                // Formatting toolbar
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                                  child: Row(
+                                    children: [
+                                      const Icon(Icons.undo, color: _greyText, size: 18),
+                                      const SizedBox(width: 12),
+                                      const Icon(Icons.redo, color: _greyText, size: 18),
+                                      const SizedBox(width: 16),
+                                      const Text('Sans Serif', style: TextStyle(color: _darkText, fontSize: 13, fontWeight: FontWeight.w500)),
+                                      const Icon(Icons.arrow_drop_down, color: _greyText, size: 18),
+                                      const SizedBox(width: 16),
+                                      const Icon(Icons.format_bold, color: _darkText, size: 18),
+                                      const SizedBox(width: 12),
+                                      const Icon(Icons.format_italic, color: _darkText, size: 18),
+                                      const SizedBox(width: 12),
+                                      const Icon(Icons.format_underlined, color: _darkText, size: 18),
+                                      const SizedBox(width: 12),
+                                      const Icon(Icons.format_color_text, color: _darkText, size: 18),
+                                      const SizedBox(width: 16),
+                                      const Icon(Icons.format_list_bulleted, color: _darkText, size: 18),
+                                    ],
+                                  ),
+                                ),
+                                const Divider(height: 1, color: Color(0xFFE5E7EB)),
+                                // Text area
+                                Padding(
+                                  padding: const EdgeInsets.all(16),
+                                  child: TextField(
+                                    controller: _adminReplyController,
+                                    maxLines: 4,
+                                    decoration: const InputDecoration(
+                                      hintText: 'Type something...',
+                                      hintStyle: TextStyle(color: _greyText, fontSize: 14),
+                                      border: InputBorder.none,
+                                    ),
+                                  ),
+                                ),
+                                // Bottom actions
+                                Padding(
+                                  padding: const EdgeInsets.all(16),
+                                  child: Row(
+                                    children: [
+                                      GestureDetector(
+                                        onTap: () {
+                                          final senderId = _messages[_selectedMessageIndex]['sender_id']?.toString() ?? '';
+                                          if (senderId.isNotEmpty) {
+                                            _sendAdminReply(senderId);
+                                          } else {
+                                            ScaffoldMessenger.of(context).showSnackBar(
+                                              const SnackBar(content: Text('Impossible de répondre (sender_id manquant)')),
+                                            );
+                                          }
+                                        },
+                                        child: Container(
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFF2DD4BF), // Teal matching image
+                                            borderRadius: BorderRadius.circular(8),
+                                          ),
+                                          child: Row(
+                                            children: [
+                                              const Padding(
+                                                padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                                                child: Text('Send Message', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
+                                              ),
+                                              Container(width: 1, height: 40, color: Colors.white.withOpacity(0.3)),
+                                              const Padding(
+                                                padding: EdgeInsets.symmetric(horizontal: 8),
+                                                child: Icon(Icons.keyboard_arrow_down, color: Colors.white, size: 20),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                      const Spacer(),
+                                      const Icon(Icons.delete_outline, color: _greyText, size: 20),
+                                    ],
+                                  ),
+                                )
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+    },
+    );
+  }
+  // ─── TRANSACTIONS VIEW ───
+  String _transactionsSearchQuery = '';
+  Future<List<Map<String, dynamic>>>? _transactionsFuture;
+  
+  final List<Map<String, dynamic>> _mockTransactionsList = [
+    {
+      'Nom': 'Lina Armand',
+      'id': 'TRX-0312',
+      'role': 'Vendeur',
+      'boutique': 'Lina Store',
+      'type': 'Retrait',
+      'dateDemande': '18 Jun 2035',
+      'dateExecution': '20-22 Jun 2035',
+      'montant': '15 000 FCFA',
+      'methode': 'Orange Money',
+      'status': 'Approved',
+    },
+    {
+      'Nom': 'Jacob Yuen',
+      'id': 'TRX-0115',
+      'role': 'Livreur',
+      'boutique': 'Zone Nord',
+      'type': 'Dépôt',
+      'dateDemande': '10 Jun 2035',
+      'dateExecution': '17-21 Jun 2035',
+      'montant': '5 000 FCFA',
+      'methode': 'Moov Money',
+      'status': 'Approved',
+    },
+    {
+      'Nom': 'Anya Rodriguez',
+      'id': 'TRX-0275',
+      'role': 'Vendeur',
+      'boutique': 'Anya Cosmetics',
+      'type': 'Retrait',
+      'dateDemande': '17 Jun 2035',
+      'dateExecution': '19 Jun 2035',
+      'montant': '25 000 FCFA',
+      'methode': 'Virement',
+      'status': 'Pending',
+    },
+    {
+      'Nom': 'Olivia Mason',
+      'id': 'TRX-0234',
+      'role': 'Vendeur',
+      'boutique': 'Mason Boutique',
+      'type': 'Dépôt',
+      'dateDemande': '02 Jun 2035',
+      'dateExecution': '05-07 Jun 2035',
+      'montant': '10 000 FCFA',
+      'methode': 'Espèces',
+      'status': 'Approved',
+    },
+    {
+      'Nom': 'Ethan Ray',
+      'id': 'TRX-0176',
+      'role': 'Livreur',
+      'boutique': 'Zone Sud',
+      'type': 'Retrait',
+      'dateDemande': '05 Jun 2035',
+      'dateExecution': '07 Jun 2035',
+      'montant': '8 000 FCFA',
+      'methode': 'Orange Money',
+      'status': 'Rejected',
+    },
+    {
+      'Nom': 'Daniel Cheung',
+      'id': 'TRX-0291',
+      'role': 'Vendeur',
+      'boutique': 'Cheung Tech',
+      'type': 'Retrait',
+      'dateDemande': '01 Jun 2035',
+      'dateExecution': '10-12 Jun 2035',
+      'montant': '50 000 FCFA',
+      'methode': 'Virement',
+      'status': 'Pending',
+    },
+  ];
+
+  Widget _buildTransactionsView() {
+    _transactionsFuture ??= _fetchTransactionsSafely();
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _transactionsFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: Padding(padding: EdgeInsets.all(40), child: CircularProgressIndicator()));
+        }
+        final _transactionsList = snapshot.data ?? _mockTransactionsList;
+
+        final filtered = _transactionsList.where((t) {
+          final query = _transactionsSearchQuery.toLowerCase();
+          return t['Nom'].toString().toLowerCase().contains(query) ||
+                 t['id'].toString().toLowerCase().contains(query) ||
+                 t['type'].toString().toLowerCase().contains(query);
+        }).toList();
+
+        return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // ── En-tête ──
+        Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFF14B8A6), // Teal color
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(Icons.payment_outlined, color: Colors.white, size: 22),
+            ),
+            const SizedBox(width: 12),
+            const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Transactions',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: _darkText)),
+                Text('Gérez les retraits et dépôts',
+                    style: TextStyle(fontSize: 12, color: _greyText)),
+              ],
+            ),
+          ],
+        ),
+
+        const SizedBox(height: 20),
+
+        // ── Barre de recherche ──
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 8, offset: const Offset(0, 2))],
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.search_rounded, color: _greyText, size: 20),
+              const SizedBox(width: 10),
+              Expanded(
+                child: TextField(
+                  onChanged: (v) => setState(() => _transactionsSearchQuery = v),
+                  decoration: const InputDecoration(
+                    hintText: 'Rechercher une transaction, un utilisateur...',
+                    border: InputBorder.none,
+                    isDense: true,
+                    hintStyle: TextStyle(fontSize: 13, color: _greyText),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 20),
+
+        // ── Tableau des transactions ──
+        Container(
+          width: double.infinity,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10)],
+          ),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: DataTable(
+              headingRowColor: WidgetStateProperty.all(Colors.white),
+              dividerThickness: 0.5,
+              columnSpacing: 32,
+              horizontalMargin: 24,
+              columns: const [
+                DataColumn(label: Text('Utilisateur', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: _greyText))),
+                DataColumn(label: Text('Rôle / Info', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: _greyText))),
+                DataColumn(label: Text('Type', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: _greyText))),
+                DataColumn(label: Text('Demande', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: _greyText))),
+                DataColumn(label: Text('Exécution', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: _greyText))),
+                DataColumn(label: Text('Montant', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: _greyText))),
+                DataColumn(label: Text('Méthode', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: _greyText))),
+                DataColumn(label: Text('Action', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: _greyText))),
+              ],
+              rows: filtered.map((t) {
+                final isPending = t['status'] == 'Pending';
+                final isApproved = t['status'] == 'Approved';
+                final isRejected = t['status'] == 'Rejected';
+
+                return DataRow(
+                  color: WidgetStateProperty.all(isPending ? const Color(0xFFFDFCF2) : Colors.white), // Slightly yellow background for pending like in image
+                  cells: [
+                    // Utilisateur
+                    DataCell(
+                      Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 16,
+                            backgroundImage: NetworkImage('https://i.pravatar.cc/150?u=${t['id']}'),
+                          ),
+                          const SizedBox(width: 12),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(t['Nom'], style: const TextStyle(fontWeight: FontWeight.w600, color: _darkText, fontSize: 13)),
+                              Text(t['id'], style: const TextStyle(color: _greyText, fontSize: 11)),
+                            ],
+                          ),
+                        ],
+                      )
+                    ),
+                    // Rôle / Info
+                    DataCell(
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(t['role'], style: const TextStyle(fontWeight: FontWeight.w500, color: _darkText, fontSize: 13)),
+                          Text(t['boutique'], style: const TextStyle(color: _greyText, fontSize: 11)),
+                        ],
+                      )
+                    ),
+                    // Type
+                    DataCell(Text(t['type'], style: const TextStyle(color: _darkText, fontSize: 13))),
+                    // Demande
+                    DataCell(Text(t['dateDemande'], style: const TextStyle(color: _darkText, fontSize: 13))),
+                    // Exécution
+                    DataCell(Text(t['dateExecution'], style: const TextStyle(color: _darkText, fontSize: 13))),
+                    // Montant
+                    DataCell(Text(t['montant'], style: const TextStyle(fontWeight: FontWeight.w600, color: _darkText, fontSize: 13))),
+                    // Méthode
+                    DataCell(Text(t['methode'], style: const TextStyle(color: _darkText, fontSize: 13))),
+                    // Action
+                    DataCell(
+                      isPending 
+                      ? Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFECFCCB),
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.check_circle_outline, color: Color(0xFF4D7C0F), size: 14),
+                                  const SizedBox(width: 4),
+                                  const Text('Approve', style: TextStyle(color: Color(0xFF4D7C0F), fontSize: 12, fontWeight: FontWeight.bold)),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.all(6),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFECFCCB),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(Icons.close, color: Color(0xFF4D7C0F), size: 14),
+                            ),
+                          ],
+                        )
+                      : Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: isApproved ? const Color(0xFF2DD4BF) : const Color(0xFFEF4444),
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: Text(
+                            isApproved ? 'Approved' : 'Rejected',
+                            style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                    ),
+                  ],
+                );
+              }).toList(),
+            ),
+          ),
+        ),
+      ],
+    );
+      },
     );
   }
 }

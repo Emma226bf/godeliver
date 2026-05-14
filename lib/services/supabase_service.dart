@@ -166,6 +166,55 @@ class SupabaseService {
     }
   }
 
+  // --- ADMIN : GESTION COMMANDES ---
+
+  /// Récupère toutes les commandes
+  static Future<List<Map<String, dynamic>>> fetchOrders() async {
+    return await client
+        .from('orders')
+        .select('*')
+        .order('created_at', ascending: false);
+  }
+
+  // --- ADMIN : GESTION TRANSACTIONS ---
+
+  /// Récupère toutes les transactions (retraits/dépôts)
+  static Future<List<Map<String, dynamic>>> fetchTransactions() async {
+    return await client
+        .from('transactions')
+        .select('*')
+        .order('created_at', ascending: false);
+  }
+
+  // --- ADMIN : GESTION MESSAGES ---
+
+  /// Récupère tous les messages/plaintes avec infos du sender
+  static Future<List<Map<String, dynamic>>> fetchMessages() async {
+    return await client
+        .from('messages')
+        .select('*, sender:profiles!sender_id(first_name, last_name, email)')
+        .order('created_at', ascending: false);
+  }
+
+  /// Envoyer un message (Livreur vers Admin, ou Admin vers Livreur)
+  static Future<void> sendMessage({
+    required String content,
+    String? receiverId, // null si destiné à l'admin
+    String subject = 'Message Support',
+  }) async {
+    final senderId = client.auth.currentUser?.id;
+    if (senderId == null) throw Exception("Non authentifié");
+
+    await client.from('messages').insert({
+      'sender_id': senderId,
+      'receiver_id': receiverId,
+      'content': content,
+      'subject': subject,
+      'is_read': false,
+      // 'created_at' est géré automatiquement par la DB Supabase
+    });
+  }
+
   // --- STORAGE ---
   static Future<String> uploadImage(XFile file, String folder, String fileName) async {
     final userId = client.auth.currentUser?.id;
