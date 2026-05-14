@@ -36,11 +36,18 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
     _slideAnim = Tween<Offset>(begin: const Offset(0, 0.15), end: Offset.zero)
         .animate(CurvedAnimation(parent: _animController, curve: Curves.easeOut));
     _animController.forward();
+    // ── Écouter les nouvelles demandes de l'acheteur ──
+    goDeliverState.addListener(_onNouvellesDemandes);
+  }
+
+  void _onNouvellesDemandes() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
     _animController.dispose();
+    goDeliverState.removeListener(_onNouvellesDemandes);
     super.dispose();
   }
 

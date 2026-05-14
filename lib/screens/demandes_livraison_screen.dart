@@ -29,19 +29,32 @@ class _DemandesLivraisonScreenState extends State<DemandesLivraisonScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: goDeliverState,
-      builder: (context, _) {
-        final demandes = goDeliverState.demandes;
-        final enAttente = demandes
-            .where((d) => d.statut == StatutDemande.enAttente)
-            .toList();
-        final autres = demandes
-            .where((d) => d.statut != StatutDemande.enAttente)
-            .toList();
+  void initState() {
+    super.initState();
+    goDeliverState.addListener(_refresh);
+  }
 
-        return Scaffold(
+  void _refresh() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    goDeliverState.removeListener(_refresh);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final demandes = goDeliverState.demandes;
+    final enAttente = demandes
+        .where((d) => d.statut == StatutDemande.enAttente)
+        .toList();
+    final autres = demandes
+        .where((d) => d.statut != StatutDemande.enAttente)
+        .toList();
+
+    return Scaffold(
           backgroundColor: _bgLight,
           appBar: AppBar(
             backgroundColor: Colors.white,
@@ -86,8 +99,6 @@ class _DemandesLivraisonScreenState extends State<DemandesLivraisonScreen> {
                   ],
                 ),
         );
-      },
-    );
   }
 
   // ─── Carte demande EN ATTENTE ─────────────────────────────────────────────
