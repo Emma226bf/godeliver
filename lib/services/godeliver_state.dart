@@ -64,6 +64,14 @@ class GoDeliverState extends ChangeNotifier {
   factory GoDeliverState() => _instance;
   GoDeliverState._internal();
 
+  // ─── Disponibilité livreur (partagée entre Home et Profil) ────────────────
+  bool _isAvailable = true;
+  bool get isAvailable => _isAvailable;
+  void setAvailable(bool value) {
+    _isAvailable = value;
+    notifyListeners();
+  }
+
   final List<DemandeLivraison> _demandes = [];
 
   List<DemandeLivraison> get demandes => List.unmodifiable(_demandes);
