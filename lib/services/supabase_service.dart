@@ -159,4 +159,48 @@ class SupabaseService {
 
     return client.storage.from('documents').getPublicUrl(path);
   }
+
+  // --- CODE DE CONFIRMATION LIVRAISON ---
+
+  /// Génère et stocke un code de confirmation pour une livraison acceptée
+  static Future<String> genererCodeConfirmation(String livraisonId) async {
+    final random = DateTime.now().millisecondsSinceEpoch;
+    final code = ((random % 90000) + 10000).toString();
+
+    await client.from('livraisons').update({
+      'code_confirmation': code,
+      'statut': 'en_cours',
+    }).eq('id', livraisonId);
+
+    return code;
+  }
+
+  /// Vérifie le code saisi par le livreur et termine la livraison si correct
+  static Future<bool> verifierCodeConfirmation(String livraisonId, String codeSaisi) async {
+    final result = await client
+        .from('livraisons')
+        .select('code_confirmation')
+        .eq('id', livraisonId)
+        .maybeSingle();
+
+    if (result != null && result['code_confirmation'] == codeSaisi) {
+      await client.from('livraisons').update({
+        'statut': 'termine',
+        'date_livraison': DateTime.now().toIso8601String(),
+      }).eq('id', livraisonId);
+      return true;
+    }
+    return false;
+  }
+
+  /// Récupère le code de confirmation d'une livraison (côté client)
+  static Future<String?> getCodeConfirmation(String livraisonId) async {
+    final result = await client
+        .from('livraisons')
+        .select('code_confirmation')
+        .eq('id', livraisonId)
+        .maybeSingle();
+
+    return result?['code_confirmation'];
+  }
 }

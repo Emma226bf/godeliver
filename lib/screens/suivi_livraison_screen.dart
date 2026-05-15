@@ -1,8 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'chat_screen.dart';
 
 class SuiviLivraisonScreen extends StatefulWidget {
-  const SuiviLivraisonScreen({super.key});
+  final String codeConfirmation;
+  final String? livraisonId;
+  final String? nomLivreur;
+
+  const SuiviLivraisonScreen({
+    super.key,
+    required this.codeConfirmation,
+    this.livraisonId,
+    this.nomLivreur,
+  });
 
   @override
   State<SuiviLivraisonScreen> createState() => _SuiviLivraisonScreenState();
@@ -14,9 +24,13 @@ class _SuiviLivraisonScreenState extends State<SuiviLivraisonScreen>
   late AnimationController _pulseController;
   late Animation<double> _pulseAnim;
 
+  // Code de confirmation passé par la livraison
+  late final String _codeConfirmation;
+
   @override
   void initState() {
     super.initState();
+    _codeConfirmation = widget.codeConfirmation;
     _pulseController = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 1),
