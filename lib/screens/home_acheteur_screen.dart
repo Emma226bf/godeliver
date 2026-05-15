@@ -12,6 +12,7 @@ import 'nouvelle_livraison_screen.dart';
 import '../services/supabase_service.dart';
 import 'liste_boutiques_screen.dart';
 import 'historique_achats_screen.dart';
+import 'login_screen.dart';
 // ─── Modèle produit étendu avec image réseau ──────────────────────────────
 class Product {
   final String name;
@@ -137,6 +138,8 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
   int _selectedNavIndex      = 0;
   int _selectedCategoryIndex = 0;
   bool _showDevenirCard      = true;
+  String _searchQuery        = '';
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
   int get _cartCount =>
       globalCartItems.fold(0, (sum, item) => sum + item.quantity);
@@ -247,15 +250,20 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
 
   List<Product> _visibleProducts() {
     final label = _categories[_selectedCategoryIndex]['label'] as String;
-    if (label == 'Tout') return List<Product>.from(_products);
-    return _products.where((p) => p.category == label).toList();
+    List<Product> list = label == 'Tout' ? List<Product>.from(_products) : _products.where((p) => p.category == label).toList();
+    if (_searchQuery.isNotEmpty) {
+      list = list.where((p) => p.name.toLowerCase().contains(_searchQuery.toLowerCase())).toList();
+    }
+    return list;
   }
 
   // ─── BUILD PRINCIPAL ─────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      key: _scaffoldKey,
       backgroundColor: _bgLight,
+      drawer: _buildDrawer(),
       body: FadeTransition(
         opacity: _fadeAnim,
         child: SafeArea(
@@ -306,7 +314,9 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       child: Row(
         children: [
-          _iconBtn(Icons.menu_rounded, onTap: () {}),
+          _iconBtn(Icons.menu_rounded, onTap: () {
+            _scaffoldKey.currentState?.openDrawer();
+          }),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -377,9 +387,18 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
             const SizedBox(width: 12),
             const Icon(Icons.search_rounded, size: 18, color: _textGrey),
             const SizedBox(width: 8),
-            const Expanded(
-              child: Text('Rechercher produits, livreurs...',
-                  style: TextStyle(fontSize: 13, color: _textGrey)),
+            Expanded(
+              child: TextField(
+                onChanged: (val) => setState(() => _searchQuery = val),
+                style: const TextStyle(fontSize: 13, color: _textDark),
+                decoration: const InputDecoration(
+                  hintText: 'Rechercher produits, livreurs...',
+                  hintStyle: TextStyle(fontSize: 13, color: _textGrey),
+                  border: InputBorder.none,
+                  isDense: true,
+                  contentPadding: EdgeInsets.zero,
+                ),
+              ),
             ),
             Container(
               margin: const EdgeInsets.all(5),
@@ -1098,7 +1117,6 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
     );
   }
 
-  // ─── BOTTOM BAR ──────────────────────────────────────────────
   Widget _buildBottomBar() {
     final items = [
       (Icons.home_rounded,          'Accueil'),
@@ -1122,6 +1140,80 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                 Expanded(child: _navItem(e.value.$1, e.value.$2, e.key + 2))),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildDrawer() {
+    return Drawer(
+      child: ListView(
+        padding: EdgeInsets.zero,
+        children: [
+          DrawerHeader(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [_blue, _teal],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                Container(
+                  width: 60, height: 60,
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Center(
+                    child: Text('G', style: TextStyle(color: _blue, fontSize: 30, fontWeight: FontWeight.bold)),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                const Text('GoDeliver', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+              ],
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.home_rounded, color: _textDark),
+            title: const Text('Accueil', style: TextStyle(color: _textDark)),
+            onTap: () => Navigator.pop(context),
+          ),
+          ListTile(
+            leading: const Icon(Icons.person_rounded, color: _textDark),
+            title: const Text('Mon Profil', style: TextStyle(color: _textDark)),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(context, MaterialPageRoute(builder: (_) => const ProfilAcheteurScreen()));
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.shopping_bag_rounded, color: _textDark),
+            title: const Text('Mes Achats', style: TextStyle(color: _textDark)),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(context, MaterialPageRoute(builder: (_) => const HistoriqueAchatsScreen()));
+            },
+          ),
+          const Divider(),
+          ListTile(
+            leading: const Icon(Icons.logout_rounded, color: Colors.red),
+            title: const Text('Déconnexion', style: TextStyle(color: Colors.red)),
+            onTap: () async {
+              Navigator.pop(context);
+              await SupabaseService.signOut();
+              if (mounted) {
+                // Return to login screen
+                Navigator.of(context).pushAndRemoveUntil(
+                  MaterialPageRoute(builder: (_) => const LoginScreen()),
+                  (route) => false,
+                );
+              }
+            },
+          ),
+        ],
       ),
     );
   }

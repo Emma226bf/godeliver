@@ -156,6 +156,18 @@ class SupabaseService {
     }
   }
 
+  /// Récupère les détails complets de la boutique du vendeur actuel
+  static Future<Map<String, dynamic>?> getSellerShopDetails() async {
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) return null;
+    return await client.from('shops').select().eq('owner_id', userId).maybeSingle();
+  }
+
+  /// Met à jour les informations d'une boutique
+  static Future<void> updateShop(String shopId, Map<String, dynamic> data) async {
+    await client.from('shops').update(data).eq('id', shopId);
+  }
+
   /// Ajoute un nouveau produit dans la base
   static Future<void> addProduct(Map<String, dynamic> productData) async {
     try {

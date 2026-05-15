@@ -10,6 +10,9 @@ import 'commandes_vendeur_screen.dart';
 import 'transfert_argent_screen.dart';
 import 'historique_paiements_screen.dart';
 import 'en_construction_screen.dart';
+import 'parametres_boutique_screen.dart';
+import 'methodes_retrait_screen.dart';
+import 'centre_aide_screen.dart';
 
 class ProfilVendeurScreen extends StatefulWidget {
   const ProfilVendeurScreen({super.key});
@@ -309,7 +312,7 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                   onTap: () {
                     Navigator.push(
                       context,
-                      MaterialPageRoute(builder: (_) => const EnConstructionScreen(title: 'Paramètres boutique')),
+                      MaterialPageRoute(builder: (_) => const ParametresBoutiqueScreen()),
                     );
                   },
                 ),
@@ -372,7 +375,7 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                   onTap: () {
                     Navigator.push(
                       context,
-                      MaterialPageRoute(builder: (_) => const EnConstructionScreen(title: 'Méthodes de retrait')),
+                      MaterialPageRoute(builder: (_) => const MethodesRetraitScreen()),
                     );
                   },
                 ),
@@ -416,7 +419,7 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                   onTap: () {
                     Navigator.push(
                       context,
-                      MaterialPageRoute(builder: (_) => const EnConstructionScreen(title: 'Centre d\'aide')),
+                      MaterialPageRoute(builder: (_) => const CentreAideScreen()),
                     );
                   },
                 ),

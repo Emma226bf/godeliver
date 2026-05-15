@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../services/supabase_service.dart';
+import 'detail_boutique_screen.dart';
 
 class Boutique {
   final String id;
@@ -36,70 +38,49 @@ class _ListeBoutiquesScreenState extends State<ListeBoutiquesScreen> {
   String _searchQuery = '';
   String _selectedCategory = 'Tout';
 
-  // Fake data for boutiques
-  final List<Boutique> _boutiques = const [
-    Boutique(
-      id: '1',
-      name: 'Sika Mode',
-      category: 'Vêtements & Accessoires',
-      logoUrl: 'https://picsum.photos/seed/sika/100/100',
-      rating: 4.8,
-      deliveryTime: '15-25 min',
-      productPreviews: [
-        'https://picsum.photos/seed/bazin/200/200',
-        'https://picsum.photos/seed/pagne/200/200',
-        'https://picsum.photos/seed/boubou/200/200',
-      ],
-    ),
-    Boutique(
-      id: '2',
-      name: 'Électro Plus',
-      category: 'Électro-ménager',
-      logoUrl: 'https://picsum.photos/seed/electro/100/100',
-      rating: 4.5,
-      deliveryTime: '30-45 min',
-      productPreviews: [
-        'https://picsum.photos/seed/frigo/200/200',
-        'https://picsum.photos/seed/cuisiniere/200/200',
-        'https://picsum.photos/seed/microonde/200/200',
-      ],
-    ),
-    Boutique(
-      id: '3',
-      name: 'Marché Frais',
-      category: 'Alimentation',
-      logoUrl: 'https://picsum.photos/seed/marche/100/100',
-      rating: 4.9,
-      deliveryTime: '10-20 min',
-      productPreviews: [
-        'https://picsum.photos/seed/tomates/200/200',
-        'https://picsum.photos/seed/riz/200/200',
-        'https://picsum.photos/seed/huile/200/200',
-      ],
-    ),
-    Boutique(
-      id: '4',
-      name: 'Tech Store',
-      category: 'Informatique & Téléphonie',
-      logoUrl: 'https://picsum.photos/seed/tech/100/100',
-      rating: 4.6,
-      deliveryTime: '20-30 min',
-      productPreviews: [
-        'https://picsum.photos/seed/phone/200/200',
-        'https://picsum.photos/seed/laptop/200/200',
-        'https://picsum.photos/seed/headphone/200/200',
-      ],
-    ),
-  ];
-
-  late List<String> _categories;
+  List<Boutique> _boutiques = [];
+  List<String> _categories = ['Tout'];
+  bool _isLoading = true;
 
   @override
   void initState() {
     super.initState();
-    // Extraire les catégories uniques
-    _categories = ['Tout'];
-    _categories.addAll(_boutiques.map((b) => b.category).toSet().toList());
+    _loadBoutiques();
+  }
+
+  Future<void> _loadBoutiques() async {
+    try {
+      final data = await SupabaseService.fetchData('shops');
+      
+      if (mounted) {
+        setState(() {
+          _boutiques = data.map((item) {
+            return Boutique(
+              id: item['id']?.toString() ?? '',
+              name: item['name'] ?? 'Boutique Sans Nom',
+              category: item['category'] ?? 'Général',
+              logoUrl: item['logo_url'] ?? 'https://picsum.photos/seed/${item['id'] ?? 'shop'}/100/100',
+              rating: 4.5,
+              deliveryTime: '20-30 min',
+              productPreviews: [
+                'https://picsum.photos/seed/${item['id'] ?? 'a'}1/200/200',
+                'https://picsum.photos/seed/${item['id'] ?? 'b'}2/200/200',
+                'https://picsum.photos/seed/${item['id'] ?? 'c'}3/200/200',
+              ],
+            );
+          }).toList();
+          
+          _categories = ['Tout'];
+          _categories.addAll(_boutiques.map((b) => b.category).toSet().toList());
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isLoading = false);
+        debugPrint('Erreur chargement boutiques: $e');
+      }
+    }
   }
 
   List<Boutique> get _filteredBoutiques {
@@ -134,13 +115,15 @@ class _ListeBoutiquesScreenState extends State<ListeBoutiquesScreen> {
         children: [
           _buildSearchAndFilter(),
           Expanded(
-            child: filteredBoutiques.isEmpty
-                ? const Center(
-                    child: Text(
-                      'Aucune boutique trouvée',
-                      style: TextStyle(color: _textGrey, fontSize: 16),
-                    ),
-                  )
+            child: _isLoading 
+              ? const Center(child: CircularProgressIndicator())
+              : filteredBoutiques.isEmpty
+                  ? const Center(
+                      child: Text(
+                        'Aucune boutique trouvée',
+                        style: TextStyle(color: _textGrey, fontSize: 16),
+                      ),
+                    )
                 : ListView.separated(
                     padding: const EdgeInsets.all(16),
                     physics: const BouncingScrollPhysics(),
@@ -365,8 +348,21 @@ class _ListeBoutiquesScreenState extends State<ListeBoutiquesScreen> {
               itemBuilder: (context, index) {
                 if (index == boutique.productPreviews.length) {
                   // Bouton "Voir plus"
-                  return Container(
-                    width: 100,
+                  return GestureDetector(
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => DetailBoutiqueScreen(
+                            boutiqueId: boutique.id,
+                            boutiqueName: boutique.name,
+                            logoUrl: boutique.logoUrl,
+                          ),
+                        ),
+                      );
+                    },
+                    child: Container(
+                      width: 100,
                     decoration: BoxDecoration(
                       color: _bgLight,
                       borderRadius: BorderRadius.circular(12),
@@ -401,6 +397,7 @@ class _ListeBoutiquesScreenState extends State<ListeBoutiquesScreen> {
                         ),
                       ],
                     ),
+                  ),
                   );
                 }
                 
