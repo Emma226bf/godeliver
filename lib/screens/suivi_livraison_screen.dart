@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'chat_screen.dart';
+import 'confirmation_flow.dart';
 
 class SuiviLivraisonScreen extends StatefulWidget {
   final String codeConfirmation;
@@ -196,6 +197,29 @@ class _SuiviLivraisonScreenState extends State<SuiviLivraisonScreen>
             'LIV001 • ${_etapes[_etapeActuelle]['heure']}',
             style: const TextStyle(color: Colors.white70, fontSize: 13),
           ),
+          if (_etapeActuelle > 0 && _etapeActuelle < 3) ...[
+            const SizedBox(height: 16),
+            ElevatedButton.icon(
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => ClientCodeScreen(code: _codeConfirmation),
+                  ),
+                );
+              },
+              icon: Icon(Icons.password_rounded, color: couleur),
+              label: Text(
+                'AFFICHER MON CODE',
+                style: TextStyle(color: couleur, fontWeight: FontWeight.bold),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+            ),
+          ],
         ],
       ),
     );
