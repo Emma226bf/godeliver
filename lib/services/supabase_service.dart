@@ -227,6 +227,49 @@ class SupabaseService {
     });
   }
 
+  // --- LIVRAISONS (côté Livreur) ---
+
+  /// Récupère les commandes assignées ou en attente pour le livreur connecté
+  static Future<List<Map<String, dynamic>>> fetchDemandesLivreur() async {
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) return [];
+    // Commandes en attente (non assignées) + commandes assignées à ce livreur
+    final response = await client
+        .from('orders')
+        .select('*, buyer:profiles!buyer_id(first_name, last_name)')
+        .or('livreur_id.eq.$userId,and(statut.eq.en_attente,livreur_id.is.null)')
+        .order('created_at', ascending: false);
+    return response;
+  }
+
+  /// Livreur accepte une demande
+  static Future<void> accepterCommande(String orderId) async {
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) throw Exception("Non authentifié");
+    await client.from('orders').update({
+      'statut': 'en_cours',
+      'livreur_id': userId,
+    }).eq('id', orderId);
+  }
+
+  /// Livreur refuse une demande
+  static Future<void> refuserCommande(String orderId, {String? message}) async {
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) throw Exception("Non authentifié");
+    await client.from('orders').update({
+      'statut': 'refuse',
+      'livreur_id': userId,
+      if (message != null) 'note_refus': message,
+    }).eq('id', orderId);
+  }
+
+  /// Livreur marque une commande comme terminée
+  static Future<void> terminerCommande(String orderId) async {
+    await client.from('orders').update({
+      'statut': 'livre',
+    }).eq('id', orderId);
+  }
+
   // --- STORAGE ---
   static Future<String> uploadImage(XFile file, String folder, String fileName) async {
     final userId = client.auth.currentUser?.id;
@@ -234,9 +277,9 @@ class SupabaseService {
 
     final path = '$folder/$userId/$fileName';
     final bytes = await file.readAsBytes();
-    
+
     await client.storage.from('documents').uploadBinary(
-      path, 
+      path,
       bytes,
       fileOptions: const FileOptions(upsert: true),
     );
@@ -244,3 +287,4 @@ class SupabaseService {
     return client.storage.from('documents').getPublicUrl(path);
   }
 }
+

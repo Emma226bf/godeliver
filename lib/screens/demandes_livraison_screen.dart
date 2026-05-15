@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../services/godeliver_state.dart';
+import '../services/supabase_service.dart';
 import 'chat_screen.dart';
+import 'chekete/livraison_screen.dart';
 
 class DemandesLivraisonScreen extends StatefulWidget {
   const DemandesLivraisonScreen({super.key});
@@ -17,20 +19,15 @@ class _DemandesLivraisonScreenState extends State<DemandesLivraisonScreen> {
   static const _textGrey = Color(0xFF6B7280);
   static const _bgLight  = Color(0xFFF4F7FB);
 
-  String _formatPrice(int amount) {
-    final str = amount.toString();
-    final buffer = StringBuffer();
-    final mod = str.length % 3;
-    for (int i = 0; i < str.length; i++) {
-      if (i != 0 && (i - mod) % 3 == 0) buffer.write('\u202F');
-      buffer.write(str[i]);
-    }
-    return '${buffer.toString()} FCFA';
-  }
+  List<Map<String, dynamic>> _commandes = [];
+  bool _isLoading = true;
+  String? _errorMessage;
 
   @override
   void initState() {
     super.initState();
+    _chargerDemandes();
+    // Écouter aussi le state local pour le badge
     goDeliverState.addListener(_refresh);
   }
 
@@ -44,65 +41,195 @@ class _DemandesLivraisonScreenState extends State<DemandesLivraisonScreen> {
     super.dispose();
   }
 
+  // ─── Chargement depuis Supabase ───────────────────────────────────────────
+  Future<void> _chargerDemandes() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+    try {
+      final data = await SupabaseService.fetchDemandesLivreur();
+      if (mounted) {
+        setState(() {
+          _commandes = data;
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _errorMessage = e.toString();
+          _isLoading = false;
+        });
+      }
+    }
+  }
+
+  // ─── Accepter ─────────────────────────────────────────────────────────────
+  Future<void> _accepter(Map<String, dynamic> cmd) async {
+    try {
+      await SupabaseService.accepterCommande(cmd['id'].toString());
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Commande ${cmd['id']} acceptée ! 🛵'),
+          backgroundColor: const Color(0xFF16A34A),
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          action: SnackBarAction(
+            label: 'Voir livraisons',
+            textColor: Colors.white,
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                  builder: (_) => const LivraisonScreen(ongletInitial: 2)),
+            ),
+          ),
+        ),
+      );
+      _chargerDemandes(); // Rafraîchir la liste
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Erreur: $e'),
+          backgroundColor: Colors.red,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
+  // ─── Refuser ──────────────────────────────────────────────────────────────
+  Future<void> _refuser(Map<String, dynamic> cmd, {String? message}) async {
+    try {
+      await SupabaseService.refuserCommande(cmd['id'].toString(),
+          message: message);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Demande refusée.'),
+          backgroundColor: Color(0xFFDC2626),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      _chargerDemandes();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Erreur: $e'), backgroundColor: Colors.red),
+      );
+    }
+  }
+
+  String _formatPrice(dynamic amount) {
+    if (amount == null) return '- FCFA';
+    final val = (amount is num) ? amount.toInt() : int.tryParse(amount.toString()) ?? 0;
+    final str = val.toString();
+    final buffer = StringBuffer();
+    final mod = str.length % 3;
+    for (int i = 0; i < str.length; i++) {
+      if (i != 0 && (i - mod) % 3 == 0) buffer.write('\u202F');
+      buffer.write(str[i]);
+    }
+    return '${buffer.toString()} FCFA';
+  }
+
+  String _nomAcheteur(Map<String, dynamic> cmd) {
+    final buyer = cmd['buyer'];
+    if (buyer != null) {
+      final prenom = buyer['first_name'] ?? '';
+      final nom    = buyer['last_name']  ?? '';
+      final full   = '$prenom $nom'.trim();
+      if (full.isNotEmpty) return full;
+    }
+    return cmd['client'] ?? 'Acheteur inconnu';
+  }
+
+  String _statutCmd(Map<String, dynamic> cmd) {
+    return (cmd['statut'] ?? 'en_attente').toString();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final demandes = goDeliverState.demandes;
-    final enAttente = demandes
-        .where((d) => d.statut == StatutDemande.enAttente)
+    final enAttente = _commandes
+        .where((c) => _statutCmd(c) == 'en_attente')
         .toList();
-    final autres = demandes
-        .where((d) => d.statut != StatutDemande.enAttente)
+    final autres = _commandes
+        .where((c) => _statutCmd(c) != 'en_attente')
         .toList();
 
     return Scaffold(
-          backgroundColor: _bgLight,
-          appBar: AppBar(
-            backgroundColor: Colors.white,
-            elevation: 0,
-            leading: IconButton(
-              icon: const Icon(Icons.arrow_back_ios_new_rounded,
-                  color: _textDark, size: 20),
-              onPressed: () => Navigator.pop(context),
-            ),
-            title: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Demandes de livraison',
-                    style: TextStyle(
-                        color: _textDark,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16)),
-                if (enAttente.isNotEmpty)
-                  Text('${enAttente.length} en attente',
-                      style: const TextStyle(
-                          fontSize: 11, color: Color(0xFFF59E0B))),
-              ],
-            ),
+      backgroundColor: _bgLight,
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded,
+              color: _textDark, size: 20),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Demandes de livraison',
+                style: TextStyle(
+                    color: _textDark,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16)),
+            if (enAttente.isNotEmpty)
+              Text('${enAttente.length} en attente',
+                  style: const TextStyle(
+                      fontSize: 11, color: Color(0xFFF59E0B))),
+          ],
+        ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh_rounded, color: _blue),
+            onPressed: _chargerDemandes,
+            tooltip: 'Actualiser',
           ),
-          body: demandes.isEmpty
-              ? _buildVide()
-              : ListView(
-                  padding: const EdgeInsets.all(16),
-                  physics: const BouncingScrollPhysics(),
-                  children: [
-                    // ── Demandes en attente ─────────────────────────
-                    if (enAttente.isNotEmpty) ...[
-                      _sectionLabel('🔔 En attente de votre réponse'),
-                      ...enAttente.map((d) => _buildCarteEnAttente(d)),
-                      const SizedBox(height: 16),
-                    ],
-                    // ── Autres demandes ─────────────────────────────
-                    if (autres.isNotEmpty) ...[
-                      _sectionLabel('📋 Historique'),
-                      ...autres.map((d) => _buildCarteHistorique(d)),
-                    ],
-                  ],
-                ),
-        );
+        ],
+      ),
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : _errorMessage != null
+              ? _buildErreur()
+              : _commandes.isEmpty
+                  ? _buildVide()
+                  : RefreshIndicator(
+                      onRefresh: _chargerDemandes,
+                      color: _blue,
+                      child: ListView(
+                        padding: const EdgeInsets.all(16),
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        children: [
+                          // ── Demandes en attente ──────────────────────
+                          if (enAttente.isNotEmpty) ...[
+                            _sectionLabel('🔔 En attente de votre réponse'),
+                            ...enAttente.map((d) => _buildCarteEnAttente(d)),
+                            const SizedBox(height: 16),
+                          ],
+                          // ── Autres ───────────────────────────────────
+                          if (autres.isNotEmpty) ...[
+                            _sectionLabel('📋 Historique'),
+                            ...autres.map((d) => _buildCarteHistorique(d)),
+                          ],
+                        ],
+                      ),
+                    ),
+    );
   }
 
   // ─── Carte demande EN ATTENTE ─────────────────────────────────────────────
-  Widget _buildCarteEnAttente(DemandeLivraison d) {
+  Widget _buildCarteEnAttente(Map<String, dynamic> d) {
+    final acheteur  = _nomAcheteur(d);
+    final articles  = (d['articles'] ?? 'Commande').toString();
+    final montant   = d['montant'];
+    final frais     = d['frais_livraison'] ?? 1500;
+    final adresse   = d['adresse'] ?? d['delivery_address'] ?? 'Adresse non précisée';
+    final orderId   = d['id'].toString();
+
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(
@@ -121,10 +248,9 @@ class _DemandesLivraisonScreenState extends State<DemandesLivraisonScreen> {
           // Header
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: const Color(0xFFFEF3C7),
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(16)),
+            decoration: const BoxDecoration(
+              color: Color(0xFFFEF3C7),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
             ),
             child: Row(children: [
               Container(
@@ -139,7 +265,7 @@ class _DemandesLivraisonScreenState extends State<DemandesLivraisonScreen> {
                       fontWeight: FontWeight.bold,
                       color: Color(0xFF854F0B))),
               const Spacer(),
-              Text(d.id,
+              Text('#${orderId.length > 8 ? orderId.substring(0, 8).toUpperCase() : orderId}',
                   style: const TextStyle(
                       fontSize: 11, color: Color(0xFF854F0B))),
             ]),
@@ -155,11 +281,23 @@ class _DemandesLivraisonScreenState extends State<DemandesLivraisonScreen> {
                   const Icon(Icons.person_outline_rounded,
                       size: 16, color: _textGrey),
                   const SizedBox(width: 6),
-                  Text(d.acheteurNom,
+                  Text(acheteur,
                       style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.bold,
                           color: _textDark)),
+                ]),
+                const SizedBox(height: 6),
+                // Adresse
+                Row(children: [
+                  const Icon(Icons.location_on_outlined,
+                      size: 16, color: _textGrey),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(adresse,
+                        style: const TextStyle(
+                            fontSize: 12, color: _textGrey)),
+                  ),
                 ]),
                 const SizedBox(height: 8),
                 // Articles
@@ -168,26 +306,17 @@ class _DemandesLivraisonScreenState extends State<DemandesLivraisonScreen> {
                   decoration: BoxDecoration(
                       color: _bgLight,
                       borderRadius: BorderRadius.circular(8)),
-                  child: Column(
+                  child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Articles :',
-                          style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              color: _textGrey)),
-                      const SizedBox(height: 4),
-                      ...d.articles.map((a) => Padding(
-                            padding: const EdgeInsets.only(bottom: 2),
-                            child: Row(children: [
-                              const Icon(Icons.circle,
-                                  size: 5, color: _textGrey),
-                              const SizedBox(width: 6),
-                              Text(a,
-                                  style: const TextStyle(
-                                      fontSize: 12, color: _textDark)),
-                            ]),
-                          )),
+                      const Icon(Icons.shopping_bag_outlined,
+                          size: 14, color: _textGrey),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(articles,
+                            style: const TextStyle(
+                                fontSize: 12, color: _textDark)),
+                      ),
                     ],
                   ),
                 ),
@@ -202,7 +331,7 @@ class _DemandesLivraisonScreenState extends State<DemandesLivraisonScreen> {
                           const Text('Vos gains',
                               style: TextStyle(
                                   fontSize: 11, color: _textGrey)),
-                          Text(_formatPrice(d.fraisLivraison),
+                          Text(_formatPrice(frais),
                               style: const TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.bold,
@@ -214,7 +343,7 @@ class _DemandesLivraisonScreenState extends State<DemandesLivraisonScreen> {
                           const Text('Total commande',
                               style: TextStyle(
                                   fontSize: 11, color: _textGrey)),
-                          Text(_formatPrice(d.montantTotal),
+                          Text(_formatPrice(montant),
                               style: const TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.bold,
@@ -223,7 +352,7 @@ class _DemandesLivraisonScreenState extends State<DemandesLivraisonScreen> {
                   ],
                 ),
                 const SizedBox(height: 14),
-                // Boutons Accept / Refuse / Chat
+                // Boutons Chat / Refuser / Accepter
                 Row(children: [
                   // Chat
                   GestureDetector(
@@ -231,7 +360,7 @@ class _DemandesLivraisonScreenState extends State<DemandesLivraisonScreen> {
                         context,
                         MaterialPageRoute(
                             builder: (_) => ChatScreen(
-                                  nomInterlocuteur: d.acheteurNom,
+                                  nomInterlocuteur: acheteur,
                                   interlocuteurDisponible: true,
                                 ))),
                     child: Container(
@@ -269,19 +398,7 @@ class _DemandesLivraisonScreenState extends State<DemandesLivraisonScreen> {
                   Expanded(
                     flex: 2,
                     child: GestureDetector(
-                      onTap: () {
-                        goDeliverState.accepterDemande(d.id);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                                'Demande ${d.id} acceptée ! 🛵'),
-                            backgroundColor: const Color(0xFF16A34A),
-                            behavior: SnackBarBehavior.floating,
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(8)),
-                          ),
-                        );
-                      },
+                      onTap: () => _accepter(d),
                       child: Container(
                         height: 42,
                         decoration: BoxDecoration(
@@ -309,9 +426,13 @@ class _DemandesLivraisonScreenState extends State<DemandesLivraisonScreen> {
   }
 
   // ─── Carte historique ─────────────────────────────────────────────────────
-  Widget _buildCarteHistorique(DemandeLivraison d) {
-    final couleur = goDeliverState.statutCouleur(d.statut);
-    final label   = goDeliverState.statutLabel(d.statut);
+  Widget _buildCarteHistorique(Map<String, dynamic> d) {
+    final statut = _statutCmd(d);
+    final couleur = _couleurStatut(statut);
+    final label   = _labelStatut(statut);
+    final acheteur = _nomAcheteur(d);
+    final frais    = d['frais_livraison'] ?? 1500;
+
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
@@ -333,20 +454,20 @@ class _DemandesLivraisonScreenState extends State<DemandesLivraisonScreen> {
         Expanded(child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(d.id,
+            Text('#${d['id'].toString().substring(0, 8).toUpperCase()}',
                 style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.bold,
                     color: _textDark)),
-            Text(d.acheteurNom,
+            Text(acheteur,
                 style: const TextStyle(
                     fontSize: 11, color: _textGrey)),
           ],
         )),
         Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
           Container(
-            padding: const EdgeInsets.symmetric(
-                horizontal: 8, vertical: 3),
+            padding:
+                const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(
                 color: couleur.withOpacity(0.1),
                 borderRadius: BorderRadius.circular(8)),
@@ -357,7 +478,7 @@ class _DemandesLivraisonScreenState extends State<DemandesLivraisonScreen> {
                     fontWeight: FontWeight.bold)),
           ),
           const SizedBox(height: 3),
-          Text(_formatPrice(d.fraisLivraison),
+          Text(_formatPrice(frais),
               style: const TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.bold,
@@ -367,8 +488,30 @@ class _DemandesLivraisonScreenState extends State<DemandesLivraisonScreen> {
     );
   }
 
+  Color _couleurStatut(String statut) {
+    switch (statut) {
+      case 'en_attente': return const Color(0xFFF59E0B);
+      case 'en_cours':   return const Color(0xFF2196F3);
+      case 'livre':      return const Color(0xFF00BFA5);
+      case 'refuse':
+      case 'annule':     return const Color(0xFFDC2626);
+      default:           return Colors.grey;
+    }
+  }
+
+  String _labelStatut(String statut) {
+    switch (statut) {
+      case 'en_attente': return 'En attente';
+      case 'en_cours':   return 'En cours 🛵';
+      case 'livre':      return 'Livré ✓';
+      case 'refuse':     return 'Refusé ✗';
+      case 'annule':     return 'Annulé';
+      default:           return statut;
+    }
+  }
+
   // ─── Dialog refus ─────────────────────────────────────────────────────────
-  void _confirmerRefus(DemandeLivraison d) {
+  void _confirmerRefus(Map<String, dynamic> d) {
     final msgCtrl = TextEditingController();
     showDialog(
       context: context,
@@ -402,18 +545,10 @@ class _DemandesLivraisonScreenState extends State<DemandesLivraisonScreen> {
               child: const Text('Annuler')),
           ElevatedButton(
             onPressed: () {
-              goDeliverState.refuserDemande(d.id,
-                  message: msgCtrl.text.isNotEmpty
-                      ? msgCtrl.text
-                      : null);
               Navigator.pop(context);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Demande refusée.'),
-                  backgroundColor: Color(0xFFDC2626),
-                  behavior: SnackBarBehavior.floating,
-                ),
-              );
+              _refuser(d,
+                  message:
+                      msgCtrl.text.isNotEmpty ? msgCtrl.text : null);
             },
             style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFFDC2626)),
@@ -453,7 +588,57 @@ class _DemandesLivraisonScreenState extends State<DemandesLivraisonScreen> {
           const SizedBox(height: 6),
           const Text('Les demandes des acheteurs apparaîtront ici',
               style: TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
+          const SizedBox(height: 20),
+          ElevatedButton.icon(
+            onPressed: _chargerDemandes,
+            icon: const Icon(Icons.refresh_rounded),
+            label: const Text('Actualiser'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: _blue,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12)),
+            ),
+          ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildErreur() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.wifi_off_rounded,
+                size: 64, color: Color(0xFFDC2626)),
+            const SizedBox(height: 16),
+            const Text('Impossible de charger les demandes',
+                style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF1A1A2E))),
+            const SizedBox(height: 6),
+            Text(_errorMessage ?? 'Erreur inconnue',
+                style: const TextStyle(
+                    fontSize: 12, color: Color(0xFF6B7280)),
+                textAlign: TextAlign.center),
+            const SizedBox(height: 20),
+            ElevatedButton.icon(
+              onPressed: _chargerDemandes,
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('Réessayer'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _blue,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12)),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

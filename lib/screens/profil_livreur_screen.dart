@@ -9,6 +9,7 @@ import 'kyc_verification_screen.dart';
 import 'chat_screen.dart';
 import 'package:image_picker/image_picker.dart';
 import '../services/supabase_service.dart';
+import '../services/godeliver_state.dart';
 class ProfilLivreurScreen extends StatefulWidget {
   const ProfilLivreurScreen({super.key});
 
@@ -20,7 +21,8 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
   bool _notificationsEnabled = true;
   String _selectedLanguage = 'Français';
   String _selectedTheme = 'Clair';
-  bool _isAvailable = true;
+  bool get _isAvailable => goDeliverState.isAvailable;
+
   String _periodeGains = 'Semaine';
 
   static const Color _blue = Color(0xFF2979FF);
@@ -95,6 +97,17 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
   void initState() {
     super.initState();
     _loadProfile();
+    goDeliverState.addListener(_refresh);
+  }
+
+  void _refresh() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    goDeliverState.removeListener(_refresh);
+    super.dispose();
   }
 
   Future<void> _loadProfile() async {
@@ -751,8 +764,7 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                     ),
                     Switch(
                       value: _isAvailable,
-                      onChanged: (val) =>
-                          setState(() => _isAvailable = val),
+                      onChanged: (val) => goDeliverState.setAvailable(val),
                       activeColor: const Color(0xFF43A047),
                     ),
                   ],

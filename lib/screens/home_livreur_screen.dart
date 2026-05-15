@@ -20,7 +20,7 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
   late Animation<double> _fadeAnim;
   late Animation<Offset> _slideAnim;
 
-  bool _isAvailable = true;
+  bool get _isAvailable => goDeliverState.isAvailable;
 
   // ── Getter dynamique connecté à l'état global ──
   int get _nouvellesDemandes => goDeliverState.demandesEnAttente.length;
@@ -769,7 +769,7 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                                 Switch(
                                   value: _isAvailable,
                                   onChanged: (val) =>
-                                      setState(() => _isAvailable = val),
+                                      goDeliverState.setAvailable(val),
                                   activeColor: const Color(0xFF43A047),
                                 ),
                               ]),
