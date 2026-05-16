@@ -20,11 +20,13 @@ class Message {
 class ChatScreen extends StatefulWidget {
   final String nomInterlocuteur;
   final bool interlocuteurDisponible;
+  final bool isSupportChat;
 
   const ChatScreen({
     super.key,
     required this.nomInterlocuteur,
     required this.interlocuteurDisponible,
+    this.isSupportChat = false,
   });
 
   @override
@@ -35,36 +37,52 @@ class _ChatScreenState extends State<ChatScreen> {
   final TextEditingController _messageController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
 
-  final List<Message> _messages = [
-    Message(
-      id: '1',
-      contenu: 'Bonjour ! Je suis en route pour récupérer votre colis.',
-      estMoi: false,
-      heure: '10:32',
-      lu: true,
-    ),
-    Message(
-      id: '2',
-      contenu: 'Bonjour ! Merci, je vous attends. / Hello! Thank you, I\'ll wait.',
-      estMoi: true,
-      heure: '10:33',
-      lu: true,
-    ),
-    Message(
-      id: '3',
-      contenu: 'Je serai là dans environ 10 minutes. / I\'ll be there in about 10 minutes.',
-      estMoi: false,
-      heure: '10:34',
-      lu: true,
-    ),
-    Message(
-      id: '4',
-      contenu: 'D\'accord, merci ! / Okay, thank you!',
-      estMoi: true,
-      heure: '10:35',
-      lu: true,
-    ),
-  ];
+  late final List<Message> _messages;
+
+  @override
+  void initState() {
+    super.initState();
+    _messages = widget.isSupportChat
+        ? [
+            Message(
+              id: '1',
+              contenu: 'Bonjour ! Je suis Support GoDeliver, comment puis-je vous aider aujourd\'hui ?',
+              estMoi: false,
+              heure: '10:32',
+              lu: true,
+            ),
+          ]
+        : [
+            Message(
+              id: '1',
+              contenu: 'Bonjour ! Je suis en route pour récupérer votre colis.',
+              estMoi: false,
+              heure: '10:32',
+              lu: true,
+            ),
+            Message(
+              id: '2',
+              contenu: 'Bonjour ! Merci, je vous attends.',
+              estMoi: true,
+              heure: '10:33',
+              lu: true,
+            ),
+            Message(
+              id: '3',
+              contenu: 'Je serai là dans environ 10 minutes.',
+              estMoi: false,
+              heure: '10:34',
+              lu: true,
+            ),
+            Message(
+              id: '4',
+              contenu: 'D\'accord, merci !',
+              estMoi: true,
+              heure: '10:35',
+              lu: true,
+            ),
+          ];
+  }
 
   Stream<List<Map<String, dynamic>>>? _messagesStream;
 
@@ -113,6 +131,35 @@ class _ChatScreenState extends State<ChatScreen> {
 
     // Scroll vers le bas
     Future.delayed(const Duration(milliseconds: 100), () {
+      _scrollController.animateTo(
+        _scrollController.position.maxScrollExtent,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOut,
+      );
+    });
+
+    // Simuler réponse automatique
+    Future.delayed(const Duration(seconds: 2), () {
+      if (mounted) {
+        setState(() {
+          _messages.add(Message(
+            id: DateTime.now().millisecondsSinceEpoch.toString(),
+            contenu: widget.isSupportChat
+                ? 'Merci, votre message a bien été reçu. Un conseiller reviendra vers vous sous peu.'
+                : 'Message reçu, merci !',
+            estMoi: false,
+            heure:
+                '${DateTime.now().hour}:${DateTime.now().minute.toString().padLeft(2, '0')}',
+            lu: false,
+          ));
+        });
+        Future.delayed(const Duration(milliseconds: 100), () {
+          _scrollController.animateTo(
+            _scrollController.position.maxScrollExtent,
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOut,
+          );
+        });
       if (_scrollController.hasClients) {
         _scrollController.animateTo(
           _scrollController.position.maxScrollExtent + 100,
@@ -180,8 +227,8 @@ class _ChatScreenState extends State<ChatScreen> {
                     const SizedBox(width: 4),
                     Text(
                       widget.interlocuteurDisponible
-                          ? 'En ligne / Online'
-                          : 'Hors ligne / Offline',
+                          ? 'En ligne'
+                          : 'Hors ligne',
                       style: const TextStyle(
                           color: Colors.white70, fontSize: 11),
                     ),
@@ -211,6 +258,12 @@ class _ChatScreenState extends State<ChatScreen> {
               builder: (context, snapshot) {
                 List<Message> displayMessages = _messages; // Fallback mock par défaut
 
+                return Column(
+                  children: [
+                    if (afficherDate && index == 0)
+                      _buildDateSeparator('Aujourd\'hui'),
+                    _buildBulle(message),
+                  ],
                 if (snapshot.hasData && snapshot.data!.isNotEmpty) {
                   final myId = SupabaseService.client.auth.currentUser?.id;
                   
@@ -271,7 +324,7 @@ class _ChatScreenState extends State<ChatScreen> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10),
             child: Text(
-              date,
+              widget.isSupportChat ? 'Aujourd\'hui' : date,
               style: const TextStyle(fontSize: 11, color: Colors.grey),
             ),
           ),
@@ -434,11 +487,11 @@ class _ChatScreenState extends State<ChatScreen> {
                   textCapitalization: TextCapitalization.sentences,
                   style: const TextStyle(fontSize: 14),
                   decoration: const InputDecoration(
-                    hintText: 'Écrire un message / Write a message...',
+                    hintText: 'Écrire un message...',
                     hintStyle:
                         TextStyle(color: Colors.grey, fontSize: 13),
                     border: InputBorder.none,
-                    contentPadding: EdgeInsets.symmetric(
+                    contentPadding: const EdgeInsets.symmetric(
                         horizontal: 16, vertical: 10),
                   ),
                   onSubmitted: (_) => _envoyerMessage(),

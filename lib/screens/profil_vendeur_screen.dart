@@ -4,6 +4,7 @@ import 'home_vendeur_screen.dart';
 import 'home_acheteur_screen.dart';
 import 'home_livreur_screen.dart';
 import 'interface_vendeur_screen.dart';
+import 'liste_livreurs_screen.dart';
 import 'package:image_picker/image_picker.dart';
 import '../services/supabase_service.dart';
 import 'commandes_vendeur_screen.dart';
@@ -283,6 +284,18 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                 fontSize: 18)),
         centerTitle: true,
         actions: [
+          IconButton(
+            icon: const Icon(Icons.search_rounded, color: _primaryColor),
+            tooltip: 'Rechercher',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const ListeLivreursScreen(),
+                ),
+              );
+            },
+          ),
           TextButton.icon(
             onPressed: _ouvrirChangerCompte,
             icon: const Icon(Icons.swap_horiz_rounded,

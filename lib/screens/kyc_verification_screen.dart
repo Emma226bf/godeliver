@@ -44,7 +44,7 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
           ),
         ),
         title: const Text(
-          'KYC verification',
+          'Vérification KYC',
           style: TextStyle(color: _blue, fontWeight: FontWeight.bold, fontSize: 18),
         ),
         centerTitle: true,
@@ -75,11 +75,11 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 40),
       child: Row(
         children: [
-          _buildStepCircle(0, 'Personal info', completed: _currentStep > 0, active: _currentStep == 0),
+          _buildStepCircle(0, 'Informations personnelles', completed: _currentStep > 0, active: _currentStep == 0),
           _buildStepLine(active: _currentStep >= 1),
-          _buildStepCircle(1, 'ID proof', completed: _currentStep > 1, active: _currentStep == 1),
+          _buildStepCircle(1, 'Pièce d\'identité', completed: _currentStep > 1, active: _currentStep == 1),
           _buildStepLine(active: _currentStep >= 2),
-          _buildStepCircle(2, 'Bank details', completed: _currentStep > 2, active: _currentStep == 2),
+          _buildStepCircle(2, 'Coordonnées bancaires', completed: _currentStep > 2, active: _currentStep == 2),
         ],
       ),
     );
@@ -134,14 +134,14 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'Personal information',
+            'Informations personnelles',
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: _darkBlue),
           ),
           const SizedBox(height: 25),
-          _buildTextField(label: 'Full name', hint: 'Alli Afeez Adewale'),
-          _buildTextField(label: 'Home address', hint: '2715 Ash Dr. San Jose, South Dakota 83475'),
-          _buildTextField(label: 'Phone number', hint: '(505) 555-0125'),
-          _buildTextField(label: 'Email address', hint: 'willie.jennings@example.com'),
+          _buildTextField(label: 'Nom complet', hint: 'Alli Afeez Adewale'),
+          _buildTextField(label: 'Adresse', hint: '2715 Ash Dr. San Jose, South Dakota 83475'),
+          _buildTextField(label: 'Numéro de téléphone', hint: '(505) 555-0125'),
+          _buildTextField(label: 'Adresse e-mail', hint: 'willie.jennings@example.com'),
           const SizedBox(height: 40),
           SizedBox(
             width: double.infinity,
@@ -157,14 +157,14 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
-              child: const Text('Continue', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.white)),
+              child: const Text('Continuer', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.white)),
             ),
           ),
           const SizedBox(height: 15),
           Center(
             child: TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('I\'ll do it later', style: TextStyle(color: _blue, fontWeight: FontWeight.w500)),
+              child: const Text('Je le ferai plus tard', style: TextStyle(color: _blue, fontWeight: FontWeight.w500)),
             ),
           ),
         ],
@@ -179,20 +179,20 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'ID verification',
+            'Vérification d\'identité',
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: _darkBlue),
           ),
           const SizedBox(height: 8),
           Text(
-            'Select a documents type below to confirm your identity',
+            'Sélectionnez un type de document ci-dessous pour confirmer votre identité',
             style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
           ),
           const SizedBox(height: 30),
-          _buildIdOption('National ID card'),
+          _buildIdOption('Carte d\'identité nationale'),
           const Divider(height: 1, color: Color(0xFFF0F0F0)),
-          _buildIdOption('Driver\'s license'),
+          _buildIdOption('Permis de conduire'),
           const Divider(height: 1, color: Color(0xFFF0F0F0)),
-          _buildIdOption('International passport'),
+          _buildIdOption('Passeport international'),
           const Divider(height: 1, color: Color(0xFFF0F0F0)),
         ],
       ),

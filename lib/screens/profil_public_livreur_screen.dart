@@ -291,56 +291,61 @@ class ProfilPublicLivreurScreen extends StatelessWidget {
                       children: [
                         const Text(
                           'Cette semaine / This week',
-                          style:
-                              TextStyle(fontSize: 12, color: Colors.grey),
+                          style: TextStyle(fontSize: 12, color: Colors.grey),
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 16),
                         SizedBox(
-                          height: 120,
+                          height: 150,
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: _donneesLivraisons.map((d) {
-                              final int maxVal = 18;
+                              const int maxVal = 18;
+                              final double barMaxHeight = 90;
                               final double hauteur =
-                                  (d['valeur'] as int) / maxVal * 100;
+                                  (d['valeur'] as int) / maxVal * barMaxHeight;
                               return Expanded(
-                                child: Column(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.end,
-                                  children: [
-                                    Text(
-                                      '${d['valeur']}',
-                                      style: const TextStyle(
-                                          fontSize: 9,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 4),
+                                  child: Column(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.end,
+                                    children: [
+                                      Text(
+                                        '${d['valeur']}',
+                                        style: const TextStyle(
+                                          fontSize: 10,
                                           color: Color(0xFF2979FF),
-                                          fontWeight: FontWeight.bold),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Container(
-                                      height: hauteur,
-                                      margin: const EdgeInsets.symmetric(
-                                          horizontal: 3),
-                                      decoration: BoxDecoration(
-                                        gradient: const LinearGradient(
-                                          begin: Alignment.topCenter,
-                                          end: Alignment.bottomCenter,
-                                          colors: [
-                                            Color(0xFF2979FF),
-                                            Color(0xFF90CAF9),
-                                          ],
+                                          fontWeight: FontWeight.bold,
                                         ),
-                                        borderRadius:
-                                            BorderRadius.circular(6),
                                       ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      d['label'],
-                                      style: const TextStyle(
-                                          fontSize: 9,
-                                          color: Colors.grey),
-                                    ),
-                                  ],
+                                      const SizedBox(height: 6),
+                                      Container(
+                                        height: hauteur,
+                                        decoration: BoxDecoration(
+                                          gradient: const LinearGradient(
+                                            begin: Alignment.topCenter,
+                                            end: Alignment.bottomCenter,
+                                            colors: [
+                                              Color(0xFF2979FF),
+                                              Color(0xFF90CAF9),
+                                            ],
+                                          ),
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        d['label'],
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(
+                                          fontSize: 10,
+                                          color: Colors.grey,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               );
                             }).toList(),
