@@ -21,9 +21,15 @@ class ClientCodeScreen extends StatelessWidget {
           ),
         ),
         child: SafeArea(
-          child: Column(
-            children: [
-              const SizedBox(height: 40),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              return SingleChildScrollView(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                  child: IntrinsicHeight(
+                    child: Column(
+                      children: [
+                        const SizedBox(height: 40),
               // Header
               const Icon(Icons.verified_user_rounded, color: Color(0xFF38BDF8), size: 60),
               const SizedBox(height: 20),
@@ -99,6 +105,11 @@ class ClientCodeScreen extends StatelessWidget {
               ),
               const SizedBox(height: 30),
             ],
+                    ),
+                  ),
+                ),
+              );
+            },
           ),
         ),
       ),
@@ -234,10 +245,16 @@ class _LivreurCodeScreenState extends State<LivreurCodeScreen> {
           onPressed: () => Navigator.pop(context),
         ),
       ),
-      body: Column(
-        children: [
-          const SizedBox(height: 20),
-          const Text(
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          return SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: IntrinsicHeight(
+                child: Column(
+                  children: [
+                    const SizedBox(height: 20),
+                    const Text(
             'Confirmation Client',
             style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold),
           ),
@@ -282,7 +299,12 @@ class _LivreurCodeScreenState extends State<LivreurCodeScreen> {
               ],
             ),
           ),
-        ],
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }

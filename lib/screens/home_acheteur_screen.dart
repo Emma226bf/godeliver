@@ -9,6 +9,8 @@ import 'inscription_livreur_screen.dart';
 import 'inscription_vendeur_screen.dart';
 import 'alerte_screen.dart';
 import 'nouvelle_livraison_screen.dart';
+import 'suivi_livraison_screen.dart';
+
 import '../services/supabase_service.dart';
 import 'liste_boutiques_screen.dart';
 import 'historique_achats_screen.dart';
@@ -284,6 +286,8 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                       _buildServices(),
                       const SizedBox(height: 14),
                       _buildDemandeLivraisonCard(),
+                      const SizedBox(height: 14),
+                      _buildSuiviLivraisonCard(),
                       const SizedBox(height: 20),
                       _buildCategoriesSection(),
                       const SizedBox(height: 20),
@@ -641,6 +645,55 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
               ),
               const Icon(Icons.arrow_forward_ios_rounded,
                   color: _blue, size: 14),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ─── SUIVI LIVRAISON ─────────────────────────────────────────
+  Widget _buildSuiviLivraisonCard() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: GestureDetector(
+        onTap: () => Navigator.push(context,
+            MaterialPageRoute(builder: (_) => const SuiviLivraisonScreen(codeConfirmation: '54321'))),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: _teal.withOpacity(0.15)),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 44, height: 44,
+                decoration: BoxDecoration(
+                  color: _teal.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(Icons.share_location_rounded,
+                    color: _teal, size: 24),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Suivre mon produit',
+                        style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                            color: _textDark)),
+                    const Text('Suivez votre colis en temps réel',
+                        style: TextStyle(fontSize: 11, color: _textGrey)),
+                  ],
+                ),
+              ),
+              const Icon(Icons.arrow_forward_ios_rounded,
+                  color: _teal, size: 14),
             ],
           ),
         ),

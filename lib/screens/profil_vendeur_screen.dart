@@ -108,75 +108,77 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
       ),
       builder: (_) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade300,
-                  borderRadius: BorderRadius.circular(2),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade300,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 20),
-            const Text('Changer de compte',
-                style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: _textDark)),
-            const SizedBox(height: 6),
-            const Text('Sélectionnez le type de compte',
-                style: TextStyle(fontSize: 13, color: _textGrey)),
-            const SizedBox(height: 20),
+              const SizedBox(height: 20),
+              const Text('Changer de compte',
+                  style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: _textDark)),
+              const SizedBox(height: 6),
+              const Text('Sélectionnez le type de compte',
+                  style: TextStyle(fontSize: 13, color: _textGrey)),
+              const SizedBox(height: 20),
 
-            // ── Acheteur ──
-            _ligneCompte(
-              icone: Icons.shopping_bag_outlined,
-              label: 'Acheteur',
-              description: 'Parcourir et acheter des produits',
-              actif: false,
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(
-                      builder: (_) => const HomeAcheteurScreen()),
-                );
-              },
-            ),
-            const SizedBox(height: 10),
+              // ── Acheteur ──
+              _ligneCompte(
+                icone: Icons.shopping_bag_outlined,
+                label: 'Acheteur',
+                description: 'Parcourir et acheter des produits',
+                actif: false,
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.pushReplacement(
+                    context,
+                    MaterialPageRoute(
+                        builder: (_) => const HomeAcheteurScreen()),
+                  );
+                },
+              ),
+              const SizedBox(height: 10),
 
-            // ── Livreur ──
-            _ligneCompte(
-              icone: Icons.delivery_dining,
-              label: 'Livreur',
-              description: 'Effectuer des livraisons',
-              actif: false,
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(
-                      builder: (_) => const HomeLivreurScreen()),
-                );
-              },
-            ),
-            const SizedBox(height: 10),
+              // ── Livreur ──
+              _ligneCompte(
+                icone: Icons.delivery_dining,
+                label: 'Livreur',
+                description: 'Effectuer des livraisons',
+                actif: false,
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.pushReplacement(
+                    context,
+                    MaterialPageRoute(
+                        builder: (_) => const HomeLivreurScreen()),
+                  );
+                },
+              ),
+              const SizedBox(height: 10),
 
-            // ── Vendeur (actif) ──
-            _ligneCompte(
-              icone: Icons.store_outlined,
-              label: 'Vendeur',
-              description: 'Gérer votre boutique',
-              actif: true,
-              onTap: () => Navigator.pop(context),
-            ),
-            const SizedBox(height: 20),
-          ],
+              // ── Vendeur (actif) ──
+              _ligneCompte(
+                icone: Icons.store_outlined,
+                label: 'Vendeur',
+                description: 'Gérer votre boutique',
+                actif: true,
+                onTap: () => Navigator.pop(context),
+              ),
+              const SizedBox(height: 20),
+            ],
+          ),
         ),
       ),
     );

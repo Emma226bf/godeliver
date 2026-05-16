@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'livraison_screen.dart';
+import 'confirmation_flow.dart';
 
 class DetailLivraisonScreen extends StatefulWidget {
   final Livraison livraison;
@@ -51,6 +53,24 @@ class _DetailLivraisonScreenState extends State<DetailLivraisonScreen> {
       case 'normal': return Colors.orange;
       default:       return Colors.green;
     }
+  }
+
+  // ── Dialog saisie code livreur ──────────────────────────────
+  void _ouvrirDialogCode() {
+    final String codeAttendu = widget.livraison.codeConfirmation ?? '';
+    
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => LivreurCodeScreen(
+          codeAttendu: codeAttendu,
+          onValidated: () {
+            setState(() => _statut = 'termine');
+            widget.livraison.statut = 'termine';
+          },
+        ),
+      ),
+    );
   }
 
   @override
@@ -124,7 +144,8 @@ class _DetailLivraisonScreenState extends State<DetailLivraisonScreen> {
                             foregroundColor: Colors.white,
                             shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(10)),
-                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            padding:
+                                const EdgeInsets.symmetric(vertical: 10),
                           ),
                         ),
                       ),
@@ -132,7 +153,8 @@ class _DetailLivraisonScreenState extends State<DetailLivraisonScreen> {
                       Expanded(
                         child: ElevatedButton.icon(
                           onPressed: () {},
-                          icon: const Icon(Icons.chat_bubble_outline, size: 16),
+                          icon: const Icon(Icons.chat_bubble_outline,
+                              size: 16),
                           label: const Text('Chat',
                               style: TextStyle(fontSize: 12)),
                           style: ElevatedButton.styleFrom(
@@ -140,7 +162,8 @@ class _DetailLivraisonScreenState extends State<DetailLivraisonScreen> {
                             foregroundColor: Colors.white,
                             shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(10)),
-                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            padding:
+                                const EdgeInsets.symmetric(vertical: 10),
                           ),
                         ),
                       ),
@@ -174,9 +197,7 @@ class _DetailLivraisonScreenState extends State<DetailLivraisonScreen> {
                                 color: Colors.white, size: 12),
                           ),
                           Container(
-                              width: 2,
-                              height: 40,
-                              color: Colors.grey),
+                              width: 2, height: 40, color: Colors.grey),
                         ],
                       ),
                       const SizedBox(width: 12),
@@ -246,7 +267,8 @@ class _DetailLivraisonScreenState extends State<DetailLivraisonScreen> {
                         side: const BorderSide(color: Color(0xFF2979FF)),
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(10)),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        padding:
+                            const EdgeInsets.symmetric(vertical: 12),
                       ),
                     ),
                   ),
@@ -332,7 +354,8 @@ class _DetailLivraisonScreenState extends State<DetailLivraisonScreen> {
                       style: OutlinedButton.styleFrom(
                         side: const BorderSide(color: Colors.red),
                         foregroundColor: Colors.red,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        padding:
+                            const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12)),
                       ),
@@ -343,12 +366,28 @@ class _DetailLivraisonScreenState extends State<DetailLivraisonScreen> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: ElevatedButton(
-                      onPressed: () =>
-                          setState(() => _statut = 'en_cours'),
+                      onPressed: () {
+                        // Générer le code de confirmation à l'acceptation
+                        final code = Livraison.genererCode();
+                        widget.livraison.codeConfirmation = code;
+                        widget.livraison.statut = 'en_cours';
+                        setState(() => _statut = 'en_cours');
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              '✅ Livraison acceptée ! Code de confirmation : $code envoyé au client.',
+                            ),
+                            backgroundColor: const Color(0xFF43A047),
+                            behavior: SnackBarBehavior.floating,
+                            duration: const Duration(seconds: 4),
+                          ),
+                        );
+                      },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF43A047),
                         foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        padding:
+                            const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12)),
                       ),
@@ -359,21 +398,24 @@ class _DetailLivraisonScreenState extends State<DetailLivraisonScreen> {
                 ],
               ),
             ] else if (_statut == 'en_cours') ...[
+              // ── Bouton "Terminer" → ouvre le dialog code ──
               SizedBox(
                 width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () => setState(() => _statut = 'termine'),
+                child: ElevatedButton.icon(
+                  onPressed: _ouvrirDialogCode,
+                  icon: const Icon(Icons.lock_open_outlined,
+                      color: Colors.white),
+                  label: const Text(
+                    '🏁 Saisir le code client / Enter code',
+                    style: TextStyle(
+                        fontWeight: FontWeight.bold, fontSize: 15),
+                  ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF2979FF),
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12)),
-                  ),
-                  child: const Text(
-                    '🏁 Marquer comme terminé / Mark as done',
-                    style: TextStyle(
-                        fontWeight: FontWeight.bold, fontSize: 15),
                   ),
                 ),
               ),
