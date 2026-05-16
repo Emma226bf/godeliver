@@ -7,9 +7,9 @@ import 'historique_paiements_screen.dart';
 import 'transfert_argent_screen.dart';
 import 'kyc_verification_screen.dart';
 import 'chat_screen.dart';
-
-
-
+import 'package:image_picker/image_picker.dart';
+import '../services/supabase_service.dart';
+import '../services/godeliver_state.dart';
 class ProfilLivreurScreen extends StatefulWidget {
   const ProfilLivreurScreen({super.key});
 
@@ -21,7 +21,8 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
   bool _notificationsEnabled = true;
   String _selectedLanguage = 'Français';
   String _selectedTheme = 'Clair';
-  bool _isAvailable = true;
+  bool get _isAvailable => goDeliverState.isAvailable;
+
   String _periodeGains = 'Semaine';
 
   static const Color _blue = Color(0xFF2979FF);
@@ -84,6 +85,84 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
         'prochainNiveau': 'Confirmé',
         'restant': 50 - livraisons,
       };
+    }
+  }
+
+  Map<String, dynamic>? _profileData;
+  String? _email;
+  bool _isLoadingProfile = true;
+  bool _isUploadingAvatar = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProfile();
+    goDeliverState.addListener(_refresh);
+  }
+
+  void _refresh() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    goDeliverState.removeListener(_refresh);
+    super.dispose();
+  }
+
+  Future<void> _loadProfile() async {
+    try {
+      final profile = await SupabaseService.getProfile();
+      final user = SupabaseService.client.auth.currentUser;
+      if (mounted) {
+        setState(() {
+          _profileData = profile;
+          _email = user?.email;
+          _isLoadingProfile = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isLoadingProfile = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _pickAndUploadAvatar() async {
+    final picker = ImagePicker();
+    final pickedFile = await picker.pickImage(source: ImageSource.gallery);
+    
+    if (pickedFile != null) {
+      setState(() => _isUploadingAvatar = true);
+      try {
+        final url = await SupabaseService.uploadImage(
+          pickedFile,
+          'avatars',
+          'profile_${DateTime.now().millisecondsSinceEpoch}.jpg',
+        );
+        await SupabaseService.updateProfile({'avatar_url': url});
+        
+        setState(() {
+          if (_profileData != null) {
+            _profileData!['avatar_url'] = url;
+          }
+        });
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Photo de profil mise à jour !')),
+          );
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Erreur: $e')),
+          );
+        }
+      } finally {
+        if (mounted) setState(() => _isUploadingAvatar = false);
+      }
     }
   }
 
@@ -329,34 +408,46 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                 ),
                 Positioned(
                   bottom: -45,
-                  child: Stack(
-                    children: [
-                      Container(
-                        width: 90, height: 90,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white, width: 3),
-                          color: const Color(0xFFE0E0E0),
-                        ),
-                        child: const CircleAvatar(
-                          backgroundColor: Color(0xFFE0E0E0),
-                          child: Icon(Icons.person,
-                              size: 50, color: Colors.grey),
-                        ),
-                      ),
-                      Positioned(
-                        bottom: 0, right: 0,
-                        child: Container(
-                          width: 28, height: 28,
-                          decoration: const BoxDecoration(
+                  child: GestureDetector(
+                    onTap: _pickAndUploadAvatar,
+                    child: Stack(
+                      children: [
+                        Container(
+                          width: 90, height: 90,
+                          decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: Color(0xFF2979FF),
+                            border: Border.all(color: Colors.white, width: 3),
+                            color: const Color(0xFFE0E0E0),
                           ),
-                          child: const Icon(Icons.camera_alt,
-                              color: Colors.white, size: 16),
+                          child: CircleAvatar(
+                            backgroundColor: const Color(0xFFE0E0E0),
+                            backgroundImage: _profileData?['avatar_url'] != null 
+                              ? NetworkImage(_profileData!['avatar_url']) 
+                              : null,
+                            child: _profileData?['avatar_url'] == null 
+                              ? const Icon(Icons.person, size: 50, color: Colors.grey)
+                              : null,
+                          ),
                         ),
-                      ),
-                    ],
+                        Positioned(
+                          bottom: 0, right: 0,
+                          child: Container(
+                            width: 28, height: 28,
+                            decoration: const BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Color(0xFF2979FF),
+                            ),
+                            child: _isUploadingAvatar
+                              ? const Padding(
+                                  padding: EdgeInsets.all(6.0),
+                                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                )
+                              : const Icon(Icons.camera_alt,
+                                  color: Colors.white, size: 16),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ],
@@ -365,14 +456,27 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
             const SizedBox(height: 55),
 
             // ── Nom + email ──
-            const Text('Madi Konaté',
-                style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF1A1A2E))),
-            const SizedBox(height: 4),
-            const Text('madi.konate@gmail.com',
-                style: TextStyle(fontSize: 13, color: Colors.grey)),
+            if (_isLoadingProfile)
+              const CircularProgressIndicator()
+            else
+              Column(
+                children: [
+                  Text(
+                    _profileData != null
+                        ? '${_profileData!['first_name'] ?? ''} ${_profileData!['last_name'] ?? ''}'.trim()
+                        : 'Madi Konaté',
+                    style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF1A1A2E)),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    _email ?? 'madi.konate@gmail.com',
+                    style: const TextStyle(fontSize: 13, color: Colors.grey),
+                  ),
+                ],
+              ),
             const SizedBox(height: 12),
 
             OutlinedButton(
@@ -496,8 +600,6 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
                     _buildStat('47', 'Livraisons', Icons.delivery_dining),
-                    _buildDivider(),
-                    _buildStat('4.8 ⭐', 'Note', Icons.star_rounded),
                     _buildDivider(),
                     _buildStat('320 km', 'Distance', Icons.route),
                   ],
@@ -662,8 +764,7 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                     ),
                     Switch(
                       value: _isAvailable,
-                      onChanged: (val) =>
-                          setState(() => _isAvailable = val),
+                      onChanged: (val) => goDeliverState.setAvailable(val),
                       activeColor: const Color(0xFF43A047),
                     ),
                   ],

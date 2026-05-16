@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'checkout_screen.dart';
-import 'chekete/chat_screen.dart';
+import 'chat_screen.dart';
+import '../services/godeliver_state.dart';
 
 // ─── Modèle CartItem ──────────────────────────────────────────────────────────
 class CartItem {
@@ -192,13 +193,121 @@ class _PanierScreenState extends State<PanierScreen> {
         onConfirmer: (l) {
           setState(() => _livreurChoisi = l);
           Navigator.pop(context);
-          _passerCommande();
+          // Attendre la fermeture du bottom sheet avant d'afficher le dialog
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            _passerCommande();
+          });
         },
       ),
     );
   }
 
   void _passerCommande() {
+    // ── Envoyer la demande au livreur via état global ──
+    if (_livreurChoisi != null) {
+      goDeliverState.envoyerDemande(
+        livreurId: _livreurChoisi!.id,
+        livreurNom: _livreurChoisi!.nom,
+        articles: _cartItems.map((i) => '${i.name} x${i.quantity}').toList(),
+        montantTotal: _total,
+        fraisLivraison: _livreurChoisi!.prixLivraison,
+        adresseLivraison: 'Ouagadougou, BF',
+        acheteurNom: 'Vous',
+      );
+
+      // ── Notification visuelle à l'acheteur ──
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => AlertDialog(
+          shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 64, height: 64,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEAF3DE),
+                  borderRadius: BorderRadius.circular(32),
+                ),
+                child: const Icon(Icons.check_circle_outline,
+                    color: Color(0xFF16A34A), size: 36),
+              ),
+              const SizedBox(height: 16),
+              const Text('Demande envoyée !',
+                  style: TextStyle(
+                      fontSize: 17, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              Text(
+                'Votre demande a été envoyée à ${_livreurChoisi!.nom}. '
+                'En attente de sa confirmation.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                    fontSize: 13, color: Color(0xFF6B7280)),
+              ),
+              const SizedBox(height: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF59E0B).withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.delivery_dining_rounded,
+                        color: Color(0xFFF59E0B), size: 16),
+                    const SizedBox(width: 6),
+                    Text('~${_livreurChoisi!.tempsMin} min estimé',
+                        style: const TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFFF59E0B),
+                            fontWeight: FontWeight.w600)),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: () {
+                    Navigator.pop(context);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => CheckoutScreen(
+                          items: _cartItems.map((i) => CheckoutItem(
+                            name: i.name,
+                            detail: '${i.brand} • ${i.detail}',
+                            price: i.price,
+                            quantity: i.quantity,
+                            icon: i.icon,
+                          )).toList(),
+                          subTotal: _subTotal,
+                          discount: _discount,
+                          total: _total,
+                        ),
+                      ),
+                    );
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF2196F3),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10)),
+                  ),
+                  child: const Text('Continuer',
+                      style: TextStyle(color: Colors.white)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+      return;
+    }
+
     Navigator.push(
       context,
       MaterialPageRoute(
