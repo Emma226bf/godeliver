@@ -1,59 +1,61 @@
 import 'package:flutter/material.dart';
 
-// ─── Statuts ─────────────────────────────────────────────────────────────────
+// ─── Statuts d'une demande de livraison ──────────────────────────────────────
 enum StatutDemande {
-  enAttente,
-  acceptee,
-  refusee,
-  enCours,
-  terminee,
-  annulee,
+  enAttente,   // Acheteur a choisi un livreur, attend confirmation
+  acceptee,    // Livreur a accepté
+  refusee,     // Livreur a refusé
+  enCours,     // Livraison en cours
+  terminee,    // Livraison terminée
+  annulee,     // Livraison annulée
 }
 
-// ─── Modèle ───────────────────────────────────────────────────────────────────
+// ─── Modèle d'une demande de livraison ───────────────────────────────────────
 class DemandeLivraison {
   final String id;
   final String acheteurNom;
-  final String livreurId;
-  final String livreurNom;
+  final String? livreurId;
+  final String? livreurNom;
   final List<String> articles;
   final int montantTotal;
   final int fraisLivraison;
   final String adresseLivraison;
   StatutDemande statut;
-  final DateTime dateCreation;
   String? messageRefus;
+  final DateTime dateCreation;
 
   DemandeLivraison({
     required this.id,
     required this.acheteurNom,
-    required this.livreurId,
-    required this.livreurNom,
+    this.livreurId,
+    this.livreurNom,
     required this.articles,
     required this.montantTotal,
     required this.fraisLivraison,
     required this.adresseLivraison,
     this.statut = StatutDemande.enAttente,
-    DateTime? dateCreation,
     this.messageRefus,
+    DateTime? dateCreation,
   }) : dateCreation = dateCreation ?? DateTime.now();
 
   DemandeLivraison copyWith({
     StatutDemande? statut,
     String? messageRefus,
+    String? livreurId,
+    String? livreurNom,
   }) {
     return DemandeLivraison(
       id: id,
       acheteurNom: acheteurNom,
-      livreurId: livreurId,
-      livreurNom: livreurNom,
+      livreurId: livreurId ?? this.livreurId,
+      livreurNom: livreurNom ?? this.livreurNom,
       articles: articles,
       montantTotal: montantTotal,
       fraisLivraison: fraisLivraison,
       adresseLivraison: adresseLivraison,
       statut: statut ?? this.statut,
-      dateCreation: dateCreation,
       messageRefus: messageRefus ?? this.messageRefus,
+      dateCreation: dateCreation,
     );
   }
 }
@@ -72,7 +74,28 @@ class GoDeliverState extends ChangeNotifier {
     notifyListeners();
   }
 
-  final List<DemandeLivraison> _demandes = [];
+  // ─── Liste des demandes en mémoire ─────────────────────────────────────────
+  final List<DemandeLivraison> _demandes = [
+    DemandeLivraison(
+      id: 'ORD-8821',
+      acheteurNom: 'Lina Armand',
+      articles: ['Pizza Royale x1', 'Coca 33cl x2'],
+      montantTotal: 8500,
+      fraisLivraison: 1000,
+      adresseLivraison: 'Zogona, Rue 14.22',
+      statut: StatutDemande.enAttente,
+    ),
+    DemandeLivraison(
+      id: 'ORD-7742',
+      acheteurNom: 'Arnaud B.',
+      articles: ['Burger Special x2', 'Frites Familiales x1'],
+      montantTotal: 12500,
+      fraisLivraison: 1500,
+      adresseLivraison: 'Ouaga 2000, Villa 45',
+      statut: StatutDemande.acceptee,
+      livreurNom: 'Madi Konaté',
+    ),
+  ];
 
   List<DemandeLivraison> get demandes => List.unmodifiable(_demandes);
 
@@ -81,18 +104,18 @@ class GoDeliverState extends ChangeNotifier {
 
   List<DemandeLivraison> get demandesAcheteur => List.unmodifiable(_demandes);
 
-  // ─── Acheteur envoie une demande ─────────────────────────────────────────
-  DemandeLivraison envoyerDemande({
+  // ─── Acheteur : Envoyer une demande au livreur ────────────────────────────
+  void envoyerDemande({
     required String livreurId,
     required String livreurNom,
     required List<String> articles,
     required int montantTotal,
     required int fraisLivraison,
-    String adresseLivraison = 'Ouagadougou, BF',
-    String acheteurNom = 'Vous',
+    required String adresseLivraison,
+    required String acheteurNom,
   }) {
-    final demande = DemandeLivraison(
-      id: 'CMD${DateTime.now().millisecondsSinceEpoch}',
+    final nouvelle = DemandeLivraison(
+      id: 'ORD-${(1000 + _demandes.length).toString()}',
       acheteurNom: acheteurNom,
       livreurId: livreurId,
       livreurNom: livreurNom,
@@ -100,54 +123,52 @@ class GoDeliverState extends ChangeNotifier {
       montantTotal: montantTotal,
       fraisLivraison: fraisLivraison,
       adresseLivraison: adresseLivraison,
+      statut: StatutDemande.enAttente,
     );
-    _demandes.insert(0, demande);
+    _demandes.insert(0, nouvelle);
     notifyListeners();
-    return demande;
   }
 
-  // ─── Livreur accepte ─────────────────────────────────────────────────────
-  void accepterDemande(String demandeId) {
-    final index = _demandes.indexWhere((d) => d.id == demandeId);
+  // ─── Livreur : Accepter une demande ──────────────────────────────────────
+  void accepterDemande(String id) {
+    final index = _demandes.indexWhere((d) => d.id == id);
     if (index != -1) {
-      _demandes[index] = _demandes[index].copyWith(
-          statut: StatutDemande.acceptee);
+      _demandes[index] = _demandes[index].copyWith(statut: StatutDemande.acceptee);
       notifyListeners();
     }
   }
 
-  // ─── Livreur refuse ──────────────────────────────────────────────────────
-  void refuserDemande(String demandeId, {String? message}) {
-    final index = _demandes.indexWhere((d) => d.id == demandeId);
+  // ─── Livreur : Refuser une demande ───────────────────────────────────────
+  void refuserDemande(String id, {String? message}) {
+    final index = _demandes.indexWhere((d) => d.id == id);
     if (index != -1) {
       _demandes[index] = _demandes[index].copyWith(
-          statut: StatutDemande.refusee,
-          messageRefus: message);
+        statut: StatutDemande.refusee,
+        messageRefus: message,
+      );
       notifyListeners();
     }
   }
 
-  // ─── Livreur démarre ─────────────────────────────────────────────────────
-  void demarrerLivraison(String demandeId) {
-    final index = _demandes.indexWhere((d) => d.id == demandeId);
+  // ─── Livreur : Démarrer la livraison ──────────────────────────────────────
+  void demarrerLivraison(String id) {
+    final index = _demandes.indexWhere((d) => d.id == id);
     if (index != -1) {
-      _demandes[index] = _demandes[index].copyWith(
-          statut: StatutDemande.enCours);
+      _demandes[index] = _demandes[index].copyWith(statut: StatutDemande.enCours);
       notifyListeners();
     }
   }
 
-  // ─── Livreur termine ─────────────────────────────────────────────────────
-  void terminerLivraison(String demandeId) {
-    final index = _demandes.indexWhere((d) => d.id == demandeId);
+  // ─── Livreur : Terminer la livraison ──────────────────────────────────────
+  void terminerLivraison(String id) {
+    final index = _demandes.indexWhere((d) => d.id == id);
     if (index != -1) {
-      _demandes[index] = _demandes[index].copyWith(
-          statut: StatutDemande.terminee);
+      _demandes[index] = _demandes[index].copyWith(statut: StatutDemande.terminee);
       notifyListeners();
     }
   }
 
-  // ─── Helpers ─────────────────────────────────────────────────────────────
+  // ─── Helpers UI ─────────────────────────────────────────────────────────────
   String statutLabel(StatutDemande statut) {
     switch (statut) {
       case StatutDemande.enAttente: return 'En attente';
