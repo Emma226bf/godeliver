@@ -9,7 +9,12 @@ import 'inscription_livreur_screen.dart';
 import 'inscription_vendeur_screen.dart';
 import 'alerte_screen.dart';
 import 'nouvelle_livraison_screen.dart';
+import 'suivi_livraison_screen.dart';
 
+import '../services/supabase_service.dart';
+import 'liste_boutiques_screen.dart';
+import 'historique_achats_screen.dart';
+import 'login_screen.dart';
 // ─── Modèle produit étendu avec image réseau ──────────────────────────────
 class Product {
   final String name;
@@ -135,6 +140,8 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
   int _selectedNavIndex      = 0;
   int _selectedCategoryIndex = 0;
   bool _showDevenirCard      = true;
+  String _searchQuery        = '';
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
   int get _cartCount =>
       globalCartItems.fold(0, (sum, item) => sum + item.quantity);
@@ -180,7 +187,8 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
     {'label': 'Aliments',       'emoji': '🍔',  'bg': const Color(0xFFFCEBEB)},
   ];
 
-  late final List<Product> _products = buildCatalogueAcheteurDemo();
+  List<Product> _products = [];
+  bool _isLoadingProducts = true;
 
   late AnimationController _animController;
   late Animation<double> _fadeAnim;
@@ -206,6 +214,32 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
           duration: const Duration(milliseconds: 500),
           curve: Curves.easeInOut);
     });
+    
+    _loadProducts();
+  }
+
+  Future<void> _loadProducts() async {
+    try {
+      final data = await SupabaseService.fetchProducts();
+      if (mounted) {
+        setState(() {
+          _products = data.map((item) {
+            return Product(
+              name: item['name'] ?? 'Produit',
+              category: item['category'] ?? 'Autre',
+              price: '${item['price'] ?? 0} FCFA',
+              icon: Icons.image_outlined,
+              imageUrl: item['image_url'] ?? 'https://picsum.photos/seed/${item['id'] ?? 'default'}/400/300',
+              isNew: item['state'] == 'Neuf',
+            );
+          }).toList();
+          _isLoadingProducts = false;
+        });
+      }
+    } catch (e) {
+      debugPrint('Erreur chargement produits: $e');
+      if (mounted) setState(() => _isLoadingProducts = false);
+    }
   }
 
   @override
@@ -218,15 +252,20 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
 
   List<Product> _visibleProducts() {
     final label = _categories[_selectedCategoryIndex]['label'] as String;
-    if (label == 'Tout') return List<Product>.from(_products);
-    return _products.where((p) => p.category == label).toList();
+    List<Product> list = label == 'Tout' ? List<Product>.from(_products) : _products.where((p) => p.category == label).toList();
+    if (_searchQuery.isNotEmpty) {
+      list = list.where((p) => p.name.toLowerCase().contains(_searchQuery.toLowerCase())).toList();
+    }
+    return list;
   }
 
   // ─── BUILD PRINCIPAL ─────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      key: _scaffoldKey,
       backgroundColor: _bgLight,
+      drawer: _buildDrawer(),
       body: FadeTransition(
         opacity: _fadeAnim,
         child: SafeArea(
@@ -247,6 +286,8 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                       _buildServices(),
                       const SizedBox(height: 14),
                       _buildDemandeLivraisonCard(),
+                      const SizedBox(height: 14),
+                      _buildSuiviLivraisonCard(),
                       const SizedBox(height: 20),
                       _buildCategoriesSection(),
                       const SizedBox(height: 20),
@@ -277,7 +318,9 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       child: Row(
         children: [
-          _iconBtn(Icons.menu_rounded, onTap: () {}),
+          _iconBtn(Icons.menu_rounded, onTap: () {
+            _scaffoldKey.currentState?.openDrawer();
+          }),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -348,9 +391,18 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
             const SizedBox(width: 12),
             const Icon(Icons.search_rounded, size: 18, color: _textGrey),
             const SizedBox(width: 8),
-            const Expanded(
-              child: Text('Rechercher produits, livreurs...',
-                  style: TextStyle(fontSize: 13, color: _textGrey)),
+            Expanded(
+              child: TextField(
+                onChanged: (val) => setState(() => _searchQuery = val),
+                style: const TextStyle(fontSize: 13, color: _textDark),
+                decoration: const InputDecoration(
+                  hintText: 'Rechercher produits, livreurs...',
+                  hintStyle: TextStyle(fontSize: 13, color: _textGrey),
+                  border: InputBorder.none,
+                  isDense: true,
+                  contentPadding: EdgeInsets.zero,
+                ),
+              ),
             ),
             Container(
               margin: const EdgeInsets.all(5),
@@ -376,7 +428,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
     return Column(
       children: [
         SizedBox(
-          height: 130,
+          height: 150,
           child: PageView.builder(
             controller: _bannerController,
             itemCount: _banners.length,
@@ -433,45 +485,57 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                 ),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(b.subtitle,
-                          style: TextStyle(
-                              color: Colors.white.withOpacity(0.75),
-                              fontSize: 11)),
-                      const SizedBox(height: 4),
-                      Text(b.title,
-                          style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 15,
-                              fontWeight: FontWeight.bold,
-                              height: 1.3)),
-                    ],
-                  ),
-                  GestureDetector(
-                    onTap: () {},
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(20),
+            Positioned.fill(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Expanded(
+                      child: SingleChildScrollView(
+                        physics: const NeverScrollableScrollPhysics(),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(b.subtitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    color: Colors.white.withOpacity(0.75),
+                                    fontSize: 11)),
+                            const SizedBox(height: 2),
+                            Text(b.title,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.bold,
+                                    height: 1.2)),
+                          ],
+                        ),
                       ),
-                      child: Text(b.buttonLabel,
-                          style: TextStyle(
-                              color: b.gradient[0],
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold)),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 8),
+                    GestureDetector(
+                      onTap: () {},
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(b.buttonLabel,
+                            style: TextStyle(
+                                color: b.gradient[0],
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold)),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
@@ -483,10 +547,10 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
   // ─── SERVICES ────────────────────────────────────────────────
   Widget _buildServices() {
     final services = [
-      {'label': 'Livraison', 'icon': Icons.delivery_dining_rounded,    'bg': const Color(0xFFE6F1FB), 'color': _blue},
       {'label': 'Achats',    'icon': Icons.shopping_cart_outlined,     'bg': const Color(0xFFEAF3DE), 'color': const Color(0xFF3B6D11)},
-      {'label': 'Colis',     'icon': Icons.inventory_2_outlined,       'bg': const Color(0xFFFAEEDA), 'color': const Color(0xFF854F0B)},
       {'label': 'Boutiques', 'icon': Icons.storefront_outlined,        'bg': const Color(0xFFEEEDFE), 'color': const Color(0xFF534AB7)},
+      {'label': 'Colis',     'icon': Icons.inventory_2_outlined,       'bg': const Color(0xFFFAEEDA), 'color': const Color(0xFF854F0B)},
+      {'label': 'Favoris',   'icon': Icons.favorite_border_rounded,    'bg': const Color(0xFFFCEBEB), 'color': const Color(0xFFE53935)},
     ];
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -494,7 +558,23 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
         children: services.map((s) {
           return Expanded(
             child: GestureDetector(
-              onTap: () {},
+              onTap: () {
+                if (s['label'] == 'Boutiques') {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const ListeBoutiquesScreen(),
+                    ),
+                  );
+                } else if (s['label'] == 'Achats') {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const HistoriqueAchatsScreen(),
+                    ),
+                  );
+                }
+              },
               child: Column(
                 children: [
                   Container(
@@ -508,6 +588,8 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                   ),
                   const SizedBox(height: 6),
                   Text(s['label'] as String,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w500,
@@ -563,6 +645,55 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
               ),
               const Icon(Icons.arrow_forward_ios_rounded,
                   color: _blue, size: 14),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ─── SUIVI LIVRAISON ─────────────────────────────────────────
+  Widget _buildSuiviLivraisonCard() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: GestureDetector(
+        onTap: () => Navigator.push(context,
+            MaterialPageRoute(builder: (_) => const SuiviLivraisonScreen(codeConfirmation: '54321'))),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: _teal.withOpacity(0.15)),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 44, height: 44,
+                decoration: BoxDecoration(
+                  color: _teal.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(Icons.share_location_rounded,
+                    color: _teal, size: 24),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Suivre mon produit',
+                        style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                            color: _textDark)),
+                    const Text('Suivez votre colis en temps réel',
+                        style: TextStyle(fontSize: 11, color: _textGrey)),
+                  ],
+                ),
+              ),
+              const Icon(Icons.arrow_forward_ios_rounded,
+                  color: _teal, size: 14),
             ],
           ),
         ),
@@ -631,6 +762,15 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
 
   // ─── GRILLE PRODUITS AVEC VRAIES IMAGES ──────────────────────
   Widget _buildProductsGrid() {
+    if (_isLoadingProducts) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(20.0),
+          child: CircularProgressIndicator(),
+        ),
+      );
+    }
+
     final visible = _visibleProducts();
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -756,24 +896,28 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(p.category,
-                              style: const TextStyle(
-                                  fontSize: 10,
-                                  color: _textGrey,
-                                  letterSpacing: 0.3)),
-                          const SizedBox(height: 2),
-                          Text(p.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: _textDark,
-                                  letterSpacing: -0.2)),
-                        ],
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(p.category,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    fontSize: 10,
+                                    color: _textGrey,
+                                    letterSpacing: 0.3)),
+                            const SizedBox(height: 2),
+                            Text(p.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: _textDark,
+                                    letterSpacing: -0.2)),
+                          ],
+                        ),
                       ),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1026,7 +1170,6 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
     );
   }
 
-  // ─── BOTTOM BAR ──────────────────────────────────────────────
   Widget _buildBottomBar() {
     final items = [
       (Icons.home_rounded,          'Accueil'),
@@ -1050,6 +1193,80 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                 Expanded(child: _navItem(e.value.$1, e.value.$2, e.key + 2))),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildDrawer() {
+    return Drawer(
+      child: ListView(
+        padding: EdgeInsets.zero,
+        children: [
+          DrawerHeader(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [_blue, _teal],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                Container(
+                  width: 60, height: 60,
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Center(
+                    child: Text('G', style: TextStyle(color: _blue, fontSize: 30, fontWeight: FontWeight.bold)),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                const Text('GoDeliver', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+              ],
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.home_rounded, color: _textDark),
+            title: const Text('Accueil', style: TextStyle(color: _textDark)),
+            onTap: () => Navigator.pop(context),
+          ),
+          ListTile(
+            leading: const Icon(Icons.person_rounded, color: _textDark),
+            title: const Text('Mon Profil', style: TextStyle(color: _textDark)),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(context, MaterialPageRoute(builder: (_) => const ProfilAcheteurScreen()));
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.shopping_bag_rounded, color: _textDark),
+            title: const Text('Mes Achats', style: TextStyle(color: _textDark)),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(context, MaterialPageRoute(builder: (_) => const HistoriqueAchatsScreen()));
+            },
+          ),
+          const Divider(),
+          ListTile(
+            leading: const Icon(Icons.logout_rounded, color: Colors.red),
+            title: const Text('Déconnexion', style: TextStyle(color: Colors.red)),
+            onTap: () async {
+              Navigator.pop(context);
+              await SupabaseService.signOut();
+              if (mounted) {
+                // Return to login screen
+                Navigator.of(context).pushAndRemoveUntil(
+                  MaterialPageRoute(builder: (_) => const LoginScreen()),
+                  (route) => false,
+                );
+              }
+            },
+          ),
+        ],
       ),
     );
   }

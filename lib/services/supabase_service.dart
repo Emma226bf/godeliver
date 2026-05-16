@@ -118,29 +118,156 @@ class SupabaseService {
   /// Récupère l'ID de la boutique du vendeur actuel (ou en crée une par défaut)
   static Future<String> getOrCreateSellerShop() async {
     final userId = client.auth.currentUser?.id;
-    if (userId == null) throw Exception("Non authentifié");
+    if (userId == null) throw Exception("Vous devez être connecté (Non authentifié)");
 
     // Chercher une boutique existante
-    final shops = await client.from('shops').select('id').eq('owner_id', userId);
-    
-    if (shops.isNotEmpty) {
-      return shops[0]['id'];
+    try {
+      final shops = await client.from('shops').select('id').eq('owner_id', userId);
+      if (shops.isNotEmpty) {
+        return shops[0]['id'];
+      }
+    } catch (e) {
+      print('Erreur recherche boutique: $e');
     }
 
     // Créer une boutique par défaut si aucune n'existe
-    final profile = await client.from('profiles').select('first_name, city').eq('id', userId).single();
-    final newShop = await client.from('shops').insert({
-      'name': 'Boutique de ${profile['first_name'] ?? 'Vendeur'}',
-      'city': profile['city'] ?? 'Non spécifiée',
-      'owner_id': userId,
-    }).select('id').single();
+    String shopName = 'Boutique de Vendeur';
+    String shopCity = 'Non spécifiée';
 
-    return newShop['id'];
+    try {
+      final profile = await client.from('profiles').select('first_name').eq('id', userId).maybeSingle();
+      if (profile != null && profile['first_name'] != null) {
+        shopName = 'Boutique de ${profile['first_name']}';
+      }
+    } catch (e) {
+      print('Erreur lecture profile pour boutique: $e');
+    }
+
+    try {
+      final newShop = await client.from('shops').insert({
+        'name': shopName,
+        'city': shopCity,
+        'owner_id': userId,
+      }).select('id').single();
+      return newShop['id'];
+    } catch (e) {
+      print('Erreur création boutique: $e');
+      throw Exception("Erreur lors de la création de la boutique : $e");
+    }
+  }
+
+  /// Récupère les détails complets de la boutique du vendeur actuel
+  static Future<Map<String, dynamic>?> getSellerShopDetails() async {
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) return null;
+    return await client.from('shops').select().eq('owner_id', userId).maybeSingle();
+  }
+
+  /// Met à jour les informations d'une boutique
+  static Future<void> updateShop(String shopId, Map<String, dynamic> data) async {
+    await client.from('shops').update(data).eq('id', shopId);
   }
 
   /// Ajoute un nouveau produit dans la base
   static Future<void> addProduct(Map<String, dynamic> productData) async {
-    await client.from('products').insert(productData);
+    try {
+      await client.from('products').insert(productData);
+    } catch (e) {
+      print('Erreur insertion produit: $e');
+      throw Exception("Erreur d'insertion du produit : $e");
+    }
+  }
+
+  // --- ADMIN : GESTION COMMANDES ---
+
+  /// Récupère toutes les commandes
+  static Future<List<Map<String, dynamic>>> fetchOrders() async {
+    return await client
+        .from('orders')
+        .select('*')
+        .order('created_at', ascending: false);
+  }
+
+  // --- ADMIN : GESTION TRANSACTIONS ---
+
+  /// Récupère toutes les transactions (retraits/dépôts)
+  static Future<List<Map<String, dynamic>>> fetchTransactions() async {
+    return await client
+        .from('transactions')
+        .select('*')
+        .order('created_at', ascending: false);
+  }
+
+  // --- ADMIN : GESTION MESSAGES ---
+
+  /// Récupère tous les messages/plaintes avec infos du sender
+  static Future<List<Map<String, dynamic>>> fetchMessages() async {
+    return await client
+        .from('messages')
+        .select('*, sender:profiles!sender_id(first_name, last_name, email)')
+        .order('created_at', ascending: false);
+  }
+
+  /// Envoyer un message (Livreur vers Admin, ou Admin vers Livreur)
+  static Future<void> sendMessage({
+    required String content,
+    String? receiverId, // null si destiné à l'admin
+    String subject = 'Message Support',
+  }) async {
+    final senderId = client.auth.currentUser?.id;
+    if (senderId == null) throw Exception("Non authentifié");
+
+    await client.from('messages').insert({
+      'sender_id': senderId,
+      'receiver_id': receiverId,
+      'content': content,
+      'subject': subject,
+      'is_read': false,
+      // 'created_at' est géré automatiquement par la DB Supabase
+    });
+  }
+
+  // --- LIVRAISONS (côté Livreur) ---
+
+  /// Récupère les commandes assignées ou en attente pour le livreur connecté
+  static Future<List<Map<String, dynamic>>> fetchDemandesLivreur() async {
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) return [];
+    // Commandes en attente (non assignées) + commandes assignées à ce livreur
+    final response = await client
+        .from('orders')
+        .select('*, buyer:profiles!buyer_id(first_name, last_name)')
+        .or('livreur_id.eq.$userId,and(statut.eq.en_attente,livreur_id.is.null)')
+        .order('created_at', ascending: false);
+    return response;
+  }
+
+  /// Livreur accepte une demande
+  static Future<void> accepterCommande(String orderId) async {
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) throw Exception("Non authentifié");
+    await client.from('orders').update({
+      'statut': 'en_cours',
+      'livreur_id': userId,
+    }).eq('id', orderId);
+  }
+
+  /// Livreur refuse une demande
+  static Future<void> refuserCommande(String orderId, {String? message}) async {
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) throw Exception("Non authentifié");
+    await client.from('orders').update({
+      'statut': 'refuse',
+      'livreur_id': userId,
+      if (message != null) 'note_refus': message,
+    }).eq('id', orderId);
+  }
+
+  /// Livreur marque une commande comme terminée
+  static Future<void> terminerCommande(String orderId) async {
+    await client.from('orders').update({
+      'statut': 'livre',
+    }).eq('id', orderId);
   }
 
   // --- STORAGE ---
@@ -150,13 +277,58 @@ class SupabaseService {
 
     final path = '$folder/$userId/$fileName';
     final bytes = await file.readAsBytes();
-    
+
     await client.storage.from('documents').uploadBinary(
-      path, 
+      path,
       bytes,
       fileOptions: const FileOptions(upsert: true),
     );
 
     return client.storage.from('documents').getPublicUrl(path);
   }
+
+  // --- CODE DE CONFIRMATION LIVRAISON ---
+
+  /// Génère et stocke un code de confirmation pour une livraison acceptée
+  static Future<String> genererCodeConfirmation(String livraisonId) async {
+    final random = DateTime.now().millisecondsSinceEpoch;
+    final code = ((random % 90000) + 10000).toString();
+
+    await client.from('livraisons').update({
+      'code_confirmation': code,
+      'statut': 'en_cours',
+    }).eq('id', livraisonId);
+
+    return code;
+  }
+
+  /// Vérifie le code saisi par le livreur et termine la livraison si correct
+  static Future<bool> verifierCodeConfirmation(String livraisonId, String codeSaisi) async {
+    final result = await client
+        .from('livraisons')
+        .select('code_confirmation')
+        .eq('id', livraisonId)
+        .maybeSingle();
+
+    if (result != null && result['code_confirmation'] == codeSaisi) {
+      await client.from('livraisons').update({
+        'statut': 'termine',
+        'date_livraison': DateTime.now().toIso8601String(),
+      }).eq('id', livraisonId);
+      return true;
+    }
+    return false;
+  }
+
+  /// Récupère le code de confirmation d'une livraison (côté client)
+  static Future<String?> getCodeConfirmation(String livraisonId) async {
+    final result = await client
+        .from('livraisons')
+        .select('code_confirmation')
+        .eq('id', livraisonId)
+        .maybeSingle();
+
+    return result?['code_confirmation'];
+  }
 }
+

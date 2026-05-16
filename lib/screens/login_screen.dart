@@ -48,17 +48,47 @@ class _LoginScreenState extends State<LoginScreen>
     super.dispose();
   }
 
-  // ─── Connexion directe → Catégories acheteur (pas de backend) ────────
+  // ─── Connexion avec Supabase ────────
   void _handleLogin() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _isLoading = true);
-    await Future.delayed(const Duration(milliseconds: 800));
-    setState(() => _isLoading = false);
-    if (!mounted) return;
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: (_) => const CategoriesAcheteurScreen()),
-    );
+    
+    try {
+      await SupabaseService.signIn(
+        _emailController.text.trim(),
+        _passwordController.text.trim(),
+      );
+
+      final profile = await SupabaseService.getProfile();
+      if (!mounted) return;
+
+      if (profile != null && profile['role'] == 'livreur') {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => const HomeLivreurScreen()),
+        );
+      } else if (profile != null && profile['role'] == 'client_vendeur') {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => const HomeVendeurScreen()),
+        );
+      } else {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => const CategoriesAcheteurScreen()),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Erreur: ${e.toString()}'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   @override
