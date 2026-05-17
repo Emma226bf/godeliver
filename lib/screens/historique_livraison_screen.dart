@@ -39,6 +39,7 @@ class HistoriqueLivraisonScreen extends StatefulWidget {
 class _HistoriqueLivraisonScreenState
     extends State<HistoriqueLivraisonScreen> {
   String _filtrePeriode = 'Tout';
+   String _filtrePeriode = 'Après';
 
   final List<HistoriqueLivraison> _historique = [
     HistoriqueLivraison(
@@ -127,12 +128,18 @@ class _HistoriqueLivraisonScreenState
     ),
   ];
 
-  List<HistoriqueLivraison> get _livraisonsFiltrees {
-    if (_filtrePeriode == 'Tout') return _historique;
-    return _historique
-        .where((l) => l.date == _filtrePeriode)
-        .toList();
+ List<HistoriqueLivraison> get _livraisonsFiltrees {
+  List<HistoriqueLivraison> result = _historique;
+  if (_filtrePeriode != 'Tout') {
+    result = result.where((l) => l.date == _filtrePeriode).toList();
   }
+  if (_filtreStatut == 'Terminé') {
+    result = result.where((l) => l.statut == 'termine').toList();
+  } else if (_filtreStatut == 'Annulé') {
+    result = result.where((l) => l.statut == 'annule').toList();
+  }
+  return result;
+}
 
   double get _totalGains => _livraisonsFiltrees
       .where((l) => l.statut == 'termine')
@@ -173,6 +180,7 @@ class _HistoriqueLivraisonScreenState
           // ── Filtre période ──
           _buildFiltrePeriode(),
 
+          _buildFiltreStatut(),
           // ── Liste ──
           Expanded(
             child: _livraisonsFiltrees.isEmpty
@@ -278,6 +286,37 @@ class _HistoriqueLivraisonScreenState
       ),
     );
   }
+  Widget _buildFiltreStatut() {
+  final statuts = ['Tout', 'Terminé', 'Annulé'];
+  return Container(
+    color: Colors.white,
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+    child: SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: statuts.map((s) => GestureDetector(
+          onTap: () => setState(() => _filtreStatut = s),
+          child: Container(
+            margin: const EdgeInsets.only(right: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            decoration: BoxDecoration(
+              color: _filtreStatut == s
+                  ? const Color(0xFF2979FF)
+                  : const Color(0xFFF0F0F0),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Text(s,
+              style: TextStyle(
+                color: _filtreStatut == s ? Colors.white : Colors.grey,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              )),
+          ),
+        )).toList(),
+      ),
+    ),
+  );
+}
 
   Widget _buildCarteHistorique(HistoriqueLivraison livraison) {
     final bool estTerminee = livraison.statut == 'termine';

@@ -263,6 +263,7 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
               clipBehavior: Clip.none,
               alignment: Alignment.bottomCenter,
               children: [
+                // Icône retour
                 Container(
                   height: 180,
                   width: double.infinity,
