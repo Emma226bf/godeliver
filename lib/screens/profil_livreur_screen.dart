@@ -7,9 +7,13 @@ import 'historique_paiements_screen.dart';
 import 'transfert_argent_screen.dart';
 import 'kyc_verification_screen.dart';
 import 'chat_screen.dart';
+import 'zone_livraison_screen.dart';
 
 
 
+import 'package:image_picker/image_picker.dart';
+import '../services/supabase_service.dart';
+import '../services/godeliver_state.dart';
 class ProfilLivreurScreen extends StatefulWidget {
   const ProfilLivreurScreen({super.key});
 
@@ -21,8 +25,34 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
   bool _notificationsEnabled = true;
   String _selectedLanguage = 'Français';
   String _selectedTheme = 'Clair';
-  bool _isAvailable = true;
+  bool get _isAvailable => goDeliverState.isAvailable;
+
   String _periodeGains = 'Semaine';
+  String _periodeStats = 'Semaine';
+
+  final List<String> _mois = [
+    'Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin',
+    'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'
+  ];
+
+  final List<int> _tauxLivraisonParMois = [
+    92, 90, 95, 93, 94, 91, 89, 90, 92, 94, 93, 92
+  ];
+
+  final List<int> _distanceParMois = [
+    480, 520, 610, 560, 570, 540, 500, 530, 590, 620, 600, 630
+  ];
+
+  final Map<String, dynamic> _donneesStats = {
+    'Jour': {'taux': 96, 'distance': 72, 'label': 'Aujourd\'hui'},
+    'Semaine': {'taux': 92, 'distance': 320, 'label': 'Cette semaine'},
+    'Mois': {'taux': 94, 'distance': 1280, 'label': 'Ce mois'},
+    'Année': {
+      'taux': 93,
+      'distance': 6720,
+      'label': 'Année en cours',
+    },
+  };
 
   static const Color _blue = Color(0xFF2979FF);
 
@@ -37,18 +67,32 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
       {'label': 'Dim', 'valeur': 2000},
     ],
     'Mois': [
-      {'label': 'S1', 'valeur': 18000},
-      {'label': 'S2', 'valeur': 22000},
-      {'label': 'S3', 'valeur': 15000},
-      {'label': 'S4', 'valeur': 28000},
-    ],
-    'Année': [
       {'label': 'Jan', 'valeur': 55000},
       {'label': 'Fév', 'valeur': 48000},
       {'label': 'Mar', 'valeur': 72000},
       {'label': 'Avr', 'valeur': 63000},
       {'label': 'Mai', 'valeur': 85000},
       {'label': 'Jun', 'valeur': 70000},
+      {'label': 'Jul', 'valeur': 78000},
+      {'label': 'Aoû', 'valeur': 65000},
+      {'label': 'Sep', 'valeur': 82000},
+      {'label': 'Oct', 'valeur': 90000},
+      {'label': 'Nov', 'valeur': 75000},
+      {'label': 'Déc', 'valeur': 88000},
+    ],
+    'Année': [
+      {'label': 'Jan 26', 'valeur': 55000},
+      {'label': 'Fév 26', 'valeur': 48000},
+      {'label': 'Mar 26', 'valeur': 72000},
+      {'label': 'Avr 26', 'valeur': 63000},
+      {'label': 'Mai 26', 'valeur': 85000},
+      {'label': 'Jun 26', 'valeur': 70000},
+      {'label': 'Jul 26', 'valeur': 78000},
+      {'label': 'Aoû 26', 'valeur': 65000},
+      {'label': 'Sep 26', 'valeur': 82000},
+      {'label': 'Oct 26', 'valeur': 90000},
+      {'label': 'Nov 26', 'valeur': 75000},
+      {'label': 'Déc 26', 'valeur': 88000},
     ],
   };
 
@@ -84,6 +128,84 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
         'prochainNiveau': 'Confirmé',
         'restant': 50 - livraisons,
       };
+    }
+  }
+
+  Map<String, dynamic>? _profileData;
+  String? _email;
+  bool _isLoadingProfile = true;
+  bool _isUploadingAvatar = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProfile();
+    goDeliverState.addListener(_refresh);
+  }
+
+  void _refresh() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    goDeliverState.removeListener(_refresh);
+    super.dispose();
+  }
+
+  Future<void> _loadProfile() async {
+    try {
+      final profile = await SupabaseService.getProfile();
+      final user = SupabaseService.client.auth.currentUser;
+      if (mounted) {
+        setState(() {
+          _profileData = profile;
+          _email = user?.email;
+          _isLoadingProfile = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isLoadingProfile = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _pickAndUploadAvatar() async {
+    final picker = ImagePicker();
+    final pickedFile = await picker.pickImage(source: ImageSource.gallery);
+    
+    if (pickedFile != null) {
+      setState(() => _isUploadingAvatar = true);
+      try {
+        final url = await SupabaseService.uploadImage(
+          pickedFile,
+          'avatars',
+          'profile_${DateTime.now().millisecondsSinceEpoch}.jpg',
+        );
+        await SupabaseService.updateProfile({'avatar_url': url});
+        
+        setState(() {
+          if (_profileData != null) {
+            _profileData!['avatar_url'] = url;
+          }
+        });
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Photo de profil mise à jour !')),
+          );
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Erreur: $e')),
+          );
+        }
+      } finally {
+        if (mounted) setState(() => _isUploadingAvatar = false);
+      }
     }
   }
 
@@ -330,34 +452,46 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                 ),
                 Positioned(
                   bottom: -45,
-                  child: Stack(
-                    children: [
-                      Container(
-                        width: 90, height: 90,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white, width: 3),
-                          color: const Color(0xFFE0E0E0),
-                        ),
-                        child: const CircleAvatar(
-                          backgroundColor: Color(0xFFE0E0E0),
-                          child: Icon(Icons.person,
-                              size: 50, color: Colors.grey),
-                        ),
-                      ),
-                      Positioned(
-                        bottom: 0, right: 0,
-                        child: Container(
-                          width: 28, height: 28,
-                          decoration: const BoxDecoration(
+                  child: GestureDetector(
+                    onTap: _pickAndUploadAvatar,
+                    child: Stack(
+                      children: [
+                        Container(
+                          width: 90, height: 90,
+                          decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: Color(0xFF2979FF),
+                            border: Border.all(color: Colors.white, width: 3),
+                            color: const Color(0xFFE0E0E0),
                           ),
-                          child: const Icon(Icons.camera_alt,
-                              color: Colors.white, size: 16),
+                          child: CircleAvatar(
+                            backgroundColor: const Color(0xFFE0E0E0),
+                            backgroundImage: _profileData?['avatar_url'] != null 
+                              ? NetworkImage(_profileData!['avatar_url']) 
+                              : null,
+                            child: _profileData?['avatar_url'] == null 
+                              ? const Icon(Icons.person, size: 50, color: Colors.grey)
+                              : null,
+                          ),
                         ),
-                      ),
-                    ],
+                        Positioned(
+                          bottom: 0, right: 0,
+                          child: Container(
+                            width: 28, height: 28,
+                            decoration: const BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Color(0xFF2979FF),
+                            ),
+                            child: _isUploadingAvatar
+                              ? const Padding(
+                                  padding: EdgeInsets.all(6.0),
+                                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                )
+                              : const Icon(Icons.camera_alt,
+                                  color: Colors.white, size: 16),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ],
@@ -366,14 +500,27 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
             const SizedBox(height: 55),
 
             // ── Nom + email ──
-            const Text('Madi Konaté',
-                style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF1A1A2E))),
-            const SizedBox(height: 4),
-            const Text('madi.konate@gmail.com',
-                style: TextStyle(fontSize: 13, color: Colors.grey)),
+            if (_isLoadingProfile)
+              const CircularProgressIndicator()
+            else
+              Column(
+                children: [
+                  Text(
+                    _profileData != null
+                        ? '${_profileData!['first_name'] ?? ''} ${_profileData!['last_name'] ?? ''}'.trim()
+                        : 'Madi Konaté',
+                    style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF1A1A2E)),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    _email ?? 'madi.konate@gmail.com',
+                    style: const TextStyle(fontSize: 13, color: Colors.grey),
+                  ),
+                ],
+              ),
             const SizedBox(height: 12),
 
             OutlinedButton(
@@ -484,21 +631,149 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
 
             const SizedBox(height: 16),
 
-            // ── Stats livreur ──
+            // ── Mes statistiques ──
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 16),
+                padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   color: const Color(0xFFF5F7FA),
                   borderRadius: BorderRadius.circular(16),
                 ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    const Text('Mes statistiques',
+                        style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                            color: Color(0xFF1A1A2E))),
+                    const SizedBox(height: 12),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: ['Jour', 'Semaine', 'Mois', 'Année']
+                            .map((periode) => GestureDetector(
+                                  onTap: () => setState(
+                                      () => _periodeStats = periode),
+                                  child: Container(
+                                    margin: const EdgeInsets.only(right: 8),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 12, vertical: 8),
+                                    decoration: BoxDecoration(
+                                      color: _periodeStats == periode
+                                          ? _blue
+                                          : Colors.white,
+                                      borderRadius: BorderRadius.circular(20),
+                                      border: Border.all(
+                                        color: _periodeStats == periode
+                                            ? _blue
+                                            : Colors.grey.shade300,
+                                      ),
+                                    ),
+                                    child: Text(periode,
+                                        style: TextStyle(
+                                            color: _periodeStats == periode
+                                                ? Colors.white
+                                                : Colors.grey.shade700,
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600)),
+                                  ),
+                                ))
+                            .toList(),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _buildStatCard(
+                            title: 'Taux de livraison',
+                            value:
+                                '${_donneesStats[_periodeStats]['taux']}%',
+                            subtitle:
+                                '${_donneesStats[_periodeStats]['label']}',
+                            icon: Icons.trending_up,
+                            progress:
+                                (_donneesStats[_periodeStats]['taux'] as int) / 100,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _buildStatCard(
+                            title: 'Kilomètres parcourus',
+                            value:
+                                '${_donneesStats[_periodeStats]['distance']} km',
+                            subtitle: _periodeStats == 'Année'
+                                ? 'Année en cours'
+                                : _donneesStats[_periodeStats]['label'] as String,
+                            icon: Icons.map_outlined,
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (_periodeStats == 'Mois' || _periodeStats == 'Année') ...[
+                      const SizedBox(height: 16),
+                      const Text('Détail mensuel',
+                          style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13,
+                              color: Color(0xFF1A1A2E))),
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        height: 110,
+                        child: ListView.builder(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: _mois.length,
+                          itemBuilder: (context, index) {
+                            return Container(
+                              width: 88,
+                              margin: EdgeInsets.only(
+                                  right: index == _mois.length - 1 ? 0 : 10),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 12),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                    color: Colors.grey.shade200),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withOpacity(0.03),
+                                    blurRadius: 6,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ],
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(_mois[index],
+                                      style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: Color(0xFF1A1A2E))),
+                                  const SizedBox(height: 10),
+                                  Text(
+                                      '${_tauxLivraisonParMois[index]}% de livraisons',
+                                      style: const TextStyle(
+                                          fontSize: 11,
+                                          color: Colors.grey)),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                      '${_distanceParMois[index]} km',
+                                      style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold,
+                                          color: Color(0xFF2979FF))),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
                     _buildStat('47', 'Livraisons', Icons.delivery_dining),
-                    _buildDivider(),
-                    _buildStat('4.8 ⭐', 'Note', Icons.star_rounded),
                     _buildDivider(),
                     _buildStat('320 km', 'Distance', Icons.route),
                   ],
@@ -520,105 +795,132 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // Header avec titre et total
                     Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Icon(Icons.bar_chart, color: _blue, size: 20),
-                        const SizedBox(width: 8),
-                        const Text('Gains',
-                            style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 15,
-                                color: Color(0xFF1A1A2E))),
-                        const Spacer(),
+                        Row(
+                          children: [
+                            const Icon(Icons.bar_chart, color: _blue, size: 24),
+                            const SizedBox(width: 10),
+                            const Text('Gains',
+                                style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 16,
+                                    color: Color(0xFF1A1A2E))),
+                          ],
+                        ),
                         Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 4),
+                              horizontal: 12, vertical: 6),
                           decoration: BoxDecoration(
                             color: _blue.withOpacity(0.1),
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(12),
                           ),
                           child: Text(
-                            'Total: ${(totalGains / 1000).toStringAsFixed(0)}K F',
+                            'Total: ${(totalGains / 1000).toStringAsFixed(1)}K F',
                             style: const TextStyle(
                                 color: _blue,
-                                fontSize: 11,
+                                fontSize: 12,
                                 fontWeight: FontWeight.w600),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: ['Semaine', 'Mois', 'Année']
-                          .map((p) => GestureDetector(
-                                onTap: () =>
-                                    setState(() => _periodeGains = p),
-                                child: Container(
-                                  margin: const EdgeInsets.only(right: 8),
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 12, vertical: 5),
-                                  decoration: BoxDecoration(
-                                    color: _periodeGains == p
-                                        ? _blue
-                                        : Colors.white,
-                                    borderRadius:
-                                        BorderRadius.circular(20),
-                                  ),
-                                  child: Text(p,
-                                      style: TextStyle(
-                                          color: _periodeGains == p
-                                              ? Colors.white
-                                              : Colors.grey,
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w600)),
-                                ),
-                              ))
-                          .toList(),
-                    ),
                     const SizedBox(height: 16),
-                    SizedBox(
-                      height: 120,
+                    
+                    // Sélecteur de période
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
                       child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: donnees.map((d) {
-                          final hauteur =
-                              (d['valeur'] as int) / maxVal * 100;
-                          return Expanded(
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.end,
-                              children: [
-                                Text(
-                                  '${((d['valeur'] as int) / 1000).toStringAsFixed(0)}K',
-                                  style: const TextStyle(
-                                      fontSize: 8,
-                                      color: _blue,
-                                      fontWeight: FontWeight.bold),
-                                ),
-                                const SizedBox(height: 2),
-                                Container(
-                                  height: hauteur,
-                                  margin: const EdgeInsets.symmetric(
-                                      horizontal: 3),
-                                  decoration: BoxDecoration(
-                                    gradient: const LinearGradient(
-                                      begin: Alignment.topCenter,
-                                      end: Alignment.bottomCenter,
-                                      colors: [
-                                        Color(0xFF2979FF),
-                                        Color(0xFF90CAF9),
-                                      ],
+                        children: ['Semaine', 'Mois', 'Année']
+                            .map((p) => GestureDetector(
+                                  onTap: () =>
+                                      setState(() => _periodeGains = p),
+                                  child: Container(
+                                    margin: const EdgeInsets.only(right: 10),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 14, vertical: 6),
+                                    decoration: BoxDecoration(
+                                      color: _periodeGains == p
+                                          ? _blue
+                                          : Colors.white,
+                                      borderRadius: BorderRadius.circular(20),
+                                      border: Border.all(
+                                        color: _periodeGains == p
+                                            ? _blue
+                                            : Colors.grey.shade300,
+                                        width: 1,
+                                      ),
                                     ),
-                                    borderRadius: BorderRadius.circular(6),
+                                    child: Text(p,
+                                        style: TextStyle(
+                                            color: _periodeGains == p
+                                                ? Colors.white
+                                                : Colors.grey.shade600,
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600)),
                                   ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(d['label'],
+                                ))
+                            .toList(),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    
+                    // Graphique en barres
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: SizedBox(
+                        height: 140,
+                        width: donnees.length > 4
+                            ? (donnees.length * 50).toDouble()
+                            : double.maxFinite,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: donnees.map((d) {
+                            final hauteur =
+                                (d['valeur'] as int) / maxVal * 100;
+                            return Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 4),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                children: [
+                                  Text(
+                                    '${((d['valeur'] as int) / 1000).toStringAsFixed(1)}K',
                                     style: const TextStyle(
-                                        fontSize: 9, color: Colors.grey)),
-                              ],
-                            ),
-                          );
-                        }).toList(),
+                                        fontSize: 10,
+                                        color: _blue,
+                                        fontWeight: FontWeight.bold),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Container(
+                                    width: 30,
+                                    height: hauteur,
+                                    decoration: BoxDecoration(
+                                      gradient: const LinearGradient(
+                                        begin: Alignment.topCenter,
+                                        end: Alignment.bottomCenter,
+                                        colors: [
+                                          Color(0xFF2979FF),
+                                          Color(0xFF90CAF9),
+                                        ],
+                                      ),
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(d['label'] as String,
+                                      style: const TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w600,
+                                          color: Colors.grey)),
+                                ],
+                              ),
+                            );
+                          }).toList(),
+                        ),
                       ),
                     ),
                   ],
@@ -663,8 +965,7 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                     ),
                     Switch(
                       value: _isAvailable,
-                      onChanged: (val) =>
-                          setState(() => _isAvailable = val),
+                      onChanged: (val) => goDeliverState.setAvailable(val),
                       activeColor: const Color(0xFF43A047),
                     ),
                   ],
@@ -713,12 +1014,11 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                   value: _selectedLanguage,
                   underline: const SizedBox(),
                   style: const TextStyle(color: Colors.grey, fontSize: 13),
-                  items: ['Français', 'English']
+                  items: ['Français']
                       .map((e) =>
                           DropdownMenuItem(value: e, child: Text(e)))
                       .toList(),
-                  onChanged: (val) =>
-                      setState(() => _selectedLanguage = val!),
+                  onChanged: null,
                 ),
               ),
               _buildMenuItem(
@@ -756,6 +1056,7 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                         builder: (_) => const ChatScreen(
                           nomInterlocuteur: 'Support GoDeliver',
                           interlocuteurDisponible: true,
+                          isSupportChat: true,
                         ),
                       ),
                     );
@@ -770,8 +1071,10 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                   icon: Icons.map_outlined, 
                   label: 'Zone de livraison',
                   onTap: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Configuration de la zone de livraison (bientôt disponible)')),
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => const ZoneLivraisonScreen()),
                     );
                   },
               ),
@@ -844,6 +1147,72 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
         Text(label,
             style: const TextStyle(fontSize: 11, color: Colors.grey)),
       ],
+    );
+  }
+
+  Widget _buildStatCard({
+    required String title,
+    required String value,
+    required String subtitle,
+    required IconData icon,
+    double? progress,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.grey.shade200),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.03),
+            blurRadius: 4,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, color: _blue, size: 20),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(title,
+                    style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF1A1A2E))),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(value,
+              style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF1A1A2E))),
+          const SizedBox(height: 6),
+          if (progress != null) ...[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: LinearProgressIndicator(
+                value: progress,
+                minHeight: 8,
+                backgroundColor: Colors.grey.shade200,
+                color: _blue,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text('Taux de livraison sur 100 %',
+                style: const TextStyle(fontSize: 11, color: Colors.grey)),
+            const SizedBox(height: 6),
+          ],
+          Text(subtitle,
+              style: const TextStyle(fontSize: 12, color: Colors.grey)),
+        ],
+      ),
     );
   }
 

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'dart:math';
 import 'detail_livraison_screen.dart';
 
 class Livraison {
@@ -8,13 +9,14 @@ class Livraison {
   final String adresseArrivee;
   final String natureColis;
   final String urgence;
-  final String statut;
+  String statut;
   final double montant;
   final String date;
   final String heure;
   final String telephone;
   final double distanceKm;
   final int tempsEstimeMin;
+  String? codeConfirmation;
 
   Livraison({
     required this.id,
@@ -30,7 +32,14 @@ class Livraison {
     required this.telephone,
     required this.distanceKm,
     required this.tempsEstimeMin,
+    this.codeConfirmation,
   });
+
+  /// Génère un code de confirmation aléatoire à 5 chiffres
+  static String genererCode() {
+    final random = Random();
+    return (10000 + random.nextInt(90000)).toString();
+  }
 }
 
 class LivraisonScreen extends StatefulWidget {
@@ -76,6 +85,7 @@ class _LivraisonScreenState extends State<LivraisonScreen>
       telephone: '+226 76 98 76 54',
       distanceKm: 8.2,
       tempsEstimeMin: 25,
+      codeConfirmation: '54321',
     ),
     Livraison(
       id: 'LIV003',
@@ -574,7 +584,13 @@ class _LivraisonScreenState extends State<LivraisonScreen>
                       ),
                       const SizedBox(width: 8),
                       ElevatedButton(
-                        onPressed: () {},
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => DetailLivraisonScreen(
+                                livraison: livraison),
+                          ),
+                        ),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF43A047),
                           foregroundColor: Colors.white,

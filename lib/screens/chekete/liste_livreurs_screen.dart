@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 import 'chat_screen.dart';
 import 'profil_public_livreur_screen.dart';
 
@@ -15,6 +17,8 @@ class Livreur {
   final double distanceTotale;
   final bool disponible;
   final String zone;
+  final double latitude;
+  final double longitude;
 
   Livreur({
     required this.id,
@@ -29,6 +33,8 @@ class Livreur {
     required this.distanceTotale,
     required this.disponible,
     required this.zone,
+    required this.latitude,
+    required this.longitude,
   });
 }
 
@@ -44,6 +50,7 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
   String _quartierSelectionne = 'Tous';
   bool _seulementDisponibles = false;
   final TextEditingController _rechercheController = TextEditingController();
+  bool _isMapView = false;
 
   final List<String> _quartiers = [
     'Tous',
@@ -67,6 +74,8 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
       distanceTotale: 320,
       disponible: true,
       zone: 'Secteur 15 - SIAO',
+      latitude: 12.3385,
+      longitude: -1.5032,
     ),
     Livreur(
       id: 'L002',
@@ -81,6 +90,8 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
       distanceTotale: 510,
       disponible: true,
       zone: 'Patte d\'Oie - Pissy',
+      latitude: 12.3361,
+      longitude: -1.5178,
     ),
     Livreur(
       id: 'L003',
@@ -95,6 +106,8 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
       distanceTotale: 720,
       disponible: false,
       zone: 'Gounghin - Ouaga 2000',
+      latitude: 12.3654,
+      longitude: -1.5543,
     ),
     Livreur(
       id: 'L004',
@@ -109,6 +122,8 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
       distanceTotale: 180,
       disponible: true,
       zone: 'Zone du Bois - Wemtenga',
+      latitude: 12.3852,
+      longitude: -1.4981,
     ),
   ];
 
@@ -154,7 +169,6 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
                   children: [
                     _buildStatHeader('$disponibles', 'Disponibles', Icons.check_circle_outline),
                     _buildStatHeader('${_livreurs.length}', 'Total livreurs', Icons.people_outline),
-                    _buildStatHeader('4.7⭐', 'Note moyenne', Icons.star_outline),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -253,7 +267,7 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
             ),
           ),
 
-          // ── Compteur résultats ──
+          // ── Compteur résultats & Bascule Vue ──
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Row(
@@ -265,20 +279,112 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
                       color: Colors.grey,
                       fontWeight: FontWeight.w500),
                 ),
+                const Spacer(),
+                Container(
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade300,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    children: [
+                      GestureDetector(
+                        onTap: () => setState(() => _isMapView = false),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          decoration: BoxDecoration(
+                            color: !_isMapView ? Colors.white : Colors.transparent,
+                            borderRadius: BorderRadius.circular(8),
+                            boxShadow: !_isMapView
+                                ? const [BoxShadow(color: Colors.black12, blurRadius: 4)]
+                                : null,
+                          ),
+                          alignment: Alignment.center,
+                          child: Text('Liste', style: TextStyle(fontSize: 12, fontWeight: !_isMapView ? FontWeight.bold : FontWeight.normal, color: !_isMapView ? const Color(0xFF2979FF) : Colors.grey.shade700)),
+                        ),
+                      ),
+                      GestureDetector(
+                        onTap: () => setState(() => _isMapView = true),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          decoration: BoxDecoration(
+                            color: _isMapView ? Colors.white : Colors.transparent,
+                            borderRadius: BorderRadius.circular(8),
+                            boxShadow: _isMapView
+                                ? const [BoxShadow(color: Colors.black12, blurRadius: 4)]
+                                : null,
+                          ),
+                          alignment: Alignment.center,
+                          child: Text('Carte', style: TextStyle(fontSize: 12, fontWeight: _isMapView ? FontWeight.bold : FontWeight.normal, color: _isMapView ? const Color(0xFF2979FF) : Colors.grey.shade700)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
 
           Expanded(
-            child: _livreursFiltres.isEmpty
-                ? _buildEmpty()
-                : ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                    itemCount: _livreursFiltres.length,
-                    itemBuilder: (context, index) {
-                      return _buildCarteLivreur(_livreursFiltres[index]);
-                    },
+            child: _isMapView
+                ? _buildMapView()
+                : (_livreursFiltres.isEmpty
+                    ? _buildEmpty()
+                    : ListView.builder(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                        itemCount: _livreursFiltres.length,
+                        itemBuilder: (context, index) {
+                          return _buildCarteLivreur(_livreursFiltres[index]);
+                        },
+                      )),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMapView() {
+    if (_livreursFiltres.isEmpty) return _buildEmpty();
+
+    return ClipRRect(
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+      child: FlutterMap(
+        options: const MapOptions(
+          initialCenter: LatLng(12.355, -1.527), // Centre de Ouagadougou
+          initialZoom: 12.0,
+        ),
+        children: [
+          TileLayer(
+            urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+            userAgentPackageName: 'com.example.godeliver',
+          ),
+          MarkerLayer(
+            markers: _livreursFiltres.map((l) {
+              return Marker(
+                point: LatLng(l.latitude, l.longitude),
+                width: 60,
+                height: 60,
+                child: GestureDetector(
+                  onTap: () => _voirProfil(l),
+                  child: Column(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          color: l.disponible ? const Color(0xFF43A047) : Colors.red,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 2),
+                          boxShadow: const [
+                            BoxShadow(color: Colors.black26, blurRadius: 4, offset: Offset(0, 2))
+                          ],
+                        ),
+                        child: const Icon(Icons.delivery_dining, color: Colors.white, size: 22),
+                      ),
+                    ],
                   ),
+                ),
+              );
+            }).toList(),
           ),
         ],
       ),
