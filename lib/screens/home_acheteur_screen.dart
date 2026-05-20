@@ -7,7 +7,6 @@ import 'panier_screen.dart';
 import 'liste_livreurs_screen.dart';
 import 'inscription_livreur_screen.dart';
 import 'inscription_vendeur_screen.dart';
-import 'alerte_screen.dart';
 import 'nouvelle_livraison_screen.dart';
 import 'suivi_livraison_screen.dart';
 
@@ -318,7 +317,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       child: Row(
         children: [
-          _iconBtn(Icons.menu_rounded, onTap: () {
+          _iconBtn(Icons.menu_rounded, tooltip: 'Menu', onTap: () {
             _scaffoldKey.currentState?.openDrawer();
           }),
           const SizedBox(width: 10),
@@ -345,27 +344,12 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
               ],
             ),
           ),
-          Stack(
-            children: [
-              _iconBtn(Icons.notifications_outlined, onTap: () {
-                Navigator.push(context,
-                    MaterialPageRoute(builder: (_) => const AlerteScreen()));
-              }),
-              Positioned(
-                top: 6, right: 6,
-                child: Container(
-                  width: 8, height: 8,
-                  decoration: BoxDecoration(
-                    color: Colors.red,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 1.5),
-                  ),
-                ),
-              ),
-            ],
-          ),
+          _iconBtn(Icons.storefront_outlined, tooltip: 'Boutiques', onTap: () {
+            Navigator.push(context,
+                MaterialPageRoute(builder: (_) => const ListeBoutiquesScreen()));
+          }),
           const SizedBox(width: 8),
-          _iconBtn(Icons.person_outline_rounded, onTap: () {
+          _iconBtn(Icons.person_outline_rounded, tooltip: 'Profil', onTap: () {
             Navigator.push(context,
                 MaterialPageRoute(builder: (_) => const ProfilAcheteurScreen()));
           }),
@@ -1174,7 +1158,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
     final items = [
       (Icons.home_rounded,          'Accueil'),
       (Icons.people_rounded,        'Livreurs'),
-      (Icons.notifications_rounded, 'Alertes'),
+      (Icons.storefront_rounded,    'Boutiques'),
       (Icons.person_rounded,        'Profil'),
     ];
     return BottomAppBar(
@@ -1283,7 +1267,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
             break;
           case 2:
             Navigator.push(context,
-                MaterialPageRoute(builder: (_) => const AlerteScreen()));
+                MaterialPageRoute(builder: (_) => const ListeBoutiquesScreen()));
             break;
           case 3:
             Navigator.push(context,
@@ -1331,17 +1315,24 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
     );
   }
 
-  Widget _iconBtn(IconData icon, {required VoidCallback onTap}) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 36, height: 36,
-        decoration: BoxDecoration(
-          color: _bgLight,
+  Widget _iconBtn(IconData icon, {required VoidCallback onTap, String? tooltip}) {
+    return Tooltip(
+      message: tooltip ?? '',
+      child: Material(
+        color: _bgLight,
+        borderRadius: BorderRadius.circular(10),
+        child: InkWell(
+          onTap: onTap,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: Colors.grey.shade200),
+          child: Container(
+            width: 36, height: 36,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: Colors.grey.shade200),
+            ),
+            child: Icon(icon, size: 20, color: _textDark),
+          ),
         ),
-        child: Icon(icon, size: 20, color: _textDark),
       ),
     );
   }
