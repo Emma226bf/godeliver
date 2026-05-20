@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'receipt_screen.dart';
 import 'package:flutter/services.dart';
 import 'profil_public_livreur_screen.dart';
 
@@ -61,6 +62,14 @@ class CheckoutScreen extends StatefulWidget {
   final int subTotal;
   final int discount;
   final int total;
+  final String? livreurId;
+  final String? livreurNom;
+  final String? adresseLivraison;
+  final String? nomRecepteur;
+  final String? telRecepteur;
+  final String? acheteurNom;
+  final String? acheteurTel;
+
 
   const CheckoutScreen({
     super.key,
@@ -68,6 +77,13 @@ class CheckoutScreen extends StatefulWidget {
     required this.subTotal,
     required this.discount,
     required this.total,
+    this.livreurId,
+    this.livreurNom,
+    this.adresseLivraison,
+    this.nomRecepteur,
+    this.telRecepteur,
+    this.acheteurNom,
+    this.acheteurTel,
   });
 
   @override
@@ -84,6 +100,19 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   // Étapes : 0=Livraison, 1=Livreur, 2=Paiement, 3=Récapitulatif
   int _currentStep = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _currentStep = 0;
+    if (widget.livreurId != null) {
+      _selectedLivreurId = widget.livreurId;
+    }
+    if (widget.nomRecepteur != null) _nomController.text = widget.nomRecepteur!;
+    if (widget.telRecepteur != null) _telephoneController.text = widget.telRecepteur!;
+    if (widget.adresseLivraison != null) _adresseController.text = widget.adresseLivraison!;
+  }
+
 
   final _nomController = TextEditingController();
   final _adresseController = TextEditingController();
@@ -204,7 +233,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   int get _deliveryFee => _selectedDelivery == 0 ? 1500 : 0;
   int get _grandTotal => widget.total + _deliveryFee;
   // 4 étapes maintenant
-  static const _totalSteps = 4;
+  static const _totalSteps = 2;
 
   String _formatPrice(num amount) {
     final str = amount.toInt().toString();
@@ -218,19 +247,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   void _nextStep() {
-    if (_currentStep == 0 && !_formKey.currentState!.validate()) return;
-    // Étape livreur : vérifier qu'un livreur est sélectionné
-    if (_currentStep == 1 && _selectedLivreurId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Veuillez choisir un livreur'),
-          backgroundColor: Colors.red.shade400,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-        ),
-      );
+    // Vérifier numéro mobile money si sélectionné
+    if (_currentStep == 0 && _selectedPayment == 0 && _mobileController.text.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: const Text('Entrez votre numéro Mobile Money'),
+        backgroundColor: Colors.red.shade400,
+        behavior: SnackBarBehavior.floating,
+      ));
       return;
     }
     if (_currentStep < _totalSteps - 1) setState(() => _currentStep++);
@@ -244,7 +267,30 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     setState(() => _isPlacingOrder = true);
     await Future.delayed(const Duration(seconds: 2));
     setState(() => _isPlacingOrder = false);
-    if (mounted) _showSuccessDialog();
+    if (mounted) {
+      final receipt = ReceiptData(
+        numeroCommande: ReceiptData.genererNumero(),
+        codePIN: ReceiptData.genererPIN(),
+        heuresPaiement: DateTime.now(),
+        acheteurNom: widget.acheteurNom ?? 'Acheteur',
+        acheteurTel: widget.acheteurTel ?? '-',
+        boutique: 'Boutique GoDeliver',
+        livreurNom: widget.livreurNom ?? 'Livreur assigné',
+        adresseLivraison: widget.adresseLivraison ?? 'Ouagadougou',
+        modePaiement: ['Mobile Money', 'Carte bancaire', 'Espèces à la livraison'][_selectedPayment],
+        articles: widget.items.map((i) => ReceiptItem(
+          nom: i.name, detail: i.detail,
+          prix: i.price, quantite: i.quantity,
+        )).toList(),
+        sousTotal: widget.subTotal,
+        remise: widget.discount,
+        fraisLivraison: _deliveryFee,
+        total: _grandTotal,
+      );
+      Navigator.pushReplacement(context, MaterialPageRoute(
+        builder: (_) => ReceiptScreen(data: receipt),
+      ));
+    }
   }
 
   void _showSuccessDialog() {
@@ -373,7 +419,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   // ── Indicateur d'étapes ────────────────────────────────────────────────────
 
   Widget _buildStepIndicator() {
-    final steps = ['Livraison', 'Livreur', 'Paiement', 'Résumé'];
+    final steps = ['Paiement', 'Résumé'];
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
@@ -449,9 +495,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Widget _buildCurrentStep() {
     switch (_currentStep) {
       case 0:
-        return _buildDeliveryStep();
+        return _buildPaymentStep();
       case 1:
-        return _buildLivreurStep();
+        return _buildSummaryStep();
       case 2:
         return _buildPaymentStep();
       case 3:
@@ -1184,21 +1230,21 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           children: [
             _infoRow(
               Icons.person_outline_rounded,
-              _nomController.text.isNotEmpty ? _nomController.text : '—',
+              widget.nomRecepteur ?? '—',
             ),
             _infoRow(
               Icons.phone_outlined,
-              _telephoneController.text.isNotEmpty
-                  ? _telephoneController.text
-                  : '—',
+              widget.telRecepteur ?? '—',
+
+
             ),
             _infoRow(
               Icons.home_outlined,
-              _adresseController.text.isNotEmpty
-                  ? '${_adresseController.text}, ${_villeController.text}'
-                  : '—',
+              widget.adresseLivraison ?? '—',
+
+
             ),
-            _infoRow(Icons.local_shipping_outlined, deliveryLabel),
+
           ],
         ),
         const SizedBox(height: 20),

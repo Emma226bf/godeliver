@@ -66,7 +66,7 @@ class CategoriesAcheteurScreen extends StatelessWidget {
                 const SizedBox(height: 6),
                 Text(
                   '${_categories.where((e) => e.name != 'Tout').length} catégories '
-                  '— au moins $kMinArticlesParCategorie articles par catégorie',
+                  '— au moins 10 articles par catégorie',
                   style: const TextStyle(
                     fontSize: 13,
                     height: 1.35,
@@ -90,7 +90,7 @@ class CategoriesAcheteurScreen extends StatelessWidget {
                       context,
                       MaterialPageRoute(
                         builder: (_) =>
-                            HomeAcheteurScreen(initialCategory: category.name),
+                            HomeAcheteurScreen(),
                       ),
                     );
                   },
