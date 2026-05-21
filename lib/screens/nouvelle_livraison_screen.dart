@@ -20,6 +20,7 @@ class _NouvelleLivraisonScreenState extends State<NouvelleLivraisonScreen> {
   LatLng? _arriveeCoords;
   String _departAddress = '';
   String _arriveeAddress = '';
+  String _typeLivraison = 'standard';
 
   bool _isSelectingDepart = false;
   bool _isSelectingArrivee = false;
@@ -208,6 +209,11 @@ class _NouvelleLivraisonScreenState extends State<NouvelleLivraisonScreen> {
             ],
             const SizedBox(height: 24),
 
+            _buildSectionHeader('Type de livraison', Icons.bolt_outlined),
+            const SizedBox(height: 12),
+            _buildTypeLivraisonSection(),
+            const SizedBox(height: 24),
+
             _buildSectionHeader('Contact du destinataire', Icons.phone_android_rounded),
             const SizedBox(height: 12),
             _buildTextField(
@@ -311,6 +317,99 @@ class _NouvelleLivraisonScreenState extends State<NouvelleLivraisonScreen> {
     );
   }
 
+  Widget _buildTypeLivraisonSection() {
+    return Column(
+      children: [
+        _buildTypeLivraisonOption(
+          value: 'urgent',
+          icon: Icons.flash_on_rounded,
+          title: 'Urgente',
+          subtitle: 'Choisir directement un livreur sur la carte',
+          color: Colors.redAccent,
+        ),
+        const SizedBox(height: 12),
+        _buildTypeLivraisonOption(
+          value: 'standard',
+          icon: Icons.schedule_rounded,
+          title: 'Standard',
+          subtitle: 'Placer la demande dans les livraisons en attente',
+          color: _accentColor,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTypeLivraisonOption({
+    required String value,
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required Color color,
+  }) {
+    final selected = _typeLivraison == value;
+    return GestureDetector(
+      onTap: () => setState(() => _typeLivraison = value),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: selected ? color.withOpacity(0.08) : Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: selected ? color : Colors.grey.shade200,
+            width: selected ? 1.5 : 1,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.03),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(9),
+              decoration: BoxDecoration(
+                color: color.withOpacity(0.12),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(icon, color: color, size: 20),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: selected ? color : _textDark,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(fontSize: 12, color: _textGrey),
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              selected
+                  ? Icons.radio_button_checked
+                  : Icons.radio_button_unchecked,
+              color: selected ? color : Colors.grey.shade400,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildSubmitButton() {
     return Container(
       width: double.infinity,
@@ -341,7 +440,8 @@ class _NouvelleLivraisonScreenState extends State<NouvelleLivraisonScreen> {
     if (_descriptionController.text.isEmpty ||
         _departCoords == null ||
         _arriveeCoords == null ||
-        _phoneController.text.isEmpty) {
+        _phoneController.text.isEmpty ||
+        _distanceKm == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Veuillez remplir tous les champs et sélectionner les positions.')),
       );
@@ -358,8 +458,12 @@ class _NouvelleLivraisonScreenState extends State<NouvelleLivraisonScreen> {
           children: [
             const CircularProgressIndicator(color: _primaryColor),
             const SizedBox(height: 20),
-            const Text('Envoi de la demande aux livreurs...',
-                style: TextStyle(fontWeight: FontWeight.w500)),
+            Text(
+              _typeLivraison == 'urgent'
+                  ? 'Recherche des livreurs disponibles...'
+                  : 'Placement de la demande en livraison...',
+              style: const TextStyle(fontWeight: FontWeight.w500),
+            ),
             const SizedBox(height: 8),
             Text('Distance: ${_distanceKm!.toStringAsFixed(2)} km', 
                 style: const TextStyle(fontSize: 12, color: _textGrey)),
@@ -370,6 +474,37 @@ class _NouvelleLivraisonScreenState extends State<NouvelleLivraisonScreen> {
 
     // Simuler un délai réseau puis rediriger vers la liste des livreurs
     Future.delayed(const Duration(seconds: 2), () {
+      if (!mounted) return;
+      if (_typeLivraison != 'urgent') {
+        Navigator.pop(context);
+        showDialog(
+          context: context,
+          builder: (_) => AlertDialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            title: const Text('Demande placee en livraison',
+                style: TextStyle(fontWeight: FontWeight.bold)),
+            content: const Text(
+              'Votre demande standard a ete placee dans les livraisons en attente.',
+              style: TextStyle(fontSize: 13, height: 1.4),
+            ),
+            actions: [
+              ElevatedButton(
+                onPressed: () {
+                  Navigator.pop(context);
+                  Navigator.pop(context);
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _primaryColor,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+                child: const Text('OK'),
+              ),
+            ],
+          ),
+        );
+        return;
+      }
       Navigator.pop(context); // Fermer le dialog de chargement
       
       // Naviguer vers la liste des livreurs disponibles
