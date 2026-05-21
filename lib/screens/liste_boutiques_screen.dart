@@ -58,7 +58,7 @@ class _ListeBoutiquesScreenState extends State<ListeBoutiquesScreen> {
             return Boutique(
               id: item['id']?.toString() ?? '',
               name: item['name'] ?? 'Boutique Sans Nom',
-              category: item['category'] ?? 'Général',
+              category: item['category'] ?? 'Divers',
               logoUrl: item['logo_url'] ?? 'https://picsum.photos/seed/${item['id'] ?? 'shop'}/100/100',
               rating: 4.5,
               deliveryTime: '20-30 min',
