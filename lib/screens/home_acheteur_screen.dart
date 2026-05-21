@@ -6,6 +6,10 @@ import 'liste_livreurs_screen.dart';
 import 'liste_boutiques_screen.dart';
 import 'nouvelle_livraison_screen.dart';
 import 'nouvelle_demande_screen.dart';
+import 'alerte_screen.dart';
+import 'favoris_screen.dart';
+import 'historique_achats_screen.dart';
+import 'suivi_livraison_screen.dart';
 
 // ─── Modèle Produit ──────────────────────────────────────────────────────────
 class Product {
@@ -531,22 +535,22 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
   // ── Services rapides ─────────────────────────────────────────
   Widget _buildServices(double w) {
     final services = [
-      {'label': 'Livraison', 'icon': Icons.delivery_dining_rounded,
+      {'label': 'Achats', 'icon': Icons.shopping_basket_outlined,
         'bg': const Color(0xFFEFF6FF), 'color': _blue,
         'action': () => Navigator.push(context, MaterialPageRoute(
-            builder: (_) => const NouvelleDemandeLivraisonScreen()))},
+            builder: (_) => const HistoriqueAchatsScreen()))},
       {'label': 'Boutiques', 'icon': Icons.storefront_outlined,
         'bg': const Color(0xFFEAF3DE), 'color': const Color(0xFF16A34A),
         'action': () => Navigator.push(context, MaterialPageRoute(
             builder: (_) => const ListeBoutiquesScreen()))},
-      {'label': 'Colis', 'icon': Icons.inventory_2_outlined,
+      {'label': 'Suivis', 'icon': Icons.delivery_dining_rounded,
         'bg': const Color(0xFFFFF7ED), 'color': const Color(0xFFF59E0B),
         'action': () => Navigator.push(context, MaterialPageRoute(
-            builder: (_) => NouvelleDemandeLivraisonScreen()))},
-      {'label': 'Boutiques', 'icon': Icons.storefront_outlined,
-        'bg': const Color(0xFFEEEDFE), 'color': const Color(0xFF534AB7),
+            builder: (_) => const SuiviLivraisonScreen(codeConfirmation: '0000')))},
+      {'label': 'Favoris', 'icon': Icons.favorite_border_rounded,
+        'bg': const Color(0xFFEEEDFE), 'color': const Color(0xFFFF69B4),
         'action': () => Navigator.push(context, MaterialPageRoute(
-            builder: (_) => const ListeBoutiquesScreen()))},
+            builder: (_) => const FavorisScreen()))},
     ];
 
     final maxW = w > 600 ? 600.0 : w;
@@ -817,7 +821,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
     final items = [
       {'icon': Icons.home_rounded, 'label': 'Accueil'},
       {'icon': Icons.people_alt_outlined, 'label': 'Livreurs'},
-      {'icon': Icons.storefront_rounded, 'label': 'Boutiques'},
+      {'icon': Icons.notifications_none_rounded, 'label': 'Alertes'},
       {'icon': Icons.person_outline_rounded, 'label': 'Profil'},
     ];
 
@@ -844,7 +848,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
                     }
                     if (i == 2) {
                       Navigator.push(context, MaterialPageRoute(
-                          builder: (_) => const ListeBoutiquesScreen()));
+                          builder: (_) => const AlerteScreen()));
                       return;
                     }
                     if (i == 3) {
