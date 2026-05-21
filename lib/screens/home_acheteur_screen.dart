@@ -10,6 +10,7 @@ import 'alerte_screen.dart';
 import 'favoris_screen.dart';
 import 'historique_achats_screen.dart';
 import 'suivi_livraison_screen.dart';
+import 'mes_commandes_screen.dart';
 
 // ─── Modèle Produit ──────────────────────────────────────────────────────────
 class Product {
@@ -535,7 +536,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
   // ── Services rapides ─────────────────────────────────────────
   Widget _buildServices(double w) {
     final services = [
-      {'label': 'Achats', 'icon': Icons.shopping_basket_outlined,
+      {'label': 'Achats', 'icon': Icons.receipt_long_rounded,
         'bg': const Color(0xFFEFF6FF), 'color': _blue,
         'action': () => Navigator.push(context, MaterialPageRoute(
             builder: (_) => const HistoriqueAchatsScreen()))},
@@ -546,7 +547,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
       {'label': 'Suivis', 'icon': Icons.delivery_dining_rounded,
         'bg': const Color(0xFFFFF7ED), 'color': const Color(0xFFF59E0B),
         'action': () => Navigator.push(context, MaterialPageRoute(
-            builder: (_) => const SuiviLivraisonScreen(codeConfirmation: '0000')))},
+            builder: (_) => const MesCommandesScreen()))},
       {'label': 'Favoris', 'icon': Icons.favorite_border_rounded,
         'bg': const Color(0xFFEEEDFE), 'color': const Color(0xFFFF69B4),
         'action': () => Navigator.push(context, MaterialPageRoute(
