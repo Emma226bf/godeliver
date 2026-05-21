@@ -535,10 +535,10 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
         'bg': const Color(0xFFEFF6FF), 'color': _blue,
         'action': () => Navigator.push(context, MaterialPageRoute(
             builder: (_) => const NouvelleDemandeLivraisonScreen()))},
-      {'label': 'Livreurs', 'icon': Icons.people_alt_outlined,
+      {'label': 'Boutiques', 'icon': Icons.storefront_outlined,
         'bg': const Color(0xFFEAF3DE), 'color': const Color(0xFF16A34A),
         'action': () => Navigator.push(context, MaterialPageRoute(
-            builder: (_) => const ListeLivreursScreen()))},
+            builder: (_) => const ListeBoutiquesScreen()))},
       {'label': 'Colis', 'icon': Icons.inventory_2_outlined,
         'bg': const Color(0xFFFFF7ED), 'color': const Color(0xFFF59E0B),
         'action': () => Navigator.push(context, MaterialPageRoute(
