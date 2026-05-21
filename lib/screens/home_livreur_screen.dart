@@ -667,23 +667,74 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            // ── Header ──
+                            // ── Header (Logo + Cadeaux + Notifications) ──
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: const [
-                                      Text('Bienvenu, Madi!',
-                                          style: TextStyle(fontSize: 22,
-                                              fontWeight: FontWeight.bold,
-                                              color: Color(0xFF1A1A2E))),
-                                      SizedBox(height: 4),
-                                      Text('Prêt à se faire de l\'argent ?',
-                                          style: TextStyle(fontSize: 13,
-                                              color: Color(0xFF6B7280))),
-                                    ]),
+                                // Logo GoDeliver
+                                Row(
+                                  children: [
+                                    Container(
+                                      width: 34, height: 34,
+                                      decoration: BoxDecoration(
+                                        gradient: const LinearGradient(
+                                          colors: [Color(0xFF2196F3), Color(0xFF00BFA5)],
+                                        ),
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                      child: const Center(
+                                        child: Text('Go',
+                                            style: TextStyle(
+                                                color: Colors.white,
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 14)),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    RichText(
+                                      text: const TextSpan(children: [
+                                        TextSpan(
+                                            text: 'Go',
+                                            style: TextStyle(
+                                                fontSize: 18,
+                                                fontWeight: FontWeight.bold,
+                                                color: Color(0xFF2196F3))),
+                                        TextSpan(
+                                            text: 'Deliver',
+                                            style: TextStyle(
+                                                fontSize: 18,
+                                                fontWeight: FontWeight.bold,
+                                                color: Color(0xFF00BFA5))),
+                                      ]),
+                                    ),
+                                  ],
+                                ),
+                                // Boutons droite
                                 Row(children: [
+                                  // Ouagadougou
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 10, vertical: 6),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFE8F5F0),
+                                      borderRadius: BorderRadius.circular(20),
+                                    ),
+                                    child: Row(children: const [
+                                      Icon(Icons.location_on,
+                                          color: Color(0xFF00BFA5), size: 16),
+                                      SizedBox(width: 4),
+                                      Text('Ouagadougou',
+                                          style: TextStyle(
+                                              color: Color(0xFF00BFA5),
+                                              fontWeight: FontWeight.w600,
+                                              fontSize: 12)),
+                                      SizedBox(width: 2),
+                                      Icon(Icons.keyboard_arrow_down_rounded,
+                                          color: Color(0xFF00BFA5), size: 16),
+                                    ]),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  // Cadeaux
                                   GestureDetector(
                                     onTap: () => Navigator.push(context,
                                         MaterialPageRoute(
@@ -709,7 +760,8 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                                       ]),
                                     ),
                                   ),
-                                  const SizedBox(width: 10),
+                                  const SizedBox(width: 8),
+                                  // Notifications
                                   GestureDetector(
                                     onTap: () => Navigator.push(context,
                                         MaterialPageRoute(builder: (context) =>
@@ -726,6 +778,73 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                                   ),
                                 ]),
                               ],
+                            ),
+
+                            const SizedBox(height: 16),
+
+                            // ── Carte solde ──
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(20),
+                              decoration: BoxDecoration(
+                                gradient: const LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: [Color(0xFF2196F3), Color(0xFF00BFA5)],
+                                ),
+                                borderRadius: BorderRadius.circular(20),
+                                boxShadow: [BoxShadow(
+                                    color: Colors.blue.withOpacity(0.07),
+                                    blurRadius: 30,
+                                    offset: const Offset(0, 10))],
+                              ),
+                              child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text('Tapsoba Jonathan',
+                                        style: TextStyle(fontSize: 22,
+                                            fontWeight: FontWeight.bold,
+                                            color: Colors.white)),
+                                    const SizedBox(height: 14),
+                                    const Text('Orange money: 56891214',
+                                        style: TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.w500)),
+                                    const SizedBox(height: 10),
+                                    Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          const Text('7500 FCFA',
+                                              style: TextStyle(
+                                                  fontSize: 28,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: Colors.white)),
+                                          ElevatedButton.icon(
+                                            onPressed: _ouvrirPortefeuille,
+                                            icon: const Icon(
+                                                Icons.account_balance_wallet_rounded,
+                                                size: 16,
+                                                color: Colors.white),
+                                            label: const Text('Gérer',
+                                                style: TextStyle(
+                                                    fontWeight: FontWeight.w600,
+                                                    color: Colors.white)),
+                                            style: ElevatedButton.styleFrom(
+                                              backgroundColor:
+                                                  Colors.black.withOpacity(0.2),
+                                              foregroundColor: Colors.white,
+                                              elevation: 0,
+                                              shape: RoundedRectangleBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(20)),
+                                              padding: const EdgeInsets.symmetric(
+                                                  horizontal: 16, vertical: 10),
+                                            ),
+                                          ),
+                                        ]),
+                                  ]),
                             ),
 
                             const SizedBox(height: 16),
@@ -826,86 +945,6 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                               ),
 
                             if (_nouvellesDemandes > 0) const SizedBox(height: 16),
-
-                            // ── Carte solde ──
-                            Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.all(20),
-                              decoration: BoxDecoration(
-                                gradient: const LinearGradient(
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                  colors: [Color(0xFF2196F3), Color(0xFF00BFA5)],
-                                ),
-                                borderRadius: BorderRadius.circular(20),
-                                boxShadow: [BoxShadow(
-                                    color: Colors.blue.withOpacity(0.07),
-                                    blurRadius: 30,
-                                    offset: const Offset(0, 10))],
-                              ),
-                              child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.spaceBetween,
-                                        children: [
-                                          const Text('7500 FCFA',
-                                              style: TextStyle(
-                                                  fontSize: 28,
-                                                  fontWeight: FontWeight.bold,
-                                                  color: Colors.white)),
-                                          Icon(Icons.grid_view_rounded,
-                                              color: Colors.white.withOpacity(0.7),
-                                              size: 28),
-                                        ]),
-                                    const SizedBox(height: 6),
-                                    const Text('+3.50% de plus qu\'hier',
-                                        style: TextStyle(
-                                            color: Color(0xFFB3D9F5),
-                                            fontSize: 13)),
-                                    const SizedBox(height: 16),
-                                    const Text('ORANGE MONEY',
-                                        style: TextStyle(
-                                            color: Colors.white60,
-                                            fontSize: 11,
-                                            letterSpacing: 1.2)),
-                                    const SizedBox(height: 4),
-                                    Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.spaceBetween,
-                                        children: [
-                                          const Text('56891214',
-                                              style: TextStyle(
-                                                  color: Colors.white,
-                                                  fontSize: 16,
-                                                  fontWeight: FontWeight.w600,
-                                                  letterSpacing: 1.5)),
-                                          ElevatedButton.icon(
-                                            onPressed: _ouvrirPortefeuille,
-                                            icon: const Icon(
-                                                Icons.account_balance_wallet_rounded,
-                                                size: 16,
-                                                color: Colors.white),
-                                            label: const Text('Gérer',
-                                                style: TextStyle(
-                                                    fontWeight: FontWeight.w600,
-                                                    color: Colors.white)),
-                                            style: ElevatedButton.styleFrom(
-                                              backgroundColor:
-                                                  Colors.black.withOpacity(0.2),
-                                              foregroundColor: Colors.white,
-                                              elevation: 0,
-                                              shape: RoundedRectangleBorder(
-                                                  borderRadius:
-                                                      BorderRadius.circular(20)),
-                                              padding: const EdgeInsets.symmetric(
-                                                  horizontal: 16, vertical: 10),
-                                            ),
-                                          ),
-                                        ]),
-                                  ]),
-                            ),
 
                             const SizedBox(height: 24),
 
