@@ -6,7 +6,7 @@ import 'home_livreur_screen.dart';
 import 'home_vendeur_screen.dart';
 import 'inscription_livreur_screen.dart';
 import 'inscription_vendeur_screen.dart';
-import 'nouvelle_livraison_screen.dart';
+import 'historique_achats_screen.dart';
 
 class ProfilAcheteurScreen extends StatefulWidget {
   const ProfilAcheteurScreen({super.key});
@@ -333,14 +333,6 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
             const SizedBox(height: 30),
             _buildMenuSection([
               _buildMenuItem(
-                  icon: Icons.local_shipping_outlined,
-                  label: 'Faire une demande livraison',
-                  onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                          builder: (_) =>
-                              const NouvelleLivraisonScreen()))),
-              _buildMenuItem(
                   icon: Icons.storefront_outlined,
                   label: 'Abonnement',
                   onTap: () {}),
@@ -353,9 +345,12 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
                   label: 'Feedback',
                   onTap: () {}),
               _buildMenuItem(
-                  icon: Icons.shopping_cart_outlined,
-                  label: 'Mes commandes',
-                  onTap: () {}),
+                  icon: Icons.history_rounded,
+                  label: 'Historique de mes commandes',
+                  onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => const HistoriqueAchatsScreen()))),
             ]),
             const SizedBox(height: 20),
             _buildEvoluerSection(),

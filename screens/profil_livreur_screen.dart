@@ -18,7 +18,37 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
   bool _isAvailable = true;
   String _periodeGains = 'Semaine';
 
+  // ── Informations du livreur ──
+  late TextEditingController _nomController;
+  late TextEditingController _telephoneController;
+  late TextEditingController _emailController;
+  late TextEditingController _quartierController;
+  String _methodePaiement = 'Orange Money';
+
+  String _nomLivreur = 'Sawadogo Oumar';
+  String _telephoneLivreur = '+226 76 45 23 10';
+  String _emailLivreur = 'sawadogo.oumar@mail.com';
+  String _quartierLivreur = 'Pissy, Ouagadougou';
+
   static const Color _blue = Color(0xFF2979FF);
+
+  @override
+  void initState() {
+    super.initState();
+    _nomController = TextEditingController(text: _nomLivreur);
+    _telephoneController = TextEditingController(text: _telephoneLivreur);
+    _emailController = TextEditingController(text: _emailLivreur);
+    _quartierController = TextEditingController(text: _quartierLivreur);
+  }
+
+  @override
+  void dispose() {
+    _nomController.dispose();
+    _telephoneController.dispose();
+    _emailController.dispose();
+    _quartierController.dispose();
+    super.dispose();
+  }
 
   final Map<String, List<Map<String, dynamic>>> _donneesGains = {
     'Semaine': [
@@ -79,6 +109,236 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
         'restant': 50 - livraisons,
       };
     }
+  }
+
+  // ─── Bottom sheet : changer de compte ─────────────────────────
+  void _ouvrirModifierProfil() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.75,
+        maxChildSize: 0.95,
+        minChildSize: 0.6,
+        builder: (_, scrollController) => Container(
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+          child: ListView(
+            controller: scrollController,
+            children: [
+              // ── Header ──
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade300,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              const Text(
+                'Modifier vos informations',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF1A1A2E),
+                ),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Mettez à jour vos données personnelles',
+                style: TextStyle(fontSize: 13, color: Colors.grey),
+              ),
+              const SizedBox(height: 24),
+
+              // ── Champ Nom ──
+              _buildTextField(
+                label: 'Nom complet',
+                controller: _nomController,
+                icon: Icons.person_outline,
+                hint: 'Votre nom complet',
+              ),
+              const SizedBox(height: 16),
+
+              // ── Champ Téléphone ──
+              _buildTextField(
+                label: 'Téléphone',
+                controller: _telephoneController,
+                icon: Icons.phone_outlined,
+                hint: '+226 XX XX XX XX',
+              ),
+              const SizedBox(height: 16),
+
+              // ── Champ Email ──
+              _buildTextField(
+                label: 'Email',
+                controller: _emailController,
+                icon: Icons.email_outlined,
+                hint: 'votre@email.com',
+                keyboardType: TextInputType.emailAddress,
+              ),
+              const SizedBox(height: 16),
+
+              // ── Champ Quartier ──
+              _buildTextField(
+                label: 'Quartier / Adresse',
+                controller: _quartierController,
+                icon: Icons.location_on_outlined,
+                hint: 'Votre quartier',
+              ),
+              const SizedBox(height: 16),
+
+              // ── Méthode de paiement ──
+              const Text(
+                'Méthode de paiement',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF1A1A2E),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                decoration: BoxDecoration(
+                  border: Border.all(color: Colors.grey.shade300),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: DropdownButton<String>(
+                  value: _methodePaiement,
+                  isExpanded: true,
+                  underline: const SizedBox(),
+                  items: [
+                    'Orange Money',
+                    'Moov Money',
+                    'Carte bancaire',
+                    'Compte bancaire'
+                  ]
+                      .map((e) =>
+                          DropdownMenuItem(value: e, child: Text(e)))
+                      .toList(),
+                  onChanged: (val) {
+                    if (val != null) {
+                      setState(() => _methodePaiement = val);
+                    }
+                  },
+                ),
+              ),
+              const SizedBox(height: 24),
+
+              // ── Boutons d'action ──
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.pop(context),
+                      style: OutlinedButton.styleFrom(
+                        side: const BorderSide(color: Colors.grey),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
+                      child: const Text(
+                        'Annuler',
+                        style: TextStyle(color: Colors.grey),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: () {
+                        setState(() {
+                          _nomLivreur = _nomController.text;
+                          _telephoneLivreur = _telephoneController.text;
+                          _emailLivreur = _emailController.text;
+                          _quartierLivreur = _quartierController.text;
+                        });
+                        Navigator.pop(context);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              '✓ Informations mises à jour avec succès',
+                            ),
+                            backgroundColor: Color(0xFF43A047),
+                            duration: Duration(seconds: 2),
+                          ),
+                        );
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _blue,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
+                      child: const Text(
+                        'Enregistrer',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTextField({
+    required String label,
+    required TextEditingController controller,
+    required IconData icon,
+    required String hint,
+    TextInputType keyboardType = TextInputType.text,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            color: Color(0xFF1A1A2E),
+          ),
+        ),
+        const SizedBox(height: 8),
+        TextField(
+          controller: controller,
+          keyboardType: keyboardType,
+          decoration: InputDecoration(
+            prefixIcon: Icon(icon, color: _blue, size: 20),
+            hintText: hint,
+            hintStyle: const TextStyle(color: Colors.grey),
+            filled: true,
+            fillColor: const Color(0xFFF5F7FA),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: BorderSide.none,
+            ),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          ),
+        ),
+      ],
+    );
   }
 
   // ─── Bottom sheet : changer de compte ─────────────────────────
@@ -359,18 +619,18 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
             const SizedBox(height: 55),
 
             // ── Nom + email ──
-            const Text('Madi Konaté',
-                style: TextStyle(
+            Text(_nomLivreur,
+                style: const TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.bold,
                     color: Color(0xFF1A1A2E))),
             const SizedBox(height: 4),
-            const Text('madi.konate@gmail.com',
-                style: TextStyle(fontSize: 13, color: Colors.grey)),
+            Text(_emailLivreur,
+                style: const TextStyle(fontSize: 13, color: Colors.grey)),
             const SizedBox(height: 12),
 
             OutlinedButton(
-              onPressed: () {},
+              onPressed: _ouvrirModifierProfil,
               style: OutlinedButton.styleFrom(
                 side: const BorderSide(color: Color(0xFF2979FF)),
                 foregroundColor: const Color(0xFF2979FF),
@@ -465,6 +725,64 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                           ),
                         ),
                       ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 16),
+
+            // ── Informations personnelles ──
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF5F7FA),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'INFORMATIONS PERSONNELLES',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.grey,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    _buildInformationRow(
+                      icon: Icons.person_outline,
+                      label: 'Nom complet',
+                      value: _nomLivreur,
+                    ),
+                    const SizedBox(height: 14),
+                    _buildInformationRow(
+                      icon: Icons.phone_outlined,
+                      label: 'Téléphone',
+                      value: _telephoneLivreur,
+                    ),
+                    const SizedBox(height: 14),
+                    _buildInformationRow(
+                      icon: Icons.email_outlined,
+                      label: 'Email',
+                      value: _emailLivreur,
+                    ),
+                    const SizedBox(height: 14),
+                    _buildInformationRow(
+                      icon: Icons.location_on_outlined,
+                      label: 'Quartier',
+                      value: _quartierLivreur,
+                    ),
+                    const SizedBox(height: 14),
+                    _buildInformationRow(
+                      icon: Icons.payment_outlined,
+                      label: 'Paiement',
+                      value: _methodePaiement,
                     ),
                   ],
                 ),
@@ -856,6 +1174,67 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildInformationRow({
+    required IconData icon,
+    required String label,
+    required String value,
+  }) {
+    return Row(
+      children: [
+        Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: _blue.withOpacity(0.1),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(icon, color: _blue, size: 20),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: Colors.grey,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                value,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF1A1A2E),
+                ),
+              ),
+            ],
+          ),
+        ),
+        GestureDetector(
+          onTap: _ouvrirModifierProfil,
+          child: OutlinedButton.icon(
+            onPressed: _ouvrirModifierProfil,
+            icon: const Icon(Icons.edit_outlined, size: 16),
+            label: const Text('Modifier'),
+            style: OutlinedButton.styleFrom(
+              side: const BorderSide(color: Color(0xFF2979FF), width: 1.5),
+              foregroundColor: const Color(0xFF2979FF),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

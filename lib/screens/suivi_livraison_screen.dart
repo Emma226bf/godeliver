@@ -1,19 +1,30 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'chat_screen.dart';
-import 'confirmation_flow.dart';
+import 'detail_suivi_livraison_screen.dart';
+
+enum StatutColis { enAttente, enRoute }
+
+class Colis {
+  final String id;
+  final String description;
+  final String depart;
+  final String arrivee;
+  final StatutColis statut;
+  final String? livreur;
+  final String? heureEstimee;
+
+  const Colis({
+    required this.id,
+    required this.description,
+    required this.depart,
+    required this.arrivee,
+    required this.statut,
+    this.livreur,
+    this.heureEstimee,
+  });
+}
 
 class SuiviLivraisonScreen extends StatefulWidget {
-  final String codeConfirmation;
-  final String? livraisonId;
-  final String? nomLivreur;
-
-  const SuiviLivraisonScreen({
-    super.key,
-    required this.codeConfirmation,
-    this.livraisonId,
-    this.nomLivreur,
-  });
+  const SuiviLivraisonScreen({super.key});
 
   @override
   State<SuiviLivraisonScreen> createState() => _SuiviLivraisonScreenState();
@@ -21,596 +32,317 @@ class SuiviLivraisonScreen extends StatefulWidget {
 
 class _SuiviLivraisonScreenState extends State<SuiviLivraisonScreen>
     with SingleTickerProviderStateMixin {
-  int _etapeActuelle = 1;
-  late AnimationController _pulseController;
-  late Animation<double> _pulseAnim;
+  late TabController _tabCtrl;
 
-  // Code de confirmation passé par la livraison
-  late final String _codeConfirmation;
+  final List<Colis> _colis = [
+    const Colis(
+      id: 'LIV-001',
+      description: 'Documents administratifs',
+      depart: 'Secteur 15, Ouagadougou',
+      arrivee: 'SIAO, Ouagadougou',
+      statut: StatutColis.enRoute,
+      livreur: 'Madi Konaté',
+      heureEstimee: '14:30',
+    ),
+    const Colis(
+      id: 'LIV-002',
+      description: 'Colis fragile (Électronique)',
+      depart: 'ZAD, Ouagadougou',
+      arrivee: 'Ouaga 2000',
+      statut: StatutColis.enRoute,
+      livreur: 'Awa Ouédraogo',
+      heureEstimee: '15:15',
+    ),
+    const Colis(
+      id: 'LIV-003',
+      description: 'Cartons de vêtements',
+      depart: 'Marché Central',
+      arrivee: 'Goughin',
+      statut: StatutColis.enAttente,
+    ),
+    const Colis(
+      id: 'LIV-004',
+      description: 'Repas chaud',
+      depart: 'Restaurant La Perle',
+      arrivee: 'Koulouba',
+      statut: StatutColis.enAttente,
+    ),
+  ];
 
   @override
   void initState() {
     super.initState();
-    _codeConfirmation = widget.codeConfirmation;
-    _pulseController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 1),
-    )..repeat(reverse: true);
-    _pulseAnim = Tween<double>(begin: 0.8, end: 1.0).animate(
-      CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
-    );
+    _tabCtrl = TabController(length: 2, vsync: this);
   }
 
   @override
   void dispose() {
-    _pulseController.dispose();
+    _tabCtrl.dispose();
     super.dispose();
   }
 
-  final List<Map<String, dynamic>> _etapes = [
-    {
-      'label': 'Demande envoyée\nRequest sent',
-      'icon': Icons.send_rounded,
-      'heure': '10:30',
-    },
-    {
-      'label': 'Livreur assigné\nDriver assigned',
-      'icon': Icons.person_pin,
-      'heure': '10:35',
-    },
-    {
-      'label': 'En cours de livraison\nOn the way',
-      'icon': Icons.delivery_dining,
-      'heure': '10:45',
-    },
-    {
-      'label': 'Livraison terminée\nDelivered',
-      'icon': Icons.check_circle_rounded,
-      'heure': '--:--',
-    },
-  ];
+  List<Colis> get _enRoute =>
+      _colis.where((c) => c.statut == StatutColis.enRoute).toList();
+  List<Colis> get _enAttente =>
+      _colis.where((c) => c.statut == StatutColis.enAttente).toList();
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FA),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF2979FF),
+        backgroundColor: Colors.white,
         elevation: 0,
+        surfaceTintColor: Colors.white,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
+          icon: const Icon(Icons.arrow_back_ios_rounded,
+              color: Color(0xFF1A1A2E), size: 20),
           onPressed: () => Navigator.pop(context),
         ),
         title: const Text(
-          'Suivi livraison / Track delivery',
+          'Suivi des livraisons',
           style: TextStyle(
-            color: Colors.white,
+            color: Color(0xFF1A1A2E),
+            fontSize: 18,
             fontWeight: FontWeight.bold,
-            fontSize: 17,
           ),
         ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh, color: Colors.white),
-            onPressed: () => setState(() {}),
-          ),
-        ],
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            _buildStatutPrincipal(),
-            const SizedBox(height: 16),
-            _buildEtapes(),
-            const SizedBox(height: 16),
-            _buildInfoLivreur(),
-            const SizedBox(height: 16),
-            _buildDetailsCommande(),
-            const SizedBox(height: 16),
-            if (_etapeActuelle < 3)
-              OutlinedButton.icon(
-                onPressed: () => setState(() => _etapeActuelle++),
-                icon: const Icon(Icons.skip_next),
-                label: const Text('Simuler étape suivante (test)'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.grey,
-                  side: const BorderSide(color: Colors.grey),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10)),
-                ),
-              ),
-            if (_etapeActuelle == 3) ...[
-              const SizedBox(height: 16),
-              _buildNoterLivreur(),
-            ],
-            const SizedBox(height: 30),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStatutPrincipal() {
-    final statuts = [
-      {'label': '⏳ En attente\nWaiting', 'couleur': Colors.orange},
-      {'label': '✅ Livreur assigné\nDriver assigned', 'couleur': const Color(0xFF2979FF)},
-      {'label': '🚴 En cours\nOn the way', 'couleur': const Color(0xFF7C4DFF)},
-      {'label': '🎉 Livré!\nDelivered!', 'couleur': const Color(0xFF43A047)},
-    ];
-
-    final statut = statuts[_etapeActuelle];
-    final Color couleur = statut['couleur'] as Color;
-    final String label = statut['label'] as String;
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [couleur, couleur.withOpacity(0.7)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: couleur.withOpacity(0.3),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          ScaleTransition(
-            scale: _etapeActuelle < 3
-                ? _pulseAnim
-                : const AlwaysStoppedAnimation(1.0),
-            child: Container(
-              width: 70,
-              height: 70,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Colors.white.withOpacity(0.2),
-              ),
-              child: Icon(
-                _etapes[_etapeActuelle]['icon'] as IconData,
-                color: Colors.white,
-                size: 36,
-              ),
+        centerTitle: true,
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(60),
+          child: Container(
+            margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            height: 46,
+            decoration: BoxDecoration(
+              color: const Color(0xFFF5F7FA),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
             ),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
-              fontSize: 18,
-              height: 1.4,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'LIV001 • ${_etapes[_etapeActuelle]['heure']}',
-            style: const TextStyle(color: Colors.white70, fontSize: 13),
-          ),
-          if (_etapeActuelle > 0 && _etapeActuelle < 3) ...[
-            const SizedBox(height: 16),
-            ElevatedButton.icon(
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => ClientCodeScreen(code: _codeConfirmation),
+            child: TabBar(
+              controller: _tabCtrl,
+              indicator: BoxDecoration(
+                color: const Color(0xFF2979FF),
+                borderRadius: BorderRadius.circular(10),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF2979FF).withOpacity(0.3),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
                   ),
-                );
-              },
-              icon: Icon(Icons.password_rounded, color: couleur),
-              label: Text(
-                'AFFICHER MON CODE',
-                style: TextStyle(color: couleur, fontWeight: FontWeight.bold),
+                ],
               ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildEtapes() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Row(
-            children: [
-              Icon(Icons.timeline, color: Color(0xFF2979FF), size: 18),
-              SizedBox(width: 8),
-              Text(
-                'Étapes / Steps',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 15,
-                  color: Color(0xFF1A1A2E),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          ...List.generate(_etapes.length, (i) {
-            final bool fait = i <= _etapeActuelle;
-            final bool actuel = i == _etapeActuelle;
-            final Color couleur =
-                fait ? const Color(0xFF2979FF) : Colors.grey.shade300;
-
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Column(
-                  children: [
-                    Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: fait ? couleur : Colors.grey.shade200,
-                        border: actuel
-                            ? Border.all(color: couleur, width: 2)
-                            : null,
-                      ),
-                      child: Icon(
-                        _etapes[i]['icon'] as IconData,
-                        color: fait ? Colors.white : Colors.grey,
-                        size: 16,
-                      ),
-                    ),
-                    if (i < _etapes.length - 1)
-                      Container(
-                        width: 2,
-                        height: 36,
-                        color: i < _etapeActuelle
-                            ? couleur
-                            : Colors.grey.shade200,
-                      ),
-                  ],
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          (_etapes[i]['label'] as String).split('\n')[0],
-                          style: TextStyle(
-                            fontWeight:
-                                actuel ? FontWeight.bold : FontWeight.w500,
-                            fontSize: 13,
-                            color: fait
-                                ? const Color(0xFF1A1A2E)
-                                : Colors.grey,
-                          ),
-                        ),
-                        Text(
-                          (_etapes[i]['label'] as String).split('\n')[1],
-                          style: const TextStyle(
-                              fontSize: 11, color: Colors.grey),
-                        ),
-                        const SizedBox(height: 8),
-                        if (i < _etapes.length - 1)
-                          const SizedBox(height: 20),
-                      ],
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text(
-                    _etapes[i]['heure'] as String,
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: fait ? const Color(0xFF2979FF) : Colors.grey,
-                      fontWeight:
-                          fait ? FontWeight.w600 : FontWeight.normal,
-                    ),
-                  ),
-                ),
+              indicatorSize: TabBarIndicatorSize.tab,
+              dividerColor: Colors.transparent,
+              labelColor: Colors.white,
+              unselectedLabelColor: Colors.grey.shade600,
+              labelStyle:
+                  const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+              unselectedLabelStyle:
+                  const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+              tabs: [
+                Tab(text: 'En route (${_enRoute.length})'),
+                Tab(text: 'En attente (${_enAttente.length})'),
               ],
-            );
-          }),
+            ),
+          ),
+        ),
+      ),
+      body: TabBarView(
+        controller: _tabCtrl,
+        children: [
+          _buildListe(
+              _enRoute, Icons.delivery_dining_rounded, const Color(0xFF2979FF)),
+          _buildListe(_enAttente, Icons.schedule_rounded, Colors.orange),
         ],
       ),
     );
   }
 
-  Widget _buildInfoLivreur() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Row(
-            children: [
-              Icon(Icons.person_outline,
-                  color: Color(0xFF2979FF), size: 18),
-              SizedBox(width: 8),
-              Text(
-                'Votre livreur / Your driver',
-                style: TextStyle(
+  Widget _buildListe(List<Colis> liste, IconData emptyIcon, Color color) {
+    if (liste.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(emptyIcon, size: 60, color: Colors.grey.shade300),
+            const SizedBox(height: 16),
+            Text(
+              'Aucun colis',
+              style: TextStyle(
+                  fontSize: 16,
                   fontWeight: FontWeight.bold,
-                  fontSize: 15,
-                  color: Color(0xFF1A1A2E),
-                ),
-              ),
-            ],
+                  color: Colors.grey.shade500),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return ListView.separated(
+      padding: const EdgeInsets.all(16),
+      itemCount: liste.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 12),
+      itemBuilder: (context, index) {
+        final colis = liste[index];
+        return _buildColisCard(colis, color);
+      },
+    );
+  }
+
+  Widget _buildColisCard(Colis colis, Color color) {
+    return GestureDetector(
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => const DetailSuiviLivraisonScreen(
+                codeConfirmation: '0000'),
           ),
-          const SizedBox(height: 14),
-          Row(
+        );
+      },
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.04),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: const Color(0xFF2979FF).withOpacity(0.1),
-                  border: Border.all(
-                      color: const Color(0xFF2979FF), width: 2),
-                ),
-                child: const Icon(Icons.person,
-                    color: Color(0xFF2979FF), size: 28),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('Madi Konaté',
-                        style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 15,
-                            color: Color(0xFF1A1A2E))),
-                    const SizedBox(height: 3),
-                    Row(
-                      children: List.generate(
-                          5,
-                          (i) => Icon(
-                                i < 4
-                                    ? Icons.star_rounded
-                                    : Icons.star_half_rounded,
-                                color: Colors.amber,
-                                size: 14,
-                              )),
-                    ),
-                    const Text('4.8 • 47 livraisons',
-                        style:
-                            TextStyle(fontSize: 11, color: Colors.grey)),
-                  ],
-                ),
-              ),
-              // Boutons contact
-              Column(
+              // Header: ID + Status
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  // Bouton Appel
-                  GestureDetector(
-                    onTap: () {},
-                    child: Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: const Color(0xFF43A047).withOpacity(0.1),
-                      ),
-                      child: const Icon(Icons.phone,
-                          color: Color(0xFF43A047), size: 20),
-                    ),
+                  Text(
+                    colis.id,
+                    style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                        color: Color(0xFF1A1A2E)),
                   ),
-                  const SizedBox(height: 8),
-                  // Bouton Chat ← modifié ici
-                  GestureDetector(
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const ChatScreen(
-                          nomInterlocuteur: 'Madi Konaté',
-                          interlocuteurDisponible: true,
-                        ),
-                      ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: color.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(20),
                     ),
-                    child: Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: const Color(0xFF2979FF).withOpacity(0.1),
-                      ),
-                      child: const Icon(Icons.chat_bubble_outline,
-                          color: Color(0xFF2979FF), size: 20),
+                    child: Text(
+                      colis.statut == StatutColis.enRoute
+                          ? 'En route'
+                          : 'En attente',
+                      style: TextStyle(
+                          color: color,
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold),
                     ),
                   ),
                 ],
               ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDetailsCommande() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Row(
-            children: [
-              Icon(Icons.receipt_long_outlined,
-                  color: Color(0xFF2979FF), size: 18),
-              SizedBox(width: 8),
-              Text(
-                'Détails commande / Order details',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 15,
-                  color: Color(0xFF1A1A2E),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          _buildInfoRow(Icons.circle, 'Départ',
-              'Secteur 15, Ouagadougou', const Color(0xFF43A047)),
-          const Divider(height: 16),
-          _buildInfoRow(Icons.location_on, 'Arrivée',
-              'SIAO, Ouagadougou', const Color(0xFFE53935)),
-          const Divider(height: 16),
-          _buildInfoRow(Icons.inventory_2_outlined, 'Colis',
-              'Documents administratifs', const Color(0xFF2979FF)),
-          const Divider(height: 16),
-          _buildInfoRow(
-              Icons.flash_on_outlined, 'Urgence', '🔴 Urgent', Colors.red),
-          const Divider(height: 16),
-          _buildInfoRow(Icons.payments_outlined, 'Montant',
-              '2500 FCFA', const Color(0xFF2979FF)),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildInfoRow(
-      IconData icon, String label, String value, Color couleur) {
-    return Row(
-      children: [
-        Icon(icon, size: 16, color: couleur),
-        const SizedBox(width: 10),
-        Text(label,
-            style: const TextStyle(fontSize: 13, color: Colors.grey)),
-        const Spacer(),
-        Text(value,
-            style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF1A1A2E))),
-      ],
-    );
-  }
-
-  Widget _buildNoterLivreur() {
-    int _note = 0;
-    return StatefulBuilder(
-      builder: (context, setLocalState) {
-        return Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.04),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
-          child: Column(
-            children: [
-              const Text(
-                '🎉 Livraison terminée !',
-                style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                    color: Color(0xFF43A047)),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Notez votre livreur / Rate your driver',
-                style: TextStyle(fontSize: 13, color: Colors.grey),
-              ),
               const SizedBox(height: 12),
+
+              // Description
               Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: List.generate(
-                  5,
-                  (i) => GestureDetector(
-                    onTap: () => setLocalState(() => _note = i + 1),
-                    child: Icon(
-                      i < _note
-                          ? Icons.star_rounded
-                          : Icons.star_outline_rounded,
-                      color: Colors.amber,
-                      size: 36,
+                children: [
+                  Icon(Icons.inventory_2_outlined,
+                      size: 16, color: Colors.grey.shade600),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      colis.description,
+                      style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF1A1A2E)),
                     ),
                   ),
-                ),
+                ],
               ),
-              const SizedBox(height: 12),
-              if (_note > 0)
-                ElevatedButton(
-                  onPressed: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('✅ Note envoyée, merci !'),
-                        backgroundColor: Color(0xFF43A047),
-                      ),
-                    );
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2979FF),
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10)),
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 30, vertical: 12),
+              const SizedBox(height: 16),
+
+              // Trajet
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Column(
+                    children: [
+                      Icon(Icons.circle, size: 10, color: Colors.green.shade600),
+                      Container(
+                          width: 2, height: 20, color: Colors.grey.shade300),
+                      Icon(Icons.location_on, size: 14, color: Colors.red.shade500),
+                    ],
                   ),
-                  child: const Text('Envoyer la note / Submit rating'),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(colis.depart,
+                            style: TextStyle(
+                                fontSize: 12, color: Colors.grey.shade700)),
+                        const SizedBox(height: 12),
+                        Text(colis.arrivee,
+                            style: TextStyle(
+                                fontSize: 12, color: Colors.grey.shade700)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+
+              if (colis.statut == StatutColis.enRoute) ...[
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 12),
+                  child: Divider(height: 1),
                 ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 12,
+                          backgroundColor: color.withOpacity(0.1),
+                          child: Icon(Icons.person, size: 14, color: color),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          colis.livreur ?? 'Livreur inconnu',
+                          style: const TextStyle(
+                              fontSize: 12, fontWeight: FontWeight.w600),
+                        ),
+                      ],
+                    ),
+                    if (colis.heureEstimee != null)
+                      Row(
+                        children: [
+                          Icon(Icons.access_time_rounded,
+                              size: 14, color: color),
+                          const SizedBox(width: 4),
+                          Text(
+                            '~ ${colis.heureEstimee}',
+                            style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: color),
+                          ),
+                        ],
+                      ),
+                  ],
+                ),
+              ],
             ],
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }
