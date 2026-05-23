@@ -695,7 +695,8 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
             builder: (_) => const ListeLivreursScreen()))},
       {'label': 'Colis', 'icon': Icons.inventory_2_outlined,
         'bg': const Color(0xFFFFF7ED), 'color': const Color(0xFFF59E0B),
-            builder: (_) => NouvelleDemandeLivraisonScreen()))},  
+        'action': () => Navigator.push(context, MaterialPageRoute(
+            builder: (_) => const NouvelleDemandeLivraisonScreen()))},
       {'label': 'Alertes', 'icon': Icons.notifications_outlined,
         'bg': const Color(0xFFFDF2F8), 'color': const Color(0xFFEC4899),
 
