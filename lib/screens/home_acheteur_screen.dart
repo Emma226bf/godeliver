@@ -27,6 +27,18 @@ import 'nouvelle_livraison_screen.dart';
 
 
 
+// ─── Modèle Bannière ─────────────────────────────────────────────────────────
+class BannerData {
+  final String title;
+  final String subtitle;
+  final String buttonLabel;
+  final List<Color> gradient;
+  const BannerData({
+    required this.title, required this.subtitle,
+    required this.buttonLabel, required this.gradient,
+  });
+}
+
 
 // ─── Modèle Produit ──────────────────────────────────────────────────────────
 class Product {
@@ -673,7 +685,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
 
 
 
-        'bg': const Color(0xFFEFF6FF), 'color': _blue,
+        'bg': const Color(0xFFEFF6FF), 'color': const Color(0xFF1A56DB),
         'action': () => Navigator.push(context, MaterialPageRoute(
             builder: (_) => const NouvelleDemandeLivraisonScreen()))},
       {'label': 'Livreurs', 'icon': Icons.people_alt_outlined,
@@ -682,10 +694,10 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
             builder: (_) => const ListeLivreursScreen()))},
       {'label': 'Colis', 'icon': Icons.inventory_2_outlined,
         'bg': const Color(0xFFFFF7ED), 'color': const Color(0xFFF59E0B),
-            builder: (_) => NouvelleDemandeLivraisonScreen()))},  
+        'action': () => Navigator.push(context, MaterialPageRoute(
+            builder: (_) => const MesCommandesScreen()))},  
       {'label': 'Alertes', 'icon': Icons.notifications_outlined,
         'bg': const Color(0xFFFDF2F8), 'color': const Color(0xFFEC4899),
-
 
 
 
