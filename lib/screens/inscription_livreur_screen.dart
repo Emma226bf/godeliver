@@ -207,7 +207,7 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
         ),
       );
     } catch (e) {
-      Navigator.pop(context); // fermer le loading en cas d'erreur
+      if (mounted) Navigator.pop(context); // fermer le loading en cas d'erreur
       
       // Enregistrer le nom localement pour l'affichage
       await goDeliverState.saveProfileToPrefs(
@@ -215,6 +215,7 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
         address: _villeCtrl.text,
       );
       
+      if (!mounted) return;
       // Ignorer l'erreur et avancer sur le compte
       Navigator.pushReplacement(
         context,

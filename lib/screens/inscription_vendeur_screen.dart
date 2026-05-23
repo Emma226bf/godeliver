@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import '../services/supabase_service.dart';
 import '../services/godeliver_state.dart';
 import 'home_acheteur_screen.dart';
+import 'home_vendeur_screen.dart';
 
 class InscriptionVendeurScreen extends StatefulWidget {
   const InscriptionVendeurScreen({super.key});
@@ -195,7 +196,7 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
                     Navigator.pushReplacement(
                       context,
                       MaterialPageRoute(
-                          builder: (_) => const HomeAcheteurScreen()),
+                          builder: (_) => const HomeVendeurScreen()),
                     );
                   },
                   style: ElevatedButton.styleFrom(
@@ -212,7 +213,7 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
         ),
       );
     } catch (e) {
-      Navigator.pop(context); // fermer le loading en cas d'erreur
+      if (mounted) Navigator.pop(context); // fermer le loading en cas d'erreur
       
       // Enregistrer le nom localement pour l'affichage
       await goDeliverState.saveProfileToPrefs(
@@ -220,11 +221,12 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
         address: _villeCtrl.text,
       );
       
-      // Ignorer l'erreur et avancer sur le compte
+      if (!mounted) return;
+      // Ignorer l'erreur et avancer
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-            builder: (_) => const HomeAcheteurScreen()),
+            builder: (_) => const HomeVendeurScreen()),
       );
     }
   }
