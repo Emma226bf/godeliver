@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../Backend/notification_triggers.dart';
 import 'receipt_screen.dart';
 import 'package:flutter/services.dart';
 import 'profil_public_livreur_screen.dart';
@@ -265,7 +267,27 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   Future<void> _placeOrder() async {
     setState(() => _isPlacingOrder = true);
-    await Future.delayed(const Duration(seconds: 2));
+    try {
+      final userId = Supabase.instance.client.auth.currentUser?.id;
+      if (userId != null) {
+        final result = await Supabase.instance.client.from('livraisons').insert({
+          'acheteur_id': userId,
+          'adresse_depart': 'Ouagadougou',
+          'adresse_arrivee': widget.adresseLivraison ?? 'Ouagadougou',
+          'nature_colis': widget.items.isNotEmpty ? widget.items.first.detail : 'Colis',
+          'montant': _grandTotal,
+          'statut': 'en_attente',
+        }).select('id').single();
+        final orderId = result['id'] as String;
+        await NotificationTriggers.nouvelleDemande(
+          orderId: orderId,
+          adresse: widget.adresseLivraison ?? 'Ouagadougou',
+          montant: _grandTotal.toStringAsFixed(0),
+        );
+      }
+    } catch (e) {
+      debugPrint('Erreur insertion livraison: ' + e.toString());
+    }
     setState(() => _isPlacingOrder = false);
     if (mounted) {
       final receipt = ReceiptData(

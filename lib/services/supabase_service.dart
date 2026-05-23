@@ -233,20 +233,20 @@ class SupabaseService {
   static Future<List<Map<String, dynamic>>> fetchDemandesLivreur() async {
     final userId = client.auth.currentUser?.id;
     if (userId == null) return [];
-    // Commandes en attente (non assignées) + commandes assignées à ce livreur
-    final response = await client
-        .from('orders')
-        .select('*, buyer:profiles!buyer_id(first_name, last_name)')
+    final response = await client.from('livraisons')
+        .select('*, acheteur:profiles!acheteur_id(first_name, last_name)')
         .or('livreur_id.eq.$userId,and(statut.eq.en_attente,livreur_id.is.null)')
         .order('created_at', ascending: false);
     return response;
+
+
   }
 
   /// Livreur accepte une demande
   static Future<void> accepterCommande(String orderId) async {
     final userId = client.auth.currentUser?.id;
     if (userId == null) throw Exception("Non authentifié");
-    await client.from('orders').update({
+    await client.from('livraisons').update({
       'statut': 'en_cours',
       'livreur_id': userId,
     }).eq('id', orderId);
@@ -256,7 +256,7 @@ class SupabaseService {
   static Future<void> refuserCommande(String orderId, {String? message}) async {
     final userId = client.auth.currentUser?.id;
     if (userId == null) throw Exception("Non authentifié");
-    await client.from('orders').update({
+    await client.from('livraisons').update({
       'statut': 'refuse',
       'livreur_id': userId,
       if (message != null) 'note_refus': message,
@@ -265,7 +265,7 @@ class SupabaseService {
 
   /// Livreur marque une commande comme terminée
   static Future<void> terminerCommande(String orderId) async {
-    await client.from('orders').update({
+    await client.from('livraisons').update({
       'statut': 'livre',
     }).eq('id', orderId);
   }
@@ -331,4 +331,3 @@ class SupabaseService {
     return result?['code_confirmation'];
   }
 }
-

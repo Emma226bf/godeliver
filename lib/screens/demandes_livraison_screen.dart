@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/godeliver_state.dart';
 import '../services/supabase_service.dart';
+import '../Backend/notification_triggers.dart';
 import 'chat_screen.dart';
 import 'chekete/livraison_screen.dart';
 
@@ -69,6 +70,7 @@ class _DemandesLivraisonScreenState extends State<DemandesLivraisonScreen> {
   Future<void> _accepter(Map<String, dynamic> cmd) async {
     try {
       await SupabaseService.accepterCommande(cmd['id'].toString());
+      try { await NotificationTriggers.livreurAccepte(cmd['id'].toString()); } catch(_) {}
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -103,8 +105,8 @@ class _DemandesLivraisonScreenState extends State<DemandesLivraisonScreen> {
   // ─── Refuser ──────────────────────────────────────────────────────────────
   Future<void> _refuser(Map<String, dynamic> cmd, {String? message}) async {
     try {
-      await SupabaseService.refuserCommande(cmd['id'].toString(),
-          message: message);
+      await SupabaseService.refuserCommande(cmd['id'].toString(), message: message);
+      try { await NotificationTriggers.livreurRefuse(cmd['id'].toString(), raison: message); } catch(_) {}
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(

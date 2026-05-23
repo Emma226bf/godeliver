@@ -5,7 +5,7 @@ import 'home_livreur_screen.dart';
 import 'login_screen.dart';
 import 'inscription_livreur_screen.dart';
 import 'inscription_vendeur_screen.dart';
-enum UserRole { clientVendeur, livreur }
+enum UserRole { acheteur, clientVendeur, livreur }
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -25,7 +25,7 @@ class _RegisterScreenState extends State<RegisterScreen>
 
   bool _obscurePassword = true;
   bool _isLoading = false;
-  UserRole _selectedRole = UserRole.clientVendeur;
+  UserRole _selectedRole = UserRole.acheteur;
 
   late AnimationController _animController;
   late Animation<double> _fadeAnim;
@@ -64,7 +64,7 @@ class _RegisterScreenState extends State<RegisterScreen>
       setState(() => _isLoading = true);
       
       try {
-        final role = _selectedRole == UserRole.livreur ? 'livreur' : 'client_vendeur';
+        final role = _selectedRole == UserRole.livreur ? 'livreur' : _selectedRole == UserRole.clientVendeur ? 'client_vendeur' : 'acheteur';
         
         await SupabaseService.signUp(
           email: _emailController.text.trim(),
@@ -88,19 +88,19 @@ class _RegisterScreenState extends State<RegisterScreen>
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Inscription réussie ! Veuillez vérifier votre email.')),
         );
-
         if (_selectedRole == UserRole.livreur) {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const InscriptionLivreurScreen()),
-          );
+          Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const InscriptionLivreurScreen()));
+        } else if (_selectedRole == UserRole.clientVendeur) {
+          Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const InscriptionVendeurScreen()));
         } else {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const InscriptionVendeurScreen()),
-          );
+          Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const HomeAcheteurScreen()));
         }
       } catch (e) {
+
+
+
+
+
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Erreur : ${e.toString()}'), backgroundColor: Colors.red),
         );
@@ -453,10 +453,10 @@ class _RegisterScreenState extends State<RegisterScreen>
 
   Widget _buildRoleSelector() {
     final roles = [
-      (UserRole.clientVendeur, Icons.store_rounded, 'Client / Vendeur'),
+      (UserRole.acheteur, Icons.person_rounded, 'Acheteur'),
+      (UserRole.clientVendeur, Icons.store_rounded, 'Vendeur'),
       (UserRole.livreur, Icons.delivery_dining_rounded, 'Livreur'),
     ];
-
     return Row(
       children: roles.map((role) {
         final isSelected = _selectedRole == role.$1;
