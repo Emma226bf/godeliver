@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 // ─── Statuts d'une demande de livraison ──────────────────────────────────────
 enum StatutDemande {
@@ -71,6 +72,58 @@ class GoDeliverState extends ChangeNotifier {
   bool get isAvailable => _isAvailable;
   void setAvailable(bool value) {
     _isAvailable = value;
+    notifyListeners();
+  }
+
+  // ─── Utilisateur simulé persistant ───────────────────────────────────────────────
+  String? currentUserFullName;
+  String? currentUserEmail;
+  String? currentUserPhone;
+  String? currentUserAddress;
+  String? currentUserAvatarBase64;
+
+  // Charger les infos depuis les préférences locales
+  Future<void> loadProfileFromPrefs() async {
+    final prefs = await SharedPreferences.getInstance();
+    currentUserFullName = prefs.getString('user_name');
+    currentUserEmail = prefs.getString('user_email');
+    currentUserPhone = prefs.getString('user_phone');
+    currentUserAddress = prefs.getString('user_address');
+    currentUserAvatarBase64 = prefs.getString('user_avatar');
+    notifyListeners();
+  }
+
+  // Sauvegarder les infos dans les préférences
+  Future<void> saveProfileToPrefs({
+    String? name,
+    String? email,
+    String? phone,
+    String? address,
+    String? avatarBase64,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    
+    if (name != null) {
+      currentUserFullName = name;
+      await prefs.setString('user_name', name);
+    }
+    if (email != null) {
+      currentUserEmail = email;
+      await prefs.setString('user_email', email);
+    }
+    if (phone != null) {
+      currentUserPhone = phone;
+      await prefs.setString('user_phone', phone);
+    }
+    if (address != null) {
+      currentUserAddress = address;
+      await prefs.setString('user_address', address);
+    }
+    if (avatarBase64 != null) {
+      currentUserAvatarBase64 = avatarBase64;
+      await prefs.setString('user_avatar', avatarBase64);
+    }
+    
     notifyListeners();
   }
 

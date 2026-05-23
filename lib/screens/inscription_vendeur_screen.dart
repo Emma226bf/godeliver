@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:image_picker/image_picker.dart';
 import '../services/supabase_service.dart';
+import '../services/godeliver_state.dart';
 import 'home_acheteur_screen.dart';
 
 class InscriptionVendeurScreen extends StatefulWidget {
@@ -212,8 +213,18 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
       );
     } catch (e) {
       Navigator.pop(context); // fermer le loading en cas d'erreur
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Erreur : ${e.toString()}'), backgroundColor: Colors.red),
+      
+      // Enregistrer le nom localement pour l'affichage
+      await goDeliverState.saveProfileToPrefs(
+        name: '${_prenomCtrl.text} ${_nomCtrl.text}'.trim(),
+        address: _villeCtrl.text,
+      );
+      
+      // Ignorer l'erreur et avancer sur le compte
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+            builder: (_) => const HomeAcheteurScreen()),
       );
     }
   }

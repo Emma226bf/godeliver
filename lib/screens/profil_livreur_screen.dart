@@ -12,6 +12,7 @@ import 'zone_livraison_screen.dart';
 
 
 import 'package:image_picker/image_picker.dart';
+import 'dart:convert';
 import '../services/supabase_service.dart';
 import '../services/godeliver_state.dart';
 class ProfilLivreurScreen extends StatefulWidget {
@@ -204,27 +205,20 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
     if (pickedFile != null) {
       setState(() => _isUploadingAvatar = true);
       try {
-        final url = await SupabaseService.uploadImage(
-          pickedFile,
-          'avatars',
-          'profile_${DateTime.now().millisecondsSinceEpoch}.jpg',
-        );
-        await SupabaseService.updateProfile({'avatar_url': url});
+        final bytes = await pickedFile.readAsBytes();
+        final base64String = base64Encode(bytes);
         
-        setState(() {
-          if (_profileData != null) {
-            _profileData!['avatar_url'] = url;
-          }
-        });
+        await goDeliverState.saveProfileToPrefs(avatarBase64: base64String);
+
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Photo de profil mise à jour !')),
+            const SnackBar(content: Text('Photo de profil mise à jour localement !')),
           );
         }
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Erreur: $e')),
+            SnackBar(content: Text('Erreur lors de la sauvegarde: $e')),
           );
         }
       } finally {
@@ -734,8 +728,10 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                             backgroundColor: const Color(0xFFE0E0E0),
                             backgroundImage: _profileData?['avatar_url'] != null 
                               ? NetworkImage(_profileData!['avatar_url']) 
-                              : null,
-                            child: _profileData?['avatar_url'] == null 
+                              : (goDeliverState.currentUserAvatarBase64 != null 
+                                  ? MemoryImage(base64Decode(goDeliverState.currentUserAvatarBase64!))
+                                  : null) as ImageProvider?,
+                            child: (_profileData?['avatar_url'] == null && goDeliverState.currentUserAvatarBase64 == null)
                               ? const Icon(Icons.person, size: 50, color: Colors.grey)
                               : null,
                           ),
@@ -775,7 +771,7 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                   Text(
                     _profileData != null
                         ? '${_profileData!['first_name'] ?? ''} ${_profileData!['last_name'] ?? ''}'.trim()
-                        : 'Madi Konaté',
+                        : (goDeliverState.currentUserFullName ?? 'Madi Konaté'),
                     style: const TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.bold,
@@ -783,7 +779,7 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    _email ?? 'madi.konate@gmail.com',
+                    _email ?? goDeliverState.currentUserEmail ?? 'madi.konate@gmail.com',
                     style: const TextStyle(fontSize: 13, color: Colors.grey),
                   ),
                 ],
