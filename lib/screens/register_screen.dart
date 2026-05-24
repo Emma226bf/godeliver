@@ -94,7 +94,6 @@ class _RegisterScreenState extends State<RegisterScreen>
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Inscription réussie !')),
         );
-
         if (_selectedRole == UserRole.livreur) {
           Navigator.pushReplacement(
             context,
@@ -499,7 +498,6 @@ class _RegisterScreenState extends State<RegisterScreen>
       (UserRole.clientVendeur, Icons.store_rounded, 'Vendeur'),
       (UserRole.livreur, Icons.delivery_dining_rounded, 'Livreur'),
     ];
-
     return Row(
       children: roles.map((role) {
         final isSelected = _selectedRole == role.$1;
