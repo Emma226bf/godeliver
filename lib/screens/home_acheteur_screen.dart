@@ -35,11 +35,12 @@ class BannerData {
   final String buttonLabel;
   final List<Color> gradient;
   const BannerData({
-    required this.title, required this.subtitle,
-    required this.buttonLabel, required this.gradient,
+    required this.title,
+    required this.subtitle,
+    required this.buttonLabel,
+    required this.gradient,
   });
 }
-
 
 // ─── Modèles ──────────────────────────────────────────────────────────
 
