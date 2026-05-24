@@ -41,6 +41,8 @@ class BannerData {
   });
 }
 
+// ─── Modèles ──────────────────────────────────────────────────────────
+
 class Product {
   final String name;
   final String category;
