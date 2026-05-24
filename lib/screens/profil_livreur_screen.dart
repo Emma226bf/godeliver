@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'login_screen.dart';
 import 'home_acheteur_screen.dart';
 import 'home_vendeur_screen.dart';
@@ -136,6 +138,9 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
   bool _isLoadingProfile = true;
   bool _isUploadingAvatar = false;
 
+  // ── Supabase Realtime ──
+  RealtimeChannel? _profileChannel;
+
   // ── Contrôleurs pour la modification ──
   late TextEditingController _nomController;
   late TextEditingController _telephoneController;
@@ -143,17 +148,62 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
   late TextEditingController _adresseController;
   String _methodePaiement = 'Orange Money';
 
+  // ── Auto-sauvegarde avec debounce ──
+  Timer? _autoSaveDebounce;
+  static const Duration _autoSaveDuration = Duration(seconds: 2);
+  bool _isSaving = false;
+  Map<String, dynamic> _lastSavedData = {};
+
   @override
   void initState() {
     super.initState();
     _loadProfile();
     goDeliverState.addListener(_refresh);
-    
+
     // Initialiser les contrôleurs
     _nomController = TextEditingController(text: '');
     _telephoneController = TextEditingController(text: '');
     _emailController = TextEditingController(text: '');
     _adresseController = TextEditingController(text: '');
+
+    // ── Ajouter les listeners pour l'auto-sauvegarde ──
+    _nomController.addListener(_scheduleAutoSave);
+    _telephoneController.addListener(_scheduleAutoSave);
+    _adresseController.addListener(_scheduleAutoSave);
+
+    // ── Supabase Realtime : écoute les modifications du profil ──
+    final userId = SupabaseService.client.auth.currentUser?.id;
+    if (userId != null) {
+      _profileChannel = SupabaseService.client
+          .channel('profile_changes_$userId')
+          .onPostgresChanges(
+            event: PostgresChangeEvent.update,
+            schema: 'public',
+            table: 'profiles',
+            filter: PostgresChangeFilter(
+              type: PostgresChangeFilterType.eq,
+              column: 'id',
+              value: userId,
+            ),
+            callback: (payload) {
+              // Mise à jour automatique dès qu'une modification est détectée
+              if (mounted) {
+                setState(() {
+                  _profileData = payload.newRecord;
+                  final data = payload.newRecord;
+                  _nomController.text =
+                      '${data['first_name'] ?? ''} ${data['last_name'] ?? ''}'
+                          .trim();
+                  _telephoneController.text = data['phone'] ?? '';
+                  _adresseController.text = data['address'] ?? '';
+                  _methodePaiement =
+                      data['payment_method'] ?? 'Orange Money';
+                });
+              }
+            },
+          )
+          .subscribe();
+    }
   }
 
   void _refresh() {
@@ -162,6 +212,8 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
 
   @override
   void dispose() {
+    _autoSaveDebounce?.cancel(); // Annuler le debounce en attente
+    _profileChannel?.unsubscribe();
     goDeliverState.removeListener(_refresh);
     _nomController.dispose();
     _telephoneController.dispose();
@@ -193,6 +245,68 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
         setState(() {
           _isLoadingProfile = false;
         });
+      }
+    }
+  }
+
+  // ── Auto-sauvegarde avec debounce ──
+  void _scheduleAutoSave() {
+    // Annuler le debounce précédent
+    _autoSaveDebounce?.cancel();
+    
+    // Planifier une nouvelle sauvegarde
+    _autoSaveDebounce = Timer(_autoSaveDuration, _autoSaveProfile);
+  }
+
+  Future<void> _autoSaveProfile() async {
+    if (_isSaving) return; // Éviter les sauvegardes en parallèle
+
+    try {
+      final parts = _nomController.text.trim().split(' ');
+      final firstName = parts.first;
+      final lastName = parts.skip(1).join(' ');
+
+      final newData = {
+        'first_name': firstName,
+        'last_name': lastName,
+        'phone': _telephoneController.text,
+        'address': _adresseController.text,
+        'payment_method': _methodePaiement,
+      };
+
+      // Vérifier si les données ont vraiment changé
+      if (newData == _lastSavedData) {
+        return; // Pas de modification, pas besoin de sauvegarder
+      }
+
+      setState(() => _isSaving = true);
+
+      // Sauvegarder sur Supabase
+      await SupabaseService.updateProfile(newData);
+
+      // Mettre à jour les dernières données sauvegardées
+      _lastSavedData = newData;
+
+      if (mounted) {
+        setState(() => _isSaving = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('✓ Profil mis à jour automatiquement'),
+            backgroundColor: Color(0xFF43A047),
+            duration: Duration(seconds: 2),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isSaving = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Erreur auto-sauvegarde: $e'),
+            backgroundColor: Colors.red,
+            duration: const Duration(seconds: 3),
+          ),
+        );
       }
     }
   }
@@ -235,202 +349,217 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
 
   // ─── Bottom sheet : modifier le profil ─────────────────────────
   void _ouvrirModifierProfil() {
+    // Copie locale pour l'état interne du bottom sheet
+    String sheetMethodePaiement = _methodePaiement;
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (_) => DraggableScrollableSheet(
-        expand: false,
-        initialChildSize: 0.75,
-        maxChildSize: 0.95,
-        minChildSize: 0.6,
-        builder: (_, scrollController) => Container(
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-          child: ListView(
-            controller: scrollController,
-            children: [
-              // ── Header ──
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
+      builder: (_) => StatefulBuilder(
+        builder: (sheetCtx, setSheetState) => DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.75,
+          maxChildSize: 0.95,
+          minChildSize: 0.6,
+          builder: (_, scrollController) => Container(
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+            child: ListView(
+              controller: scrollController,
+              children: [
+                // ── Handle ──
+                Center(
+                  child: Container(
+                    width: 40, height: 4,
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade300,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                const Text(
+                  'Modifier vos informations',
+                  style: TextStyle(
+                    fontSize: 18, fontWeight: FontWeight.bold,
+                    color: Color(0xFF1A1A2E),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'Mettez à jour vos données personnelles',
+                  style: TextStyle(fontSize: 13, color: Colors.grey),
+                ),
+                const SizedBox(height: 24),
+
+                // ── Champ Nom ──
+                _buildTextField(
+                  label: 'Nom complet',
+                  controller: _nomController,
+                  icon: Icons.person_outline,
+                  hint: 'Votre nom complet',
+                ),
+                const SizedBox(height: 16),
+
+                // ── Champ Téléphone ──
+                _buildTextField(
+                  label: 'Téléphone',
+                  controller: _telephoneController,
+                  icon: Icons.phone_outlined,
+                  hint: '+226 XX XX XX XX',
+                ),
+                const SizedBox(height: 16),
+
+                // ── Champ Email (lecture seule) ──
+                _buildTextField(
+                  label: 'Email',
+                  controller: _emailController,
+                  icon: Icons.email_outlined,
+                  hint: 'votre@email.com',
+                  keyboardType: TextInputType.emailAddress,
+                ),
+                const SizedBox(height: 16),
+
+                // ── Champ Adresse ──
+                _buildTextField(
+                  label: 'Adresse',
+                  controller: _adresseController,
+                  icon: Icons.location_on_outlined,
+                  hint: 'Votre adresse',
+                ),
+                const SizedBox(height: 16),
+
+                // ── Méthode de paiement ──
+                const Text(
+                  'Méthode de paiement',
+                  style: TextStyle(
+                    fontSize: 14, fontWeight: FontWeight.w600,
+                    color: Color(0xFF1A1A2E),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
                   decoration: BoxDecoration(
-                    color: Colors.grey.shade300,
-                    borderRadius: BorderRadius.circular(2),
+                    border: Border.all(color: Colors.grey.shade300),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  // StatefulBuilder gère l'état local du dropdown
+                  child: DropdownButton<String>(
+                    value: sheetMethodePaiement,
+                    isExpanded: true,
+                    underline: const SizedBox(),
+                    items: [
+                      'Orange Money',
+                      'Moov Money',
+                      'Carte bancaire',
+                      'Compte bancaire',
+                    ].map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
+                    onChanged: (val) {
+                      if (val != null) {
+                        setSheetState(() => sheetMethodePaiement = val);
+                      }
+                    },
                   ),
                 ),
-              ),
-              const SizedBox(height: 20),
-              const Text(
-                'Modifier vos informations',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF1A1A2E),
-                ),
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'Mettez à jour vos données personnelles',
-                style: TextStyle(fontSize: 13, color: Colors.grey),
-              ),
-              const SizedBox(height: 24),
+                const SizedBox(height: 24),
 
-              // ── Champ Nom ──
-              _buildTextField(
-                label: 'Nom complet',
-                controller: _nomController,
-                icon: Icons.person_outline,
-                hint: 'Votre nom complet',
-              ),
-              const SizedBox(height: 16),
-
-              // ── Champ Téléphone ──
-              _buildTextField(
-                label: 'Téléphone',
-                controller: _telephoneController,
-                icon: Icons.phone_outlined,
-                hint: '+226 XX XX XX XX',
-              ),
-              const SizedBox(height: 16),
-
-              // ── Champ Email ──
-              _buildTextField(
-                label: 'Email',
-                controller: _emailController,
-                icon: Icons.email_outlined,
-                hint: 'votre@email.com',
-                keyboardType: TextInputType.emailAddress,
-              ),
-              const SizedBox(height: 16),
-
-              // ── Champ Adresse ──
-              _buildTextField(
-                label: 'Adresse',
-                controller: _adresseController,
-                icon: Icons.location_on_outlined,
-                hint: 'Votre adresse',
-              ),
-              const SizedBox(height: 16),
-
-              // ── Méthode de paiement ──
-              const Text(
-                'Méthode de paiement',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF1A1A2E),
-                ),
-              ),
-              const SizedBox(height: 10),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                decoration: BoxDecoration(
-                  border: Border.all(color: Colors.grey.shade300),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: DropdownButton<String>(
-                  value: _methodePaiement,
-                  isExpanded: true,
-                  underline: const SizedBox(),
-                  items: [
-                    'Orange Money',
-                    'Moov Money',
-                    'Carte bancaire',
-                    'Compte bancaire'
-                  ]
-                      .map((e) =>
-                          DropdownMenuItem(value: e, child: Text(e)))
-                      .toList(),
-                  onChanged: (val) {
-                    if (val != null) {
-                      setState(() => _methodePaiement = val);
-                    }
-                  },
-                ),
-              ),
-              const SizedBox(height: 24),
-
-              // ── Boutons d'action ──
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.pop(context),
-                      style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: Colors.grey),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                // ── Boutons d'action ──
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.pop(sheetCtx),
+                        style: OutlinedButton.styleFrom(
+                          side: const BorderSide(color: Colors.grey),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12)),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
                         ),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                      ),
-                      child: const Text(
-                        'Annuler',
-                        style: TextStyle(color: Colors.grey),
+                        child: const Text('Annuler',
+                            style: TextStyle(color: Colors.grey)),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: ElevatedButton(
-                      onPressed: () async {
-                        try {
-                          await SupabaseService.updateProfile({
-                            'first_name': _nomController.text.split(' ').first,
-                            'last_name': _nomController.text.split(' ').skip(1).join(' '),
-                            'phone': _telephoneController.text,
-                            'address': _adresseController.text,
-                            'payment_method': _methodePaiement,
-                          });
-                          
-                          if (mounted) {
-                            Navigator.pop(context);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('✓ Informations mises à jour avec succès'),
-                                backgroundColor: Color(0xFF43A047),
-                                duration: Duration(seconds: 2),
-                              ),
-                            );
-                            _loadProfile();
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: ElevatedButton(
+                        onPressed: () async {
+                          try {
+                            final parts = _nomController.text.trim().split(' ');
+                            final firstName = parts.first;
+                            final lastName = parts.skip(1).join(' ');
+
+                            final updatedData = {
+                              'first_name': firstName,
+                              'last_name': lastName,
+                              'phone': _telephoneController.text,
+                              'address': _adresseController.text,
+                              'payment_method': sheetMethodePaiement,
+                            };
+
+                            // ── Optimistic update (instantané) ──
+                            if (mounted) {
+                              setState(() {
+                                _profileData = {
+                                  ...?_profileData,
+                                  ...updatedData,
+                                };
+                                _methodePaiement = sheetMethodePaiement;
+                              });
+                            }
+
+                            Navigator.pop(sheetCtx);
+
+                            // ── Persistance Supabase ──
+                            await SupabaseService.updateProfile(updatedData);
+
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('✓ Profil mis à jour avec succès'),
+                                  backgroundColor: Color(0xFF43A047),
+                                  duration: Duration(seconds: 2),
+                                ),
+                              );
+                              // Rechargement en arrière-plan pour sync complète
+                              _loadProfile();
+                            }
+                          } catch (e) {
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text('Erreur: $e'),
+                                  backgroundColor: Colors.red,
+                                ),
+                              );
+                            }
                           }
-                        } catch (e) {
-                          if (mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text('Erreur: $e'),
-                                backgroundColor: Colors.red,
-                              ),
-                            );
-                          }
-                        }
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: _blue,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: _blue,
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12)),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
                         ),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                      ),
-                      child: const Text(
-                        'Enregistrer',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
+                        child: const Text(
+                          'Enregistrer',
+                          style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold),
                         ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-            ],
+                  ],
+                ),
+                const SizedBox(height: 20),
+              ],
+            ),
           ),
         ),
       ),
