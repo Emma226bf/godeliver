@@ -8,7 +8,9 @@ import 'home_livreur_screen.dart';
 import 'interface_vendeur_screen.dart';
 import 'liste_livreurs_screen.dart';
 import 'package:image_picker/image_picker.dart';
+import 'dart:convert';
 import '../services/supabase_service.dart';
+import '../services/godeliver_state.dart';
 import 'commandes_vendeur_screen.dart';
 import 'transfert_argent_screen.dart';
 import 'historique_paiements_screen.dart';
@@ -228,18 +230,12 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
     if (pickedFile != null) {
       setState(() => _isUploadingAvatar = true);
       try {
-        final url = await SupabaseService.uploadImage(
-          pickedFile,
-          'avatars',
-          'profile_${DateTime.now().millisecondsSinceEpoch}.jpg',
-        );
-        await SupabaseService.updateProfile({'avatar_url': url});
+        final bytes = await pickedFile.readAsBytes();
+        final base64String = base64Encode(bytes);
         
-        setState(() {
-          if (_profileData != null) {
-            _profileData!['avatar_url'] = url;
-          }
-        });
+        await goDeliverState.saveProfileToPrefs(avatarBase64: base64String);
+        setState(() {});
+
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Photo de profil mise à jour !')),
@@ -285,9 +281,14 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                             image: NetworkImage(_profileData!['avatar_url']),
                             fit: BoxFit.cover,
                           )
-                        : null,
+                        : (goDeliverState.currentUserAvatarBase64 != null
+                            ? DecorationImage(
+                                image: MemoryImage(base64Decode(goDeliverState.currentUserAvatarBase64!)),
+                                fit: BoxFit.cover,
+                              )
+                            : null),
                   ),
-                  child: _profileData?['avatar_url'] == null
+                  child: (_profileData?['avatar_url'] == null && goDeliverState.currentUserAvatarBase64 == null)
                       ? const Icon(Icons.store, color: Colors.white, size: 35)
                       : null,
                 ),
@@ -917,9 +918,11 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
       final prenom = _profileData!['first_name'] ?? '';
       final nomFamille = _profileData!['last_name'] ?? '';
       nom = 'Boutique de $prenom $nomFamille'.trim();
+    } else if (goDeliverState.currentUserFullName != null) {
+      nom = 'Boutique de ${goDeliverState.currentUserFullName}';
     }
     String avatarUrl = _profileData?['avatar_url'] ?? '';
-    String email = _email ?? 'sahel.store@godeliver.com';
+    String email = _email ?? goDeliverState.currentUserEmail ?? 'sahel.store@godeliver.com';
 
     return Column(
       children: [
@@ -945,8 +948,12 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                 child: CircleAvatar(
                   radius: 50,
                   backgroundColor: Colors.white,
-                  backgroundImage: avatarUrl.isNotEmpty ? NetworkImage(avatarUrl) : null,
-                  child: avatarUrl.isEmpty 
+                  backgroundImage: avatarUrl.isNotEmpty
+                    ? NetworkImage(avatarUrl) as ImageProvider
+                    : (goDeliverState.currentUserAvatarBase64 != null
+                        ? MemoryImage(base64Decode(goDeliverState.currentUserAvatarBase64!))
+                        : null),
+                  child: (avatarUrl.isEmpty && goDeliverState.currentUserAvatarBase64 == null)
                     ? const Icon(Icons.person_rounded, size: 60, color: Color(0xFFE0E0E0))
                     : null,
                 ),

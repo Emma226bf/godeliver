@@ -11,6 +11,9 @@ import 'home_vendeur_screen.dart';
 import 'inscription_livreur_screen.dart';
 import 'inscription_vendeur_screen.dart';
 import 'historique_achats_screen.dart';
+import '../services/godeliver_state.dart';
+import 'package:image_picker/image_picker.dart';
+import 'dart:convert';
 
 class ProfilAcheteurScreen extends StatefulWidget {
   const ProfilAcheteurScreen({super.key});
@@ -21,6 +24,7 @@ class ProfilAcheteurScreen extends StatefulWidget {
 
 class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
   bool _notificationsEnabled = true;
+  bool _isUploadingAvatar = false;
 
   static const Color _primaryColor    = Color(0xFF2196F3);
   static const Color _accentColor     = Color(0xFF00BFA5);
@@ -216,6 +220,15 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
             _profileData!['avatar_url'] = url;
           }
         });
+  Future<void> _pickAvatar() async {
+    final picker = ImagePicker();
+    final pickedFile = await picker.pickImage(source: ImageSource.gallery);
+    if (pickedFile != null) {
+      setState(() => _isUploadingAvatar = true);
+      try {
+        final bytes = await pickedFile.readAsBytes();
+        await goDeliverState.saveProfileToPrefs(avatarBase64: base64Encode(bytes));
+        setState(() {});
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Photo de profil mise à jour !')),
@@ -1039,6 +1052,107 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
                     fontSize: 12,
                     fontWeight: FontWeight.w600)),
           ),
+  Widget _buildProfileHeader() {
+    return Column(
+      children: [
+        Stack(
+          alignment: Alignment.bottomRight,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: const LinearGradient(
+                    colors: [_primaryColor, _accentColor]),
+                boxShadow: [
+                  BoxShadow(
+                      color: _primaryColor.withOpacity(0.2),
+                      blurRadius: 20,
+                      offset: const Offset(0, 10))
+                ],
+              ),
+              child: GestureDetector(
+                onTap: _pickAvatar,
+                child: CircleAvatar(
+                  radius: 50,
+                  backgroundColor: Colors.white,
+                  backgroundImage: goDeliverState.currentUserAvatarBase64 != null
+                      ? MemoryImage(base64Decode(goDeliverState.currentUserAvatarBase64!)) as ImageProvider
+                      : null,
+                  child: goDeliverState.currentUserAvatarBase64 == null
+                      ? const Icon(Icons.person_rounded, size: 60, color: Color(0xFFE0E0E0))
+                      : null,
+                ),
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: const BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(color: Colors.black12, blurRadius: 4)
+                  ]),
+              child: _isUploadingAvatar
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.camera_alt_rounded, size: 18, color: _primaryColor),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        Text(goDeliverState.currentUserFullName ?? 'Idogo Emmanuel',
+            style: const TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.bold,
+                color: _textDark)),
+        const SizedBox(height: 4),
+        Text(goDeliverState.currentUserEmail ?? 'emmaidogo6@gmail.com',
+            style: const TextStyle(fontSize: 14, color: _textGrey)),
+      ],
+    );
+  }
+
+  Widget _buildDashedDivider() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 40),
+      child: Row(
+        children: List.generate(
+            30,
+            (index) => Expanded(
+                  child: Container(
+                      height: 1,
+                      margin: const EdgeInsets.symmetric(horizontal: 2),
+                      color: Colors.grey.withOpacity(0.3)),
+                )),
+      ),
+    );
+  }
+
+  Widget _buildQuickActions() {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        _buildCircularButton(Icons.favorite_border_rounded),
+        const SizedBox(width: 20),
+        _buildCircularButton(Icons.chat),
+        const SizedBox(width: 20),
+        _buildCircularButton(Icons.more_horiz_rounded),
+      ],
+    );
+  }
+
+  Widget _buildCircularButton(IconData icon) {
+    return Container(
+      width: 55,
+      height: 55,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        shape: BoxShape.circle,
+        boxShadow: [
+          BoxShadow(
+              color: Colors.black.withOpacity(0.05),
+              blurRadius: 10,
+              offset: const Offset(0, 4))
         ],
       ),
       body: SingleChildScrollView(
