@@ -27,6 +27,7 @@ import 'nouvelle_livraison_screen.dart';
 
 
 
+// ─── Modèles / Bannière ───────────────────────────────────────────────────────
 // ─── Modèle Bannière ─────────────────────────────────────────────────────────
 class BannerData {
   final String title;
