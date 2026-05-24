@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/supabase_service.dart';
+import '../services/godeliver_state.dart';
 import 'home_acheteur_screen.dart';
-import 'home_livreur_screen.dart';
 import 'login_screen.dart';
 import 'inscription_livreur_screen.dart';
 import 'inscription_vendeur_screen.dart';
@@ -64,7 +64,14 @@ class _RegisterScreenState extends State<RegisterScreen>
       setState(() => _isLoading = true);
       
       try {
-        final role = _selectedRole == UserRole.livreur ? 'livreur' : _selectedRole == UserRole.clientVendeur ? 'client_vendeur' : 'acheteur';
+        String role;
+        if (_selectedRole == UserRole.livreur) {
+          role = 'livreur';
+        } else if (_selectedRole == UserRole.clientVendeur) {
+          role = 'client_vendeur';
+        } else {
+          role = 'acheteur';
+        }
         
         await SupabaseService.signUp(
           email: _emailController.text.trim(),
@@ -75,35 +82,69 @@ class _RegisterScreenState extends State<RegisterScreen>
           role: role,
         );
 
-        // Si la session est nulle (par exemple si l'email existe déjà), on force la connexion
-        if (SupabaseService.client.auth.currentUser == null) {
-          await SupabaseService.signIn(
-            _emailController.text.trim(),
-            _passwordController.text.trim(),
-          );
-        }
+        // Sauvegarder localement
+        await goDeliverState.saveProfileToPrefs(
+          name: '${_firstNameController.text.trim()} ${_lastNameController.text.trim()}',
+          email: _emailController.text.trim(),
+          phone: _phoneController.text.trim(),
+        );
 
         if (!mounted) return;
 
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Inscription réussie ! Veuillez vérifier votre email.')),
+          const SnackBar(content: Text('Inscription réussie !')),
         );
         if (_selectedRole == UserRole.livreur) {
-          Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const InscriptionLivreurScreen()));
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(builder: (_) => const InscriptionLivreurScreen()),
+          );
         } else if (_selectedRole == UserRole.clientVendeur) {
-          Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const InscriptionVendeurScreen()));
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(builder: (_) => const InscriptionVendeurScreen()),
+          );
         } else {
-          Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const HomeAcheteurScreen()));
+          // Acheteur → accès direct
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(builder: (_) => const HomeAcheteurScreen()),
+          );
         }
       } catch (e) {
-
-
-
-
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erreur : ${e.toString()}'), backgroundColor: Colors.red),
+        if (!mounted) return;
+        // En cas d'erreur Supabase (ex: confirmation email), sauvegarder localement
+        await goDeliverState.saveProfileToPrefs(
+          name: '${_firstNameController.text.trim()} ${_lastNameController.text.trim()}',
+          email: _emailController.text.trim(),
+          phone: _phoneController.text.trim(),
         );
+        
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Info: ${e.toString().contains('email') ? "Vérifiez votre email pour confirmer votre compte." : e.toString()}'),
+            backgroundColor: Colors.orange,
+            duration: const Duration(seconds: 4),
+          ),
+        );
+
+        // Rediriger quand même
+        if (_selectedRole == UserRole.livreur) {
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(builder: (_) => const InscriptionLivreurScreen()),
+          );
+        } else if (_selectedRole == UserRole.clientVendeur) {
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(builder: (_) => const InscriptionVendeurScreen()),
+          );
+        } else {
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(builder: (_) => const HomeAcheteurScreen()),
+          );
+        }
       } finally {
         if (mounted) setState(() => _isLoading = false);
       }
@@ -453,7 +494,7 @@ class _RegisterScreenState extends State<RegisterScreen>
 
   Widget _buildRoleSelector() {
     final roles = [
-      (UserRole.acheteur, Icons.person_rounded, 'Acheteur'),
+      (UserRole.acheteur, Icons.shopping_bag_rounded, 'Acheteur'),
       (UserRole.clientVendeur, Icons.store_rounded, 'Vendeur'),
       (UserRole.livreur, Icons.delivery_dining_rounded, 'Livreur'),
     ];

@@ -7,6 +7,9 @@ import 'home_vendeur_screen.dart';
 import 'inscription_livreur_screen.dart';
 import 'inscription_vendeur_screen.dart';
 import 'historique_achats_screen.dart';
+import '../services/godeliver_state.dart';
+import 'package:image_picker/image_picker.dart';
+import 'dart:convert';
 
 class ProfilAcheteurScreen extends StatefulWidget {
   const ProfilAcheteurScreen({super.key});
@@ -17,6 +20,7 @@ class ProfilAcheteurScreen extends StatefulWidget {
 
 class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
   bool _notificationsEnabled = true;
+  bool _isUploadingAvatar = false;
 
   static const Color _primaryColor    = Color(0xFF2196F3);
   static const Color _accentColor     = Color(0xFF00BFA5);
@@ -24,6 +28,26 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
   static const Color _cardColor       = Colors.white;
   static const Color _textDark        = Color(0xFF1A1A2E);
   static const Color _textGrey        = Color(0xFF6B7280);
+
+  Future<void> _pickAvatar() async {
+    final picker = ImagePicker();
+    final pickedFile = await picker.pickImage(source: ImageSource.gallery);
+    if (pickedFile != null) {
+      setState(() => _isUploadingAvatar = true);
+      try {
+        final bytes = await pickedFile.readAsBytes();
+        await goDeliverState.saveProfileToPrefs(avatarBase64: base64Encode(bytes));
+        setState(() {});
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Photo de profil mise à jour !')),
+          );
+        }
+      } finally {
+        if (mounted) setState(() => _isUploadingAvatar = false);
+      }
+    }
+  }
 
   void _ouvrirSupport() {
     showModalBottomSheet(
@@ -585,11 +609,18 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
                       offset: const Offset(0, 10))
                 ],
               ),
-              child: const CircleAvatar(
-                radius: 50,
-                backgroundColor: Colors.white,
-                child: Icon(Icons.person_rounded,
-                    size: 60, color: Color(0xFFE0E0E0)),
+              child: GestureDetector(
+                onTap: _pickAvatar,
+                child: CircleAvatar(
+                  radius: 50,
+                  backgroundColor: Colors.white,
+                  backgroundImage: goDeliverState.currentUserAvatarBase64 != null
+                      ? MemoryImage(base64Decode(goDeliverState.currentUserAvatarBase64!)) as ImageProvider
+                      : null,
+                  child: goDeliverState.currentUserAvatarBase64 == null
+                      ? const Icon(Icons.person_rounded, size: 60, color: Color(0xFFE0E0E0))
+                      : null,
+                ),
               ),
             ),
             Container(
@@ -600,20 +631,21 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
                   boxShadow: [
                     BoxShadow(color: Colors.black12, blurRadius: 4)
                   ]),
-              child: const Icon(Icons.camera_alt_rounded,
-                  size: 18, color: _primaryColor),
+              child: _isUploadingAvatar
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.camera_alt_rounded, size: 18, color: _primaryColor),
             ),
           ],
         ),
         const SizedBox(height: 16),
-        const Text('Idogo Emmanuel',
-            style: TextStyle(
+        Text(goDeliverState.currentUserFullName ?? 'Idogo Emmanuel',
+            style: const TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.bold,
                 color: _textDark)),
         const SizedBox(height: 4),
-        const Text('emmaidogo6@gmail.com',
-            style: TextStyle(fontSize: 14, color: _textGrey)),
+        Text(goDeliverState.currentUserEmail ?? 'emmaidogo6@gmail.com',
+            style: const TextStyle(fontSize: 14, color: _textGrey)),
       ],
     );
   }
