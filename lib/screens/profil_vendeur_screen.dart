@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'login_screen.dart';
 import 'home_vendeur_screen.dart';
 import 'home_acheteur_screen.dart';
@@ -6,7 +8,9 @@ import 'home_livreur_screen.dart';
 import 'interface_vendeur_screen.dart';
 import 'liste_livreurs_screen.dart';
 import 'package:image_picker/image_picker.dart';
+import 'dart:convert';
 import '../services/supabase_service.dart';
+import '../services/godeliver_state.dart';
 import 'commandes_vendeur_screen.dart';
 import 'transfert_argent_screen.dart';
 import 'historique_paiements_screen.dart';
@@ -40,15 +44,93 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
   bool _isLoadingProfile = true;
   bool _isUploadingAvatar = false;
 
+  // Realtime subscription
+  RealtimeChannel? _profileChannel;
+
+  // ── Contrôleurs pour la modification ──
+  late TextEditingController _nomController;
+  late TextEditingController _telephoneController;
+  late TextEditingController _emailController;
+  late TextEditingController _adresseController;
+  late TextEditingController _nomBoutiqueController;
+
+  // ── Auto-sauvegarde avec debounce ──
+  Timer? _autoSaveDebounce;
+  static const Duration _autoSaveDuration = Duration(seconds: 2);
+  bool _isSaving = false;
+  Map<String, dynamic> _lastSavedData = {};
+
   @override
   void initState() {
     super.initState();
     _loadProfile();
+    _subscribeToProfileChanges();
+
+    // Initialiser les contrôleurs
+    _nomController = TextEditingController(text: '');
+    _telephoneController = TextEditingController(text: '');
+    _emailController = TextEditingController(text: '');
+    _adresseController = TextEditingController(text: '');
+    _nomBoutiqueController = TextEditingController(text: '');
+
+    // ── Ajouter les listeners pour l'auto-sauvegarde ──
+    _nomController.addListener(_scheduleAutoSave);
+    _telephoneController.addListener(_scheduleAutoSave);
+    _adresseController.addListener(_scheduleAutoSave);
+    _nomBoutiqueController.addListener(_scheduleAutoSave);
+  }
+
+  /// Souscription Realtime : écoute les modifications du profil en base
+  void _subscribeToProfileChanges() {
+    final userId = SupabaseService.client.auth.currentUser?.id;
+    if (userId == null) return;
+
+    _profileChannel = SupabaseService.client
+        .channel('public:profiles:id=eq.$userId')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.update,
+          schema: 'public',
+          table: 'profiles',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'id',
+            value: userId,
+          ),
+          callback: (payload) {
+            // Mise à jour automatique dès qu'une modification est détectée
+            if (mounted) {
+              setState(() {
+                _profileData = payload.newRecord;
+              });
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Row(
+                    children: [
+                      Icon(Icons.check_circle, color: Colors.white, size: 18),
+                      SizedBox(width: 8),
+                      Text('Profil mis à jour automatiquement'),
+                    ],
+                  ),
+                  backgroundColor: Color(0xFF00BFA5),
+                  duration: Duration(seconds: 2),
+                ),
+              );
+            }
+          },
+        )
+        .subscribe();
   }
 
   @override
   void dispose() {
+    _autoSaveDebounce?.cancel();
+    _profileChannel?.unsubscribe();
     _searchController.dispose();
+    _nomController.dispose();
+    _telephoneController.dispose();
+    _emailController.dispose();
+    _adresseController.dispose();
+    _nomBoutiqueController.dispose();
     super.dispose();
   }
 
@@ -61,6 +143,13 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
           _profileData = profile;
           _email = user?.email;
           _isLoadingProfile = false;
+
+          // Initialiser les contrôleurs avec les données
+          _nomController.text = '${profile?['first_name'] ?? ''} ${profile?['last_name'] ?? ''}'.trim();
+          _telephoneController.text = profile?['phone'] ?? '';
+          _emailController.text = _email ?? '';
+          _adresseController.text = profile?['address'] ?? '';
+          _nomBoutiqueController.text = profile?['shop_name'] ?? '';
         });
       }
     } catch (e) {
@@ -72,6 +161,68 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
     }
   }
 
+  // ── Auto-sauvegarde avec debounce ──
+  void _scheduleAutoSave() {
+    // Annuler le debounce précédent
+    _autoSaveDebounce?.cancel();
+    
+    // Planifier une nouvelle sauvegarde
+    _autoSaveDebounce = Timer(_autoSaveDuration, _autoSaveProfile);
+  }
+
+  Future<void> _autoSaveProfile() async {
+    if (_isSaving) return; // Éviter les sauvegardes en parallèle
+
+    try {
+      final parts = _nomController.text.trim().split(' ');
+      final firstName = parts.first;
+      final lastName = parts.skip(1).join(' ');
+
+      final newData = {
+        'first_name': firstName,
+        'last_name': lastName,
+        'phone': _telephoneController.text,
+        'address': _adresseController.text,
+        'shop_name': _nomBoutiqueController.text,
+      };
+
+      // Vérifier si les données ont vraiment changé
+      if (newData == _lastSavedData) {
+        return; // Pas de modification, pas besoin de sauvegarder
+      }
+
+      setState(() => _isSaving = true);
+
+      // Sauvegarder sur Supabase
+      await SupabaseService.updateProfile(newData);
+
+      // Mettre à jour les dernières données sauvegardées
+      _lastSavedData = newData;
+
+      if (mounted) {
+        setState(() => _isSaving = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('✓ Profil mis à jour automatiquement'),
+            backgroundColor: Color(0xFF00BFA5),
+            duration: Duration(seconds: 2),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isSaving = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Erreur auto-sauvegarde: $e'),
+            backgroundColor: Colors.red,
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      }
+    }
+  }
+
   Future<void> _pickAndUploadAvatar() async {
     final picker = ImagePicker();
     final pickedFile = await picker.pickImage(source: ImageSource.gallery);
@@ -79,18 +230,12 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
     if (pickedFile != null) {
       setState(() => _isUploadingAvatar = true);
       try {
-        final url = await SupabaseService.uploadImage(
-          pickedFile,
-          'avatars',
-          'profile_${DateTime.now().millisecondsSinceEpoch}.jpg',
-        );
-        await SupabaseService.updateProfile({'avatar_url': url});
+        final bytes = await pickedFile.readAsBytes();
+        final base64String = base64Encode(bytes);
         
-        setState(() {
-          if (_profileData != null) {
-            _profileData!['avatar_url'] = url;
-          }
-        });
+        await goDeliverState.saveProfileToPrefs(avatarBase64: base64String);
+        setState(() {});
+
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Photo de profil mise à jour !')),
@@ -136,9 +281,14 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                             image: NetworkImage(_profileData!['avatar_url']),
                             fit: BoxFit.cover,
                           )
-                        : null,
+                        : (goDeliverState.currentUserAvatarBase64 != null
+                            ? DecorationImage(
+                                image: MemoryImage(base64Decode(goDeliverState.currentUserAvatarBase64!)),
+                                fit: BoxFit.cover,
+                              )
+                            : null),
                   ),
-                  child: _profileData?['avatar_url'] == null
+                  child: (_profileData?['avatar_url'] == null && goDeliverState.currentUserAvatarBase64 == null)
                       ? const Icon(Icons.store, color: Colors.white, size: 35)
                       : null,
                 ),
@@ -768,9 +918,11 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
       final prenom = _profileData!['first_name'] ?? '';
       final nomFamille = _profileData!['last_name'] ?? '';
       nom = 'Boutique de $prenom $nomFamille'.trim();
+    } else if (goDeliverState.currentUserFullName != null) {
+      nom = 'Boutique de ${goDeliverState.currentUserFullName}';
     }
     String avatarUrl = _profileData?['avatar_url'] ?? '';
-    String email = _email ?? 'sahel.store@godeliver.com';
+    String email = _email ?? goDeliverState.currentUserEmail ?? 'sahel.store@godeliver.com';
 
     return Column(
       children: [
@@ -796,8 +948,12 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                 child: CircleAvatar(
                   radius: 50,
                   backgroundColor: Colors.white,
-                  backgroundImage: avatarUrl.isNotEmpty ? NetworkImage(avatarUrl) : null,
-                  child: avatarUrl.isEmpty 
+                  backgroundImage: avatarUrl.isNotEmpty
+                    ? NetworkImage(avatarUrl) as ImageProvider
+                    : (goDeliverState.currentUserAvatarBase64 != null
+                        ? MemoryImage(base64Decode(goDeliverState.currentUserAvatarBase64!))
+                        : null),
+                  child: (avatarUrl.isEmpty && goDeliverState.currentUserAvatarBase64 == null)
                     ? const Icon(Icons.person_rounded, size: 60, color: Color(0xFFE0E0E0))
                     : null,
                 ),
