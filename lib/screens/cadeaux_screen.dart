@@ -125,10 +125,12 @@ class _CadeauxScreenState extends State<CadeauxScreen> {
     ),
   ];
 
-  List<Offre> get _offresFiltrees {
-    if (_ongletIndex == 0) return _offres.where((o) => !o.obtenu).toList();
-    return _offres.where((o) => o.obtenu).toList();
-  }
+ List<Offre> get _offresFiltrees {
+  if (_ongletIndex == 0) return _offres.where((o) => !o.obtenu).toList();
+  if (_ongletIndex == 1) return _offres.where((o) => o.obtenu).toList();
+  // En attente : progression 100% mais pas encore créditée
+  return _offres.where((o) => !o.obtenu && o.pourcentage >= 1.0).toList();
+}
 
   @override
   Widget build(BuildContext context) {
@@ -261,11 +263,13 @@ class _CadeauxScreenState extends State<CadeauxScreen> {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: Row(
-                  children: [
-                    _buildOnglet('En cours', 0),
-                    const SizedBox(width: 10),
-                    _buildOnglet('Obtenues', 1),
-                  ],
+                 children: [
+                   _buildOnglet('En cours', 0),
+                   const SizedBox(width: 10),
+                   _buildOnglet('Obtenues', 1),
+                   const SizedBox(width: 10),
+                   _buildOnglet('En attente', 2),
+                 ], 
                 ),
               ),
 
