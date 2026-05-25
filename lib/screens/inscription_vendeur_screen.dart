@@ -215,18 +215,14 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
     } catch (e) {
       if (mounted) Navigator.pop(context); // fermer le loading en cas d'erreur
       
-      // Enregistrer le nom localement pour l'affichage
-      await goDeliverState.saveProfileToPrefs(
-        name: '${_prenomCtrl.text} ${_nomCtrl.text}'.trim(),
-        address: _villeCtrl.text,
-      );
-      
       if (!mounted) return;
-      // Ignorer l'erreur et avancer
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-            builder: (_) => const HomeVendeurScreen()),
+      // Afficher l'erreur réelle pour debug
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Erreur inscription: ${e.toString()}'),
+          backgroundColor: Colors.red,
+          duration: const Duration(seconds: 6),
+        ),
       );
     }
   }

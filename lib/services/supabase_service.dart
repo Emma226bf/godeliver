@@ -40,10 +40,14 @@ class SupabaseService {
   // --- PROFILES & SHOPS ---
 
   /// Mettre à jour le profil (ex: après inscription complète)
+  /// Utilise upsert pour créer la ligne si elle n'existe pas encore
   static Future<void> updateProfile(Map<String, dynamic> data) async {
     final userId = client.auth.currentUser?.id;
     if (userId == null) throw Exception("Non authentifié");
-    await client.from('profiles').update(data).eq('id', userId);
+    await client.from('profiles').upsert({
+      'id': userId,
+      ...data,
+    });
   }
 
   /// Créer une boutique
