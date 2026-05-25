@@ -769,7 +769,6 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
   Widget _buildBottomBar() {
     final items = [
       (Icons.home_rounded, 'Accueil'),
-      (Icons.delivery_dining_rounded, 'Livreurs'),
       (Icons.receipt_long_rounded, 'Commandes'),
       (Icons.chat_rounded, 'Messages'),
       (Icons.person_rounded, 'Profil'),
@@ -794,7 +793,7 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
             // Espace pour le FAB
             const Expanded(child: SizedBox()),
 
-            // 3 items à droite (index 2, 3, 4)
+            // 2 items à droite (index 2, 3)
             ...items.sublist(2).asMap().entries.map((e) {
               final idx = e.key + 2;
               final item = e.value;
@@ -816,25 +815,18 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
             setState(() => _selectedNavIndex = index);
             break;
           case 1:
-            // Livreurs disponibles
-            Navigator.of(context).push(
-              MaterialPageRoute(builder: (context) => const ListeLivreursScreen()),
-            );
-            setState(() => _selectedNavIndex = index);
-            break;
-          case 2:
             // Commandes
             Navigator.push(context, MaterialPageRoute(
                 builder: (_) => const CommandesVendeurScreen()));
             setState(() => _selectedNavIndex = index);
             break;
-          case 3:
+          case 2:
             // Messages
             Navigator.push(context, MaterialPageRoute(
                 builder: (_) => const MessagerieVendeurScreen()));
             setState(() => _selectedNavIndex = index);
             break;
-          case 4:
+          case 3:
             // Profil
             Navigator.push(
               context,
