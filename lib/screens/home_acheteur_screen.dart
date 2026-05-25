@@ -27,8 +27,13 @@ import 'nouvelle_livraison_screen.dart';
 
 
 
+<<<<<<< Updated upstream
 // ─── Modèles / Bannière ───────────────────────────────────────────────────────
 // ─── Modèle Bannière ─────────────────────────────────────────────────────────
+=======
+
+// ─── Modèles ──────────────────────────────────────────────────────────
+>>>>>>> Stashed changes
 class BannerData {
   final String title;
   final String subtitle;
