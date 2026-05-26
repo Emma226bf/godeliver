@@ -7,6 +7,7 @@ import 'home_vendeur_screen.dart';
 import 'inscription_livreur_screen.dart';
 import 'inscription_vendeur_screen.dart';
 import 'historique_achats_screen.dart';
+import 'chat_list_screen.dart';
 
 class ProfilAcheteurScreen extends StatefulWidget {
   const ProfilAcheteurScreen({super.key});
@@ -307,18 +308,7 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
                 fontWeight: FontWeight.bold,
                 fontSize: 18)),
         centerTitle: true,
-        actions: [
-          TextButton.icon(
-            onPressed: _ouvrirChangerCompte,
-            icon: const Icon(Icons.swap_horiz_rounded,
-                color: _primaryColor, size: 18),
-            label: const Text('Changer',
-                style: TextStyle(
-                    color: _primaryColor,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600)),
-          ),
-        ],
+        actions: const [],
       ),
       body: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
@@ -567,58 +557,97 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
   }
 
   Widget _buildProfileHeader() {
-    return Column(
-      children: [
-        Stack(
-          alignment: Alignment.bottomRight,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: const LinearGradient(
-                    colors: [_primaryColor, _accentColor]),
-                boxShadow: [
-                  BoxShadow(
-                      color: _primaryColor.withOpacity(0.2),
-                      blurRadius: 20,
-                      offset: const Offset(0, 10))
-                ],
-              ),
-              child: const CircleAvatar(
-                radius: 50,
-                backgroundColor: Colors.white,
-                child: Icon(Icons.person_rounded,
-                    size: 60, color: Color(0xFFE0E0E0)),
+    return SizedBox(
+      width: double.infinity,
+      child: Stack(
+        children: [
+          Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Stack(
+                  alignment: Alignment.bottomRight,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: const LinearGradient(
+                            colors: [_primaryColor, _accentColor]),
+                        boxShadow: [
+                          BoxShadow(
+                              color: _primaryColor.withOpacity(0.2),
+                              blurRadius: 20,
+                              offset: const Offset(0, 10))
+                        ],
+                      ),
+                      child: const CircleAvatar(
+                        radius: 50,
+                        backgroundColor: Colors.white,
+                        child: Icon(Icons.person_rounded,
+                            size: 60, color: Color(0xFFE0E0E0)),
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: const BoxDecoration(
+                          color: Colors.white,
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(color: Colors.black12, blurRadius: 4)
+                          ]),
+                      child: const Icon(Icons.camera_alt_rounded,
+                          size: 18, color: _primaryColor),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                const Text('Idogo Emmanuel',
+                    style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                        color: _textDark)),
+                const SizedBox(height: 4),
+                const Text('emmaidogo6@gmail.com',
+                    style: TextStyle(fontSize: 14, color: _textGrey)),
+              ],
+            ),
+          ),
+          Positioned(
+            top: 0,
+            right: 16,
+            child: GestureDetector(
+              onTap: _ouvrirChangerCompte,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: _primaryColor.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: _primaryColor.withOpacity(0.3)),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.swap_horiz_rounded, color: _primaryColor, size: 14),
+                    SizedBox(width: 4),
+                    Text('Changer',
+                        style: TextStyle(
+                            color: _primaryColor,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600)),
+                  ],
+                ),
               ),
             ),
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: const BoxDecoration(
-                  color: Colors.white,
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(color: Colors.black12, blurRadius: 4)
-                  ]),
-              child: const Icon(Icons.camera_alt_rounded,
-                  size: 18, color: _primaryColor),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        const Text('Idogo Emmanuel',
-            style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-                color: _textDark)),
-        const SizedBox(height: 4),
-        const Text('emmaidogo6@gmail.com',
-            style: TextStyle(fontSize: 14, color: _textGrey)),
-      ],
+          ),
+        ],
+      ),
     );
   }
 
+
   Widget _buildDashedDivider() {
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 40),
       child: Row(
@@ -640,28 +669,38 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
       children: [
         _buildCircularButton(Icons.favorite_border_rounded),
         const SizedBox(width: 20),
-        _buildCircularButton(Icons.chat),
+        _buildCircularButton(Icons.chat, onTap: () {
+          Navigator.push(context, MaterialPageRoute(
+            builder: (context) => const ChatListScreen(
+              currentUserId: 'acheteur_1', 
+              currentUserName: 'Jonathan',
+            ),
+          ));
+        }),
         const SizedBox(width: 20),
         _buildCircularButton(Icons.more_horiz_rounded),
       ],
     );
   }
 
-  Widget _buildCircularButton(IconData icon) {
-    return Container(
-      width: 55,
-      height: 55,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        shape: BoxShape.circle,
-        boxShadow: [
-          BoxShadow(
-              color: Colors.black.withOpacity(0.05),
-              blurRadius: 10,
-              offset: const Offset(0, 4))
-        ],
+  Widget _buildCircularButton(IconData icon, {VoidCallback? onTap}) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 55,
+        height: 55,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          shape: BoxShape.circle,
+          boxShadow: [
+            BoxShadow(
+                color: Colors.black.withOpacity(0.05),
+                blurRadius: 10,
+                offset: const Offset(0, 4))
+          ],
+        ),
+        child: Icon(icon, color: _textGrey, size: 24),
       ),
-      child: Icon(icon, color: _textGrey, size: 24),
     );
   }
 

@@ -27,19 +27,6 @@ import 'nouvelle_livraison_screen.dart';
 
 
 
-// ─── Modèle Bannière ─────────────────────────────────────────────────────────
-class BannerData {
-  final String title;
-  final String subtitle;
-  final String buttonLabel;
-  final List<Color> gradient;
-  const BannerData({
-    required this.title, required this.subtitle,
-    required this.buttonLabel, required this.gradient,
-  });
-}
-
-
 // ─── Modèles ──────────────────────────────────────────────────────────
 class BannerData {
   final String title;

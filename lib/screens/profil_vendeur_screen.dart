@@ -578,16 +578,6 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
             tooltip: 'Rechercher',
             onPressed: () => _showSearchDialog(),
           ),
-          TextButton.icon(
-            onPressed: _ouvrirChangerCompte,
-            icon: const Icon(Icons.swap_horiz_rounded,
-                color: _primaryColor, size: 18),
-            label: const Text('Changer',
-                style: TextStyle(
-                    color: _primaryColor,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600)),
-          ),
         ],
       ),
       body: SingleChildScrollView(
@@ -772,70 +762,109 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
     String avatarUrl = _profileData?['avatar_url'] ?? '';
     String email = _email ?? 'sahel.store@godeliver.com';
 
-    return Column(
-      children: [
-        GestureDetector(
-          onTap: _pickAndUploadAvatar,
-          child: Stack(
-            alignment: Alignment.bottomRight,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: const LinearGradient(
-                      colors: [_primaryColor, _accentColor]),
-                  boxShadow: [
-                    BoxShadow(
-                      color: _primaryColor.withOpacity(0.2),
-                      blurRadius: 20,
-                      offset: const Offset(0, 10),
-                    ),
-                  ],
-                ),
-                child: CircleAvatar(
-                  radius: 50,
-                  backgroundColor: Colors.white,
-                  backgroundImage: avatarUrl.isNotEmpty ? NetworkImage(avatarUrl) : null,
-                  child: avatarUrl.isEmpty 
-                    ? const Icon(Icons.person_rounded, size: 60, color: Color(0xFFE0E0E0))
-                    : null,
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(color: Colors.black12, blurRadius: 4)
-                  ],
-                ),
-                child: _isUploadingAvatar 
-                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.camera_alt_rounded, size: 18, color: _primaryColor),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-        _isLoadingProfile 
-          ? const CircularProgressIndicator()
-          : Column(
+    return SizedBox(
+      width: double.infinity,
+      child: Stack(
+        children: [
+          Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Text(nom,
-                    style: const TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        color: _textDark)),
-                const SizedBox(height: 4),
-                Text(email,
-                    style: const TextStyle(fontSize: 14, color: _textGrey)),
+                GestureDetector(
+                  onTap: _pickAndUploadAvatar,
+                  child: Stack(
+                    alignment: Alignment.bottomRight,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: const LinearGradient(
+                              colors: [_primaryColor, _accentColor]),
+                          boxShadow: [
+                            BoxShadow(
+                              color: _primaryColor.withOpacity(0.2),
+                              blurRadius: 20,
+                              offset: const Offset(0, 10),
+                            ),
+                          ],
+                        ),
+                        child: CircleAvatar(
+                          radius: 50,
+                          backgroundColor: Colors.white,
+                          backgroundImage: avatarUrl.isNotEmpty ? NetworkImage(avatarUrl) : null,
+                          child: avatarUrl.isEmpty 
+                            ? const Icon(Icons.person_rounded, size: 60, color: Color(0xFFE0E0E0))
+                            : null,
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: const BoxDecoration(
+                          color: Colors.white,
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(color: Colors.black12, blurRadius: 4)
+                          ],
+                        ),
+                        child: _isUploadingAvatar 
+                            ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                            : const Icon(Icons.camera_alt_rounded, size: 18, color: _primaryColor),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                _isLoadingProfile 
+                  ? const CircularProgressIndicator()
+                  : Column(
+                      children: [
+                        Text(nom,
+                            style: const TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.bold,
+                                color: _textDark)),
+                        const SizedBox(height: 4),
+                        Text(email,
+                            style: const TextStyle(fontSize: 14, color: _textGrey)),
+                      ],
+                    ),
               ],
             ),
-      ],
+          ),
+          Positioned(
+            top: 0,
+            right: 16,
+            child: GestureDetector(
+              onTap: _ouvrirChangerCompte,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: _primaryColor.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: _primaryColor.withOpacity(0.3)),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.swap_horiz_rounded, color: _primaryColor, size: 14),
+                    SizedBox(width: 4),
+                    Text('Changer',
+                        style: TextStyle(
+                            color: _primaryColor,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
+
+
 
   Widget _buildStatsSection() {
     return Padding(
