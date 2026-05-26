@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:image_picker/image_picker.dart';
 import '../services/supabase_service.dart';
+import '../services/godeliver_state.dart';
 import 'home_livreur_screen.dart';
 
 class InscriptionLivreurScreen extends StatefulWidget {
@@ -206,9 +207,16 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
         ),
       );
     } catch (e) {
-      Navigator.pop(context); // fermer le loading en cas d'erreur
+      if (mounted) Navigator.pop(context); // fermer le loading en cas d'erreur
+      
+      if (!mounted) return;
+      // Afficher l'erreur réelle pour debug
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Erreur : ${e.toString()}'), backgroundColor: Colors.red),
+        SnackBar(
+          content: Text('Erreur inscription: ${e.toString()}'),
+          backgroundColor: Colors.red,
+          duration: const Duration(seconds: 6),
+        ),
       );
     }
   }

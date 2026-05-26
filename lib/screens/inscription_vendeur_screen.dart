@@ -3,7 +3,9 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:image_picker/image_picker.dart';
 import '../services/supabase_service.dart';
+import '../services/godeliver_state.dart';
 import 'home_acheteur_screen.dart';
+import 'home_vendeur_screen.dart';
 
 class InscriptionVendeurScreen extends StatefulWidget {
   const InscriptionVendeurScreen({super.key});
@@ -194,7 +196,7 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
                     Navigator.pushReplacement(
                       context,
                       MaterialPageRoute(
-                          builder: (_) => const HomeAcheteurScreen()),
+                          builder: (_) => const HomeVendeurScreen()),
                     );
                   },
                   style: ElevatedButton.styleFrom(
@@ -211,9 +213,16 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
         ),
       );
     } catch (e) {
-      Navigator.pop(context); // fermer le loading en cas d'erreur
+      if (mounted) Navigator.pop(context); // fermer le loading en cas d'erreur
+      
+      if (!mounted) return;
+      // Afficher l'erreur réelle pour debug
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Erreur : ${e.toString()}'), backgroundColor: Colors.red),
+        SnackBar(
+          content: Text('Erreur inscription: ${e.toString()}'),
+          backgroundColor: Colors.red,
+          duration: const Duration(seconds: 6),
+        ),
       );
     }
   }

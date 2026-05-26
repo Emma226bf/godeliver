@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 class HistoriqueLivraison {
   final String id;
@@ -495,53 +495,9 @@ class _HistoriqueLivraisonScreenState
                                 fontSize: 12),
                           ),
                         ),
-                         const SizedBox(height: 8),
-                              ...livraison.trajetComplet.split('→').asMap().entries.map((entry) {
-                                final index = entry.key;
-                                final etape = entry.value;
-                                final etapes = livraison.trajetComplet.split('→');
-                                final isLast = index == etapes.length - 1;
-                                return Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Icon(
-                                          isLast ? Icons.location_on : Icons.circle,
-                                          size: isLast ? 16 : 10,
-                                          color: isLast ? Colors.red : const Color(0xFF43A047),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Expanded(
-                                          child: Text(etape.trim(),
-                                            style: const TextStyle(fontSize: 11, color: Color(0xFF555555)),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    if (!isLast)
-                                      const Padding(
-                                        padding: EdgeInsets.only(left: 7),
-                                        child: Icon(Icons.arrow_downward, size: 14, color: Colors.grey),
-                                      ),
-                                  ],
-                                );
-                              }).toList(),
-                            ],
-                          ),
-                        ),
-
                         const SizedBox(width: 8),
                         TextButton.icon(
-                          onPressed: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => CarteTrajetScreen(
-                                trajet: livraison.trajetComplet,
-                                nomClient: livraison.nomClient,
-                              ),
-                            ),
-                          ),
+                          onPressed: () {},
                           icon: const Icon(Icons.map, size: 16, color: Color(0xFF43A047)),
                           label: const Text(
                             'Voir carte',

@@ -52,8 +52,8 @@ class LivraisonScreen extends StatefulWidget {
 class _LivraisonScreenState extends State<LivraisonScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
-  String _filtreUrgence = 'Tous';
-  String _filtreDistance = 'Tous';
+  String _filtreUrgence = 'Disponible';
+  String _filtreDistance = 'Disponible'; 
 
   final List<Livraison> _livraisons = [
     Livraison(
@@ -164,7 +164,7 @@ class _LivraisonScreenState extends State<LivraisonScreen>
         break;
     }
 
-    if (_filtreUrgence != 'Tous') {
+    if (_filtreUrgence != 'Disponible') {
       result = result.where((l) {
         if (_filtreUrgence == 'Urgent') return l.urgence == 'urgent';
         if (_filtreUrgence == 'Normal') return l.urgence == 'normal';
@@ -173,7 +173,7 @@ class _LivraisonScreenState extends State<LivraisonScreen>
       }).toList();
     }
 
-    if (_filtreDistance != 'Tous') {
+    if (_filtreDistance != 'Disponible') {
       result = result.where((l) {
         if (_filtreDistance == '< 5 km') return l.distanceKm < 5;
         if (_filtreDistance == '5-10 km') return l.distanceKm >= 5 && l.distanceKm <= 10;
@@ -211,7 +211,7 @@ class _LivraisonScreenState extends State<LivraisonScreen>
           labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
           onTap: (_) => setState(() {}),
           tabs: const [
-            Tab(text: 'Tous'),
+            Tab(text: 'Disponible'),
             Tab(text: 'En cours'),
             Tab(text: 'Terminé'),
             Tab(text: 'Annulé'),
@@ -305,7 +305,7 @@ class _LivraisonScreenState extends State<LivraisonScreen>
                 child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(
-                    children: ['Tous', 'Urgent', 'Normal', 'Pas pressé']
+                    children: ['Disponible', 'Urgent', 'Normal', 'Pas pressé']
                         .map((f) => GestureDetector(
                               onTap: () => setState(() => _filtreUrgence = f),
                               child: Container(
@@ -352,7 +352,7 @@ class _LivraisonScreenState extends State<LivraisonScreen>
                 child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(
-                    children: ['Tous', '< 5 km', '5-10 km', '> 10 km']
+                    children: ['Disponible', '< 5 km', '5-10 km', '> 10 km']
                         .map((f) => GestureDetector(
                               onTap: () =>
                                   setState(() => _filtreDistance = f),
