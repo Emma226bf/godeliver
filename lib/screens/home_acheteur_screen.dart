@@ -12,6 +12,7 @@ import 'mes_commandes_screen.dart';
 import 'nouvelle_demande_screen.dart';
 import 'commandes_acheteur_screen.dart';
 import 'nouvelle_livraison_screen.dart';
+import 'liste_boutiques_screen.dart';
 
 
 
@@ -24,22 +25,6 @@ import 'nouvelle_livraison_screen.dart';
 
 
 
-
-
-
-<<<<<<< Updated upstream
-// ─── Modèles / Bannière ───────────────────────────────────────────────────────
-// ─── Modèle Bannière ─────────────────────────────────────────────────────────
-class BannerData {
-  final String title;
-  final String subtitle;
-  final String buttonLabel;
-  final List<Color> gradient;
-  const BannerData({
-    required this.title, required this.subtitle,
-    required this.buttonLabel, required this.gradient,
-  });
-}
 
 
 // ─── Modèles ──────────────────────────────────────────────────────────

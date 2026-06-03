@@ -22,6 +22,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   static const Color cardBg = Colors.white;
 
   int _selectedIndex = 0;
+  Future<Map<String, dynamic>?>? _profileFuture;
 
   final List<Map<String, dynamic>> _menuItems = [
     {'title': 'Tableau de bord', 'icon': Icons.dashboard_customize_outlined},
@@ -32,6 +33,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     {'title': 'Transactions', 'icon': Icons.payment_outlined},
     {'title': 'Support', 'icon': Icons.build_outlined},
     {'title': 'Paramètres', 'icon': Icons.settings_outlined},
+    {'title': 'Galerie Articles', 'icon': Icons.image_outlined},
+    {'title': 'Documents', 'icon': Icons.folder_shared_outlined},
   ];
 
   @override
@@ -81,35 +84,51 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         children: [
           const SizedBox(height: 40),
           // Profil
-          Container(
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: Colors.white24, width: 2),
-            ),
-            child: const CircleAvatar(
-              radius: 35,
-              backgroundImage: NetworkImage(
-                'https://i.pravatar.cc/150?img=11',
-              ), // Avatar placeholder
-            ),
-          ),
-          const SizedBox(height: 16),
-          const Text(
-            'Manuel IDOGO',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'manuel@gmail.com',
-            style: TextStyle(
-              color: Colors.white.withOpacity(0.6),
-              fontSize: 11,
-            ),
+          FutureBuilder<Map<String, dynamic>?>(
+            future: _profileFuture,
+            builder: (context, snapshot) {
+              final profile = snapshot.data;
+              final nom = profile != null 
+                  ? '${profile['first_name'] ?? ''} ${profile['last_name'] ?? ''}'.trim()
+                  : 'Administrateur';
+              final email = SupabaseService.client.auth.currentUser?.email ?? '';
+              final avatarUrl = profile?['avatar_url'];
+
+              return Column(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white24, width: 2),
+                    ),
+                    child: CircleAvatar(
+                      radius: 35,
+                      backgroundImage: avatarUrl != null 
+                          ? NetworkImage(avatarUrl) 
+                          : const NetworkImage('https://i.pravatar.cc/150?img=11'),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    nom.isEmpty ? 'Administrateur' : nom,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    email,
+                    style: TextStyle(
+                      color: Colors.white.withOpacity(0.6),
+                      fontSize: 11,
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
           const SizedBox(height: 30),
           // Menu
@@ -209,10 +228,331 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             _buildMessagesView()
           else if (_selectedIndex == 5)
             _buildTransactionsView()
+          else if (_selectedIndex == 8)
+            _buildGalerieArticlesView(isDesktop)
+          else if (_selectedIndex == 9)
+            _buildDocumentsView(isDesktop)
           else
             _buildDashboardView(isDesktop),
         ],
       ),
+    );
+  }
+
+  void _showImageDialog(BuildContext context, String imageUrl) {
+    showDialog(
+      context: context,
+      builder: (context) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.all(10),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            InteractiveViewer(
+              panEnabled: true,
+              boundaryMargin: const EdgeInsets.all(20),
+              minScale: 0.5,
+              maxScale: 4.0,
+              child: Image.network(imageUrl, fit: BoxFit.contain),
+            ),
+            Positioned(
+              top: 10,
+              right: 10,
+              child: IconButton(
+                icon: const Icon(Icons.close, color: Colors.white, size: 30),
+                onPressed: () => Navigator.pop(context),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<List<Map<String, dynamic>>>? _documentsFuture;
+
+  Widget _buildDocumentsView(bool isDesktop) {
+    _documentsFuture ??= SupabaseService.fetchUsersWithDocuments();
+    final int crossAxisCount = isDesktop ? 4 : 2;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(colors: [Color(0xFF2196F3), Color(0xFF00BFA5)]),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(Icons.folder_shared_rounded, color: Colors.white, size: 22),
+            ),
+            const SizedBox(width: 12),
+            const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Documents Utilisateurs', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1A1A2E))),
+                Text('Pièces d\'identité et justificatifs', style: TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
+              ],
+            ),
+            const Spacer(),
+            GestureDetector(
+              onTap: () => setState(() => _documentsFuture = SupabaseService.fetchUsersWithDocuments()),
+              child: Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEDF6FB),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(Icons.refresh_rounded, color: Color(0xFF2196F3), size: 20),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 20),
+        FutureBuilder<List<Map<String, dynamic>>>(
+          future: _documentsFuture,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(child: Padding(padding: EdgeInsets.all(40), child: CircularProgressIndicator()));
+            }
+            if (snapshot.hasError) {
+              return Center(child: Text('Erreur: ${snapshot.error}', style: const TextStyle(color: Colors.red)));
+            }
+            final users = snapshot.data ?? [];
+            if (users.isEmpty) {
+              return const Center(child: Text('Aucun document trouvé.'));
+            }
+            return GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: crossAxisCount,
+                crossAxisSpacing: 16,
+                mainAxisSpacing: 16,
+                childAspectRatio: 0.75, // Adjust for extra text
+              ),
+              itemCount: users.length,
+              itemBuilder: (context, index) {
+                final user = users[index];
+                final name = '${user['first_name'] ?? ''} ${user['last_name'] ?? ''}';
+                final docUrl = user['document_url'];
+                final avatarUrl = user['avatar_url'];
+                String? licensePlate;
+                if (user['vehicles'] != null && (user['vehicles'] as List).isNotEmpty) {
+                  licensePlate = user['vehicles'][0]['license_plate'];
+                }
+
+                return Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 4)],
+                  ),
+                  child: Column(
+                    children: [
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: () {
+                            if (docUrl != null) _showImageDialog(context, docUrl);
+                          },
+                          child: ClipRRect(
+                            borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+                            child: docUrl != null 
+                              ? Image.network(docUrl, fit: BoxFit.cover, width: double.infinity) 
+                              : const Icon(Icons.insert_drive_file, size: 50, color: Colors.grey),
+                          ),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.all(8.0),
+                        child: Column(
+                          children: [
+                            Row(
+                              children: [
+                                CircleAvatar(
+                                  radius: 16,
+                                  backgroundImage: avatarUrl != null ? NetworkImage(avatarUrl) : null,
+                                  child: avatarUrl == null ? const Icon(Icons.person, size: 16) : null,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(name, style: const TextStyle(fontWeight: FontWeight.bold), maxLines: 1, overflow: TextOverflow.ellipsis),
+                                      Text(user['role'] ?? 'Utilisateur', style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (licensePlate != null) ...[
+                              const SizedBox(height: 4),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: Colors.yellow.shade100,
+                                  borderRadius: BorderRadius.circular(4),
+                                  border: Border.all(color: Colors.yellow.shade700),
+                                ),
+                                child: Text(licensePlate, style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.yellow.shade900)),
+                              ),
+                            ],
+                            const SizedBox(height: 8),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                              children: [
+                                GestureDetector(
+                                  onTap: () => _approuverDocument(user),
+                                  child: Container(
+                                    padding: const EdgeInsets.all(4),
+                                    decoration: BoxDecoration(color: const Color(0xFFECFCCB), borderRadius: BorderRadius.circular(8)),
+                                    child: const Icon(Icons.check, color: Color(0xFF4D7C0F), size: 18),
+                                  ),
+                                ),
+                                GestureDetector(
+                                  onTap: () => _rejeterDocument(user),
+                                  child: Container(
+                                    padding: const EdgeInsets.all(4),
+                                    decoration: BoxDecoration(color: const Color(0xFFFEF2F2), borderRadius: BorderRadius.circular(8)),
+                                    child: const Icon(Icons.close, color: Color(0xFFB91C1C), size: 18),
+                                  ),
+                                ),
+                                GestureDetector(
+                                  onTap: () => _supprimerDocument(user),
+                                  child: Container(
+                                    padding: const EdgeInsets.all(4),
+                                    decoration: BoxDecoration(color: Colors.grey.shade100, borderRadius: BorderRadius.circular(8)),
+                                    child: const Icon(Icons.delete_outline, color: Colors.grey, size: 18),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildGalerieArticlesView(bool isDesktop) {
+    _inventoryFuture ??= SupabaseService.fetchProducts();
+    final int crossAxisCount = isDesktop ? 6 : 3;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(colors: [Color(0xFF2196F3), Color(0xFF00BFA5)]),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(Icons.image_rounded, color: Colors.white, size: 22),
+            ),
+            const SizedBox(width: 12),
+            const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Galerie des Articles', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1A1A2E))),
+                Text('Images des produits par boutique', style: TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
+              ],
+            ),
+            const Spacer(),
+            GestureDetector(
+              onTap: () => setState(() => _inventoryFuture = SupabaseService.fetchProducts()),
+              child: Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(color: const Color(0xFFEDF6FB), borderRadius: BorderRadius.circular(10)),
+                child: const Icon(Icons.refresh_rounded, color: Color(0xFF2196F3), size: 20),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 20),
+        FutureBuilder<List<Map<String, dynamic>>>(
+          future: _inventoryFuture,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(child: Padding(padding: EdgeInsets.all(40), child: CircularProgressIndicator()));
+            }
+            if (snapshot.hasError) {
+              return Center(child: Text('Erreur: ${snapshot.error}', style: const TextStyle(color: Colors.red)));
+            }
+            final products = snapshot.data ?? [];
+            if (products.isEmpty) {
+              return const Center(child: Text('Aucun produit trouvé.'));
+            }
+
+            final Map<String, List<Map<String, dynamic>>> groupedByShop = {};
+            for (var p in products) {
+              final shopName = p['shops']?['name'] ?? 'Boutique Inconnue';
+              if (!groupedByShop.containsKey(shopName)) {
+                groupedByShop[shopName] = [];
+              }
+              groupedByShop[shopName]!.add(p);
+            }
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: groupedByShop.entries.map((entry) {
+                final shopName = entry.key;
+                final shopProducts = entry.value;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      child: Text(shopName, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF2196F3))),
+                    ),
+                    GridView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: crossAxisCount,
+                        crossAxisSpacing: 10,
+                        mainAxisSpacing: 10,
+                      ),
+                      itemCount: shopProducts.length,
+                      itemBuilder: (context, index) {
+                        final p = shopProducts[index];
+                        final imageUrl = p['image_url'] ?? p['photo_url'];
+                        return Container(
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(8),
+                            boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 2)],
+                          ),
+                          child: GestureDetector(
+                            onTap: () {
+                              if (imageUrl != null) _showImageDialog(context, imageUrl);
+                            },
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: imageUrl != null 
+                                  ? Image.network(imageUrl, fit: BoxFit.cover) 
+                                  : const Center(child: Icon(Icons.image_not_supported, color: Colors.grey)),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                );
+              }).toList(),
+            );
+          },
+        ),
+      ],
     );
   }
 
@@ -611,7 +951,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                   color: _rouge,
                                   size: 18,
                                 ),
-                                onPressed: () {},
+                                onPressed: () => _deleteProduct(p['id'].toString()),
                               ),
                             ],
                           ),
@@ -648,68 +988,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   Future<List<Map<String, dynamic>>>? _commandesFuture;
 
-  final List<Map<String, dynamic>> _mockCommandes = [
-    {
-      'id': '#CMD-00124',
-      'client': 'Aminata Traoré',
-      'articles': 'Pizza Margherita x2, Jus Bissap',
-      'montant': '12 500 FCFA',
-      'date': 'Aujourd\'hui  11:32',
-      'statut': 'En cours',
-      'livreur': 'Madi Koné',
-      'adresse': 'Secteur 15, Ouagadougou',
-    },
-    {
-      'id': '#CMD-00123',
-      'client': 'Ibrahim Ouédraogo',
-      'articles': 'Thiéboudienne x1',
-      'montant': '5 000 FCFA',
-      'date': 'Aujourd\'hui  10:15',
-      'statut': 'En attente',
-      'livreur': 'Non assigné',
-      'adresse': 'Gounghin, Ouagadougou',
-    },
-    {
-      'id': '#CMD-00122',
-      'client': 'Fatimata Sawadogo',
-      'articles': 'Poulet braisé x1, Salade',
-      'montant': '8 200 FCFA',
-      'date': 'Aujourd\'hui  09:00',
-      'statut': 'Livré',
-      'livreur': 'Seydou Barro',
-      'adresse': 'Karpala, Ouagadougou',
-    },
-    {
-      'id': '#CMD-00121',
-      'client': 'Ali Compaoré',
-      'articles': 'Riz sauce arachide x3',
-      'montant': '9 000 FCFA',
-      'date': 'Hier  20:45',
-      'statut': 'Annulé',
-      'livreur': 'Non assigné',
-      'adresse': 'Pissy, Ouagadougou',
-    },
-    {
-      'id': '#CMD-00120',
-      'client': 'Salimata Kaboré',
-      'articles': 'Brochettes x5, Boisson',
-      'montant': '6 800 FCFA',
-      'date': 'Hier  18:30',
-      'statut': 'Livré',
-      'livreur': 'Madi Koné',
-      'adresse': 'Patte d\'Oie, Ouagadougou',
-    },
-    {
-      'id': '#CMD-00119',
-      'client': 'Boureima Zongo',
-      'articles': 'Hamburger x2, Frites',
-      'montant': '7 500 FCFA',
-      'date': 'Hier  15:10',
-      'statut': 'En attente',
-      'livreur': 'Non assigné',
-      'adresse': 'Dapoya, Ouagadougou',
-    },
-  ];
+
 
   Color _statutCouleur(String statut) {
     switch (statut) {
@@ -739,7 +1018,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             ),
           );
         }
-        final _commandes = snapshot.data ?? _mockCommandes;
+        final _commandes = snapshot.data ?? [];
 
         final filtrees = _commandesFiltreIndex == 0
             ? _commandes
@@ -1133,25 +1412,31 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                             ),
                           ),
                           DataCell(
-                            Row(
-                              children: [
-                                Container(
-                                  width: 8,
-                                  height: 8,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: couleur,
+                            DropdownButton<String>(
+                              value: ['En attente', 'En cours', 'Livré', 'Annulé'].contains(cmd['statut']) ? cmd['statut'] : 'En attente',
+                              underline: const SizedBox(),
+                              icon: const Icon(Icons.arrow_drop_down, color: _greyText, size: 16),
+                              items: ['En attente', 'En cours', 'Livré', 'Annulé'].map((String s) {
+                                final sColor = _statutCouleur(s);
+                                return DropdownMenuItem<String>(
+                                  value: s,
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        width: 8, height: 8,
+                                        decoration: BoxDecoration(shape: BoxShape.circle, color: sColor),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Text(s, style: TextStyle(color: sColor, fontWeight: FontWeight.w500, fontSize: 13)),
+                                    ],
                                   ),
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  cmd['statut'],
-                                  style: TextStyle(
-                                    color: couleur,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ],
+                                );
+                              }).toList(),
+                              onChanged: (newStatus) {
+                                if (newStatus != null && newStatus != cmd['statut']) {
+                                  _updateOrderStatus(cmd['id'].toString(), newStatus);
+                                }
+                              },
                             ),
                           ),
                           DataCell(
@@ -1238,20 +1523,74 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   Future<List<Map<String, dynamic>>> _fetchOrdersSafely() async {
     try {
       final data = await SupabaseService.fetchOrders();
-      return data.isNotEmpty ? data : _mockCommandes;
+      return data;
     } catch (e) {
       debugPrint('Fallback orders: $e');
-      return _mockCommandes;
+      return [];
     }
   }
 
   Future<List<Map<String, dynamic>>> _fetchTransactionsSafely() async {
     try {
       final data = await SupabaseService.fetchTransactions();
-      return data.isNotEmpty ? data : _mockTransactionsList;
+      return data.map((t) {
+        final profile = t['profiles'];
+        final nom = profile != null 
+            ? '${profile['first_name'] ?? ''} ${profile['last_name'] ?? ''}'.trim()
+            : 'Inconnu';
+        final role = profile != null ? (profile['role'] ?? 'Client') : 'Client';
+        
+        DateTime? createdAt;
+        if (t['created_at'] != null) {
+          createdAt = DateTime.tryParse(t['created_at']);
+        }
+        final dateStr = createdAt != null 
+            ? '${createdAt.day.toString().padLeft(2, '0')}/${createdAt.month.toString().padLeft(2, '0')}/${createdAt.year}'
+            : '--/--/----';
+
+        return {
+          'id': t['id'].toString().substring(0, t['id'].toString().length > 8 ? 8 : t['id'].toString().length),
+          'Nom': nom.isEmpty ? 'Inconnu' : nom,
+          'role': role,
+          'boutique': '',
+          'type': t['type'] ?? t['transaction_type'] ?? 'Dépôt',
+          'dateDemande': dateStr,
+          'dateExecution': dateStr,
+          'montant': '${t['amount'] ?? 0} FCFA',
+          'methode': t['payment_method'] ?? t['method'] ?? 'Mobile Money',
+          'status': t['status'] ?? 'Pending',
+        };
+      }).toList();
     } catch (e) {
-      debugPrint('Fallback transactions: $e');
-      return _mockTransactionsList;
+      debugPrint('Fallback transactions 1: $e');
+      try {
+        final data = await SupabaseService.fetchTransactionsPlain();
+        return data.map((t) {
+          DateTime? createdAt;
+          if (t['created_at'] != null) {
+            createdAt = DateTime.tryParse(t['created_at']);
+          }
+          final dateStr = createdAt != null 
+              ? '${createdAt.day.toString().padLeft(2, '0')}/${createdAt.month.toString().padLeft(2, '0')}/${createdAt.year}'
+              : '--/--/----';
+
+          return {
+            'id': t['id'].toString().substring(0, t['id'].toString().length > 8 ? 8 : t['id'].toString().length),
+            'Nom': 'User ${t['user_id']?.toString().substring(0, 4) ?? '?'}',
+            'role': 'Inconnu',
+            'boutique': '',
+            'type': t['type'] ?? t['transaction_type'] ?? 'Dépôt',
+            'dateDemande': dateStr,
+            'dateExecution': dateStr,
+            'montant': '${t['amount'] ?? 0} FCFA',
+            'methode': t['payment_method'] ?? t['method'] ?? 'Mobile Money',
+            'status': t['status'] ?? 'Pending',
+          };
+        }).toList();
+      } catch (e2) {
+        debugPrint('Fallback transactions 2: $e2');
+        return [];
+      }
     }
   }
 
@@ -1332,13 +1671,195 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         debugPrint('Second fallback failed: $e2');
       }
 
-      return _mockMessages; // Retourne les mocks seulement en cas d'ERREUR totale (ex: table inexistante)
+      return []; // Retourne vide en cas d'ERREUR totale (ex: table inexistante)
+    }
+  }
+
+  Future<void> _deleteProduct(String productId) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Confirmation'),
+        content: const Text('Voulez-vous vraiment supprimer ce produit ?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Annuler', style: TextStyle(color: _greyText)),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: ElevatedButton.styleFrom(backgroundColor: _rouge),
+            child: const Text('Supprimer', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm != true) return;
+
+    try {
+      await SupabaseService.client.from('products').delete().eq('id', productId);
+      _refreshInventory();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Produit supprimé avec succès'), backgroundColor: _vert),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erreur: $e'), backgroundColor: _rouge),
+        );
+      }
+    }
+  }
+
+  Future<void> _updateOrderStatus(String orderId, String newStatus) async {
+    try {
+      await SupabaseService.client.from('orders').update({'status': newStatus}).eq('id', orderId);
+      setState(() {
+        _commandesFuture = _fetchOrdersSafely();
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Statut mis à jour avec succès'), backgroundColor: _vert),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erreur: $e'), backgroundColor: _rouge),
+        );
+      }
+    }
+  }
+
+  void _showUserDetailsDialog(Map<String, dynamic> user) {
+    showDialog(
+      context: context,
+      builder: (context) {
+        final nom = '${user['first_name'] ?? ''} ${user['last_name'] ?? ''}'.trim();
+        final avatarUrl = user['avatar_url'];
+        final role = user['role'] ?? 'Utilisateur';
+        String? immatriculation;
+        if (user['vehicles'] != null && (user['vehicles'] as List).isNotEmpty) {
+          immatriculation = user['vehicles'][0]['license_plate'];
+        }
+
+        return AlertDialog(
+          title: const Text('Détails de l\'utilisateur'),
+          content: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Center(
+                  child: CircleAvatar(
+                    radius: 40,
+                    backgroundColor: _bleu.withOpacity(0.1),
+                    backgroundImage: avatarUrl != null ? NetworkImage(avatarUrl) : null,
+                    child: avatarUrl == null ? const Icon(Icons.person, size: 40, color: _bleu) : null,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                _detailRow('Nom Complet', nom.isEmpty ? 'Non renseigné' : nom),
+                _detailRow('Email', user['email'] ?? 'Non renseigné'),
+                _detailRow('Téléphone', user['phone'] ?? 'Non renseigné'),
+                _detailRow('Rôle', role),
+                _detailRow('Localisation', '${user['city'] ?? '-'}, ${user['country'] ?? '-'}'),
+                _detailRow('Profession', user['profession'] ?? 'Non renseigné'),
+                if (immatriculation != null) _detailRow('Immatriculation', immatriculation),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Fermer'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _detailRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4.0),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('$label: ', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+          Expanded(child: Text(value, style: const TextStyle(fontSize: 13))),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _approuverDocument(Map<String, dynamic> user) async {
+    try {
+      await SupabaseService.client.from('profiles').update({
+        'is_active': true,
+      }).eq('id', user['id']);
+      setState(() {
+        _documentsFuture = SupabaseService.fetchUsersWithDocuments();
+      });
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Document approuvé, utilisateur activé'), backgroundColor: _vert));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erreur: $e'), backgroundColor: _rouge));
+    }
+  }
+
+  Future<void> _rejeterDocument(Map<String, dynamic> user) async {
+    try {
+      await SupabaseService.client.from('profiles').update({
+        'is_active': false,
+      }).eq('id', user['id']);
+      setState(() {
+        _documentsFuture = SupabaseService.fetchUsersWithDocuments();
+      });
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Document rejeté, utilisateur désactivé'), backgroundColor: _orange));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erreur: $e'), backgroundColor: _rouge));
+    }
+  }
+
+  Future<void> _supprimerDocument(Map<String, dynamic> user) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Supprimer document'),
+        content: const Text('Voulez-vous vraiment supprimer le document de cet utilisateur ?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: ElevatedButton.styleFrom(backgroundColor: _rouge),
+            child: const Text('Supprimer', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm != true) return;
+
+    try {
+      await SupabaseService.client.from('profiles').update({
+        'document_url': null,
+      }).eq('id', user['id']);
+      setState(() {
+        _documentsFuture = SupabaseService.fetchUsersWithDocuments();
+      });
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Document supprimé'), backgroundColor: _vert));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erreur: $e'), backgroundColor: _rouge));
     }
   }
 
   @override
   void initState() {
     super.initState();
+    _profileFuture = SupabaseService.getProfile();
     _usersFuture = SupabaseService.fetchUsersWithRoles();
     _inventoryFuture = SupabaseService.fetchProducts();
     _commandesFuture = _fetchOrdersSafely();
@@ -1781,6 +2302,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                           final String dateStr = u['created_at'] != null
                               ? u['created_at'].toString().substring(0, 10)
                               : '-';
+                          String? immatriculation;
+                          if (u['vehicles'] != null && (u['vehicles'] as List).isNotEmpty) {
+                            immatriculation = u['vehicles'][0]['license_plate'];
+                          }
 
                           Color roleColor;
                           String roleLabel;
@@ -1809,17 +2334,20 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                   children: [
                                     CircleAvatar(
                                       radius: 14,
-                                      backgroundColor: roleColor.withOpacity(
-                                        0.2,
-                                      ),
-                                      child: Text(
-                                        initiale,
-                                        style: TextStyle(
-                                          color: roleColor,
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
+                                      backgroundColor: roleColor.withOpacity(0.2),
+                                      backgroundImage: u['avatar_url'] != null
+                                          ? NetworkImage(u['avatar_url'])
+                                          : null,
+                                      child: u['avatar_url'] == null
+                                          ? Text(
+                                              initiale,
+                                              style: TextStyle(
+                                                color: roleColor,
+                                                fontSize: 10,
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            )
+                                          : null,
                                     ),
                                     const SizedBox(width: 10),
                                     Column(
@@ -1842,8 +2370,33 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                             color: _greyText,
                                           ),
                                         ),
+                                        if (immatriculation != null)
+                                          Container(
+                                            margin: const EdgeInsets.only(top: 2),
+                                            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                                            decoration: BoxDecoration(
+                                              color: Colors.yellow.shade100,
+                                              borderRadius: BorderRadius.circular(4),
+                                              border: Border.all(color: Colors.yellow.shade700, width: 0.5),
+                                            ),
+                                            child: Text(
+                                              immatriculation,
+                                              style: TextStyle(
+                                                fontSize: 9,
+                                                fontWeight: FontWeight.bold,
+                                                color: Colors.yellow.shade900,
+                                              ),
+                                            ),
+                                          ),
                                       ],
                                     ),
+                                    if (u['document_url'] != null) ...[
+                                      const SizedBox(width: 6),
+                                      GestureDetector(
+                                        onTap: () => _showImageDialog(context, u['document_url']),
+                                        child: const Icon(Icons.badge_outlined, size: 14, color: _bleu),
+                                      ),
+                                    ],
                                   ],
                                 ),
                               ),
@@ -1939,8 +2492,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                         ],
                                       ),
                                     ),
-                                    const PopupMenuItem(
-                                      child: Row(
+                                    PopupMenuItem(
+                                      onTap: () => _showUserDetailsDialog(u),
+                                      child: const Row(
                                         children: [
                                           Icon(
                                             Icons.visibility_outlined,
@@ -2182,13 +2736,22 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           ),
           const SizedBox(width: 8),
         ],
-        const Text(
-          'Welcome Nirmal !',
-          style: TextStyle(
-            color: primaryText,
-            fontSize: 24,
-            fontWeight: FontWeight.bold,
-          ),
+        FutureBuilder<Map<String, dynamic>?>(
+          future: _profileFuture,
+          builder: (context, snapshot) {
+            final profile = snapshot.data;
+            final nom = profile != null && profile['first_name'] != null 
+                ? profile['first_name']
+                : 'Admin';
+            return Text(
+              'Welcome $nom !',
+              style: const TextStyle(
+                color: primaryText,
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
+              ),
+            );
+          },
         ),
         const Spacer(),
         // Search bar
@@ -2270,46 +2833,74 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   // ─── OVERVIEW CARDS ───
   Widget _buildOverviewCards() {
-    return GridView.count(
-      crossAxisCount: MediaQuery.of(context).size.width > 1200
-          ? 4
-          : (MediaQuery.of(context).size.width > 800 ? 2 : 1),
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      crossAxisSpacing: 24,
-      mainAxisSpacing: 24,
-      childAspectRatio: 2.5,
-      children: [
-        _buildStatCard(
-          'Total Products',
-          '5483',
-          Icons.inventory_2,
-          const Color(0xFFE8F5EE),
-          const Color(0xFF277A5B),
-        ),
-        _buildStatCard(
-          'Orders',
-          '2859',
-          Icons.layers,
-          const Color(0xFFE8F5EE),
-          const Color(0xFF277A5B),
-        ),
-        _buildStatCard(
-          'Total Stock',
-          '5483',
-          Icons.trending_up,
-          const Color(0xFFE8F5EE),
-          const Color(0xFF277A5B),
-        ),
-        _buildStatCard(
-          'Out of Stock',
-          '38',
-          Icons.remove_shopping_cart,
-          const Color(0xFFFBECEB),
-          const Color(0xFFC04F43),
-          isAlert: true,
-        ),
-      ],
+    return FutureBuilder<List<List<Map<String, dynamic>>>>(
+      future: Future.wait([
+        _inventoryFuture ?? Future.value([]),
+        _commandesFuture ?? Future.value([]),
+        _usersFuture ?? Future.value([]),
+      ]),
+      builder: (context, snapshot) {
+        int totalProducts = 0;
+        int totalOrders = 0;
+        int totalUsers = 0;
+        int totalShops = 0;
+
+        if (snapshot.hasData) {
+          final products = snapshot.data![0];
+          final orders = snapshot.data![1];
+          final users = snapshot.data![2];
+          totalProducts = products.length;
+          totalOrders = orders.length;
+          totalUsers = users.length;
+          final shopNames = <String>{};
+          for (var p in products) {
+            final sn = p['shops']?['name'];
+            if (sn != null) shopNames.add(sn);
+          }
+          totalShops = shopNames.length;
+        }
+
+        return GridView.count(
+          crossAxisCount: MediaQuery.of(context).size.width > 1200
+              ? 4
+              : (MediaQuery.of(context).size.width > 800 ? 2 : 1),
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          crossAxisSpacing: 24,
+          mainAxisSpacing: 24,
+          childAspectRatio: 2.5,
+          children: [
+            _buildStatCard(
+              'Total Produits',
+              '$totalProducts',
+              Icons.inventory_2,
+              const Color(0xFFE8F5EE),
+              const Color(0xFF277A5B),
+            ),
+            _buildStatCard(
+              'Commandes',
+              '$totalOrders',
+              Icons.layers,
+              const Color(0xFFE8F5EE),
+              const Color(0xFF277A5B),
+            ),
+            _buildStatCard(
+              'Utilisateurs',
+              '$totalUsers',
+              Icons.people_alt,
+              const Color(0xFFE8F5EE),
+              const Color(0xFF277A5B),
+            ),
+            _buildStatCard(
+              'Boutiques',
+              '$totalShops',
+              Icons.store,
+              const Color(0xFFEDE8F5),
+              const Color(0xFF5B277A),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -2390,58 +2981,67 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: Colors.grey.shade200),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      child: FutureBuilder<List<Map<String, dynamic>>>(
+        future: _usersFuture,
+        builder: (context, snapshot) {
+          final users = snapshot.data ?? [];
+          final livreurs = users.where((u) => u['role'] == 'livreur').length;
+          final vendeurs = users.where((u) => u['role'] == 'client_vendeur').length;
+          final acheteurs = users.where((u) => u['role'] == 'acheteur').length;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'No of users',
-                style: TextStyle(
-                  color: primaryText,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
+              const Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Utilisateurs',
+                    style: TextStyle(
+                      color: primaryText,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
+                  ),
+                  Icon(Icons.more_vert, color: Colors.grey),
+                ],
+              ),
+              const Spacer(),
+              Center(
+                child: Column(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE5EFF4),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: const Icon(
+                        Icons.people_alt,
+                        color: primaryText,
+                        size: 40,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      '${users.length}',
+                      style: const TextStyle(
+                        color: primaryText,
+                        fontSize: 32,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '$vendeurs vendeurs • $livreurs livreurs • $acheteurs acheteurs',
+                      style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+                    ),
+                  ],
                 ),
               ),
-              Icon(Icons.more_vert, color: Colors.grey),
+              const Spacer(),
             ],
-          ),
-          const Spacer(),
-          Center(
-            child: Column(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE5EFF4),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: const Icon(
-                    Icons.people_alt,
-                    color: primaryText,
-                    size: 40,
-                  ),
-                ),
-                const SizedBox(height: 24),
-                const Text(
-                  '583 K',
-                  style: TextStyle(
-                    color: primaryText,
-                    fontSize: 32,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Total Customers',
-                  style: TextStyle(color: Colors.grey.shade600, fontSize: 14),
-                ),
-              ],
-            ),
-          ),
-          const Spacer(),
-        ],
+          );
+        },
       ),
     );
   }
@@ -2456,144 +3056,131 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: Colors.grey.shade200),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Inventory Values',
-            style: TextStyle(
-              color: primaryText,
-              fontWeight: FontWeight.bold,
-              fontSize: 16,
-            ),
-          ),
-          Expanded(
-            child: Row(
-              children: [
-                Expanded(
-                  flex: 2,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      PieChart(
-                        PieChartData(
-                          sectionsSpace: 0,
-                          centerSpaceRadius: 40,
-                          startDegreeOffset: -90,
-                          sections: [
-                            PieChartSectionData(
-                              color: const Color(0xFFA7C5D7),
-                              value: 32,
-                              title: '',
-                              radius: 35,
-                            ),
-                            PieChartSectionData(
-                              color: const Color(0xFF4C758F),
-                              value: 68,
-                              title: '',
-                              radius: 35,
-                            ),
-                          ],
-                        ),
-                      ),
-                      const Text(
-                        '68%',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                        ),
-                      ),
-                      const Positioned(
-                        top: 40,
-                        right: 40,
-                        child: Text(
-                          '32%',
-                          style: TextStyle(
-                            color: primaryText,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+      child: FutureBuilder<List<Map<String, dynamic>>>(
+        future: _inventoryFuture,
+        builder: (context, snapshot) {
+          final products = snapshot.data ?? [];
+          final total = products.length;
+          final published = products.where((p) => p['is_published'] == true).length;
+          final unpublished = total - published;
+          final pubPercent = total > 0 ? ((published / total) * 100).round() : 0;
+          final unpubPercent = total > 0 ? 100 - pubPercent : 0;
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Inventaire',
+                style: TextStyle(
+                  color: primaryText,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
                 ),
-                Expanded(
-                  flex: 1,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
+              ),
+              Expanded(
+                child: Row(
+                  children: [
+                    Expanded(
+                      flex: 2,
+                      child: Stack(
+                        alignment: Alignment.center,
                         children: [
-                          Container(
-                            width: 14,
-                            height: 14,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFA7C5D7),
-                              borderRadius: BorderRadius.circular(4),
+                          PieChart(
+                            PieChartData(
+                              sectionsSpace: 0,
+                              centerSpaceRadius: 40,
+                              startDegreeOffset: -90,
+                              sections: [
+                                PieChartSectionData(
+                                  color: const Color(0xFFA7C5D7),
+                                  value: unpublished.toDouble(),
+                                  title: '',
+                                  radius: 35,
+                                ),
+                                PieChartSectionData(
+                                  color: const Color(0xFF4C758F),
+                                  value: published.toDouble(),
+                                  title: '',
+                                  radius: 35,
+                                ),
+                              ],
                             ),
                           ),
-                          const SizedBox(width: 8),
-                          const Text(
-                            'Sold units',
-                            style: TextStyle(
-                              color: primaryText,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
+                          Text(
+                            '$pubPercent%',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 24),
-                      Row(
+                    ),
+                    Expanded(
+                      flex: 1,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Container(
-                            width: 14,
-                            height: 14,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF4C758F),
-                              borderRadius: BorderRadius.circular(4),
-                            ),
+                          Row(
+                            children: [
+                              Container(
+                                width: 14,
+                                height: 14,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFA7C5D7),
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                'Non publiés ($unpublished)',
+                                style: const TextStyle(
+                                  color: primaryText,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(width: 8),
-                          const Text(
-                            'Total units',
-                            style: TextStyle(
-                              color: primaryText,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                            ),
+                          const SizedBox(height: 24),
+                          Row(
+                            children: [
+                              Container(
+                                width: 14,
+                                height: 14,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF4C758F),
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                'Publiés ($published)',
+                                style: const TextStyle(
+                                  color: primaryText,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ),
-        ],
+              ),
+            ],
+          );
+        },
       ),
     );
   }
 
-  // ─── TOP 10 STORES ───
+  // ─── TOP 10 BOUTIQUES ───
   Widget _buildTop10Stores() {
-    final List<Map<String, dynamic>> stores = [
-      {'name': 'Gateway str', 'val': 874, 'max': 900},
-      {'name': 'The Rustic Fox', 'val': 721, 'max': 900},
-      {'name': 'Velvet Vine', 'val': 598, 'max': 900},
-      {'name': 'Blue Harbor', 'val': 586, 'max': 900},
-      {'name': 'Nebula Novelties', 'val': 395, 'max': 900},
-      {'name': 'Crimson Crafters', 'val': 344, 'max': 900},
-      {'name': 'Tidal Treasures', 'val': 274, 'max': 900},
-      {'name': 'Whimsy Wid', 'val': 213, 'max': 900},
-      {'name': 'Mercantile', 'val': 183, 'max': 900},
-      {'name': 'Emporium', 'val': 176, 'max': 900},
-    ];
-
     return Container(
       height: 250,
       padding: const EdgeInsets.all(20),
@@ -2602,85 +3189,104 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: Colors.grey.shade200),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Top 10 Stores by sales',
-            style: TextStyle(
-              color: primaryText,
-              fontWeight: FontWeight.bold,
-              fontSize: 16,
-            ),
-          ),
-          const SizedBox(height: 16),
-          Expanded(
-            child: ListView.builder(
-              itemCount: stores.length,
-              itemBuilder: (context, index) {
-                final s = stores[index];
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 8.0),
-                  child: Row(
-                    children: [
-                      SizedBox(
-                        width: 100,
-                        child: Text(
-                          s['name'],
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: Colors.grey.shade700,
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        child: Stack(
-                          children: [
-                            Container(
-                              height: 8,
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFF0F4F8),
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                            ),
-                            FractionallySizedBox(
-                              widthFactor: s['val'] / s['max'],
-                              child: Container(
-                                height: 8,
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF4C758F),
-                                  borderRadius: BorderRadius.circular(4),
+      child: FutureBuilder<List<Map<String, dynamic>>>(
+        future: _inventoryFuture,
+        builder: (context, snapshot) {
+          final products = snapshot.data ?? [];
+          final Map<String, int> shopCounts = {};
+          for (var p in products) {
+            final shopName = p['shops']?['name'] ?? 'Inconnue';
+            shopCounts[shopName] = (shopCounts[shopName] ?? 0) + 1;
+          }
+          final sortedShops = shopCounts.entries.toList()
+            ..sort((a, b) => b.value.compareTo(a.value));
+          final topShops = sortedShops.take(10).toList();
+          final maxVal = topShops.isNotEmpty ? topShops.first.value : 1;
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Top Boutiques par produits',
+                style: TextStyle(
+                  color: primaryText,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                ),
+              ),
+              const SizedBox(height: 16),
+              Expanded(
+                child: topShops.isEmpty
+                    ? const Center(child: Text('Aucune boutique'))
+                    : ListView.builder(
+                        itemCount: topShops.length,
+                        itemBuilder: (context, index) {
+                          final s = topShops[index];
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 8.0),
+                            child: Row(
+                              children: [
+                                SizedBox(
+                                  width: 100,
+                                  child: Text(
+                                    s.key,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: Colors.grey.shade700,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ),
-                              ),
+                                Expanded(
+                                  child: Stack(
+                                    children: [
+                                      Container(
+                                        height: 8,
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFF0F4F8),
+                                          borderRadius: BorderRadius.circular(4),
+                                        ),
+                                      ),
+                                      FractionallySizedBox(
+                                        widthFactor: s.value / maxVal,
+                                        child: Container(
+                                          height: 8,
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFF4C758F),
+                                            borderRadius: BorderRadius.circular(4),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                SizedBox(
+                                  width: 30,
+                                  child: Text(
+                                    '${s.value}',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: Colors.grey.shade700,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                    textAlign: TextAlign.right,
+                                  ),
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
+                          );
+                        },
                       ),
-                      const SizedBox(width: 8),
-                      SizedBox(
-                        width: 30,
-                        child: Text(
-                          '${s['val']}k',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: Colors.grey.shade700,
-                            fontWeight: FontWeight.bold,
-                          ),
-                          textAlign: TextAlign.right,
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
+              ),
+            ],
+          );
+        },
       ),
     );
   }
 
-  // ─── EXPENSE VS PROFIT ───
+  // ─── ACTIVITÉ COMMANDES ───
   Widget _buildExpenseVsProfit() {
     return Container(
       height: 350,
@@ -2690,185 +3296,172 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: Colors.grey.shade200),
       ),
-      child: Column(
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      child: FutureBuilder<List<List<Map<String, dynamic>>>>(
+        future: Future.wait([
+          _commandesFuture ?? Future.value([]),
+          _transactionsFuture ?? Future.value([]),
+        ]),
+        builder: (context, snapshot) {
+          // Build monthly order counts for last 7 months
+          final now = DateTime.now();
+          final months = <String>[];
+          final orderCounts = <int>[];
+          final txCounts = <int>[];
+
+          for (int i = 6; i >= 0; i--) {
+            final m = DateTime(now.year, now.month - i, 1);
+            months.add(_monthLabel(m.month));
+            if (snapshot.hasData) {
+              final orders = snapshot.data![0];
+              final txs = snapshot.data![1];
+              orderCounts.add(orders.where((o) {
+                final d = DateTime.tryParse(o['created_at'] ?? '');
+                return d != null && d.year == m.year && d.month == m.month;
+              }).length);
+              txCounts.add(txs.where((t) {
+                final d = DateTime.tryParse(t['created_at'] ?? '');
+                return d != null && d.year == m.year && d.month == m.month;
+              }).length);
+            } else {
+              orderCounts.add(0);
+              txCounts.add(0);
+            }
+          }
+
+          final maxY = ([...orderCounts, ...txCounts].fold<int>(0, (a, b) => a > b ? a : b) + 2).toDouble();
+
+          return Column(
             children: [
-              const Text(
-                'Expense vs Profit',
-                style: TextStyle(
-                  color: primaryText,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
-                ),
-              ),
-              Text(
-                'Last 6 months',
-                style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
-              ),
-            ],
-          ),
-          const SizedBox(height: 24),
-          Expanded(
-            child: LineChart(
-              LineChartData(
-                gridData: FlGridData(
-                  show: true,
-                  drawVerticalLine: false,
-                  horizontalInterval: 10,
-                  getDrawingHorizontalLine: (value) {
-                    return FlLine(
-                      color: Colors.grey.shade200,
-                      strokeWidth: 1,
-                      dashArray: [5, 5],
-                    );
-                  },
-                ),
-                titlesData: FlTitlesData(
-                  show: true,
-                  rightTitles: const AxisTitles(
-                    sideTitles: SideTitles(showTitles: false),
-                  ),
-                  topTitles: const AxisTitles(
-                    sideTitles: SideTitles(showTitles: false),
-                  ),
-                  bottomTitles: AxisTitles(
-                    sideTitles: SideTitles(
-                      showTitles: true,
-                      reservedSize: 30,
-                      interval: 1,
-                      getTitlesWidget: (value, meta) {
-                        const style = TextStyle(
-                          color: Color(0xFF254761),
-                          fontSize: 12,
-                        );
-                        Widget text;
-                        switch (value.toInt()) {
-                          case 0:
-                            text = const Text('Dec', style: style);
-                            break;
-                          case 1:
-                            text = const Text('Jan', style: style);
-                            break;
-                          case 2:
-                            text = const Text('Feb', style: style);
-                            break;
-                          case 3:
-                            text = const Text('Mar', style: style);
-                            break;
-                          case 4:
-                            text = const Text('April', style: style);
-                            break;
-                          case 5:
-                            text = const Text('May', style: style);
-                            break;
-                          case 6:
-                            text = const Text('Jun', style: style);
-                            break;
-                          default:
-                            text = const Text('', style: style);
-                            break;
-                        }
-                        return SideTitleWidget(meta: meta, child: text);
-                      },
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Activité Mensuelle',
+                    style: TextStyle(
+                      color: primaryText,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
                     ),
                   ),
-                  leftTitles: AxisTitles(
-                    sideTitles: SideTitles(
-                      showTitles: true,
-                      interval: 10,
-                      reservedSize: 42,
-                      getTitlesWidget: (value, meta) {
-                        if (value == 0) return const SizedBox.shrink();
-                        return Text(
-                          '${value.toInt()}k',
-                          style: TextStyle(
-                            color: Colors.grey.shade600,
-                            fontSize: 12,
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                ),
-                borderData: FlBorderData(show: false),
-                minX: 0,
-                maxX: 6,
-                minY: 0,
-                maxY: 45,
-                lineBarsData: [
-                  // Profit Line (Greenish)
-                  LineChartBarData(
-                    spots: const [
-                      FlSpot(0, 25),
-                      FlSpot(1, 15),
-                      FlSpot(2, 22),
-                      FlSpot(3, 20),
-                      FlSpot(4, 30),
-                      FlSpot(5, 36),
-                      FlSpot(6, 35),
-                    ],
-                    isCurved: true,
-                    color: const Color(0xFF67B594),
-                    barWidth: 3,
-                    isStrokeCapRound: true,
-                    dotData: FlDotData(
-                      show: true,
-                      checkToShowDot: (spot, barData) =>
-                          spot.x == 6, // Show Highest Profit dot
-                      getDotPainter: (spot, percent, barData, index) =>
-                          FlDotCirclePainter(
-                            radius: 4,
-                            color: const Color(0xFF67B594),
-                            strokeWidth: 2,
-                            strokeColor: Colors.white,
-                          ),
-                    ),
-                    belowBarData: BarAreaData(
-                      show: true,
-                      color: const Color(0xFF67B594).withOpacity(0.1),
-                    ),
-                  ),
-                  // Expense Line (Reddish)
-                  LineChartBarData(
-                    spots: const [
-                      FlSpot(0, 15),
-                      FlSpot(1, 24),
-                      FlSpot(2, 20),
-                      FlSpot(3, 25),
-                      FlSpot(4, 30),
-                      FlSpot(5, 18),
-                      FlSpot(6, 15),
-                    ],
-                    isCurved: true,
-                    color: const Color(0xFFE58774),
-                    barWidth: 3,
-                    isStrokeCapRound: true,
-                    dotData: FlDotData(
-                      show: true,
-                      checkToShowDot: (spot, barData) =>
-                          spot.x == 4, // Show Highest Expense dot
-                      getDotPainter: (spot, percent, barData, index) =>
-                          FlDotCirclePainter(
-                            radius: 4,
-                            color: const Color(0xFFE58774),
-                            strokeWidth: 2,
-                            strokeColor: Colors.white,
-                          ),
-                    ),
-                    belowBarData: BarAreaData(
-                      show: true,
-                      color: const Color(0xFFE58774).withOpacity(0.1),
-                    ),
+                  Text(
+                    '7 derniers mois',
+                    style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
                   ),
                 ],
               ),
-            ),
-          ),
-        ],
+              const SizedBox(height: 24),
+              Expanded(
+                child: LineChart(
+                  LineChartData(
+                    gridData: FlGridData(
+                      show: true,
+                      drawVerticalLine: false,
+                      horizontalInterval: maxY > 10 ? (maxY / 5).ceilToDouble() : 2,
+                      getDrawingHorizontalLine: (value) {
+                        return FlLine(
+                          color: Colors.grey.shade200,
+                          strokeWidth: 1,
+                          dashArray: [5, 5],
+                        );
+                      },
+                    ),
+                    titlesData: FlTitlesData(
+                      show: true,
+                      rightTitles: const AxisTitles(
+                        sideTitles: SideTitles(showTitles: false),
+                      ),
+                      topTitles: const AxisTitles(
+                        sideTitles: SideTitles(showTitles: false),
+                      ),
+                      bottomTitles: AxisTitles(
+                        sideTitles: SideTitles(
+                          showTitles: true,
+                          reservedSize: 30,
+                          interval: 1,
+                          getTitlesWidget: (value, meta) {
+                            final idx = value.toInt();
+                            if (idx < 0 || idx >= months.length) return const SizedBox.shrink();
+                            return SideTitleWidget(
+                              meta: meta,
+                              child: Text(months[idx], style: const TextStyle(color: Color(0xFF254761), fontSize: 12)),
+                            );
+                          },
+                        ),
+                      ),
+                      leftTitles: AxisTitles(
+                        sideTitles: SideTitles(
+                          showTitles: true,
+                          interval: maxY > 10 ? (maxY / 5).ceilToDouble() : 2,
+                          reservedSize: 42,
+                          getTitlesWidget: (value, meta) {
+                            if (value == 0) return const SizedBox.shrink();
+                            return Text(
+                              '${value.toInt()}',
+                              style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+                            );
+                          },
+                        ),
+                      ),
+                    ),
+                    borderData: FlBorderData(show: false),
+                    minX: 0,
+                    maxX: 6,
+                    minY: 0,
+                    maxY: maxY,
+                    lineBarsData: [
+                      // Commandes (green)
+                      LineChartBarData(
+                        spots: List.generate(7, (i) => FlSpot(i.toDouble(), orderCounts[i].toDouble())),
+                        isCurved: true,
+                        color: const Color(0xFF67B594),
+                        barWidth: 3,
+                        isStrokeCapRound: true,
+                        dotData: const FlDotData(show: false),
+                        belowBarData: BarAreaData(
+                          show: true,
+                          color: const Color(0xFF67B594).withOpacity(0.1),
+                        ),
+                      ),
+                      // Transactions (orange)
+                      LineChartBarData(
+                        spots: List.generate(7, (i) => FlSpot(i.toDouble(), txCounts[i].toDouble())),
+                        isCurved: true,
+                        color: const Color(0xFFE58774),
+                        barWidth: 3,
+                        isStrokeCapRound: true,
+                        dotData: const FlDotData(show: false),
+                        belowBarData: BarAreaData(
+                          show: true,
+                          color: const Color(0xFFE58774).withOpacity(0.1),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(width: 12, height: 12, decoration: BoxDecoration(color: const Color(0xFF67B594), borderRadius: BorderRadius.circular(3))),
+                  const SizedBox(width: 6),
+                  const Text('Commandes', style: TextStyle(fontSize: 12)),
+                  const SizedBox(width: 20),
+                  Container(width: 12, height: 12, decoration: BoxDecoration(color: const Color(0xFFE58774), borderRadius: BorderRadius.circular(3))),
+                  const SizedBox(width: 6),
+                  const Text('Transactions', style: TextStyle(fontSize: 12)),
+                ],
+              ),
+            ],
+          );
+        },
       ),
     );
+  }
+
+  String _monthLabel(int month) {
+    const labels = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Jun', 'Jul', 'Aoû', 'Sep', 'Oct', 'Nov', 'Déc'];
+    return labels[(month - 1) % 12];
   }
 
   // ─── MESSAGES VIEW ───
@@ -2915,69 +3508,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     }
   }
 
-  final List<Map<String, dynamic>> _mockMessages = [
-    {
-      'Nom': 'Olivia Mason',
-      'email': 'olivia.mason@company.com',
-      'avatarColor': Colors.teal,
-      'Heure': '10:24 AM',
-      'date': '19 Jun',
-      'Sujet': 'Plainte: Commande retardée',
-      'Extrait':
-          'Bonjour, je voudrais faire un suivi sur ma commande #124 qui devait être livrée...',
-      'Message Complet':
-          'Bonjour,\n\nJe voudrais faire un suivi sur ma commande #124 qui devait être livrée aujourd\'hui entre 9h et 11h.\n\nLe statut indique toujours en attente et je n\'ai aucune nouvelle du livreur.\n\nPouvez-vous me donner des informations ?\n\nMerci,\nOlivia',
-      'isRead': false,
-      'isStarred': false,
-      'tagColor': Colors.yellow,
-    },
-    {
-      'Nom': 'Ethan Ray',
-      'email': 'ethan.ray@livreur.com',
-      'avatarColor': Colors.blueGrey,
-      'Heure': '09:40 AM',
-      'date': '19 Jun',
-      'Sujet': 'Problème de véhicule',
-      'Extrait':
-          'Juste pour vous prévenir que j\'ai eu un soucis avec ma moto ce matin...',
-      'Message Complet':
-          'Juste pour vous prévenir que j\'ai eu un soucis avec ma moto ce matin. Je serai indisponible pour les 2 prochaines heures. Veuillez réassigner mes commandes en cours. Merci.',
-      'isRead': true,
-      'isStarred': false,
-      'tagColor': Colors.orange,
-    },
-    {
-      'Nom': 'Lina Armand',
-      'email': 'lina.armand@vendeur.com',
-      'avatarColor': Colors.blue,
-      'Heure': '04:59 PM',
-      'date': '18 Jun',
-      'Sujet': 'Retrait de fonds',
-      'Extrait':
-          'J\'ai initié un retrait de mes gains hier mais je n\'ai toujours rien reçu...',
-      'Message Complet':
-          'Bonjour l\'équipe,\n\nJ\'ai initié un retrait de mes gains hier mais je n\'ai toujours rien reçu sur mon compte Mobile Money.\n\nPouvez-vous vérifier le statut de la transaction ?\n\nCordialement.',
-      'isRead': false,
-      'isStarred': false,
-      'tagColor': Colors.green,
-    },
-    {
-      'Nom': 'Support Technique',
-      'email': 'support@godeliver.com',
-      'avatarColor': Colors.grey,
-      'Heure': '03:11 PM',
-      'date': '18 Jun',
-      'Sujet': 'Mise à jour système',
-      'Extrait':
-          'Une maintenance est prévue ce soir à 23h. Veuillez informer les utilisateurs...',
-      'Message Complet':
-          'Une maintenance est prévue ce soir à 23h. L\'application sera indisponible pendant environ 30 minutes. Veuillez informer les vendeurs et les livreurs.',
-      'isRead': true,
-      'isStarred': true,
-      'tagColor': Colors.grey,
-      'isInitials': true,
-    },
-  ];
+
 
   Widget _buildMessagesView() {
     _messagesFuture ??= _fetchMessagesSafely();
@@ -2992,7 +3523,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             ),
           );
         }
-        final _messages = snapshot.data ?? _mockMessages;
+        final _messages = snapshot.data ?? [];
 
         final filteredMessages = _messageSearchQuery.isEmpty
             ? _messages
@@ -3703,80 +4234,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   String _transactionsSearchQuery = '';
   Future<List<Map<String, dynamic>>>? _transactionsFuture;
 
-  final List<Map<String, dynamic>> _mockTransactionsList = [
-    {
-      'Nom': 'Lina Armand',
-      'id': 'TRX-0312',
-      'role': 'Vendeur',
-      'boutique': 'Lina Store',
-      'type': 'Retrait',
-      'dateDemande': '18 Jun 2035',
-      'dateExecution': '20-22 Jun 2035',
-      'montant': '15 000 FCFA',
-      'methode': 'Orange Money',
-      'status': 'Approved',
-    },
-    {
-      'Nom': 'Jacob Yuen',
-      'id': 'TRX-0115',
-      'role': 'Livreur',
-      'boutique': 'Zone Nord',
-      'type': 'Dépôt',
-      'dateDemande': '10 Jun 2035',
-      'dateExecution': '17-21 Jun 2035',
-      'montant': '5 000 FCFA',
-      'methode': 'Moov Money',
-      'status': 'Approved',
-    },
-    {
-      'Nom': 'Anya Rodriguez',
-      'id': 'TRX-0275',
-      'role': 'Vendeur',
-      'boutique': 'Anya Cosmetics',
-      'type': 'Retrait',
-      'dateDemande': '17 Jun 2035',
-      'dateExecution': '19 Jun 2035',
-      'montant': '25 000 FCFA',
-      'methode': 'Virement',
-      'status': 'Pending',
-    },
-    {
-      'Nom': 'Olivia Mason',
-      'id': 'TRX-0234',
-      'role': 'Vendeur',
-      'boutique': 'Mason Boutique',
-      'type': 'Dépôt',
-      'dateDemande': '02 Jun 2035',
-      'dateExecution': '05-07 Jun 2035',
-      'montant': '10 000 FCFA',
-      'methode': 'Espèces',
-      'status': 'Approved',
-    },
-    {
-      'Nom': 'Ethan Ray',
-      'id': 'TRX-0176',
-      'role': 'Livreur',
-      'boutique': 'Zone Sud',
-      'type': 'Retrait',
-      'dateDemande': '05 Jun 2035',
-      'dateExecution': '07 Jun 2035',
-      'montant': '8 000 FCFA',
-      'methode': 'Orange Money',
-      'status': 'Rejected',
-    },
-    {
-      'Nom': 'Daniel Cheung',
-      'id': 'TRX-0291',
-      'role': 'Vendeur',
-      'boutique': 'Cheung Tech',
-      'type': 'Retrait',
-      'dateDemande': '01 Jun 2035',
-      'dateExecution': '10-12 Jun 2035',
-      'montant': '50 000 FCFA',
-      'methode': 'Virement',
-      'status': 'Pending',
-    },
-  ];
+
 
   Widget _buildTransactionsView() {
     _transactionsFuture ??= _fetchTransactionsSafely();
@@ -3791,7 +4249,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             ),
           );
         }
-        final _transactionsList = snapshot.data ?? _mockTransactionsList;
+        final _transactionsList = snapshot.data ?? [];
 
         final filtered = _transactionsList.where((t) {
           final query = _transactionsSearchQuery.toLowerCase();
