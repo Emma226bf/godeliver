@@ -123,13 +123,13 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
       String? cnibUrl, permisUrl, vehiculeUrl;
 
       if (_cnibFile != null) {
-        cnibUrl = await SupabaseService.uploadImage(_cnibFile!, 'documents', 'cnib_${DateTime.now().millisecondsSinceEpoch}.jpg');
+        cnibUrl = await SupabaseService.uploadImage(_cnibFile!, 'documents', 'cnib_${DateTime.now().millisecondsSinceEpoch}.jpg', subfolder: 'cnib');
       }
       if (_permisFile != null) {
-        permisUrl = await SupabaseService.uploadImage(_permisFile!, 'documents', 'permis_${DateTime.now().millisecondsSinceEpoch}.jpg');
+        permisUrl = await SupabaseService.uploadImage(_permisFile!, 'documents', 'permis_${DateTime.now().millisecondsSinceEpoch}.jpg', subfolder: 'permis');
       }
       if (_photoVehiculeFile != null) {
-        vehiculeUrl = await SupabaseService.uploadImage(_photoVehiculeFile!, 'documents', 'vehicule_${DateTime.now().millisecondsSinceEpoch}.jpg');
+        vehiculeUrl = await SupabaseService.uploadImage(_photoVehiculeFile!, 'documents', 'vehicule_${DateTime.now().millisecondsSinceEpoch}.jpg', subfolder: 'vehicules');
       }
 
       // 1. Mettre à jour le profil

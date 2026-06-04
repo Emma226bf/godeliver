@@ -130,10 +130,10 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
       String? cnibUrl, photoBoutiqueUrl;
 
       if (_cnibFile != null) {
-        cnibUrl = await SupabaseService.uploadImage(_cnibFile!, 'documents', 'cnib_${DateTime.now().millisecondsSinceEpoch}.jpg');
+        cnibUrl = await SupabaseService.uploadImage(_cnibFile!, 'documents', 'cnib_${DateTime.now().millisecondsSinceEpoch}.jpg', subfolder: 'cnib');
       }
       if (_photoBoutiqueFile != null) {
-        photoBoutiqueUrl = await SupabaseService.uploadImage(_photoBoutiqueFile!, 'boutiques', 'boutique_${DateTime.now().millisecondsSinceEpoch}.jpg');
+        photoBoutiqueUrl = await SupabaseService.uploadImage(_photoBoutiqueFile!, 'documents', 'boutique_${DateTime.now().millisecondsSinceEpoch}.jpg', subfolder: 'boutiques');
       }
 
       // 1. Mettre à jour le profil avec les infos personnelles
