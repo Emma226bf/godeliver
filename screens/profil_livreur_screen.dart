@@ -25,6 +25,18 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
   late TextEditingController _quartierController;
   String _methodePaiement = 'Orange Money';
 
+  // ── Vérification des documents ──
+  int _etapeVerification = 1; // 1: Infos perso, 2: Pièce d'identité, 3: Coordonnées bancaires
+  bool _infoPersoVerifiee = true;
+  bool _pieceIdentiteVerifiee = false;
+  bool _coordBancairesVerifiees = false;
+  
+  late TextEditingController _numeroIdentiteController;
+  late TextEditingController _dateExpirationController;
+  late TextEditingController _nomBanqueController;
+  late TextEditingController _numeroCTPController;
+  late TextEditingController _nomTitulairesController;
+
   String _nomLivreur = 'Sawadogo Oumar';
   String _telephoneLivreur = '+226 76 45 23 10';
   String _emailLivreur = 'sawadogo.oumar@mail.com';
@@ -39,6 +51,12 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
     _telephoneController = TextEditingController(text: _telephoneLivreur);
     _emailController = TextEditingController(text: _emailLivreur);
     _quartierController = TextEditingController(text: _quartierLivreur);
+    
+    _numeroIdentiteController = TextEditingController();
+    _dateExpirationController = TextEditingController();
+    _nomBanqueController = TextEditingController();
+    _numeroCTPController = TextEditingController();
+    _nomTitulairesController = TextEditingController();
   }
 
   @override
@@ -47,6 +65,12 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
     _telephoneController.dispose();
     _emailController.dispose();
     _quartierController.dispose();
+    
+    _numeroIdentiteController.dispose();
+    _dateExpirationController.dispose();
+    _nomBanqueController.dispose();
+    _numeroCTPController.dispose();
+    _nomTitulairesController.dispose();
     super.dispose();
   }
 
@@ -493,6 +517,482 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  // ─── Vérification des documents ─────────────────────────
+  void _ouvrirVerificationDocuments() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.8,
+        maxChildSize: 0.95,
+        minChildSize: 0.6,
+        builder: (_, scrollController) => Container(
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+          child: ListView(
+            controller: scrollController,
+            children: [
+              // ── Header ──
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade300,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              const Text(
+                'Vérification d\'identité',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF1A1A2E),
+                ),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Complétez votre vérification en 3 étapes',
+                style: TextStyle(fontSize: 13, color: Colors.grey),
+              ),
+              const SizedBox(height: 24),
+
+              // ── Indicateur de progression ──
+              _buildIndicateurEtapes(),
+              const SizedBox(height: 24),
+
+              // ── Contenu selon l'étape ──
+              if (_etapeVerification == 1) 
+                _buildEtapeInformationsPersonnelles()
+              else if (_etapeVerification == 2)
+                _buildEtapePieceIdentite()
+              else
+                _buildEtapeCoordonneesBancaires(),
+
+              const SizedBox(height: 24),
+
+              // ── Boutons de navigation ──
+              Row(
+                children: [
+                  if (_etapeVerification > 1)
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () {
+                          setState(() => _etapeVerification--);
+                        },
+                        style: OutlinedButton.styleFrom(
+                          side: const BorderSide(color: Colors.grey),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                        ),
+                        child: const Text(
+                          'Précédent',
+                          style: TextStyle(color: Colors.grey),
+                        ),
+                      ),
+                    ),
+                  if (_etapeVerification > 1) const SizedBox(width: 12),
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: () {
+                        if (_etapeVerification < 3) {
+                          setState(() => _etapeVerification++);
+                        } else {
+                          // Finaliser la vérification
+                          setState(() {
+                            _infoPersoVerifiee = true;
+                            _pieceIdentiteVerifiee = true;
+                            _coordBancairesVerifiees = true;
+                          });
+                          Navigator.pop(context);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                '✓ Vérification complète avec succès',
+                              ),
+                              backgroundColor: Color(0xFF43A047),
+                              duration: Duration(seconds: 2),
+                            ),
+                          );
+                        }
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _blue,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
+                      child: Text(
+                        _etapeVerification < 3 ? 'Suivant' : 'Finaliser',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildIndicateurEtapes() {
+    return Column(
+      children: [
+        Row(
+          children: [
+            // Étape 1
+            _buildEtapeIndicateur(
+              numero: 1,
+              titre: 'Infos perso',
+              completee: _infoPersoVerifiee,
+              active: _etapeVerification == 1,
+            ),
+            Expanded(
+              child: Container(
+                height: 2,
+                color: _infoPersoVerifiee ? _blue : Colors.grey.shade200,
+              ),
+            ),
+            // Étape 2
+            _buildEtapeIndicateur(
+              numero: 2,
+              titre: 'Pièce ID',
+              completee: _pieceIdentiteVerifiee,
+              active: _etapeVerification == 2,
+            ),
+            Expanded(
+              child: Container(
+                height: 2,
+                color: _pieceIdentiteVerifiee ? _blue : Colors.grey.shade200,
+              ),
+            ),
+            // Étape 3
+            _buildEtapeIndicateur(
+              numero: 3,
+              titre: 'Coord. bancaires',
+              completee: _coordBancairesVerifiees,
+              active: _etapeVerification == 3,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildEtapeIndicateur({
+    required int numero,
+    required String titre,
+    required bool completee,
+    required bool active,
+  }) {
+    return Column(
+      children: [
+        Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: completee ? _blue : (active ? _blue : Colors.grey.shade200),
+            border: Border.all(
+              color: active ? _blue : Colors.transparent,
+              width: 2,
+            ),
+          ),
+          child: Center(
+            child: completee
+                ? const Icon(Icons.check, color: Colors.white, size: 20)
+                : Text(
+                    '$numero',
+                    style: TextStyle(
+                      color: (completee || active) ? Colors.white : Colors.grey,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          titre,
+          style: TextStyle(
+            fontSize: 10,
+            color: active ? _blue : Colors.grey,
+            fontWeight: active ? FontWeight.bold : FontWeight.normal,
+          ),
+          textAlign: TextAlign.center,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildEtapeInformationsPersonnelles() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Vérification de vos informations personnelles',
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.bold,
+            color: Color(0xFF1A1A2E),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: const Color(0xFF43A047).withOpacity(0.1),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: const Color(0xFF43A047).withOpacity(0.3)),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.check_circle, color: const Color(0xFF43A047), size: 20),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Text(
+                  'Vos informations personnelles sont vérifiées',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Color(0xFF43A047),
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        _buildInformationDetailRow(
+          label: 'Nom complet',
+          value: _nomLivreur,
+        ),
+        const SizedBox(height: 12),
+        _buildInformationDetailRow(
+          label: 'Téléphone',
+          value: _telephoneLivreur,
+        ),
+        const SizedBox(height: 12),
+        _buildInformationDetailRow(
+          label: 'Email',
+          value: _emailLivreur,
+        ),
+        const SizedBox(height: 12),
+        _buildInformationDetailRow(
+          label: 'Adresse',
+          value: _quartierLivreur,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildEtapePieceIdentite() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Uploadez votre pièce d\'identité',
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.bold,
+            color: Color(0xFF1A1A2E),
+          ),
+        ),
+        const SizedBox(height: 16),
+        _buildTextField(
+          label: 'Type de document',
+          controller: TextEditingController(text: 'Carte nationale d\'identité'),
+          icon: Icons.badge_outlined,
+          hint: 'Sélectionnez un type',
+        ),
+        const SizedBox(height: 14),
+        _buildTextField(
+          label: 'Numéro du document',
+          controller: _numeroIdentiteController,
+          icon: Icons.numbers,
+          hint: 'Ex: 12345678',
+        ),
+        const SizedBox(height: 14),
+        _buildTextField(
+          label: 'Date d\'expiration',
+          controller: _dateExpirationController,
+          icon: Icons.calendar_today,
+          hint: 'JJ/MM/AAAA',
+        ),
+        const SizedBox(height: 16),
+        const Text(
+          'Photos du document',
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.bold,
+            color: Color(0xFF1A1A2E),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: GestureDetector(
+                onTap: () {},
+                child: Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    border: Border.all(color: Colors.grey.shade300, width: 2),
+                    borderRadius: BorderRadius.circular(12),
+                    color: Colors.grey.shade50,
+                  ),
+                  child: Column(
+                    children: [
+                      Icon(Icons.add_photo_alternate_outlined,
+                          color: Colors.grey.shade400, size: 32),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Recto',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: GestureDetector(
+                onTap: () {},
+                child: Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    border: Border.all(color: Colors.grey.shade300, width: 2),
+                    borderRadius: BorderRadius.circular(12),
+                    color: Colors.grey.shade50,
+                  ),
+                  child: Column(
+                    children: [
+                      Icon(Icons.add_photo_alternate_outlined,
+                          color: Colors.grey.shade400, size: 32),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Verso',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildEtapeCoordonneesBancaires() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Vos coordonnées bancaires',
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.bold,
+            color: Color(0xFF1A1A2E),
+          ),
+        ),
+        const SizedBox(height: 16),
+        _buildTextField(
+          label: 'Nom de la banque',
+          controller: _nomBanqueController,
+          icon: Icons.account_balance_outlined,
+          hint: 'Ex: Banque A',
+        ),
+        const SizedBox(height: 14),
+        _buildTextField(
+          label: 'Numéro de compte (CTP)',
+          controller: _numeroCTPController,
+          icon: Icons.credit_card_outlined,
+          hint: 'Ex: 12345678901234',
+        ),
+        const SizedBox(height: 14),
+        _buildTextField(
+          label: 'Nom du titulaire',
+          controller: _nomTitulairesController,
+          icon: Icons.person_outline,
+          hint: 'Nom du propriétaire du compte',
+        ),
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: Colors.blue.shade50,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: Colors.blue.shade100),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.info_outlined, color: _blue, size: 18),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Text(
+                  'Assurez-vous que vos informations bancaires sont correctes. Elles seront utilisées pour vos virements de gains.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Color(0xFF1A1A2E),
+                    height: 1.4,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildInformationDetailRow({
+    required String label,
+    required String value,
+  }) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 13,
+            color: Colors.grey,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        Text(
+          value,
+          style: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.bold,
+            color: Color(0xFF1A1A2E),
+          ),
+        ),
+      ],
     );
   }
 
@@ -1057,7 +1557,9 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
               _buildMenuItem(
                   icon: Icons.directions_bike_outlined, label: 'Mon engin'),
               _buildMenuItem(
-                  icon: Icons.badge_outlined, label: 'Mes documents'),
+                  icon: Icons.badge_outlined, 
+                  label: 'Mes documents',
+                  onTap: _ouvrirVerificationDocuments),
               _buildMenuItem(
                 icon: Icons.query_stats_rounded,
                 label: 'Mes statistiques',

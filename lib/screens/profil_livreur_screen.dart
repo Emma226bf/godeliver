@@ -148,6 +148,7 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
   late TextEditingController _emailController;
   late TextEditingController _adresseController;
   String _methodePaiement = 'Orange Money';
+  String _typeVehicule = 'Moto';
 
   // ── Auto-sauvegarde avec debounce ──
   Timer? _autoSaveDebounce;
@@ -199,6 +200,8 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                   _adresseController.text = data['address'] ?? '';
                   _methodePaiement =
                       data['payment_method'] ?? 'Orange Money';
+                  _typeVehicule =
+                      data['vehicle_type'] ?? 'Moto';
                 });
               }
             },
@@ -239,6 +242,7 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
           _emailController.text = _email ?? '';
           _adresseController.text = profile?['address'] ?? '';
           _methodePaiement = profile?['payment_method'] ?? 'Orange Money';
+          _typeVehicule = profile?['vehicle_type'] ?? 'Moto';
         });
       }
     } catch (e) {
@@ -273,6 +277,7 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
         'phone': _telephoneController.text,
         'address': _adresseController.text,
         'payment_method': _methodePaiement,
+        'vehicle_type': _typeVehicule,
       };
 
       // Vérifier si les données ont vraiment changé
@@ -758,13 +763,6 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
   @override
   Widget build(BuildContext context) {
     final badge = _badgeNiveau;
-    final donnees = _donneesGains[_periodeGains]!;
-    final maxVal = donnees
-        .map((d) => d['valeur'] as int)
-        .reduce((a, b) => a > b ? a : b);
-    final totalGains = donnees
-        .map((d) => d['valeur'] as int)
-        .reduce((a, b) => a + b);
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -1018,372 +1016,13 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
               ),
             ),
 
-            const SizedBox(height: 16),
 
-            // ── Informations personnelles ──
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF5F7FA),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'INFORMATIONS PERSONNELLES',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.grey,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    _buildInformationRow(
-                      icon: Icons.person_outline,
-                      label: 'Nom complet',
-                      value: _nomController.text.isNotEmpty 
-                        ? _nomController.text 
-                        : 'Non défini',
-                    ),
-                    const SizedBox(height: 14),
-                    _buildInformationRow(
-                      icon: Icons.phone_outlined,
-                      label: 'Téléphone',
-                      value: _telephoneController.text.isNotEmpty 
-                        ? _telephoneController.text 
-                        : 'Non défini',
-                    ),
-                    const SizedBox(height: 14),
-                    _buildInformationRow(
-                      icon: Icons.email_outlined,
-                      label: 'Email',
-                      value: _emailController.text.isNotEmpty 
-                        ? _emailController.text 
-                        : 'Non défini',
-                    ),
-                    const SizedBox(height: 14),
-                    _buildInformationRow(
-                      icon: Icons.location_on_outlined,
-                      label: 'Adresse',
-                      value: _adresseController.text.isNotEmpty 
-                        ? _adresseController.text 
-                        : 'Non défini',
-                    ),
-                    const SizedBox(height: 14),
-                    _buildInformationRow(
-                      icon: Icons.payment_outlined,
-                      label: 'Paiement',
-                      value: _methodePaiement,
-                    ),
-                  ],
-                ),
-              ),
-            ),
 
-            const SizedBox(height: 16),
 
-            // ── Mes statistiques ──
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF5F7FA),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('Mes statistiques',
-                        style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
-                            color: Color(0xFF1A1A2E))),
-                    const SizedBox(height: 12),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: ['Jour', 'Semaine', 'Mois', 'Année']
-                            .map((periode) => GestureDetector(
-                                  onTap: () => setState(
-                                      () => _periodeStats = periode),
-                                  child: Container(
-                                    margin: const EdgeInsets.only(right: 8),
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 12, vertical: 8),
-                                    decoration: BoxDecoration(
-                                      color: _periodeStats == periode
-                                          ? _blue
-                                          : Colors.white,
-                                      borderRadius: BorderRadius.circular(20),
-                                      border: Border.all(
-                                        color: _periodeStats == periode
-                                            ? _blue
-                                            : Colors.grey.shade300,
-                                      ),
-                                    ),
-                                    child: Text(periode,
-                                        style: TextStyle(
-                                            color: _periodeStats == periode
-                                                ? Colors.white
-                                                : Colors.grey.shade700,
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w600)),
-                                  ),
-                                ))
-                            .toList(),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _buildStatCard(
-                            title: 'Taux de livraison',
-                            value:
-                                '${_donneesStats[_periodeStats]['taux']}%',
-                            subtitle:
-                                '${_donneesStats[_periodeStats]['label']}',
-                            icon: Icons.trending_up,
-                            progress:
-                                (_donneesStats[_periodeStats]['taux'] as int) / 100,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: _buildStatCard(
-                            title: 'Kilomètres parcourus',
-                            value:
-                                '${_donneesStats[_periodeStats]['distance']} km',
-                            subtitle: _periodeStats == 'Année'
-                                ? 'Année en cours'
-                                : _donneesStats[_periodeStats]['label'] as String,
-                            icon: Icons.map_outlined,
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (_periodeStats == 'Mois' || _periodeStats == 'Année') ...[
-                      const SizedBox(height: 16),
-                      const Text('Détail mensuel',
-                          style: TextStyle(
-                              fontWeight: FontWeight.w600,
-                              fontSize: 13,
-                              color: Color(0xFF1A1A2E))),
-                      const SizedBox(height: 12),
-                      SizedBox(
-                        height: 110,
-                        child: ListView.builder(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: _mois.length,
-                          itemBuilder: (context, index) {
-                            return Container(
-                              width: 88,
-                              margin: EdgeInsets.only(
-                                  right: index == _mois.length - 1 ? 0 : 10),
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 12, vertical: 12),
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(
-                                    color: Colors.grey.shade200),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withOpacity(0.03),
-                                    blurRadius: 6,
-                                    offset: const Offset(0, 2),
-                                  ),
-                                ],
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(_mois[index],
-                                      style: const TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
-                                          color: Color(0xFF1A1A2E))),
-                                  const SizedBox(height: 10),
-                                  Text(
-                                      '${_tauxLivraisonParMois[index]}% de livraisons',
-                                      style: const TextStyle(
-                                          fontSize: 11,
-                                          color: Colors.grey)),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                      '${_distanceParMois[index]} km',
-                                      style: const TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.bold,
-                                          color: Color(0xFF2979FF))),
-                                ],
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                    ],
-                    _buildStat('47', 'Livraisons', Icons.delivery_dining),
-                    _buildDivider(),
-                    _buildStat('320 km', 'Distance', Icons.route),
-                  ],
-                ),
-              ),
-            ),
 
-            const SizedBox(height: 16),
 
-            // ── Graphique gains ──
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF5F7FA),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Header avec titre et total
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
-                          children: [
-                            const Icon(Icons.bar_chart, color: _blue, size: 24),
-                            const SizedBox(width: 10),
-                            const Text('Gains',
-                                style: TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 16,
-                                    color: Color(0xFF1A1A2E))),
-                          ],
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: _blue.withOpacity(0.1),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            'Total: ${(totalGains / 1000).toStringAsFixed(1)}K F',
-                            style: const TextStyle(
-                                color: _blue,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    
-                    // Sélecteur de période
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: ['Semaine', 'Mois', 'Année']
-                            .map((p) => GestureDetector(
-                                  onTap: () =>
-                                      setState(() => _periodeGains = p),
-                                  child: Container(
-                                    margin: const EdgeInsets.only(right: 10),
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 14, vertical: 6),
-                                    decoration: BoxDecoration(
-                                      color: _periodeGains == p
-                                          ? _blue
-                                          : Colors.white,
-                                      borderRadius: BorderRadius.circular(20),
-                                      border: Border.all(
-                                        color: _periodeGains == p
-                                            ? _blue
-                                            : Colors.grey.shade300,
-                                        width: 1,
-                                      ),
-                                    ),
-                                    child: Text(p,
-                                        style: TextStyle(
-                                            color: _periodeGains == p
-                                                ? Colors.white
-                                                : Colors.grey.shade600,
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w600)),
-                                  ),
-                                ))
-                            .toList(),
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    
-                    // Graphique en barres
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: SizedBox(
-                        height: 140,
-                        width: donnees.length > 4
-                            ? (donnees.length * 50).toDouble()
-                            : double.maxFinite,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: donnees.map((d) {
-                            final hauteur =
-                                (d['valeur'] as int) / maxVal * 100;
-                            return Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 4),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.end,
-                                children: [
-                                  Text(
-                                    '${((d['valeur'] as int) / 1000).toStringAsFixed(1)}K',
-                                    style: const TextStyle(
-                                        fontSize: 10,
-                                        color: _blue,
-                                        fontWeight: FontWeight.bold),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Container(
-                                    width: 30,
-                                    height: hauteur,
-                                    decoration: BoxDecoration(
-                                      gradient: const LinearGradient(
-                                        begin: Alignment.topCenter,
-                                        end: Alignment.bottomCenter,
-                                        colors: [
-                                          Color(0xFF2979FF),
-                                          Color(0xFF90CAF9),
-                                        ],
-                                      ),
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(d['label'] as String,
-                                      style: const TextStyle(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w600,
-                                          color: Colors.grey)),
-                                ],
-                              ),
-                            );
-                          }).toList(),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
 
-            const SizedBox(height: 16),
+
 
             // ── Disponibilité ──
             Padding(
@@ -1729,10 +1368,822 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
     );
   }
 
+  // ─── Modifier Nom ─────────────────────────
+  void _modifierNom() {
+    final TextEditingController nomTempController = TextEditingController(text: _nomController.text);
+    
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40, height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade300,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              const Text(
+                'Modifier votre nom',
+                style: TextStyle(
+                  fontSize: 18, fontWeight: FontWeight.bold,
+                  color: Color(0xFF1A1A2E),
+                ),
+              ),
+              const SizedBox(height: 24),
+              _buildTextField(
+                label: 'Nom complet',
+                controller: nomTempController,
+                icon: Icons.person_outline,
+                hint: 'Votre nom complet',
+              ),
+              const SizedBox(height: 24),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.pop(context),
+                      style: OutlinedButton.styleFrom(
+                        side: const BorderSide(color: Colors.grey),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
+                      child: const Text('Annuler', style: TextStyle(color: Colors.grey)),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: () async {
+                        try {
+                          final parts = nomTempController.text.trim().split(' ');
+                          final firstName = parts.first;
+                          final lastName = parts.skip(1).join(' ');
+
+                          final updatedData = {
+                            'first_name': firstName,
+                            'last_name': lastName,
+                          };
+
+                          if (mounted) {
+                            setState(() {
+                              _nomController.text = nomTempController.text;
+                              _profileData = {
+                                ...?_profileData,
+                                ...updatedData,
+                              };
+                            });
+                          }
+
+                          Navigator.pop(context);
+                          await SupabaseService.updateProfile(updatedData);
+
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('✓ Nom mis à jour avec succès'),
+                                backgroundColor: Color(0xFF43A047),
+                                duration: Duration(seconds: 2),
+                              ),
+                            );
+                          }
+                        } catch (e) {
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('Erreur: $e'),
+                                backgroundColor: Colors.red,
+                              ),
+                            );
+                          }
+                        }
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _blue,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
+                      child: const Text(
+                        'Enregistrer',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ─── Modifier Téléphone ─────────────────────────
+  void _modifierTelephone() {
+    final TextEditingController telephoneTempController = TextEditingController(text: _telephoneController.text);
+    
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40, height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade300,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              const Text(
+                'Modifier votre téléphone',
+                style: TextStyle(
+                  fontSize: 18, fontWeight: FontWeight.bold,
+                  color: Color(0xFF1A1A2E),
+                ),
+              ),
+              const SizedBox(height: 24),
+              _buildTextField(
+                label: 'Téléphone',
+                controller: telephoneTempController,
+                icon: Icons.phone_outlined,
+                hint: '+226 XX XX XX XX',
+              ),
+              const SizedBox(height: 24),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.pop(context),
+                      style: OutlinedButton.styleFrom(
+                        side: const BorderSide(color: Colors.grey),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
+                      child: const Text('Annuler', style: TextStyle(color: Colors.grey)),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: () async {
+                        try {
+                          final updatedData = {
+                            'phone': telephoneTempController.text,
+                          };
+
+                          if (mounted) {
+                            setState(() {
+                              _telephoneController.text = telephoneTempController.text;
+                              _profileData = {
+                                ...?_profileData,
+                                ...updatedData,
+                              };
+                            });
+                          }
+
+                          Navigator.pop(context);
+                          await SupabaseService.updateProfile(updatedData);
+
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('✓ Téléphone mis à jour avec succès'),
+                                backgroundColor: Color(0xFF43A047),
+                                duration: Duration(seconds: 2),
+                              ),
+                            );
+                          }
+                        } catch (e) {
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('Erreur: $e'),
+                                backgroundColor: Colors.red,
+                              ),
+                            );
+                          }
+                        }
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _blue,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
+                      child: const Text(
+                        'Enregistrer',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ─── Modifier Email ─────────────────────────
+  void _modifierEmail() {
+    final TextEditingController emailTempController = TextEditingController(text: _emailController.text);
+    
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40, height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade300,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              const Text(
+                'Modifier votre email',
+                style: TextStyle(
+                  fontSize: 18, fontWeight: FontWeight.bold,
+                  color: Color(0xFF1A1A2E),
+                ),
+              ),
+              const SizedBox(height: 24),
+              _buildTextField(
+                label: 'Email',
+                controller: emailTempController,
+                icon: Icons.email_outlined,
+                hint: 'votre@email.com',
+                keyboardType: TextInputType.emailAddress,
+              ),
+              const SizedBox(height: 24),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.pop(context),
+                      style: OutlinedButton.styleFrom(
+                        side: const BorderSide(color: Colors.grey),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
+                      child: const Text('Annuler', style: TextStyle(color: Colors.grey)),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: () {
+                        if (mounted) {
+                          setState(() {
+                            _emailController.text = emailTempController.text;
+                          });
+                        }
+                        Navigator.pop(context);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('✓ Email mis à jour (lecture seule dans la base de données)'),
+                            backgroundColor: Color(0xFF43A047),
+                            duration: Duration(seconds: 2),
+                          ),
+                        );
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _blue,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
+                      child: const Text(
+                        'Enregistrer',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ─── Modifier Adresse ─────────────────────────
+  void _modifierAdresse() {
+    final TextEditingController adresseTempController = TextEditingController(text: _adresseController.text);
+    
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40, height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade300,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              const Text(
+                'Modifier votre adresse',
+                style: TextStyle(
+                  fontSize: 18, fontWeight: FontWeight.bold,
+                  color: Color(0xFF1A1A2E),
+                ),
+              ),
+              const SizedBox(height: 24),
+              _buildTextField(
+                label: 'Adresse',
+                controller: adresseTempController,
+                icon: Icons.location_on_outlined,
+                hint: 'Votre adresse',
+              ),
+              const SizedBox(height: 24),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.pop(context),
+                      style: OutlinedButton.styleFrom(
+                        side: const BorderSide(color: Colors.grey),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
+                      child: const Text('Annuler', style: TextStyle(color: Colors.grey)),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: () async {
+                        try {
+                          final updatedData = {
+                            'address': adresseTempController.text,
+                          };
+
+                          if (mounted) {
+                            setState(() {
+                              _adresseController.text = adresseTempController.text;
+                              _profileData = {
+                                ...?_profileData,
+                                ...updatedData,
+                              };
+                            });
+                          }
+
+                          Navigator.pop(context);
+                          await SupabaseService.updateProfile(updatedData);
+
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('✓ Adresse mise à jour avec succès'),
+                                backgroundColor: Color(0xFF43A047),
+                                duration: Duration(seconds: 2),
+                              ),
+                            );
+                          }
+                        } catch (e) {
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('Erreur: $e'),
+                                backgroundColor: Colors.red,
+                              ),
+                            );
+                          }
+                        }
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _blue,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
+                      child: const Text(
+                        'Enregistrer',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ─── Modifier Méthode de Paiement ─────────────────────────
+  void _modifierMethodePaiement() {
+    String tempMethodePaiement = _methodePaiement;
+    
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) => StatefulBuilder(
+        builder: (sheetCtx, setSheetState) => Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40, height: 4,
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade300,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                const Text(
+                  'Modifier méthode de paiement',
+                  style: TextStyle(
+                    fontSize: 18, fontWeight: FontWeight.bold,
+                    color: Color(0xFF1A1A2E),
+                  ),
+                ),
+                const SizedBox(height: 24),
+                const Text(
+                  'Méthode de paiement',
+                  style: TextStyle(
+                    fontSize: 14, fontWeight: FontWeight.w600,
+                    color: Color(0xFF1A1A2E),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  decoration: BoxDecoration(
+                    border: Border.all(color: Colors.grey.shade300),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: DropdownButton<String>(
+                    value: tempMethodePaiement,
+                    isExpanded: true,
+                    underline: const SizedBox(),
+                    items: [
+                      'Orange Money',
+                      'Moov Money',
+                      'Carte bancaire',
+                      'Compte bancaire',
+                    ].map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
+                    onChanged: (val) {
+                      if (val != null) {
+                        setSheetState(() => tempMethodePaiement = val);
+                      }
+                    },
+                  ),
+                ),
+                const SizedBox(height: 24),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.pop(sheetCtx),
+                        style: OutlinedButton.styleFrom(
+                          side: const BorderSide(color: Colors.grey),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                        ),
+                        child: const Text('Annuler', style: TextStyle(color: Colors.grey)),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: ElevatedButton(
+                        onPressed: () async {
+                          try {
+                            final updatedData = {
+                              'payment_method': tempMethodePaiement,
+                            };
+
+                            if (mounted) {
+                              setState(() {
+                                _methodePaiement = tempMethodePaiement;
+                                _profileData = {
+                                  ...?_profileData,
+                                  ...updatedData,
+                                };
+                              });
+                            }
+
+                            Navigator.pop(sheetCtx);
+                            await SupabaseService.updateProfile(updatedData);
+
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('✓ Méthode de paiement mise à jour'),
+                                  backgroundColor: Color(0xFF43A047),
+                                  duration: Duration(seconds: 2),
+                                ),
+                              );
+                            }
+                          } catch (e) {
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text('Erreur: $e'),
+                                  backgroundColor: Colors.red,
+                                ),
+                              );
+                            }
+                          }
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: _blue,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                        ),
+                        child: const Text(
+                          'Enregistrer',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ─── Modifier Type de Véhicule ─────────────────────────
+  void _modifierTypeVehicule() {
+    String tempTypeVehicule = _typeVehicule;
+    
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) => StatefulBuilder(
+        builder: (sheetCtx, setSheetState) => Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40, height: 4,
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade300,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                const Text(
+                  'Modifier le type de véhicule',
+                  style: TextStyle(
+                    fontSize: 18, fontWeight: FontWeight.bold,
+                    color: Color(0xFF1A1A2E),
+                  ),
+                ),
+                const SizedBox(height: 24),
+                const Text(
+                  'Type de véhicule',
+                  style: TextStyle(
+                    fontSize: 14, fontWeight: FontWeight.w600,
+                    color: Color(0xFF1A1A2E),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  decoration: BoxDecoration(
+                    border: Border.all(color: Colors.grey.shade300),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: DropdownButton<String>(
+                    value: tempTypeVehicule,
+                    isExpanded: true,
+                    underline: const SizedBox(),
+                    items: [
+                      'Moto',
+                      'Vélo',
+                      'Voiture',
+                      'Scooter',
+                      'À pied',
+                    ].map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
+                    onChanged: (val) {
+                      if (val != null) {
+                        setSheetState(() => tempTypeVehicule = val);
+                      }
+                    },
+                  ),
+                ),
+                const SizedBox(height: 24),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.pop(sheetCtx),
+                        style: OutlinedButton.styleFrom(
+                          side: const BorderSide(color: Colors.grey),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                        ),
+                        child: const Text('Annuler', style: TextStyle(color: Colors.grey)),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: ElevatedButton(
+                        onPressed: () async {
+                          try {
+                            final updatedData = {
+                              'vehicle_type': tempTypeVehicule,
+                            };
+
+                            if (mounted) {
+                              setState(() {
+                                _typeVehicule = tempTypeVehicule;
+                                _profileData = {
+                                  ...?_profileData,
+                                  ...updatedData,
+                                };
+                              });
+                            }
+
+                            Navigator.pop(sheetCtx);
+                            await SupabaseService.updateProfile(updatedData);
+
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('✓ Type de véhicule mis à jour'),
+                                  backgroundColor: Color(0xFF43A047),
+                                  duration: Duration(seconds: 2),
+                                ),
+                              );
+                            }
+                          } catch (e) {
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text('Erreur: $e'),
+                                  backgroundColor: Colors.red,
+                                ),
+                              );
+                            }
+                          }
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: _blue,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                        ),
+                        child: const Text(
+                          'Enregistrer',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildInformationRow({
     required IconData icon,
     required String label,
     required String value,
+    required VoidCallback onModify,
   }) {
     return Row(
       children: [
@@ -1771,7 +2222,7 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
           ),
         ),
         OutlinedButton.icon(
-          onPressed: _ouvrirModifierProfil,
+          onPressed: onModify,
           icon: const Icon(Icons.edit_outlined, size: 16),
           label: const Text('Modifier'),
           style: OutlinedButton.styleFrom(
