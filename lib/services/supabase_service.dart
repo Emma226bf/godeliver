@@ -115,7 +115,7 @@ class SupabaseService {
       final response = await client
           .from('profiles')
           .select('*, vehicles(*)')
-          .not('document_url', 'is', null)
+          .or('document_url.not.is.null,permis_url.not.is.null')
           .order('created_at', ascending: false);
       return response;
     } catch (e) {
@@ -124,7 +124,7 @@ class SupabaseService {
       final response = await client
           .from('profiles')
           .select('*')
-          .not('document_url', 'is', null)
+          .or('document_url.not.is.null,permis_url.not.is.null')
           .order('created_at', ascending: false);
       return response;
     }
@@ -279,8 +279,24 @@ class SupabaseService {
         .or('livreur_id.eq.$userId,and(statut.eq.en_attente,livreur_id.is.null)')
         .order('created_at', ascending: false);
     return response;
+  }
 
-
+  /// Récupère tous les profils d'utilisateurs ayant le rôle 'livreur'
+  static Future<List<Map<String, dynamic>>> fetchLivreurs() async {
+    try {
+      final response = await client
+          .from('profiles')
+          .select('*, vehicles(*)')
+          .eq('role', 'livreur');
+      return response;
+    } catch (e) {
+      print('Erreur fetchLivreurs avec relations: $e');
+      final response = await client
+          .from('profiles')
+          .select('*')
+          .eq('role', 'livreur');
+      return response;
+    }
   }
 
   /// Livreur accepte une demande

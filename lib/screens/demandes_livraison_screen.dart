@@ -138,7 +138,7 @@ class _DemandesLivraisonScreenState extends State<DemandesLivraisonScreen> {
   }
 
   String _nomAcheteur(Map<String, dynamic> cmd) {
-    final buyer = cmd['buyer'];
+    final buyer = cmd['acheteur'] ?? cmd['buyer'];
     if (buyer != null) {
       final prenom = buyer['first_name'] ?? '';
       final nom    = buyer['last_name']  ?? '';
@@ -226,10 +226,10 @@ class _DemandesLivraisonScreenState extends State<DemandesLivraisonScreen> {
   // ─── Carte demande EN ATTENTE ─────────────────────────────────────────────
   Widget _buildCarteEnAttente(Map<String, dynamic> d) {
     final acheteur  = _nomAcheteur(d);
-    final articles  = (d['articles'] ?? 'Commande').toString();
+    final articles  = (d['nature_colis'] ?? d['articles'] ?? 'Commande').toString();
     final montant   = d['montant'];
     final frais     = d['frais_livraison'] ?? 1500;
-    final adresse   = d['adresse'] ?? d['delivery_address'] ?? 'Adresse non précisée';
+    final adresse   = d['adresse_arrivee'] ?? d['adresse'] ?? d['delivery_address'] ?? 'Adresse non précisée';
     final orderId   = d['id'].toString();
 
     return Container(
