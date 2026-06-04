@@ -343,7 +343,6 @@ class _LivraisonScreenState extends State<LivraisonScreen>
             onPressed: () {
               Navigator.pop(context);
               setState(() => livraison.arriveeConfirmee = true);
-              // TODO: Firebase notification push
               // TODO: Orange SMS API
               ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                 content: Column(

@@ -27,7 +27,11 @@ import 'liste_boutiques_screen.dart';
 
 
 
+<<<<<<< HEAD
 // ─── Modèles ──────────────────────────────────────────────────────────
+=======
+// ─── Modèles / Bannière ───────────────────────────────────────────────────────
+>>>>>>> a8c2fc8cfa175addb73e005a3864b0eb32f493f5
 class BannerData {
   final String title;
   final String subtitle;
@@ -704,7 +708,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
       {'label': 'Boutiques', 'icon': Icons.store,
         'bg': const Color(0xFFEAF3DE), 'color': const Color(0xFF16A34A),
         'action': () => Navigator.push(context, MaterialPageRoute(
-            builder: (_) => const ListeBoutiquesScreen()))},
+            builder: (_) => ListeBoutiquesScreen()))},
       {'label': 'Suivies', 'icon': Icons.shopping_cart_checkout_outlined,
         'bg': const Color(0xFFFFF7ED), 'color': const Color(0xFFF59E0B),
         'action': () => Navigator.push(context, MaterialPageRoute(
@@ -1009,7 +1013,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
                     }
                     if (i == 2) {
                       Navigator.push(context, MaterialPageRoute(
-                          builder: (_) => const ListeBoutiquesScreen()));
+                          builder: (_) => ListeBoutiquesScreen()));
                       return;
                     }
                     if (i == 3) {

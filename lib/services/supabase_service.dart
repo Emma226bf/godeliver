@@ -312,20 +312,76 @@ class SupabaseService {
   }
 
   // --- STORAGE ---
-  static Future<String> uploadImage(XFile file, String folder, String fileName) async {
-    final userId = client.auth.currentUser?.id;
-    if (userId == null) throw Exception("Non authentifié");
 
-    final path = '$folder/$userId/$fileName';
+  /// Nettoie un nom pour l'utiliser dans un chemin de fichier
+  /// Supprime accents, caractères spéciaux, remplace espaces par _
+  static String _sanitizeName(String name) {
+    const accents = 'àáâãäåèéêëìíîïòóôõöùúûüýÿñçÀÁÂÃÄÅÈÉÊËÌÍÎÏÒÓÔÕÖÙÚÛÜÝŸÑÇ';
+    const normal  = 'aaaaaaeeeeiiiioooooouuuuyynçAAAAAAEEEEIIIIOOOOOUUUUYYNC';
+    String result = name.toLowerCase().trim();
+    for (int i = 0; i < accents.length; i++) {
+      result = result.replaceAll(accents[i], normal[i]);
+    }
+    result = result.replaceAll(RegExp(r'\s+'), '_');
+    result = result.replaceAll(RegExp(r'[^a-z0-9_]'), '');
+    return result.isEmpty ? 'inconnu' : result;
+  }
+
+  /// Récupère le nom de dossier basé sur le prénom et nom de l'utilisateur
+  static Future<String> _getUserFolderName() async {
+    final user = client.auth.currentUser;
+    if (user == null) throw Exception("Non authentifié");
+
+    // 1. Essayer depuis les métadonnées auth (plus rapide, pas de requête DB)
+    String? firstName = user.userMetadata?['first_name'];
+    String? lastName = user.userMetadata?['last_name'];
+
+    // 2. Si pas dispo, chercher dans la table profiles
+    if (firstName == null || firstName.isEmpty) {
+      try {
+        final profile = await client.from('profiles')
+            .select('first_name, last_name')
+            .eq('id', user.id)
+            .maybeSingle();
+        if (profile != null) {
+          firstName = profile['first_name'];
+          lastName = profile['last_name'];
+        }
+      } catch (e) {
+        print('Erreur récupération nom pour storage: $e');
+      }
+    }
+
+    // 3. Construire le nom de dossier
+    final prenom = _sanitizeName(firstName ?? '');
+    final nom = _sanitizeName(lastName ?? '');
+
+    if (prenom == 'inconnu' && nom == 'inconnu') {
+      return user.id; // Fallback sur l'ID si aucun nom trouvé
+    }
+    return '${prenom}_$nom';
+  }
+
+  /// Upload une image vers le bucket Supabase approprié.
+  /// [bucket] : nom du bucket Supabase ('avatars', 'documents', etc.)
+  /// [subfolder] : sous-dossier optionnel pour organiser (ex: 'cnib', 'permis', 'boutiques', 'vehicules')
+  /// [fileName] : nom du fichier
+  static Future<String> uploadImage(XFile file, String bucket, String fileName, {String? subfolder}) async {
+    final userFolder = await _getUserFolderName();
+
+    // Chemin : prenom_nom/subfolder/fileName ou prenom_nom/fileName
+    final path = subfolder != null
+        ? '$userFolder/$subfolder/$fileName'
+        : '$userFolder/$fileName';
     final bytes = await file.readAsBytes();
 
-    await client.storage.from('documents').uploadBinary(
+    await client.storage.from(bucket).uploadBinary(
       path,
       bytes,
       fileOptions: const FileOptions(upsert: true),
     );
 
-    return client.storage.from('documents').getPublicUrl(path);
+    return client.storage.from(bucket).getPublicUrl(path);
   }
 
   // --- CODE DE CONFIRMATION LIVRAISON ---
