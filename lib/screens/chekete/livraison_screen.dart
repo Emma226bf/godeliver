@@ -1,11 +1,49 @@
 import 'package:flutter/material.dart';
-import 'livraison_model.dart';
 import '../../Backend/notification_triggers.dart';
 import 'detail_livraison_screen.dart';
-import '../chekete/accepter_livraison_screen.dart';
-import '../chekete/refuser_livraison_screen.dart';
-import '../pages-acheteur/confirmation_flow.dart';
+import 'accepter_livraison_screen.dart';
+import 'refuser_livraison_screen.dart';
+import '../confirmation_flow.dart';
 
+class Livraison {
+  final String id;
+  final String nomClient;
+  final String adresseDepart;
+  final String adresseArrivee;
+  final String natureColis;
+  final String urgence;
+  String statut;
+  final double montant;
+  final String date;
+  final String heure;
+  final String telephone;
+  final double distanceKm;
+  final int tempsEstimeMin;
+  bool arriveeConfirmee;
+  String? codeConfirmation;
+
+  Livraison({
+    required this.id,
+    required this.nomClient,
+    required this.adresseDepart,
+    required this.adresseArrivee,
+    required this.natureColis,
+    required this.urgence,
+    required this.statut,
+    required this.montant,
+    required this.date,
+    required this.heure,
+    required this.telephone,
+    required this.distanceKm,
+    required this.tempsEstimeMin,
+    this.arriveeConfirmee = false,
+    this.codeConfirmation,
+  });
+
+  static String genererCode() {
+    return (10000 + (DateTime.now().millisecond * 90)).toString().substring(0, 5);
+  }
+}
 
 class LivraisonScreen extends StatefulWidget {
   final int ongletInitial;
