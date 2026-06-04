@@ -1,10 +1,20 @@
 import 'package:flutter/material.dart';
+<<<<<<< HEAD:lib/screens/pages-login/login_screen.dart
 import '../../services/supabase_service.dart';
 import '../pages-login/register_screen.dart';
 import '../pages-livreur/home_livreur_screen.dart';
 import '../pages-vendeurs/home_vendeur_screen.dart';
 import '../pages-admi/admin_dashboard_screen.dart';
 import '../pages-acheteur/categories_acheteur_screen.dart';
+=======
+import '../services/supabase_service.dart';
+import 'register_screen.dart';
+import 'home_livreur_screen.dart';
+import 'home_vendeur_screen.dart';
+import 'home_acheteur_screen.dart';
+import 'admin_dashboard_screen.dart';
+import 'categories_acheteur_screen.dart';
+>>>>>>> ea7eec6a0cb9751f8d3d7d3e30dbe3ff9c14dd6f:lib/screens/login_screen.dart
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -72,10 +82,21 @@ class _LoginScreenState extends State<LoginScreen>
           context,
           MaterialPageRoute(builder: (_) => const HomeVendeurScreen()),
         );
-      } else {
+      } else if (profile != null && profile['role'] == 'acheteur') {
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(builder: (_) => const CategoriesAcheteurScreen()),
+          MaterialPageRoute(builder: (_) => const HomeAcheteurScreen()),
+        );
+      } else if (profile != null && profile['role'] == 'admin') {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => const AdminDashboardScreen()),
+        );
+      } else {
+        // Fallback : acheteur par défaut
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => const HomeAcheteurScreen()),
         );
       }
     } catch (e) {
@@ -392,6 +413,13 @@ class _LoginScreenState extends State<LoginScreen>
           const SizedBox(height: 10),
           Row(
             children: [
+              _boutonAcces('Acheteur', Icons.shopping_bag_outlined, () {
+                Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute(builder: (_) => const HomeAcheteurScreen()),
+                );
+              }),
+              const SizedBox(width: 8),
               _boutonAcces('Livreur', Icons.delivery_dining, () {
                 Navigator.pushReplacement(
                   context,

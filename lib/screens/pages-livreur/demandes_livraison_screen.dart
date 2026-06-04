@@ -1,8 +1,16 @@
 import 'package:flutter/material.dart';
+<<<<<<< HEAD:lib/screens/pages-livreur/demandes_livraison_screen.dart
 import '../../services/godeliver_state.dart';
 import '../../services/supabase_service.dart';
 import '../pages-vendeurs/chat_screen.dart';
 import '../chekete/livraison_screen.dart';
+=======
+import '../services/godeliver_state.dart';
+import '../services/supabase_service.dart';
+import '../Backend/notification_triggers.dart';
+import 'chat_screen.dart';
+import 'chekete/livraison_screen.dart';
+>>>>>>> ea7eec6a0cb9751f8d3d7d3e30dbe3ff9c14dd6f:lib/screens/demandes_livraison_screen.dart
 
 class DemandesLivraisonScreen extends StatefulWidget {
   const DemandesLivraisonScreen({super.key});
@@ -69,6 +77,7 @@ class _DemandesLivraisonScreenState extends State<DemandesLivraisonScreen> {
   Future<void> _accepter(Map<String, dynamic> cmd) async {
     try {
       await SupabaseService.accepterCommande(cmd['id'].toString());
+      try { await NotificationTriggers.livreurAccepte(cmd['id'].toString()); } catch(_) {}
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -103,8 +112,8 @@ class _DemandesLivraisonScreenState extends State<DemandesLivraisonScreen> {
   // ─── Refuser ──────────────────────────────────────────────────────────────
   Future<void> _refuser(Map<String, dynamic> cmd, {String? message}) async {
     try {
-      await SupabaseService.refuserCommande(cmd['id'].toString(),
-          message: message);
+      await SupabaseService.refuserCommande(cmd['id'].toString(), message: message);
+      try { await NotificationTriggers.livreurRefuse(cmd['id'].toString(), raison: message); } catch(_) {}
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(

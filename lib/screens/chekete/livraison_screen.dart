@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+<<<<<<< HEAD
 import 'livraison_model.dart';
+=======
+import '../../Backend/notification_triggers.dart';
+>>>>>>> ea7eec6a0cb9751f8d3d7d3e30dbe3ff9c14dd6f
 import 'detail_livraison_screen.dart';
 import '../chekete/accepter_livraison_screen.dart';
 import '../chekete/refuser_livraison_screen.dart';
@@ -167,6 +171,7 @@ class _LivraisonScreenState extends State<LivraisonScreen>
     if (result == true) {
       setState(() => livraison.statut = 'en_cours');
       _tabController.animateTo(2);
+      try { await NotificationTriggers.livreurAccepte(livraison.id); } catch(_) {}
     }
   }
 
@@ -178,6 +183,7 @@ class _LivraisonScreenState extends State<LivraisonScreen>
     );
     if (result == true) {
       setState(() => livraison.statut = 'annule');
+      try { await NotificationTriggers.livreurRefuse(livraison.id, raison: 'Refusé par le livreur'); } catch(_) {}
     }
   }
 
@@ -190,6 +196,7 @@ class _LivraisonScreenState extends State<LivraisonScreen>
           codeAttendu: livraison.codeConfirmation ?? '12345',
           onValidated: () {
             setState(() => livraison.statut = 'termine');
+              try { NotificationTriggers.livraisonTerminee(livraison.id); } catch(_) {}
             ScaffoldMessenger.of(context).showSnackBar(SnackBar(
               content: Row(children: [
                 const Icon(Icons.check_circle, color: Colors.white, size: 18),
