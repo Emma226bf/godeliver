@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'livraison_screen.dart';
+import 'livraison_model.dart';
 
 class RefuserLivraisonScreen extends StatefulWidget {
   final Livraison livraison;
