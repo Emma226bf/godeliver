@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
-import 'chat_screen.dart';
-import 'profil_public_livreur_screen.dart';
+import '../pages-vendeurs/chat_screen.dart';
+import '../pages-livreur/profil_public_livreur_screen.dart';
 
 class Livreur {
   final String id;
