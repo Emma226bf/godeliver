@@ -1607,11 +1607,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           final createdAt =
               DateTime.tryParse(msg['created_at'] ?? '') ?? DateTime.now();
           final content = msg['content'] ?? '';
+          final role = sender['role'] ?? 'Acheteur';
 
           return {
             'id': msg['id'],
             'sender_id': msg['sender_id'],
             'Nom': nom.isEmpty ? 'Utilisateur Anonyme' : nom,
+            'role': role,
             'email': email,
             'avatarColor': const Color(0xFF254761), // Sidebar bg color
             'Heure':
@@ -3467,6 +3469,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   // ─── MESSAGES VIEW ───
   int _selectedMessageIndex = 0;
   String _messageSearchQuery = '';
+  String _messageRoleFilter = 'Tous';
   Future<List<Map<String, dynamic>>>? _messagesFuture;
   final TextEditingController _adminReplyController = TextEditingController();
 
@@ -3525,7 +3528,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         }
         final _messages = snapshot.data ?? [];
 
-        final filteredMessages = _messageSearchQuery.isEmpty
+        final filteredBySearch = _messageSearchQuery.isEmpty
             ? _messages
             : _messages
                   .where(
@@ -3538,6 +3541,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         ),
                   )
                   .toList();
+                  
+        final filteredMessages = _messageRoleFilter == 'Tous' 
+            ? filteredBySearch 
+            : filteredBySearch.where((m) => m['role'] == _messageRoleFilter).toList();
 
         return Container(
           height: 800,
@@ -3558,6 +3565,39 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 ),
                 child: Column(
                   children: [
+                    // Filtres par Rôle
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: ['Tous', 'Acheteur', 'Vendeur', 'Livreur'].map((role) {
+                            final isSelected = _messageRoleFilter == role;
+                            return Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: ChoiceChip(
+                                label: Text(role),
+                                selected: isSelected,
+                                onSelected: (val) {
+                                  if (val) {
+                                    setState(() {
+                                      _messageRoleFilter = role;
+                                      _selectedMessageIndex = 0;
+                                    });
+                                  }
+                                },
+                                selectedColor: const Color(0xFF2979FF).withOpacity(0.15),
+                                labelStyle: TextStyle(
+                                  color: isSelected ? const Color(0xFF2979FF) : Colors.grey.shade700,
+                                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                                ),
+                                showCheckmark: false,
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                      ),
+                    ),
                     // Search bar
                     Padding(
                       padding: const EdgeInsets.all(16),

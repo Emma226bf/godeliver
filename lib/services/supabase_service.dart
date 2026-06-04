@@ -246,7 +246,7 @@ class SupabaseService {
   static Future<List<Map<String, dynamic>>> fetchMessages() async {
     return await client
         .from('messages')
-        .select('*, sender:profiles!sender_id(first_name, last_name, email)')
+        .select('*, sender:profiles!sender_id(first_name, last_name, email, role)')
         .order('created_at', ascending: false);
   }
 
@@ -263,7 +263,6 @@ class SupabaseService {
       'sender_id': senderId,
       'receiver_id': receiverId,
       'content': content,
-      'subject': subject,
       'is_read': false,
       // 'created_at' est géré automatiquement par la DB Supabase
     });
