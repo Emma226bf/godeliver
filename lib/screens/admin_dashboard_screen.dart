@@ -1594,6 +1594,16 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     }
   }
 
+  /// Normalise un rôle DB vers un label d'affichage pour le filtre
+  String _normalizeRole(String rawRole) {
+    final r = rawRole.toLowerCase().trim();
+    if (r.contains('livreur')) return 'Livreur';
+    if (r.contains('vendeur') || r.contains('client_vendeur')) return 'Vendeur';
+    if (r.contains('acheteur') || r.contains('client') || r.contains('buyer')) return 'Acheteur';
+    if (r.contains('admin')) return 'Admin';
+    return 'Acheteur'; // par défaut
+  }
+
   Future<List<Map<String, dynamic>>> _fetchMessagesSafely() async {
     try {
       final data = await SupabaseService.fetchMessages();
@@ -1607,7 +1617,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           final createdAt =
               DateTime.tryParse(msg['created_at'] ?? '') ?? DateTime.now();
           final content = msg['content'] ?? '';
-          final role = sender['role'] ?? 'Acheteur';
+          final rawRole = (sender['role'] ?? '').toString().toLowerCase();
+          final role = _normalizeRole(rawRole);
 
           return {
             'id': msg['id'],
@@ -1651,6 +1662,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               'sender_id': msg['sender_id'],
               'Nom':
                   'Utilisateur (ID: ${msg['sender_id']?.toString() != null && msg['sender_id'].toString().length > 4 ? msg['sender_id'].toString().substring(0, 4) : 'Inconnu'})',
+              'role': 'Inconnu',
               'email': 'Inconnu',
               'avatarColor': Colors.grey,
               'Heure':
@@ -3657,7 +3669,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                             const Divider(height: 1, color: Color(0xFFF3F4F6)),
                         itemBuilder: (context, index) {
                           final msg = filteredMessages[index];
-                          final isSelected = _selectedMessageIndex == index;
+                          final msgIndexInAll = _messages.indexOf(msg);
+                          final isSelected = _selectedMessageIndex == msgIndexInAll;
                           // Background logic: Light green if unread or selected, based on the image
                           final bgColor = isSelected
                               ? const Color(0xFFF4FBF4)
@@ -3715,6 +3728,30 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                                     : FontWeight.bold,
                                                 fontSize: 14,
                                                 color: _darkText,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 6),
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                              decoration: BoxDecoration(
+                                                color: msg['role'] == 'Livreur'
+                                                    ? const Color(0xFFE0F2FE)
+                                                    : msg['role'] == 'Vendeur'
+                                                        ? const Color(0xFFFEF3C7)
+                                                        : const Color(0xFFECFCCB),
+                                                borderRadius: BorderRadius.circular(8),
+                                              ),
+                                              child: Text(
+                                                msg['role'] ?? '',
+                                                style: TextStyle(
+                                                  fontSize: 9,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: msg['role'] == 'Livreur'
+                                                      ? const Color(0xFF0369A1)
+                                                      : msg['role'] == 'Vendeur'
+                                                          ? const Color(0xFF92400E)
+                                                          : const Color(0xFF4D7C0F),
+                                                ),
                                               ),
                                             ),
                                             const SizedBox(width: 6),
