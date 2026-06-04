@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import '../services/supabase_service.dart';
 
 class Livreur {
   final String id;
@@ -24,6 +25,49 @@ class Livreur {
   });
 }
 
+final List<Livreur> _mockLivreurs = [
+  Livreur(
+    id: 'L001',
+    nom: 'Madi Konaté',
+    biographie: 'Livreur expérimenté avec 2 ans d\'expérience à Ouagadougou. Rapide et fiable.',
+    noteClients: 4.8,
+    totalLivraisons: 47,
+    disponible: true,
+    quartier: 'Secteur 15 - SIAO',
+    position: const LatLng(12.3681, -1.5275), // Centre approximatif
+  ),
+  Livreur(
+    id: 'L002',
+    nom: 'Adama Sawadogo',
+    biographie: 'Spécialiste des livraisons urgentes.',
+    noteClients: 4.6,
+    totalLivraisons: 63,
+    disponible: true,
+    quartier: 'Patte d\'Oie - Pissy',
+    position: const LatLng(12.3750, -1.5300),
+  ),
+  Livreur(
+    id: 'L003',
+    nom: 'Fatou Traoré',
+    biographie: 'Livreuse sérieuse et ponctuelle.',
+    noteClients: 4.9,
+    totalLivraisons: 89,
+    disponible: false,
+    quartier: 'Gounghin - Ouaga 2000',
+    position: const LatLng(12.3600, -1.5200),
+  ),
+  Livreur(
+    id: 'L004',
+    nom: 'Issouf Compaoré',
+    biographie: 'Disponible 7j/7 pour toutes vos livraisons.',
+    noteClients: 4.3,
+    totalLivraisons: 21,
+    disponible: true,
+    quartier: 'Zone du Bois - Wemtenga',
+    position: const LatLng(12.3700, -1.5150),
+  ),
+];
+
 class ListeLivreursScreen extends StatefulWidget {
   const ListeLivreursScreen({super.key});
 
@@ -37,49 +81,57 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
   final TextEditingController _preoccupationsController = TextEditingController();
 
   String _recherche = '';
+  List<Livreur> _livreurs = [];
 
-  final List<Livreur> _livreurs = [
-    Livreur(
-      id: 'L001',
-      nom: 'Madi Konaté',
-      biographie: 'Livreur expérimenté avec 2 ans d\'expérience à Ouagadougou. Rapide et fiable.',
-      noteClients: 4.8,
-      totalLivraisons: 47,
-      disponible: true,
-      quartier: 'Secteur 15 - SIAO',
-      position: const LatLng(12.3681, -1.5275), // Centre approximatif
-    ),
-    Livreur(
-      id: 'L002',
-      nom: 'Adama Sawadogo',
-      biographie: 'Spécialiste des livraisons urgentes.',
-      noteClients: 4.6,
-      totalLivraisons: 63,
-      disponible: true,
-      quartier: 'Patte d\'Oie - Pissy',
-      position: const LatLng(12.3750, -1.5300),
-    ),
-    Livreur(
-      id: 'L003',
-      nom: 'Fatou Traoré',
-      biographie: 'Livreuse sérieuse et ponctuelle.',
-      noteClients: 4.9,
-      totalLivraisons: 89,
-      disponible: false,
-      quartier: 'Gounghin - Ouaga 2000',
-      position: const LatLng(12.3600, -1.5200),
-    ),
-    Livreur(
-      id: 'L004',
-      nom: 'Issouf Compaoré',
-      biographie: 'Disponible 7j/7 pour toutes vos livraisons.',
-      noteClients: 4.3,
-      totalLivraisons: 21,
-      disponible: true,
-      quartier: 'Zone du Bois - Wemtenga',
-      position: const LatLng(12.3700, -1.5150),
-    ),
-  ];
+  @override
+  void initState() {
+    super.initState();
+    _livreurs = [];
+    _chargerLivreursReal();
+  }
+
+  Future<void> _chargerLivreursReal() async {
+    try {
+      final list = await SupabaseService.fetchLivreurs();
+      final List<Livreur> loaded = [];
+      if (list.isNotEmpty) {
+        for (int i = 0; i < list.length; i++) {
+          final profile = list[i];
+          final profileId = profile['id'] as String? ?? 'L_real_$i';
+          final first = profile['first_name'] as String? ?? '';
+          final last = profile['last_name'] as String? ?? '';
+          final fullName = '$first $last'.trim();
+          final nom = fullName.isNotEmpty ? fullName : 'Livreur ${i + 1}';
+          
+          final biographie = profile['profession'] as String? ?? 'Livreur professionnel GoDeliver.';
+          final disponible = profile['is_active'] as bool? ?? true;
+          final quartier = profile['city'] as String? ?? 'Ouagadougou';
+          
+          final latOffset = ((i + 1) * 0.007) * (i % 2 == 0 ? 1 : -1);
+          final lngOffset = ((i + 1) * 0.009) * (i % 2 == 0 ? -1 : 1);
+          final position = LatLng(12.3681 + latOffset, -1.5275 + lngOffset);
+          
+          loaded.add(Livreur(
+            id: profileId,
+            nom: nom,
+            biographie: biographie,
+            noteClients: 4.5 + (i % 5) * 0.1,
+            totalLivraisons: 10 + i * 5,
+            disponible: disponible,
+            quartier: quartier,
+            position: position,
+          ));
+        }
+      }
+      if (mounted) {
+        setState(() {
+          _livreurs = loaded;
+        });
+      }
+    } catch (e) {
+      print('Erreur chargement livreurs reels: $e');
+    }
+  }
 
   List<Livreur> get _livreursFiltres {
     if (_recherche.trim().isEmpty) return _livreurs;

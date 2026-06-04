@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../Backend/notification_triggers.dart';
+import '../services/supabase_service.dart';
 import 'receipt_screen.dart';
 import 'package:flutter/services.dart';
 import 'profil_public_livreur_screen.dart';
@@ -102,17 +103,66 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   // Étapes : 0=Livraison, 1=Livreur, 2=Paiement, 3=Récapitulatif
   int _currentStep = 0;
+  List<Livreur> _livreurs = [];
 
   @override
   void initState() {
     super.initState();
     _currentStep = 0;
+    _livreurs = List.from(_mockLivreurs);
+    _chargerLivreursReal();
     if (widget.livreurId != null) {
       _selectedLivreurId = widget.livreurId;
     }
     if (widget.nomRecepteur != null) _nomController.text = widget.nomRecepteur!;
     if (widget.telRecepteur != null) _telephoneController.text = widget.telRecepteur!;
     if (widget.adresseLivraison != null) _adresseController.text = widget.adresseLivraison!;
+  }
+
+  Future<void> _chargerLivreursReal() async {
+    try {
+      final list = await SupabaseService.fetchLivreurs();
+      if (list.isNotEmpty) {
+        final List<Livreur> loaded = [];
+        for (int i = 0; i < list.length; i++) {
+          final profile = list[i];
+          final profileId = profile['id'] as String? ?? 'L_real_$i';
+          final first = profile['first_name'] as String? ?? '';
+          final last = profile['last_name'] as String? ?? '';
+          final fullName = '$first $last'.trim();
+          final nom = fullName.isNotEmpty ? fullName : 'Livreur ${i + 1}';
+          
+          final biographie = profile['profession'] as String? ?? 'Livreur professionnel GoDeliver.';
+          final disponible = profile['is_active'] as bool? ?? true;
+          final zone = profile['city'] as String? ?? 'Ouagadougou';
+          final phone = profile['phone'] as String? ?? '+226 70 00 00 00';
+          final email = profile['email'] as String? ?? 'livreur@godeliver.com';
+          
+          loaded.add(Livreur(
+            id: profileId,
+            nom: nom,
+            email: email,
+            telephone: phone,
+            biographie: biographie,
+            noteClients: 4.5 + (i % 5) * 0.1,
+            noteApp: 4.4 + (i % 4) * 0.1,
+            tauxSatisfaction: 85.0 + (i % 3) * 5,
+            totalLivraisons: 10 + i * 5,
+            distanceTotale: 100.0 + i * 50,
+            disponible: disponible,
+            zone: zone,
+            tempsEstime: disponible ? '${15 + (i % 3) * 5} min' : 'Indisponible',
+          ));
+        }
+        if (mounted) {
+          setState(() {
+            _livreurs = loaded;
+          });
+        }
+      }
+    } catch (e) {
+      print('Erreur chargement livreurs reels dans checkout: $e');
+    }
   }
 
 
@@ -132,7 +182,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   // ─── Données livreurs ──────────────────────────────────────────────────────
 
-  final List<Livreur> _livreurs = const [
+  static const List<Livreur> _mockLivreurs = [
     Livreur(
       id: 'L001',
       nom: 'Madi Konaté',
@@ -276,6 +326,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           'adresse_arrivee': widget.adresseLivraison ?? 'Ouagadougou',
           'nature_colis': widget.items.isNotEmpty ? widget.items.first.detail : 'Colis',
           'montant': _grandTotal,
+          'frais_livraison': _deliveryFee,
+          'livreur_id': _selectedLivreurId,
           'statut': 'en_attente',
         }).select('id').single();
         final orderId = result['id'] as String;
