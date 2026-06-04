@@ -1,14 +1,16 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-<<<<<<< HEAD:lib/screens/pages-vendeurs/profil_vendeur_screen.dart
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:image_picker/image_picker.dart';
+import 'dart:convert';
+import '../../services/supabase_service.dart';
+import '../../services/godeliver_state.dart';
 import '../pages-login/login_screen.dart';
 import '../pages-vendeurs/home_vendeur_screen.dart';
 import '../pages-acheteur/home_acheteur_screen.dart';
 import '../pages-livreur/home_livreur_screen.dart';
 import '../pages-vendeurs/interface_vendeur_screen.dart';
 import '../pages-livreur/liste_livreurs_screen.dart';
-import 'package:image_picker/image_picker.dart';
-import '../../services/supabase_service.dart';
 import '../pages-vendeurs/commandes_vendeur_screen.dart';
 import '../pages-livreur/transfert_argent_screen.dart';
 import '../pages-vendeurs/historique_paiements_screen.dart';
@@ -16,26 +18,7 @@ import '../en_construction_screen.dart';
 import '../pages-vendeurs/parametres_boutique_screen.dart';
 import '../pages-livreur/methodes_retrait_screen.dart';
 import '../pages-acheteur/centre_aide_screen.dart';
-=======
-import 'package:supabase_flutter/supabase_flutter.dart';
-import 'login_screen.dart';
-import 'home_vendeur_screen.dart';
-import 'home_acheteur_screen.dart';
-import 'home_livreur_screen.dart';
-import 'interface_vendeur_screen.dart';
-import 'liste_livreurs_screen.dart';
-import 'package:image_picker/image_picker.dart';
-import 'dart:convert';
-import '../services/supabase_service.dart';
-import '../services/godeliver_state.dart';
-import 'commandes_vendeur_screen.dart';
-import 'transfert_argent_screen.dart';
-import 'historique_paiements_screen.dart';
-import 'en_construction_screen.dart';
-import 'parametres_boutique_screen.dart';
-import 'methodes_retrait_screen.dart';
-import 'centre_aide_screen.dart';
->>>>>>> ea7eec6a0cb9751f8d3d7d3e30dbe3ff9c14dd6f:lib/screens/profil_vendeur_screen.dart
+
 
 class ProfilVendeurScreen extends StatefulWidget {
   const ProfilVendeurScreen({super.key});

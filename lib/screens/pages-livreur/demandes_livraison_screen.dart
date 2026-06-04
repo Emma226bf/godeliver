@@ -1,16 +1,9 @@
 import 'package:flutter/material.dart';
-<<<<<<< HEAD:lib/screens/pages-livreur/demandes_livraison_screen.dart
 import '../../services/godeliver_state.dart';
 import '../../services/supabase_service.dart';
+import '../../Backend/notification_triggers.dart';
 import '../pages-vendeurs/chat_screen.dart';
 import '../chekete/livraison_screen.dart';
-=======
-import '../services/godeliver_state.dart';
-import '../services/supabase_service.dart';
-import '../Backend/notification_triggers.dart';
-import 'chat_screen.dart';
-import 'chekete/livraison_screen.dart';
->>>>>>> ea7eec6a0cb9751f8d3d7d3e30dbe3ff9c14dd6f:lib/screens/demandes_livraison_screen.dart
 
 class DemandesLivraisonScreen extends StatefulWidget {
   const DemandesLivraisonScreen({super.key});

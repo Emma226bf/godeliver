@@ -1,9 +1,6 @@
 import 'package:flutter/material.dart';
-<<<<<<< HEAD
 import 'livraison_model.dart';
-=======
 import '../../Backend/notification_triggers.dart';
->>>>>>> ea7eec6a0cb9751f8d3d7d3e30dbe3ff9c14dd6f
 import 'detail_livraison_screen.dart';
 import '../chekete/accepter_livraison_screen.dart';
 import '../chekete/refuser_livraison_screen.dart';

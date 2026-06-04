@@ -1,29 +1,18 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
-<<<<<<< HEAD:lib/screens/pages-acheteur/profil_acheteur_screen.dart
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:image_picker/image_picker.dart';
+import 'dart:convert';
+import '../../services/supabase_service.dart';
+import '../../services/godeliver_state.dart';
 import '../pages-login/login_screen.dart';
-import '../pages-acheteur/home_acheteur_screen.dart';
+import 'home_acheteur_screen.dart';
 import '../pages-livreur/home_livreur_screen.dart';
 import '../pages-vendeurs/home_vendeur_screen.dart';
 import '../pages-login/inscription_livreur_screen.dart';
 import '../pages-login/inscription_vendeur_screen.dart';
-import '../pages-acheteur/historique_achats_screen.dart';
-=======
-import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:image_picker/image_picker.dart';
-import '../services/supabase_service.dart';
-import 'login_screen.dart';
-import 'home_acheteur_screen.dart';
-import 'home_livreur_screen.dart';
-import 'home_vendeur_screen.dart';
-import 'inscription_livreur_screen.dart';
-import 'inscription_vendeur_screen.dart';
 import 'historique_achats_screen.dart';
-import '../services/godeliver_state.dart';
-import 'package:image_picker/image_picker.dart';
-import 'dart:convert';
->>>>>>> ea7eec6a0cb9751f8d3d7d3e30dbe3ff9c14dd6f:lib/screens/profil_acheteur_screen.dart
 
 class ProfilAcheteurScreen extends StatefulWidget {
   const ProfilAcheteurScreen({super.key});

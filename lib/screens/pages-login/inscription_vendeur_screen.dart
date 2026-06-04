@@ -2,15 +2,10 @@ import 'package:flutter/material.dart';
 import 'dart:io';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:image_picker/image_picker.dart';
-<<<<<<< HEAD:lib/screens/pages-login/inscription_vendeur_screen.dart
 import '../../services/supabase_service.dart';
+import '../../services/godeliver_state.dart';
 import '../pages-acheteur/home_acheteur_screen.dart';
-=======
-import '../services/supabase_service.dart';
-import '../services/godeliver_state.dart';
-import 'home_acheteur_screen.dart';
-import 'home_vendeur_screen.dart';
->>>>>>> ea7eec6a0cb9751f8d3d7d3e30dbe3ff9c14dd6f:lib/screens/inscription_vendeur_screen.dart
+import '../pages-vendeurs/home_vendeur_screen.dart';
 
 class InscriptionVendeurScreen extends StatefulWidget {
   const InscriptionVendeurScreen({super.key});

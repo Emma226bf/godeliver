@@ -1,39 +1,22 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-<<<<<<< HEAD:lib/screens/pages-livreur/profil_livreur_screen.dart
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../pages-login/login_screen.dart';
 import '../pages-acheteur/home_acheteur_screen.dart';
 import '../pages-vendeurs/home_vendeur_screen.dart';
 import '../chekete/stats_livreur_screen.dart';
 import '../pages-vendeurs/historique_paiements_screen.dart';
-import '../pages-livreur/transfert_argent_screen.dart';
+import 'transfert_argent_screen.dart';
 import '../pages-login/kyc_verification_screen.dart';
 import '../pages-vendeurs/chat_screen.dart';
-import '../pages-livreur/zone_livraison_screen.dart';
-=======
-import 'package:supabase_flutter/supabase_flutter.dart';
-import 'login_screen.dart';
-import 'home_acheteur_screen.dart';
-import 'home_vendeur_screen.dart';
-import 'chekete/stats_livreur_screen.dart';
-import 'historique_paiements_screen.dart';
-import 'transfert_argent_screen.dart';
-import 'kyc_verification_screen.dart';
-import 'chat_screen.dart';
 import 'zone_livraison_screen.dart';
->>>>>>> ea7eec6a0cb9751f8d3d7d3e30dbe3ff9c14dd6f:lib/screens/profil_livreur_screen.dart
 
 
 
 import 'package:image_picker/image_picker.dart';
-<<<<<<< HEAD:lib/screens/pages-livreur/profil_livreur_screen.dart
+import 'dart:convert';
 import '../../services/supabase_service.dart';
 import '../../services/godeliver_state.dart';
-=======
-import 'dart:convert';
-import '../services/supabase_service.dart';
-import '../services/godeliver_state.dart';
->>>>>>> ea7eec6a0cb9751f8d3d7d3e30dbe3ff9c14dd6f:lib/screens/profil_livreur_screen.dart
 class ProfilLivreurScreen extends StatefulWidget {
   const ProfilLivreurScreen({super.key});
 

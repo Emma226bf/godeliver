@@ -1,13 +1,8 @@
-<<<<<<< HEAD:lib/screens/pages-acheteur/notifications_screen.dart
 import 'package:flutter/material.dart';
-import '../../services/notification_service.dart';
-=======
-﻿import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../Backend/notification_model.dart';
-import '../Backend/notification_repository.dart';
-import '../services/notification_service.dart';
->>>>>>> ea7eec6a0cb9751f8d3d7d3e30dbe3ff9c14dd6f:lib/screens/notifications_screen.dart
+import '../../Backend/notification_model.dart';
+import '../../Backend/notification_repository.dart';
+import '../../services/notification_service.dart';
 
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});

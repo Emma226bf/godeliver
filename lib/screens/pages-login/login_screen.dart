@@ -1,20 +1,11 @@
 import 'package:flutter/material.dart';
-<<<<<<< HEAD:lib/screens/pages-login/login_screen.dart
 import '../../services/supabase_service.dart';
-import '../pages-login/register_screen.dart';
+import 'register_screen.dart';
 import '../pages-livreur/home_livreur_screen.dart';
 import '../pages-vendeurs/home_vendeur_screen.dart';
+import '../pages-acheteur/home_acheteur_screen.dart';
 import '../pages-admi/admin_dashboard_screen.dart';
 import '../pages-acheteur/categories_acheteur_screen.dart';
-=======
-import '../services/supabase_service.dart';
-import 'register_screen.dart';
-import 'home_livreur_screen.dart';
-import 'home_vendeur_screen.dart';
-import 'home_acheteur_screen.dart';
-import 'admin_dashboard_screen.dart';
-import 'categories_acheteur_screen.dart';
->>>>>>> ea7eec6a0cb9751f8d3d7d3e30dbe3ff9c14dd6f:lib/screens/login_screen.dart
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});

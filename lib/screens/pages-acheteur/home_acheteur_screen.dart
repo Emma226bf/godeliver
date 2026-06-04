@@ -1,34 +1,19 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-<<<<<<< HEAD:lib/screens/pages-acheteur/home_acheteur_screen.dart
-import '../pages-acheteur/profil_acheteur_screen.dart';
-import '../pages-acheteur/detail_produit_screen.dart';
-import '../pages-acheteur/panier_screen.dart';
-import '../pages-livreur/liste_livreurs_screen.dart';
-import '../pages-livreur/alerte_screen.dart';
-import '../pages-acheteur/favoris_screen.dart';
-import '../pages-acheteur/historique_achats_screen.dart';
-import '../pages-livreur/suivi_livraison_screen.dart';
-import '../pages-vendeurs/mes_commandes_screen.dart';
-import '../pages-vendeurs/nouvelle_demande_screen.dart';
-import '../pages-acheteur/commandes_acheteur_screen.dart';
-import '../pages-livreur/nouvelle_livraison_screen.dart';
-import '../pages-acheteur/liste_boutiques_screen.dart';
-import '../pages-livreur/detail_suivi_livraison_screen.dart';
-=======
 import 'profil_acheteur_screen.dart';
 import 'detail_produit_screen.dart';
 import 'panier_screen.dart';
-import 'liste_livreurs_screen.dart';
-import 'alerte_screen.dart';
+import '../pages-livreur/liste_livreurs_screen.dart';
+import '../pages-livreur/alerte_screen.dart';
 import 'favoris_screen.dart';
 import 'historique_achats_screen.dart';
-import 'suivi_livraison_screen.dart';
-import 'mes_commandes_screen.dart';
-import 'nouvelle_demande_screen.dart';
+import '../pages-livreur/suivi_livraison_screen.dart';
+import '../pages-vendeurs/mes_commandes_screen.dart';
+import '../pages-vendeurs/nouvelle_demande_screen.dart';
 import 'commandes_acheteur_screen.dart';
-import 'nouvelle_livraison_screen.dart';
->>>>>>> ea7eec6a0cb9751f8d3d7d3e30dbe3ff9c14dd6f:lib/screens/home_acheteur_screen.dart
+import '../pages-livreur/nouvelle_livraison_screen.dart';
+import 'liste_boutiques_screen.dart';
+import '../pages-livreur/detail_suivi_livraison_screen.dart';
 
 
 
@@ -44,19 +29,7 @@ import 'nouvelle_livraison_screen.dart';
 
 
 
-<<<<<<< Updated upstream
 // ─── Modèles / Bannière ───────────────────────────────────────────────────────
-// ─── Modèle Bannière ─────────────────────────────────────────────────────────
-class BannerData {
-  final String title;
-  final String subtitle;
-  final String buttonLabel;
-  final List<Color> gradient;
-  const BannerData({
-    required this.title, required this.subtitle,
-    required this.buttonLabel, required this.gradient,
-  });
-}
 
 
 // ─── Modèles ──────────────────────────────────────────────────────────

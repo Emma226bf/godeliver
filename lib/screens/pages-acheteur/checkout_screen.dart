@@ -1,11 +1,7 @@
 import 'package:flutter/material.dart';
-<<<<<<< HEAD:lib/screens/pages-acheteur/checkout_screen.dart
-import '../pages-acheteur/receipt_screen.dart';
-=======
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../Backend/notification_triggers.dart';
+import '../../Backend/notification_triggers.dart';
 import 'receipt_screen.dart';
->>>>>>> ea7eec6a0cb9751f8d3d7d3e30dbe3ff9c14dd6f:lib/screens/checkout_screen.dart
 import 'package:flutter/services.dart';
 import '../pages-livreur/profil_public_livreur_screen.dart';
 
