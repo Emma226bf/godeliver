@@ -27,11 +27,8 @@ import 'liste_boutiques_screen.dart';
 
 
 
-<<<<<<< HEAD
 // ─── Modèles ──────────────────────────────────────────────────────────
-=======
-// ─── Modèles / Bannière ───────────────────────────────────────────────────────
->>>>>>> a8c2fc8cfa175addb73e005a3864b0eb32f493f5
+
 class BannerData {
   final String title;
   final String subtitle;
