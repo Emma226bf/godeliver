@@ -1,8 +1,8 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../Backend/notification_model.dart';
-import '../Backend/notification_repository.dart';
-import '../services/notification_service.dart';
+import '../../Backend/notification_model.dart';
+import '../../Backend/notification_repository.dart';
+import '../../services/notification_service.dart';
 
 class NotificationVendeurScreen extends StatefulWidget {
   const NotificationVendeurScreen({super.key});

@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import '../services/supabase_service.dart';
+import '../../services/supabase_service.dart';
 import 'register_screen.dart';
-import 'home_livreur_screen.dart';
-import 'home_vendeur_screen.dart';
-import 'home_acheteur_screen.dart';
-import 'admin_dashboard_screen.dart';
-import 'categories_acheteur_screen.dart';
+import '../page_livreur/home_livreur_screen.dart';
+import '../page_vendeur/home_vendeur_screen.dart';
+import '../page_acheteur/home_acheteur_screen.dart';
+import '../admin_dashboard_screen.dart';
+import '../page_acheteur/categories_acheteur_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});

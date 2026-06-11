@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'chat_screen.dart';
+import '../chat_screen.dart';
 
 class MessagerieAcheteurScreen extends StatefulWidget {
   const MessagerieAcheteurScreen({super.key});

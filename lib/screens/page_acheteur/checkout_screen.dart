@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../Backend/notification_triggers.dart';
-import '../services/supabase_service.dart';
+import '../../Backend/notification_triggers.dart';
+import '../../services/supabase_service.dart';
 import 'receipt_screen.dart';
 import 'package:flutter/services.dart';
-import 'profil_public_livreur_screen.dart';
+import '../page_livreur/profil_public_livreur_screen.dart';
 
 // ─── Modèle article caisse ───────────────────────────────────────────────────
 

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'detail_suivi_livraison_screen.dart';
+import '../page_livreur/detail_suivi_livraison_screen.dart';
 
 // ─── Modèle Commande ────────────────────────────────────────────────────────
 enum StatutCommande { chezVendeuse, enChemin }

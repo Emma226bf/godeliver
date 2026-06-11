@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'dart:io';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:image_picker/image_picker.dart';
-import '../services/supabase_service.dart';
-import '../services/godeliver_state.dart';
-import 'home_livreur_screen.dart';
+import '../../services/supabase_service.dart';
+import '../../services/godeliver_state.dart';
+import '../page_livreur/home_livreur_screen.dart';
 
 class InscriptionLivreurScreen extends StatefulWidget {
   const InscriptionLivreurScreen({super.key});

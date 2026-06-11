@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import '../services/godeliver_state.dart';
-import '../services/supabase_service.dart';
-import '../Backend/notification_triggers.dart';
-import 'chat_screen.dart';
-import 'chekete/livraison_screen.dart';
+import '../../services/godeliver_state.dart';
+import '../../services/supabase_service.dart';
+import '../../Backend/notification_triggers.dart';
+import '../chat_screen.dart';
+import '../chekete/livraison_screen.dart';
 
 class DemandesLivraisonScreen extends StatefulWidget {
   const DemandesLivraisonScreen({super.key});

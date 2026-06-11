@@ -3,11 +3,11 @@ import 'package:flutter/material.dart';
 import 'profil_vendeur_screen.dart';
 import 'notification_vendeur_screen.dart';
 import 'nouvelle_annonce_screen.dart';
-import 'profil_acheteur_screen.dart';
-import 'detail_produit_screen.dart';
-import 'chekete/liste_livreurs_screen.dart';
-import 'home_acheteur_screen.dart';
-import 'panier_screen.dart';
+import '../page_acheteur/profil_acheteur_screen.dart';
+import '../page_acheteur/detail_produit_screen.dart';
+import '../chekete/liste_livreurs_screen.dart';
+import '../page_acheteur/home_acheteur_screen.dart';
+import '../page_acheteur/panier_screen.dart';
 import 'commandes_vendeur_screen.dart';
 import 'messagerie_vendeur_screen.dart';
 

@@ -1,5 +1,5 @@
 //ça donne pas +
-/*import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 
 
 
@@ -77,7 +77,7 @@ class _VerificationPageState extends State<VerificationPage> {
                         'VERIFICATION',
                         style: TextStyle(
                           fontSize: 28,
-                          fontWeight: FontWeight.black,
+                          fontWeight: FontWeight.w900,
                         ),
                       ),
                     ),
@@ -240,3 +240,5 @@ class _VerificationPageState extends State<VerificationPage> {
     );
   }
 }
+
+

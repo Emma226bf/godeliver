@@ -1,23 +1,23 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'login_screen.dart';
+import '../page_connexion/login_screen.dart';
 import 'home_vendeur_screen.dart';
-import 'home_acheteur_screen.dart';
-import 'home_livreur_screen.dart';
+import '../page_acheteur/home_acheteur_screen.dart';
+import '../page_livreur/home_livreur_screen.dart';
 import 'interface_vendeur_screen.dart';
-import 'liste_livreurs_screen.dart';
+import '../page_livreur/liste_livreurs_screen.dart';
 import 'package:image_picker/image_picker.dart';
 import 'dart:convert';
-import '../services/supabase_service.dart';
-import '../services/godeliver_state.dart';
+import '../../services/supabase_service.dart';
+import '../../services/godeliver_state.dart';
 import 'commandes_vendeur_screen.dart';
-import 'transfert_argent_screen.dart';
-import 'historique_paiements_screen.dart';
-import 'en_construction_screen.dart';
+import '../transfert_argent_screen.dart';
+import '../historique_paiements_screen.dart';
+import '../en_construction_screen.dart';
 import 'parametres_boutique_screen.dart';
 import 'methodes_retrait_screen.dart';
-import 'centre_aide_screen.dart';
+import '../centre_aide_screen.dart';
 
 class ProfilVendeurScreen extends StatefulWidget {
   const ProfilVendeurScreen({super.key});
