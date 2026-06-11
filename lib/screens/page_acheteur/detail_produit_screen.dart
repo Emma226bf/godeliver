@@ -691,15 +691,17 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
               final price = int.tryParse(widget.productPrice
                       .replaceAll(RegExp(r'[^0-9]'), '')) ??
                   0;
-              globalCartItems.add(CartItem(
-                name: widget.productName,
-                brand: widget.category,
-                detail: '1 unité',
-                price: price,
-                quantity: 1,
-                icon: widget.icon,
-                imageUrl: widget.imageUrl,
-              ));
+              setState(() {
+                globalCartItems.add(CartItem(
+                  name: widget.productName,
+                  brand: widget.category,
+                  detail: '1 unité',
+                  price: price,
+                  quantity: 1,
+                  icon: widget.icon,
+                  imageUrl: widget.imageUrl,
+                ));
+              });
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Row(children: [
@@ -751,15 +753,17 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
               final price = int.tryParse(widget.productPrice
                       .replaceAll(RegExp(r'[^0-9]'), '')) ??
                   0;
-              globalCartItems.add(CartItem(
-                name: widget.productName,
-                brand: widget.category,
-                detail: '1 unité',
-                price: price,
-                quantity: 1,
-                icon: widget.icon,
-                imageUrl: widget.imageUrl,
-              ));
+              setState(() {
+                globalCartItems.add(CartItem(
+                  name: widget.productName,
+                  brand: widget.category,
+                  detail: '1 unité',
+                  price: price,
+                  quantity: 1,
+                  icon: widget.icon,
+                  imageUrl: widget.imageUrl,
+                ));
+              });
               Navigator.push(
                 context,
                 MaterialPageRoute(

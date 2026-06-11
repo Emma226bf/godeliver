@@ -12,7 +12,12 @@ import '../page_acheteur/home_acheteur_screen.dart';
 import '../page_acheteur/panier_screen.dart';
 import 'commandes_vendeur_screen.dart';
 import 'messagerie_vendeur_screen.dart';
+<<<<<<< HEAD:lib/screens/home_vendeur_screen.dart
+import 'interface_vendeur_screen.dart';
+import 'zone_livraison_screen.dart';
+=======
 import '../../services/supabase_service.dart';
+>>>>>>> 92689ae40a09c641f6dace07df91050c1df86aeb:lib/screens/page_vendeur/home_vendeur_screen.dart
 
 
 // ─── Écran principal ─────────────────────────────────────────────────────────
@@ -61,6 +66,7 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
   // ── Palettes (même thème que login / register) ──
   static const _blue = Color(0xFF2196F3);
   static const _teal = Color(0xFF00BFA5);
+  static const _green = Color(0xFF43A047);
   static const _bgLight = Color(0xFFF0F4FF);
   static const _textDark = Color(0xFF1A1A2E);
   static const _textGrey = Color(0xFF6B7280);
@@ -204,30 +210,56 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
               TextSpan(text: 'Deliver', style: TextStyle(fontSize: 18,
                   fontWeight: FontWeight.w900, color: Color(0xFF00BFA5))),
             ])),
-            const Spacer(),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(color: Color(0x0F1A56DB),
-                  borderRadius: BorderRadius.circular(20)),
-              child: const Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(Icons.location_on_rounded, color: Color(0xFF1A56DB), size: 14),
-                SizedBox(width: 4),
-                Text('Ouagadougou', style: TextStyle(fontSize: 12,
-                    fontWeight: FontWeight.w600, color: Color(0xFF1A56DB))),
-                Icon(Icons.keyboard_arrow_down_rounded, color: Color(0xFF1A56DB), size: 14),
-              ])),
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(colors: [Color(0xFF1A56DB), Color(0xFF00BFA5)]),
-                borderRadius: BorderRadius.circular(20)),
-              child: const Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(Icons.storefront_rounded, color: Colors.white, size: 16),
-                SizedBox(width: 5),
-                Text('Ma boutique', style: TextStyle(color: Colors.white,
-                    fontSize: 12, fontWeight: FontWeight.bold)),
-              ])),
+            Expanded(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                reverse: true,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    GestureDetector(
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => const ZoneLivraisonScreen()),
+                        );
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(color: const Color(0x0F1A56DB),
+                            borderRadius: BorderRadius.circular(20)),
+                        child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(Icons.location_on_rounded, color: Color(0xFF1A56DB), size: 14),
+                          SizedBox(width: 4),
+                          Text('Ouagadougou', style: TextStyle(fontSize: 12,
+                              fontWeight: FontWeight.w600, color: Color(0xFF1A56DB))),
+                          Icon(Icons.keyboard_arrow_down_rounded, color: Color(0xFF1A56DB), size: 14),
+                        ])),
+                    ),
+                    const SizedBox(width: 8),
+                    GestureDetector(
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => const InterfaceVendeurScreen()),
+                        );
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(colors: [Color(0xFF1A56DB), Color(0xFF00BFA5)]),
+                          borderRadius: BorderRadius.circular(20)),
+                        child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(Icons.storefront_rounded, color: Colors.white, size: 16),
+                          SizedBox(width: 5),
+                          Text('Ma boutique', style: TextStyle(color: Colors.white,
+                              fontSize: 12, fontWeight: FontWeight.bold)),
+                        ])),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ])),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
@@ -653,6 +685,37 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
                     GestureDetector(
                       onTap: () {
                         int parsedPrice = int.tryParse(p.price.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+<<<<<<< HEAD:lib/screens/home_vendeur_screen.dart
+                          globalCartItems.add(
+                            CartItem(
+                              name: p.name,
+                              brand: p.category,
+                              detail: '1 unité',
+                              price: parsedPrice,
+                              quantity: 1,
+                              icon: p.icon,
+                            ),
+                          );
+                          setState(() {});
+                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                            content: Row(children: [
+                              const Icon(Icons.check_circle_rounded, color: Colors.white, size: 16),
+                              const SizedBox(width: 8),
+                              Expanded(child: Text('${p.name} ajouté au panier', style: const TextStyle(fontSize: 12))),
+                            ]),
+                            backgroundColor: _green,
+                            duration: const Duration(seconds: 2),
+                            behavior: SnackBarBehavior.floating,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            action: SnackBarAction(
+                              label: 'Voir',
+                              textColor: Colors.white,
+                              onPressed: () => Navigator.of(context, rootNavigator: true).push(
+                                MaterialPageRoute(builder: (_) => const PanierScreen())
+                              ),
+                            ),
+                          ));
+=======
                         globalCartItems.add(
                           CartItem(
                             name: p.name,
@@ -671,6 +734,7 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
                             duration: const Duration(seconds: 2),
                           ),
                         );
+>>>>>>> 92689ae40a09c641f6dace07df91050c1df86aeb:lib/screens/page_vendeur/home_vendeur_screen.dart
                       },
                       child: Container(
                         width: 30,
