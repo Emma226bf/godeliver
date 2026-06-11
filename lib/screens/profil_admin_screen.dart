@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:image_picker/image_picker.dart';
 import '../services/supabase_service.dart';
-import 'login_screen.dart';
+import 'page_connexion/login_screen.dart';
 
 class ProfilAdminScreen extends StatefulWidget {
   const ProfilAdminScreen({super.key});

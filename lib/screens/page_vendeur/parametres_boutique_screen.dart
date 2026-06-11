@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../services/supabase_service.dart';
+import '../../services/supabase_service.dart';
 
 class ParametresBoutiqueScreen extends StatefulWidget {
   const ParametresBoutiqueScreen({super.key});

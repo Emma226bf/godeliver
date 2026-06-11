@@ -1,22 +1,22 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'login_screen.dart';
-import 'home_acheteur_screen.dart';
-import 'home_vendeur_screen.dart';
-import 'chekete/stats_livreur_screen.dart';
-import 'historique_paiements_screen.dart';
-import 'transfert_argent_screen.dart';
-import 'kyc_verification_screen.dart';
-import 'chat_screen.dart';
+import '../page_connexion/login_screen.dart';
+import '../page_acheteur/home_acheteur_screen.dart';
+import '../page_vendeur/home_vendeur_screen.dart';
+import '../chekete/stats_livreur_screen.dart';
+import '../historique_paiements_screen.dart';
+import '../transfert_argent_screen.dart';
+import '../page_connexion/kyc_verification_screen.dart';
+import '../chat_screen.dart';
 import 'zone_livraison_screen.dart';
 
 
 
 import 'package:image_picker/image_picker.dart';
 import 'dart:convert';
-import '../services/supabase_service.dart';
-import '../services/godeliver_state.dart';
+import '../../services/supabase_service.dart';
+import '../../services/godeliver_state.dart';
 class ProfilLivreurScreen extends StatefulWidget {
   const ProfilLivreurScreen({super.key});
 

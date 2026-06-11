@@ -3,7 +3,7 @@ import '../../Backend/notification_triggers.dart';
 import 'detail_livraison_screen.dart';
 import 'accepter_livraison_screen.dart';
 import 'refuser_livraison_screen.dart';
-import '../confirmation_flow.dart';
+import '../page_livreur/confirmation_flow.dart';
 
 class Livraison {
   final String id;

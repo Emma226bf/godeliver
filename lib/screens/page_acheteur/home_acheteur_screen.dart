@@ -3,15 +3,15 @@ import 'package:flutter/material.dart';
 import 'profil_acheteur_screen.dart';
 import 'detail_produit_screen.dart';
 import 'panier_screen.dart';
-import 'liste_livreurs_screen.dart';
-import 'alerte_screen.dart';
+import '../page_livreur/liste_livreurs_screen.dart';
+import '../alerte_screen.dart';
 import 'favoris_screen.dart';
 import 'historique_achats_screen.dart';
-import 'suivi_livraison_screen.dart';
+import '../page_livreur/suivi_livraison_screen.dart';
 import 'mes_commandes_screen.dart';
 import 'nouvelle_demande_screen.dart';
 import 'commandes_acheteur_screen.dart';
-import 'nouvelle_livraison_screen.dart';
+import '../page_livreur/nouvelle_livraison_screen.dart';
 import 'liste_boutiques_screen.dart';
 
 

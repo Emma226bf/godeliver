@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'chat_screen.dart';
+import '../chat_screen.dart';
 import 'commandes_vendeur_screen.dart';
 
 class MessagerieVendeurScreen extends StatefulWidget {

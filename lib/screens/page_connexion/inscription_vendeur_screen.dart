@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'dart:io';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:image_picker/image_picker.dart';
-import '../services/supabase_service.dart';
-import '../services/godeliver_state.dart';
-import 'home_acheteur_screen.dart';
-import 'home_vendeur_screen.dart';
+import '../../services/supabase_service.dart';
+import '../../services/godeliver_state.dart';
+import '../page_acheteur/home_acheteur_screen.dart';
+import '../page_vendeur/home_vendeur_screen.dart';
 
 class InscriptionVendeurScreen extends StatefulWidget {
   const InscriptionVendeurScreen({super.key});
