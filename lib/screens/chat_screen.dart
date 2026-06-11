@@ -60,6 +60,18 @@ class _ChatScreenState extends State<ChatScreen> {
     super.initState();
     _messages = [];
     _localMessages = [];
+    
+    // Si c'est un chat de démo (pas d'ID et pas un chat support), on ajoute un message initial
+    if (widget.interlocuteurId == null && !widget.isSupportChat && widget.groupeInterlocuteurs == null) {
+      _messages.add(Message(
+        id: 'mock_1',
+        contenu: 'Bonjour !',
+        estMoi: false,
+        heure: '${DateTime.now().hour}:${DateTime.now().minute.toString().padLeft(2, '0')}',
+        lu: true,
+      ));
+    }
+    
     _initStream();
   }
 
@@ -96,11 +108,33 @@ class _ChatScreenState extends State<ChatScreen> {
             receiverId: inter.id,
           );
         }
-      } else {
+      } else if (widget.isSupportChat || widget.interlocuteurId != null) {
         await SupabaseService.sendMessage(
           content: messageTexte,
           receiverId: widget.isSupportChat ? null : widget.interlocuteurId,
         );
+      } else {
+        // Mode démo : on simule une réponse locale après 1 seconde
+        Future.delayed(const Duration(seconds: 1), () {
+          if (mounted) {
+            setState(() {
+              _localMessages.add(Message(
+                id: DateTime.now().millisecondsSinceEpoch.toString(),
+                contenu: 'Ceci est un message de démonstration.',
+                estMoi: false,
+                heure: '${DateTime.now().hour}:${DateTime.now().minute.toString().padLeft(2, '0')}',
+                lu: true,
+              ));
+            });
+            if (_scrollController.hasClients) {
+              _scrollController.animateTo(
+                _scrollController.position.maxScrollExtent + 100,
+                duration: const Duration(milliseconds: 300),
+                curve: Curves.easeOut,
+              );
+            }
+          }
+        });
       }
     } catch (e) {
       debugPrint('Error sending message: $e');

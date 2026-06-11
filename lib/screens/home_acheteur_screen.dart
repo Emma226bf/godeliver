@@ -338,7 +338,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
             // Panier avec badge + texte
             GestureDetector(
               onTap: () => Navigator.push(context, MaterialPageRoute(
-                  builder: (_) => const PanierScreen())),
+                  builder: (_) => const PanierScreen())).then((_) => setState(() {})),
               child: Container(
                 padding: const EdgeInsets.symmetric(
                     horizontal: 12, vertical: 7),
@@ -763,7 +763,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
           icon: p.icon,
           imageUrl: p.imageUrl,
         ),
-      )),
+      )).then((_) => setState(() {})),
       child: Container(
         decoration: BoxDecoration(
           color: _white,
@@ -916,9 +916,9 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
                             action: SnackBarAction(
                               label: 'Voir',
                               textColor: Colors.white,
-                              onPressed: () => Navigator.push(
-                                  context, MaterialPageRoute(
-                                  builder: (_) => const PanierScreen())),
+                              onPressed: () => Navigator.of(context, rootNavigator: true).push(
+                                  MaterialPageRoute(
+                                  builder: (_) => const PanierScreen())).then((_) => setState(() {})),
                             ),
                           ));
                         },

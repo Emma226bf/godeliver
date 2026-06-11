@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import '../services/supabase_service.dart';
+import 'dart:io';
+import 'package:image_picker/image_picker.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 class NouvelleAnnonceScreen extends StatefulWidget {
   const NouvelleAnnonceScreen({super.key});
@@ -22,6 +25,7 @@ class _NouvelleAnnonceScreenState extends State<NouvelleAnnonceScreen> {
   String? _selectedCategory;
   String? _selectedState;
   bool _isPublishing = false;
+  final List<XFile> _selectedImages = [];
 
   final List<String> _categories = ['Vêtements', 'Électro-ménager', 'Textile', 'Aliments', 'Habitation', 'Autre'];
   final List<String> _states = ['Neuf', 'Excellent état', 'Bon état', 'Occasion'];
@@ -33,6 +37,22 @@ class _NouvelleAnnonceScreenState extends State<NouvelleAnnonceScreen> {
     _descController.dispose();
     _stockController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickImages() async {
+    final ImagePicker picker = ImagePicker();
+    final List<XFile> images = await picker.pickMultiImage();
+    if (images.isNotEmpty) {
+      setState(() {
+        _selectedImages.addAll(images);
+      });
+    }
+  }
+
+  void _removeImage(int index) {
+    setState(() {
+      _selectedImages.removeAt(index);
+    });
   }
 
   Future<void> _publierAnnonce() async {
@@ -49,6 +69,22 @@ class _NouvelleAnnonceScreenState extends State<NouvelleAnnonceScreen> {
       // 1. Récupérer ou créer la boutique du vendeur
       final shopId = await SupabaseService.getOrCreateSellerShop();
 
+      // 1.5. Upload de l'image (on prend la première si disponible)
+      String? imageUrl;
+      if (_selectedImages.isNotEmpty) {
+        try {
+          final fileName = 'produit_${DateTime.now().millisecondsSinceEpoch}.jpg';
+          imageUrl = await SupabaseService.uploadImage(
+            _selectedImages.first,
+            'documents',
+            fileName,
+            subfolder: 'produits',
+          );
+        } catch (e) {
+          print('Erreur upload image produit: $e');
+        }
+      }
+
       // 2. Insérer le produit
       await SupabaseService.addProduct({
         'name': _titreController.text,
@@ -58,6 +94,7 @@ class _NouvelleAnnonceScreenState extends State<NouvelleAnnonceScreen> {
         'state': _selectedState,
         'description': _descController.text,
         'shop_id': shopId,
+        if (imageUrl != null) 'image_url': imageUrl,
       });
 
       if (mounted) {
@@ -100,19 +137,61 @@ class _NouvelleAnnonceScreenState extends State<NouvelleAnnonceScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Section Photos (Placeholder)
+            // Section Photos
             Center(
               child: Column(
                 children: [
-                  Container(
-                    width: 70, height: 70,
-                    decoration: const BoxDecoration(color: Color(0xFFF0F2F5), shape: BoxShape.circle),
-                    child: IconButton(icon: const Icon(Icons.add_a_photo_outlined, size: 30, color: _textDark), onPressed: () {}),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        GestureDetector(
+                          onTap: _pickImages,
+                          child: Container(
+                            width: 70, height: 70,
+                            margin: EdgeInsets.only(right: _selectedImages.isEmpty ? 0 : 12),
+                            decoration: const BoxDecoration(
+                              color: Color(0xFFF0F2F5),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(Icons.add_a_photo_outlined, size: 30, color: _textDark),
+                          ),
+                        ),
+                        ...List.generate(_selectedImages.length, (index) {
+                          return Stack(
+                            children: [
+                              Container(
+                                width: 70, height: 70,
+                                margin: const EdgeInsets.only(right: 12),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(12),
+                                  image: DecorationImage(
+                                    image: kIsWeb
+                                        ? NetworkImage(_selectedImages[index].path) as ImageProvider
+                                        : FileImage(File(_selectedImages[index].path)),
+                                    fit: BoxFit.cover,
+                                  ),
+                                ),
+                              ),
+                              Positioned(
+                                top: -5,
+                                right: 5,
+                                child: IconButton(
+                                  icon: const Icon(Icons.cancel, color: Colors.red),
+                                  onPressed: () => _removeImage(index),
+                                  padding: EdgeInsets.zero,
+                                  constraints: const BoxConstraints(),
+                                ),
+                              ),
+                            ],
+                          );
+                        }),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 12),
                   const Text('Ajouter des photos', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: _textDark)),
-                  const SizedBox(height: 8),
-                  const Text('Les photos seront bientôt disponibles avec Supabase Storage.', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: _textGrey)),
                 ],
               ),
             ),
