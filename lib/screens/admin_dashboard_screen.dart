@@ -1373,24 +1373,33 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         }
         final _commandes = snapshot.data ?? [];
 
+        String getStatut(Map<String, dynamic> c) {
+          final s = c['statut'] as String? ?? 'enAttente';
+          if (s == 'enAttente') return 'En attente';
+          if (s == 'en_cours') return 'En cours';
+          if (s == 'livre') return 'Livré';
+          if (s == 'annule') return 'Annulé';
+          return s;
+        }
+
         final filtrees = _commandesFiltreIndex == 0
             ? _commandes
             : _commandes
                   .where(
                     (c) =>
-                        c['statut'] == _commandesFiltres[_commandesFiltreIndex],
+                        getStatut(c) == _commandesFiltres[_commandesFiltreIndex],
                   )
                   .toList();
 
         final enAttente = _commandes
-            .where((c) => c['statut'] == 'En attente')
+            .where((c) => getStatut(c) == 'En attente')
             .length;
         final enCours = _commandes
-            .where((c) => c['statut'] == 'En cours')
+            .where((c) => getStatut(c) == 'En cours')
             .length;
-        final livrees = _commandes.where((c) => c['statut'] == 'Livré').length;
+        final livrees = _commandes.where((c) => getStatut(c) == 'Livré').length;
         final annulees = _commandes
-            .where((c) => c['statut'] == 'Annulé')
+            .where((c) => getStatut(c) == 'Annulé')
             .length;
 
         return Column(
@@ -1645,6 +1654,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: DataTable(
+                    showCheckboxColumn: false,
                     headingRowColor: WidgetStateProperty.all(Colors.white),
                     dividerThickness: 0.5,
                     columnSpacing: 40,
@@ -1712,16 +1722,23 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       ),
                     ],
                     rows: filtrees.map((cmd) {
-                      final Color couleur = _statutCouleur(cmd['statut']);
+                      final statutNom = getStatut(cmd);
+                      final Color couleur = _statutCouleur(statutNom);
                       // Mocking payment and contact for design consistency
-                      final bool isOnline = cmd['statut'] != 'En attente';
+                      final bool isOnline = statutNom != 'En attente';
                       final String paymentMethod = isOnline
                           ? 'Online'
                           : 'Especes';
+                      final montant = cmd['montant_total'] ?? cmd['montant'] ?? 0;
                       final String contact =
-                          '+226 70 ${cmd['montant'].toString().substring(0, 2)} 45 62';
+                          '+226 70 ${montant.toString().padLeft(2, '0').substring(0, 2)} 45 62';
 
                       return DataRow(
+                        onSelectChanged: (selected) {
+                          if (selected == true) {
+                            _showCommandeDetails(cmd);
+                          }
+                        },
                         cells: [
                           DataCell(
                             Text(
@@ -1743,7 +1760,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                 ),
                                 const SizedBox(width: 12),
                                 Text(
-                                  cmd['client'],
+                                  cmd['acheteur_nom']?.toString() ?? cmd['client']?.toString() ?? 'Inconnu',
                                   style: const TextStyle(
                                     color: _darkText,
                                     fontWeight: FontWeight.w500,
@@ -1760,7 +1777,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                           ),
                           DataCell(
                             Text(
-                              cmd['adresse'],
+                              cmd['adresse_livraison']?.toString() ?? cmd['adresse']?.toString() ?? 'Non renseigné',
                               style: const TextStyle(color: _greyText),
                             ),
                           ),
@@ -1772,8 +1789,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                     'En cours',
                                     'Livré',
                                     'Annulé',
-                                  ].contains(cmd['statut'])
-                                  ? cmd['statut']
+                                  ].contains(statutNom)
+                                  ? statutNom
                                   : 'En attente',
                               underline: const SizedBox(),
                               icon: const Icon(
@@ -1816,7 +1833,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                   }).toList(),
                               onChanged: (newStatus) {
                                 if (newStatus != null &&
-                                    newStatus != cmd['statut']) {
+                                    newStatus != statutNom) {
                                   _updateOrderStatus(
                                     cmd['id'].toString(),
                                     newStatus,
@@ -1837,6 +1854,94 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   ),
                 ),
               ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _showCommandeDetails(Map<String, dynamic> cmd) {
+    showDialog(
+      context: context,
+      builder: (context) {
+        final articlesRaw = cmd['articles'];
+        List<dynamic> articlesList = [];
+        if (articlesRaw is List) {
+          articlesList = articlesRaw;
+        }
+
+        final montant = cmd['montant_total'] ?? cmd['montant'] ?? 0;
+        final frais = cmd['frais_livraison'] ?? 0;
+        final acheteur = cmd['acheteur_nom'] ?? cmd['client'] ?? 'Inconnu';
+        final adresse = cmd['adresse_livraison'] ?? cmd['adresse'] ?? 'Non spécifiée';
+        final livreur = cmd['livreur_nom'] ?? 'Aucun livreur assigné';
+
+        return AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Text(
+            'Détails de la Commande ${cmd['id'].toString().replaceAll('#CMD-00', '#')}',
+            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('Acheteur: $acheteur', style: const TextStyle(fontWeight: FontWeight.bold)),
+                const SizedBox(height: 4),
+                Text('Adresse de livraison: $adresse'),
+                const Divider(height: 24),
+                Text('Livreur assigné: $livreur'),
+                const Divider(height: 24),
+                const Text('Articles:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                const SizedBox(height: 8),
+                ...articlesList.map((a) {
+                  if (a is Map) {
+                    final nom = a['name'] ?? a['nom'] ?? 'Article inconnu';
+                    final qty = a['quantity'] ?? a['quantite'] ?? 1;
+                    final prix = a['price'] ?? a['prix'] ?? 0;
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 8.0),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text('${qty}x $nom', style: const TextStyle(fontWeight: FontWeight.w500)),
+                          Text('${(prix * qty)} FCFA', style: const TextStyle(color: Colors.grey)),
+                        ],
+                      ),
+                    );
+                  } else {
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 8.0),
+                      child: Text(a.toString(), style: const TextStyle(fontWeight: FontWeight.w500)),
+                    );
+                  }
+                }),
+                if (articlesList.isEmpty) const Text('Aucun article trouvé'),
+                const Divider(height: 24),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text('Frais de livraison:'),
+                    Text('$frais FCFA'),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text('Montant Total:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                    Text('$montant FCFA', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF2196F3))),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Fermer'),
+            ),
           ],
         );
       },
