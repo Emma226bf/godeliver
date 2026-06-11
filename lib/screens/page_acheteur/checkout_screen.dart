@@ -320,17 +320,19 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     try {
       final userId = Supabase.instance.client.auth.currentUser?.id;
       if (userId != null) {
-        final result = await Supabase.instance.client.from('livraisons').insert({
-          'acheteur_id': userId,
-          'adresse_depart': 'Ouagadougou',
-          'adresse_arrivee': widget.adresseLivraison ?? 'Ouagadougou',
-          'nature_colis': widget.items.isNotEmpty ? widget.items.first.detail : 'Colis',
-          'montant': _grandTotal,
-          'frais_livraison': _deliveryFee,
+        // Insertion dans la table 'orders' (schéma correct)
+        final result = await Supabase.instance.client.from('orders').insert({
+          'acheteur_nom': widget.acheteurNom ?? 'Acheteur',
           'livreur_id': _selectedLivreurId,
-          'statut': 'en_attente',
+          'livreur_nom': widget.livreurNom,
+          'articles': widget.items.map((i) => i.name).toList(),
+          'montant_total': _grandTotal,
+          'frais_livraison': _deliveryFee,
+          'adresse_livraison': widget.adresseLivraison ?? 'Ouagadougou',
+          'statut': 'enAttente',
         }).select('id').single();
         final orderId = result['id'] as String;
+        // Notifier les livreurs de la nouvelle demande
         await NotificationTriggers.nouvelleDemande(
           orderId: orderId,
           adresse: widget.adresseLivraison ?? 'Ouagadougou',
@@ -338,7 +340,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         );
       }
     } catch (e) {
-      debugPrint('Erreur insertion livraison: ' + e.toString());
+      debugPrint('Erreur insertion order: $e');
     }
     setState(() => _isPlacingOrder = false);
     if (mounted) {

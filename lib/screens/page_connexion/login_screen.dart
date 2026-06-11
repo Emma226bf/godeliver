@@ -173,7 +173,7 @@ class _LoginScreenState extends State<LoginScreen>
                           ),
                           const SizedBox(height: 4),
                           const Text(
-                            'Soyez Livreur et devenez indépendant',
+                            'La livraison rapide à portée de main',
                             style: TextStyle(
                               fontSize: 13.5,
                               color: Color(0xFF6B7280),

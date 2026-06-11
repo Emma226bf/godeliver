@@ -3,6 +3,9 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/supabase_service.dart';
 import 'package:godeliver_2026/screens/alerte_screen.dart';
+import 'page_connexion/welcome_screen.dart';
+
+part 'admin_tabs/admin_boutiques_tab.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
   const AdminDashboardScreen({super.key});
@@ -89,10 +92,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             future: _profileFuture,
             builder: (context, snapshot) {
               final profile = snapshot.data;
-              final nom = profile != null 
-                  ? '${profile['first_name'] ?? ''} ${profile['last_name'] ?? ''}'.trim()
+              final nom = profile != null
+                  ? '${profile['first_name'] ?? ''} ${profile['last_name'] ?? ''}'
+                        .trim()
                   : 'Administrateur';
-              final email = SupabaseService.client.auth.currentUser?.email ?? '';
+              final email =
+                  SupabaseService.client.auth.currentUser?.email ?? '';
               final avatarUrl = profile?['avatar_url'];
 
               return Column(
@@ -105,9 +110,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     ),
                     child: CircleAvatar(
                       radius: 35,
-                      backgroundImage: avatarUrl != null 
-                          ? NetworkImage(avatarUrl) 
-                          : const NetworkImage('https://i.pravatar.cc/150?img=11'),
+                      backgroundImage: avatarUrl != null
+                          ? NetworkImage(avatarUrl)
+                          : const NetworkImage(
+                              'https://i.pravatar.cc/150?img=11',
+                            ),
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -184,25 +191,44 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             ),
           ),
           // Logout
-          Padding(
-            padding: const EdgeInsets.all(24.0),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.power_settings_new,
-                  color: sidebarInactiveText,
-                  size: 20,
-                ),
-                const SizedBox(width: 16),
-                const Text(
-                  'Deconnexion',
-                  style: TextStyle(
+          InkWell(
+            onTap: () async {
+              try {
+                await SupabaseService.signOut();
+                if (mounted) {
+                  Navigator.of(context).pushAndRemoveUntil(
+                    MaterialPageRoute(builder: (_) => const WelcomeScreen()),
+                    (route) => false,
+                  );
+                }
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Erreur déconnexion: $e')),
+                  );
+                }
+              }
+            },
+            child: Padding(
+              padding: const EdgeInsets.all(24.0),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.power_settings_new,
                     color: sidebarInactiveText,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
+                    size: 20,
                   ),
-                ),
-              ],
+                  const SizedBox(width: 16),
+                  const Text(
+                    'Deconnexion',
+                    style: TextStyle(
+                      color: sidebarInactiveText,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ],
@@ -285,29 +311,52 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(colors: [Color(0xFF2196F3), Color(0xFF00BFA5)]),
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF2196F3), Color(0xFF00BFA5)],
+                ),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: const Icon(Icons.folder_shared_rounded, color: Colors.white, size: 22),
+              child: const Icon(
+                Icons.folder_shared_rounded,
+                color: Colors.white,
+                size: 22,
+              ),
             ),
             const SizedBox(width: 12),
             const Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Documents Utilisateurs', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1A1A2E))),
-                Text('Pièces d\'identité et justificatifs', style: TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
+                Text(
+                  'Documents Utilisateurs',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF1A1A2E),
+                  ),
+                ),
+                Text(
+                  'Pièces d\'identité et justificatifs',
+                  style: TextStyle(fontSize: 12, color: Color(0xFF6B7280)),
+                ),
               ],
             ),
             const Spacer(),
             GestureDetector(
-              onTap: () => setState(() => _documentsFuture = SupabaseService.fetchUsersWithDocuments()),
+              onTap: () => setState(
+                () => _documentsFuture =
+                    SupabaseService.fetchUsersWithDocuments(),
+              ),
               child: Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
                   color: const Color(0xFFEDF6FB),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(Icons.refresh_rounded, color: Color(0xFF2196F3), size: 20),
+                child: const Icon(
+                  Icons.refresh_rounded,
+                  color: Color(0xFF2196F3),
+                  size: 20,
+                ),
               ),
             ),
           ],
@@ -317,10 +366,20 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           future: _documentsFuture,
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: Padding(padding: EdgeInsets.all(40), child: CircularProgressIndicator()));
+              return const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(40),
+                  child: CircularProgressIndicator(),
+                ),
+              );
             }
             if (snapshot.hasError) {
-              return Center(child: Text('Erreur: ${snapshot.error}', style: const TextStyle(color: Colors.red)));
+              return Center(
+                child: Text(
+                  'Erreur: ${snapshot.error}',
+                  style: const TextStyle(color: Colors.red),
+                ),
+              );
             }
             final users = snapshot.data ?? [];
             if (users.isEmpty) {
@@ -330,17 +389,30 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             final List<Map<String, dynamic>> allDocs = [];
             for (var u in users) {
               if (u['document_url'] != null) {
-                allDocs.add({'user': u, 'url': u['document_url'], 'type': 'Pièce Identité'});
+                allDocs.add({
+                  'user': u,
+                  'url': u['document_url'],
+                  'type': 'Pièce Identité',
+                });
               }
               if (u['permis_url'] != null) {
-                allDocs.add({'user': u, 'url': u['permis_url'], 'type': 'Permis Conduire'});
+                allDocs.add({
+                  'user': u,
+                  'url': u['permis_url'],
+                  'type': 'Permis Conduire',
+                });
               }
               if (u['vehicles'] != null && (u['vehicles'] as List).isNotEmpty) {
-                 for(var v in u['vehicles']) {
-                    if (v['photo_url'] != null) {
-                       allDocs.add({'user': u, 'url': v['photo_url'], 'type': 'Véhicule (${v['type'] ?? 'Inconnu'})', 'vehicle_id': v['id']});
-                    }
-                 }
+                for (var v in u['vehicles']) {
+                  if (v['photo_url'] != null) {
+                    allDocs.add({
+                      'user': u,
+                      'url': v['photo_url'],
+                      'type': 'Véhicule (${v['type'] ?? 'Inconnu'})',
+                      'vehicle_id': v['id'],
+                    });
+                  }
+                }
               }
             }
 
@@ -349,7 +421,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             }
 
             // Grouper par rôle puis par utilisateur
-            final Map<String, Map<String, List<Map<String, dynamic>>>> groupedByRoleAndUser = {};
+            final Map<String, Map<String, List<Map<String, dynamic>>>>
+            groupedByRoleAndUser = {};
 
             for (var docItem in allDocs) {
               final user = docItem['user'];
@@ -357,9 +430,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               String roleName = 'Dossier: Acheteurs / Autres';
               if (roleRaw == 'livreur') roleName = 'Dossier: Livreurs';
               if (roleRaw == 'client_vendeur') roleName = 'Dossier: Vendeurs';
-              
-              final userName = '${user['first_name'] ?? ''} ${user['last_name'] ?? ''}'.trim();
-              final finalUserName = userName.isEmpty ? 'Utilisateur sans nom' : userName;
+
+              final userName =
+                  '${user['first_name'] ?? ''} ${user['last_name'] ?? ''}'
+                      .trim();
+              final finalUserName = userName.isEmpty
+                  ? 'Utilisateur sans nom'
+                  : userName;
 
               if (!groupedByRoleAndUser.containsKey(roleName)) {
                 groupedByRoleAndUser[roleName] = {};
@@ -377,14 +454,24 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 final usersMap = roleEntry.value;
 
                 return Theme(
-                  data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                  data: Theme.of(
+                    context,
+                  ).copyWith(dividerColor: Colors.transparent),
                   child: ExpansionTile(
                     initiallyExpanded: true,
                     title: Text(
                       roleName,
-                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF2196F3)),
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF2196F3),
+                      ),
                     ),
-                    leading: const Icon(Icons.folder, color: Color(0xFF2196F3), size: 28),
+                    leading: const Icon(
+                      Icons.folder,
+                      color: Color(0xFF2196F3),
+                      size: 28,
+                    ),
                     children: usersMap.entries.map((userEntry) {
                       final userName = userEntry.key;
                       final userDocs = userEntry.value;
@@ -392,31 +479,56 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       final avatarUrl = userProfile['avatar_url'];
 
                       return Padding(
-                        padding: const EdgeInsets.only(left: 16.0, right: 16.0, bottom: 8.0),
+                        padding: const EdgeInsets.only(
+                          left: 16.0,
+                          right: 16.0,
+                          bottom: 8.0,
+                        ),
                         child: Card(
                           elevation: 2,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                           child: Theme(
-                            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                            data: Theme.of(
+                              context,
+                            ).copyWith(dividerColor: Colors.transparent),
                             child: ExpansionTile(
-                              title: Text(userName, style: const TextStyle(fontWeight: FontWeight.bold)),
-                              subtitle: Text('${userDocs.length} document(s)', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                              title: Text(
+                                userName,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              subtitle: Text(
+                                '${userDocs.length} document(s)',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.grey,
+                                ),
+                              ),
                               leading: CircleAvatar(
-                                backgroundImage: avatarUrl != null ? NetworkImage(avatarUrl) : null,
-                                child: avatarUrl == null ? const Icon(Icons.person) : null,
+                                backgroundImage: avatarUrl != null
+                                    ? NetworkImage(avatarUrl)
+                                    : null,
+                                child: avatarUrl == null
+                                    ? const Icon(Icons.person)
+                                    : null,
                               ),
                               children: [
                                 Padding(
                                   padding: const EdgeInsets.all(16.0),
                                   child: GridView.builder(
                                     shrinkWrap: true,
-                                    physics: const NeverScrollableScrollPhysics(),
-                                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                                      crossAxisCount: crossAxisCount,
-                                      crossAxisSpacing: 16,
-                                      mainAxisSpacing: 16,
-                                      childAspectRatio: 0.8,
-                                    ),
+                                    physics:
+                                        const NeverScrollableScrollPhysics(),
+                                    gridDelegate:
+                                        SliverGridDelegateWithFixedCrossAxisCount(
+                                          crossAxisCount: crossAxisCount,
+                                          crossAxisSpacing: 16,
+                                          mainAxisSpacing: 16,
+                                          childAspectRatio: 0.8,
+                                        ),
                                     itemCount: userDocs.length,
                                     itemBuilder: (context, index) {
                                       final docItem = userDocs[index];
@@ -427,63 +539,174 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                       return Container(
                                         decoration: BoxDecoration(
                                           color: Colors.white,
-                                          borderRadius: BorderRadius.circular(12),
-                                          boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 4)],
+                                          borderRadius: BorderRadius.circular(
+                                            12,
+                                          ),
+                                          boxShadow: const [
+                                            BoxShadow(
+                                              color: Colors.black12,
+                                              blurRadius: 4,
+                                            ),
+                                          ],
                                         ),
                                         child: Column(
                                           children: [
                                             Expanded(
                                               child: GestureDetector(
                                                 onTap: () {
-                                                  if (docUrl != null) _showImageDialog(context, docUrl);
+                                                  if (docUrl != null)
+                                                    _showImageDialog(
+                                                      context,
+                                                      docUrl,
+                                                    );
                                                 },
                                                 child: ClipRRect(
-                                                  borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
-                                                  child: docUrl != null 
-                                                    ? Image.network(docUrl, fit: BoxFit.cover, width: double.infinity) 
-                                                    : const Icon(Icons.insert_drive_file, size: 50, color: Colors.grey),
+                                                  borderRadius:
+                                                      const BorderRadius.vertical(
+                                                        top: Radius.circular(
+                                                          12,
+                                                        ),
+                                                      ),
+                                                  child: docUrl != null
+                                                      ? Image.network(
+                                                          docUrl,
+                                                          fit: BoxFit.cover,
+                                                          width:
+                                                              double.infinity,
+                                                        )
+                                                      : const Icon(
+                                                          Icons
+                                                              .insert_drive_file,
+                                                          size: 50,
+                                                          color: Colors.grey,
+                                                        ),
                                                 ),
                                               ),
                                             ),
                                             Padding(
-                                              padding: const EdgeInsets.all(8.0),
+                                              padding: const EdgeInsets.all(
+                                                8.0,
+                                              ),
                                               child: Column(
                                                 children: [
                                                   Container(
-                                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                    padding:
+                                                        const EdgeInsets.symmetric(
+                                                          horizontal: 6,
+                                                          vertical: 2,
+                                                        ),
                                                     decoration: BoxDecoration(
-                                                      color: Colors.blue.shade50,
-                                                      borderRadius: BorderRadius.circular(4),
-                                                      border: Border.all(color: Colors.blue.shade200),
+                                                      color:
+                                                          Colors.blue.shade50,
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                            4,
+                                                          ),
+                                                      border: Border.all(
+                                                        color: Colors
+                                                            .blue
+                                                            .shade200,
+                                                      ),
                                                     ),
-                                                    child: Text(docType, style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.blue.shade800)),
+                                                    child: Text(
+                                                      docType,
+                                                      style: TextStyle(
+                                                        fontSize: 10,
+                                                        fontWeight:
+                                                            FontWeight.bold,
+                                                        color: Colors
+                                                            .blue
+                                                            .shade800,
+                                                      ),
+                                                    ),
                                                   ),
                                                   const SizedBox(height: 8),
                                                   Row(
-                                                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                                                    mainAxisAlignment:
+                                                        MainAxisAlignment
+                                                            .spaceEvenly,
                                                     children: [
                                                       GestureDetector(
-                                                        onTap: () => _approuverDocument(user),
+                                                        onTap: () =>
+                                                            _approuverDocument(
+                                                              user,
+                                                            ),
                                                         child: Container(
-                                                          padding: const EdgeInsets.all(4),
-                                                          decoration: BoxDecoration(color: const Color(0xFFECFCCB), borderRadius: BorderRadius.circular(8)),
-                                                          child: const Icon(Icons.check, color: Color(0xFF4D7C0F), size: 18),
+                                                          padding:
+                                                              const EdgeInsets.all(
+                                                                4,
+                                                              ),
+                                                          decoration: BoxDecoration(
+                                                            color: const Color(
+                                                              0xFFECFCCB,
+                                                            ),
+                                                            borderRadius:
+                                                                BorderRadius.circular(
+                                                                  8,
+                                                                ),
+                                                          ),
+                                                          child: const Icon(
+                                                            Icons.check,
+                                                            color: Color(
+                                                              0xFF4D7C0F,
+                                                            ),
+                                                            size: 18,
+                                                          ),
                                                         ),
                                                       ),
                                                       GestureDetector(
-                                                        onTap: () => _rejeterDocument(user),
+                                                        onTap: () =>
+                                                            _rejeterDocument(
+                                                              user,
+                                                            ),
                                                         child: Container(
-                                                          padding: const EdgeInsets.all(4),
-                                                          decoration: BoxDecoration(color: const Color(0xFFFEF2F2), borderRadius: BorderRadius.circular(8)),
-                                                          child: const Icon(Icons.close, color: Color(0xFFB91C1C), size: 18),
+                                                          padding:
+                                                              const EdgeInsets.all(
+                                                                4,
+                                                              ),
+                                                          decoration: BoxDecoration(
+                                                            color: const Color(
+                                                              0xFFFEF2F2,
+                                                            ),
+                                                            borderRadius:
+                                                                BorderRadius.circular(
+                                                                  8,
+                                                                ),
+                                                          ),
+                                                          child: const Icon(
+                                                            Icons.close,
+                                                            color: Color(
+                                                              0xFFB91C1C,
+                                                            ),
+                                                            size: 18,
+                                                          ),
                                                         ),
                                                       ),
                                                       GestureDetector(
-                                                        onTap: () => _supprimerDocument(docItem),
+                                                        onTap: () =>
+                                                            _supprimerDocument(
+                                                              docItem,
+                                                            ),
                                                         child: Container(
-                                                          padding: const EdgeInsets.all(4),
-                                                          decoration: BoxDecoration(color: Colors.grey.shade100, borderRadius: BorderRadius.circular(8)),
-                                                          child: const Icon(Icons.delete_outline, color: Colors.grey, size: 18),
+                                                          padding:
+                                                              const EdgeInsets.all(
+                                                                4,
+                                                              ),
+                                                          decoration: BoxDecoration(
+                                                            color: Colors
+                                                                .grey
+                                                                .shade100,
+                                                            borderRadius:
+                                                                BorderRadius.circular(
+                                                                  8,
+                                                                ),
+                                                          ),
+                                                          child: const Icon(
+                                                            Icons
+                                                                .delete_outline,
+                                                            color: Colors.grey,
+                                                            size: 18,
+                                                          ),
                                                         ),
                                                       ),
                                                     ],
@@ -524,26 +747,51 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(colors: [Color(0xFF2196F3), Color(0xFF00BFA5)]),
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF2196F3), Color(0xFF00BFA5)],
+                ),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: const Icon(Icons.image_rounded, color: Colors.white, size: 22),
+              child: const Icon(
+                Icons.image_rounded,
+                color: Colors.white,
+                size: 22,
+              ),
             ),
             const SizedBox(width: 12),
             const Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Galerie des Articles', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1A1A2E))),
-                Text('Images des produits par boutique', style: TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
+                Text(
+                  'Galerie des Articles',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF1A1A2E),
+                  ),
+                ),
+                Text(
+                  'Images des produits par boutique',
+                  style: TextStyle(fontSize: 12, color: Color(0xFF6B7280)),
+                ),
               ],
             ),
             const Spacer(),
             GestureDetector(
-              onTap: () => setState(() => _inventoryFuture = SupabaseService.fetchProducts()),
+              onTap: () => setState(
+                () => _inventoryFuture = SupabaseService.fetchProducts(),
+              ),
               child: Container(
                 padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(color: const Color(0xFFEDF6FB), borderRadius: BorderRadius.circular(10)),
-                child: const Icon(Icons.refresh_rounded, color: Color(0xFF2196F3), size: 20),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEDF6FB),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(
+                  Icons.refresh_rounded,
+                  color: Color(0xFF2196F3),
+                  size: 20,
+                ),
               ),
             ),
           ],
@@ -553,10 +801,20 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           future: _inventoryFuture,
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: Padding(padding: EdgeInsets.all(40), child: CircularProgressIndicator()));
+              return const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(40),
+                  child: CircularProgressIndicator(),
+                ),
+              );
             }
             if (snapshot.hasError) {
-              return Center(child: Text('Erreur: ${snapshot.error}', style: const TextStyle(color: Colors.red)));
+              return Center(
+                child: Text(
+                  'Erreur: ${snapshot.error}',
+                  style: const TextStyle(color: Colors.red),
+                ),
+              );
             }
             final products = snapshot.data ?? [];
             if (products.isEmpty) {
@@ -582,7 +840,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   children: [
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 16),
-                      child: Text(shopName, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF2196F3))),
+                      child: Text(
+                        shopName,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF2196F3),
+                        ),
+                      ),
                     ),
                     GridView.builder(
                       shrinkWrap: true,
@@ -600,17 +865,25 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                           decoration: BoxDecoration(
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(8),
-                            boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 2)],
+                            boxShadow: const [
+                              BoxShadow(color: Colors.black12, blurRadius: 2),
+                            ],
                           ),
                           child: GestureDetector(
                             onTap: () {
-                              if (imageUrl != null) _showImageDialog(context, imageUrl);
+                              if (imageUrl != null)
+                                _showImageDialog(context, imageUrl);
                             },
                             child: ClipRRect(
                               borderRadius: BorderRadius.circular(8),
-                              child: imageUrl != null 
-                                  ? Image.network(imageUrl, fit: BoxFit.cover) 
-                                  : const Center(child: Icon(Icons.image_not_supported, color: Colors.grey)),
+                              child: imageUrl != null
+                                  ? Image.network(imageUrl, fit: BoxFit.cover)
+                                  : const Center(
+                                      child: Icon(
+                                        Icons.image_not_supported,
+                                        color: Colors.grey,
+                                      ),
+                                    ),
                             ),
                           ),
                         );
@@ -627,193 +900,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   // ─── BOUTIQUES VIEW ─────────────────────────────────────────────────────────
-  Widget _buildBoutiquesView(bool isDesktop) {
-    _inventoryFuture ??= SupabaseService.fetchProducts();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(colors: [Color(0xFF2196F3), Color(0xFF00BFA5)]),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Icon(Icons.storefront_rounded, color: Colors.white, size: 22),
-            ),
-            const SizedBox(width: 12),
-            const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Boutiques & Articles', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1A1A2E))),
-                Text('Articles publiés par les vendeurs', style: TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
-              ],
-            ),
-            const Spacer(),
-            GestureDetector(
-              onTap: () => setState(() => _inventoryFuture = SupabaseService.fetchProducts()),
-              child: Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(color: const Color(0xFFEDF6FB), borderRadius: BorderRadius.circular(10)),
-                child: const Icon(Icons.refresh_rounded, color: Color(0xFF2196F3), size: 20),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 20),
-        FutureBuilder<List<Map<String, dynamic>>>(
-          future: _inventoryFuture,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: Padding(padding: EdgeInsets.all(40), child: CircularProgressIndicator()));
-            }
-            if (snapshot.hasError) {
-              return Center(child: Text('Erreur: ${snapshot.error}', style: const TextStyle(color: Colors.red)));
-            }
-            final products = snapshot.data ?? [];
-            if (products.isEmpty) {
-              return Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(60),
-                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
-                child: const Column(
-                  children: [
-                    Icon(Icons.storefront_outlined, size: 60, color: Colors.grey),
-                    SizedBox(height: 16),
-                    Text('Aucune boutique / article trouvé', style: TextStyle(color: Colors.grey, fontSize: 16)),
-                    SizedBox(height: 8),
-                    Text('Les articles publiés par les vendeurs apparaîtront ici.', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey, fontSize: 13)),
-                  ],
-                ),
-              );
-            }
-
-            // Grouper par boutique
-            final Map<String, List<Map<String, dynamic>>> groupedByShop = {};
-            for (var p in products) {
-              final shopName = p['shops']?['name'] ?? 'Boutique Inconnue';
-              if (!groupedByShop.containsKey(shopName)) {
-                groupedByShop[shopName] = [];
-              }
-              groupedByShop[shopName]!.add(p);
-            }
-
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: groupedByShop.entries.map((entry) {
-                final shopName = entry.key;
-                final shopProducts = entry.value;
-
-                return Theme(
-                  data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-                  child: Card(
-                    margin: const EdgeInsets.only(bottom: 16),
-                    elevation: 2,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                    child: ExpansionTile(
-                      initiallyExpanded: true,
-                      leading: const Icon(Icons.store, color: Color(0xFF2196F3)),
-                      title: Text(shopName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                      subtitle: Text('${shopProducts.length} article(s)', style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            children: shopProducts.map((p) {
-                              final imageUrl = p['image_url'] ?? p['photo_url'];
-                              final int stock = p['stock'] ?? 0;
-                              final bool inStock = stock > 0;
-
-                              return Container(
-                                margin: const EdgeInsets.only(bottom: 12),
-                                padding: const EdgeInsets.all(12),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFF9FAFB),
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(color: Colors.grey.shade200),
-                                ),
-                                child: Row(
-                                  children: [
-                                    // Image ou icone
-                                    Container(
-                                      width: 60,
-                                      height: 60,
-                                      decoration: BoxDecoration(
-                                        color: Colors.grey.shade200,
-                                        borderRadius: BorderRadius.circular(10),
-                                      ),
-                                      child: imageUrl != null
-                                        ? ClipRRect(
-                                            borderRadius: BorderRadius.circular(10),
-                                            child: Image.network(imageUrl, fit: BoxFit.cover,
-                                              errorBuilder: (_, __, ___) => const Icon(Icons.image_not_supported, color: Colors.grey),
-                                            ),
-                                          )
-                                        : Column(
-                                            mainAxisAlignment: MainAxisAlignment.center,
-                                            children: [
-                                              const Icon(Icons.inventory_2_outlined, color: Colors.grey, size: 24),
-                                              Text(p['category'] ?? '', style: const TextStyle(fontSize: 8, color: Colors.grey), textAlign: TextAlign.center),
-                                            ],
-                                          ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    // Infos
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Text(p['name'] ?? 'Sans nom', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                                          const SizedBox(height: 4),
-                                          Text('${p['price'] ?? 0} FCFA', style: const TextStyle(color: Color(0xFF2196F3), fontWeight: FontWeight.w600)),
-                                          if (p['description'] != null && (p['description'] as String).isNotEmpty)
-                                            Text(p['description'], style: const TextStyle(fontSize: 11, color: Colors.grey), maxLines: 1, overflow: TextOverflow.ellipsis),
-                                        ],
-                                      ),
-                                    ),
-                                    // Stock badge
-                                    Column(
-                                      crossAxisAlignment: CrossAxisAlignment.end,
-                                      children: [
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                          decoration: BoxDecoration(
-                                            color: inStock ? const Color(0xFFECFCCB) : const Color(0xFFFEF2F2),
-                                            borderRadius: BorderRadius.circular(8),
-                                          ),
-                                          child: Text(
-                                            inStock ? 'Stock: $stock' : 'Épuisé',
-                                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: inStock ? const Color(0xFF4D7C0F) : Colors.red),
-                                          ),
-                                        ),
-                                        if (p['category'] != null) ...[
-                                          const SizedBox(height: 4),
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                            decoration: BoxDecoration(color: Colors.blue.shade50, borderRadius: BorderRadius.circular(6)),
-                                            child: Text(p['category'], style: TextStyle(fontSize: 10, color: Colors.blue.shade700)),
-                                          ),
-                                        ],
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              );
-                            }).toList(),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              }).toList(),
-            );
-          },
-        ),
-      ],
-    );
-  }
+  // _buildBoutiquesView est maintenant dans admin_tabs/admin_boutiques_tab.dart
 
   Widget _buildDashboardView(bool isDesktop) {
     return Column(
@@ -1202,7 +1289,15 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                   color: _bleu,
                                   size: 18,
                                 ),
-                                onPressed: () {},
+                                onPressed: () {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        'La modification sera disponible dans la v2',
+                                      ),
+                                    ),
+                                  );
+                                },
                               ),
                               IconButton(
                                 icon: const Icon(
@@ -1210,7 +1305,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                   color: _rouge,
                                   size: 18,
                                 ),
-                                onPressed: () => _deleteProduct(p['id'].toString()),
+                                onPressed: () =>
+                                    _deleteProduct(p['id'].toString()),
                               ),
                             ],
                           ),
@@ -1246,8 +1342,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   static const Color _greyText = Color(0xFF6B7280);
 
   Future<List<Map<String, dynamic>>>? _commandesFuture;
-
-
 
   Color _statutCouleur(String statut) {
     switch (statut) {
@@ -1672,28 +1766,61 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                           ),
                           DataCell(
                             DropdownButton<String>(
-                              value: ['En attente', 'En cours', 'Livré', 'Annulé'].contains(cmd['statut']) ? cmd['statut'] : 'En attente',
+                              value:
+                                  [
+                                    'En attente',
+                                    'En cours',
+                                    'Livré',
+                                    'Annulé',
+                                  ].contains(cmd['statut'])
+                                  ? cmd['statut']
+                                  : 'En attente',
                               underline: const SizedBox(),
-                              icon: const Icon(Icons.arrow_drop_down, color: _greyText, size: 16),
-                              items: ['En attente', 'En cours', 'Livré', 'Annulé'].map((String s) {
-                                final sColor = _statutCouleur(s);
-                                return DropdownMenuItem<String>(
-                                  value: s,
-                                  child: Row(
-                                    children: [
-                                      Container(
-                                        width: 8, height: 8,
-                                        decoration: BoxDecoration(shape: BoxShape.circle, color: sColor),
+                              icon: const Icon(
+                                Icons.arrow_drop_down,
+                                color: _greyText,
+                                size: 16,
+                              ),
+                              items:
+                                  [
+                                    'En attente',
+                                    'En cours',
+                                    'Livré',
+                                    'Annulé',
+                                  ].map((String s) {
+                                    final sColor = _statutCouleur(s);
+                                    return DropdownMenuItem<String>(
+                                      value: s,
+                                      child: Row(
+                                        children: [
+                                          Container(
+                                            width: 8,
+                                            height: 8,
+                                            decoration: BoxDecoration(
+                                              shape: BoxShape.circle,
+                                              color: sColor,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Text(
+                                            s,
+                                            style: TextStyle(
+                                              color: sColor,
+                                              fontWeight: FontWeight.w500,
+                                              fontSize: 13,
+                                            ),
+                                          ),
+                                        ],
                                       ),
-                                      const SizedBox(width: 8),
-                                      Text(s, style: TextStyle(color: sColor, fontWeight: FontWeight.w500, fontSize: 13)),
-                                    ],
-                                  ),
-                                );
-                              }).toList(),
+                                    );
+                                  }).toList(),
                               onChanged: (newStatus) {
-                                if (newStatus != null && newStatus != cmd['statut']) {
-                                  _updateOrderStatus(cmd['id'].toString(), newStatus);
+                                if (newStatus != null &&
+                                    newStatus != cmd['statut']) {
+                                  _updateOrderStatus(
+                                    cmd['id'].toString(),
+                                    newStatus,
+                                  );
                                 }
                               },
                             ),
@@ -1794,21 +1921,25 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       final data = await SupabaseService.fetchTransactions();
       return data.map((t) {
         final profile = t['profiles'];
-        final nom = profile != null 
-            ? '${profile['first_name'] ?? ''} ${profile['last_name'] ?? ''}'.trim()
+        final nom = profile != null
+            ? '${profile['first_name'] ?? ''} ${profile['last_name'] ?? ''}'
+                  .trim()
             : 'Inconnu';
         final role = profile != null ? (profile['role'] ?? 'Client') : 'Client';
-        
+
         DateTime? createdAt;
         if (t['created_at'] != null) {
           createdAt = DateTime.tryParse(t['created_at']);
         }
-        final dateStr = createdAt != null 
+        final dateStr = createdAt != null
             ? '${createdAt.day.toString().padLeft(2, '0')}/${createdAt.month.toString().padLeft(2, '0')}/${createdAt.year}'
             : '--/--/----';
 
         return {
-          'id': t['id'].toString().substring(0, t['id'].toString().length > 8 ? 8 : t['id'].toString().length),
+          'id': t['id'].toString().substring(
+            0,
+            t['id'].toString().length > 8 ? 8 : t['id'].toString().length,
+          ),
           'Nom': nom.isEmpty ? 'Inconnu' : nom,
           'role': role,
           'boutique': '',
@@ -1829,12 +1960,15 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           if (t['created_at'] != null) {
             createdAt = DateTime.tryParse(t['created_at']);
           }
-          final dateStr = createdAt != null 
+          final dateStr = createdAt != null
               ? '${createdAt.day.toString().padLeft(2, '0')}/${createdAt.month.toString().padLeft(2, '0')}/${createdAt.year}'
               : '--/--/----';
 
           return {
-            'id': t['id'].toString().substring(0, t['id'].toString().length > 8 ? 8 : t['id'].toString().length),
+            'id': t['id'].toString().substring(
+              0,
+              t['id'].toString().length > 8 ? 8 : t['id'].toString().length,
+            ),
             'Nom': 'User ${t['user_id']?.toString().substring(0, 4) ?? '?'}',
             'role': 'Inconnu',
             'boutique': '',
@@ -1858,7 +1992,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     final r = rawRole.toLowerCase().trim();
     if (r.contains('livreur')) return 'Livreur';
     if (r.contains('vendeur') || r.contains('client_vendeur')) return 'Vendeur';
-    if (r.contains('acheteur') || r.contains('client') || r.contains('buyer')) return 'Acheteur';
+    if (r.contains('acheteur') || r.contains('client') || r.contains('buyer'))
+      return 'Acheteur';
     if (r.contains('admin')) return 'Admin';
     return 'Acheteur'; // par défaut
   }
@@ -1962,7 +2097,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           ElevatedButton(
             onPressed: () => Navigator.pop(context, true),
             style: ElevatedButton.styleFrom(backgroundColor: _rouge),
-            child: const Text('Supprimer', style: TextStyle(color: Colors.white)),
+            child: const Text(
+              'Supprimer',
+              style: TextStyle(color: Colors.white),
+            ),
           ),
         ],
       ),
@@ -1971,11 +2109,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     if (confirm != true) return;
 
     try {
-      await SupabaseService.client.from('products').delete().eq('id', productId);
+      await SupabaseService.client
+          .from('products')
+          .delete()
+          .eq('id', productId);
       _refreshInventory();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Produit supprimé avec succès'), backgroundColor: _vert),
+          const SnackBar(
+            content: Text('Produit supprimé avec succès'),
+            backgroundColor: _vert,
+          ),
         );
       }
     } catch (e) {
@@ -1989,13 +2133,19 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   Future<void> _updateOrderStatus(String orderId, String newStatus) async {
     try {
-      await SupabaseService.client.from('orders').update({'status': newStatus}).eq('id', orderId);
+      await SupabaseService.client
+          .from('orders')
+          .update({'status': newStatus})
+          .eq('id', orderId);
       setState(() {
         _commandesFuture = _fetchOrdersSafely();
       });
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Statut mis à jour avec succès'), backgroundColor: _vert),
+          const SnackBar(
+            content: Text('Statut mis à jour avec succès'),
+            backgroundColor: _vert,
+          ),
         );
       }
     } catch (e) {
@@ -2011,7 +2161,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     showDialog(
       context: context,
       builder: (context) {
-        final nom = '${user['first_name'] ?? ''} ${user['last_name'] ?? ''}'.trim();
+        final nom = '${user['first_name'] ?? ''} ${user['last_name'] ?? ''}'
+            .trim();
         final avatarUrl = user['avatar_url'];
         final role = user['role'] ?? 'Utilisateur';
         String? immatriculation;
@@ -2030,8 +2181,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   child: CircleAvatar(
                     radius: 40,
                     backgroundColor: _bleu.withOpacity(0.1),
-                    backgroundImage: avatarUrl != null ? NetworkImage(avatarUrl) : null,
-                    child: avatarUrl == null ? const Icon(Icons.person, size: 40, color: _bleu) : null,
+                    backgroundImage: avatarUrl != null
+                        ? NetworkImage(avatarUrl)
+                        : null,
+                    child: avatarUrl == null
+                        ? const Icon(Icons.person, size: 40, color: _bleu)
+                        : null,
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -2039,9 +2194,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 _detailRow('Email', user['email'] ?? 'Non renseigné'),
                 _detailRow('Téléphone', user['phone'] ?? 'Non renseigné'),
                 _detailRow('Rôle', role),
-                _detailRow('Localisation', '${user['city'] ?? '-'}, ${user['country'] ?? '-'}'),
+                _detailRow(
+                  'Localisation',
+                  '${user['city'] ?? '-'}, ${user['country'] ?? '-'}',
+                ),
                 _detailRow('Profession', user['profession'] ?? 'Non renseigné'),
-                if (immatriculation != null) _detailRow('Immatriculation', immatriculation),
+                if (immatriculation != null)
+                  _detailRow('Immatriculation', immatriculation),
               ],
             ),
           ),
@@ -2062,7 +2221,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('$label: ', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+          Text(
+            '$label: ',
+            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+          ),
           Expanded(child: Text(value, style: const TextStyle(fontSize: 13))),
         ],
       ),
@@ -2071,29 +2233,49 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   Future<void> _approuverDocument(Map<String, dynamic> user) async {
     try {
-      await SupabaseService.client.from('profiles').update({
-        'is_active': true,
-      }).eq('id', user['id']);
+      await SupabaseService.client
+          .from('profiles')
+          .update({'is_active': true})
+          .eq('id', user['id']);
       setState(() {
         _documentsFuture = SupabaseService.fetchUsersWithDocuments();
       });
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Document approuvé, utilisateur activé'), backgroundColor: _vert));
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Document approuvé, utilisateur activé'),
+            backgroundColor: _vert,
+          ),
+        );
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erreur: $e'), backgroundColor: _rouge));
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erreur: $e'), backgroundColor: _rouge),
+        );
     }
   }
 
   Future<void> _rejeterDocument(Map<String, dynamic> user) async {
     try {
-      await SupabaseService.client.from('profiles').update({
-        'is_active': false,
-      }).eq('id', user['id']);
+      await SupabaseService.client
+          .from('profiles')
+          .update({'is_active': false})
+          .eq('id', user['id']);
       setState(() {
         _documentsFuture = SupabaseService.fetchUsersWithDocuments();
       });
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Document rejeté, utilisateur désactivé'), backgroundColor: _orange));
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Document rejeté, utilisateur désactivé'),
+            backgroundColor: _orange,
+          ),
+        );
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erreur: $e'), backgroundColor: _rouge));
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erreur: $e'), backgroundColor: _rouge),
+        );
     }
   }
 
@@ -2104,11 +2286,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         title: const Text('Supprimer document'),
         content: const Text('Voulez-vous vraiment supprimer ce document ?'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Annuler'),
+          ),
           ElevatedButton(
             onPressed: () => Navigator.pop(context, true),
             style: ElevatedButton.styleFrom(backgroundColor: _rouge),
-            child: const Text('Supprimer', style: TextStyle(color: Colors.white)),
+            child: const Text(
+              'Supprimer',
+              style: TextStyle(color: Colors.white),
+            ),
           ),
         ],
       ),
@@ -2121,22 +2309,40 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
     try {
       if (type == 'Pièce Identité') {
-        await SupabaseService.client.from('profiles').update({'document_url': null}).eq('id', user['id']);
+        await SupabaseService.client
+            .from('profiles')
+            .update({'document_url': null})
+            .eq('id', user['id']);
       } else if (type == 'Permis Conduire') {
-        await SupabaseService.client.from('profiles').update({'permis_url': null}).eq('id', user['id']);
+        await SupabaseService.client
+            .from('profiles')
+            .update({'permis_url': null})
+            .eq('id', user['id']);
       } else if (type.startsWith('Véhicule')) {
         final vehicleId = docItem['vehicle_id'];
         if (vehicleId != null) {
-          await SupabaseService.client.from('vehicles').update({'photo_url': null}).eq('id', vehicleId);
+          await SupabaseService.client
+              .from('vehicles')
+              .update({'photo_url': null})
+              .eq('id', vehicleId);
         }
       }
 
       setState(() {
         _documentsFuture = SupabaseService.fetchUsersWithDocuments();
       });
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Document supprimé'), backgroundColor: _vert));
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Document supprimé'),
+            backgroundColor: _vert,
+          ),
+        );
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erreur: $e'), backgroundColor: _rouge));
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erreur: $e'), backgroundColor: _rouge),
+        );
     }
   }
 
@@ -2168,7 +2374,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         Row(
           children: [
             Container(
-             padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(colors: [_bleu, _vert]),
                 borderRadius: BorderRadius.circular(12),
@@ -2214,7 +2420,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               ),
             ),
           ],
-        ), 
+        ),
 
         const SizedBox(height: 20),
 
@@ -2392,7 +2598,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     ),
                   ],
                 ),
-              );   
+              );
             }
 
             var users = snapshot.data ?? [];
@@ -2587,7 +2793,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                               ? u['created_at'].toString().substring(0, 10)
                               : '-';
                           String? immatriculation;
-                          if (u['vehicles'] != null && (u['vehicles'] as List).isNotEmpty) {
+                          if (u['vehicles'] != null &&
+                              (u['vehicles'] as List).isNotEmpty) {
                             immatriculation = u['vehicles'][0]['license_plate'];
                           }
 
@@ -2618,7 +2825,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                   children: [
                                     CircleAvatar(
                                       radius: 14,
-                                      backgroundColor: roleColor.withOpacity(0.2),
+                                      backgroundColor: roleColor.withOpacity(
+                                        0.2,
+                                      ),
                                       backgroundImage: u['avatar_url'] != null
                                           ? NetworkImage(u['avatar_url'])
                                           : null,
@@ -2656,12 +2865,21 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                         ),
                                         if (immatriculation != null)
                                           Container(
-                                            margin: const EdgeInsets.only(top: 2),
-                                            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                                            margin: const EdgeInsets.only(
+                                              top: 2,
+                                            ),
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 4,
+                                              vertical: 1,
+                                            ),
                                             decoration: BoxDecoration(
                                               color: Colors.yellow.shade100,
-                                              borderRadius: BorderRadius.circular(4),
-                                              border: Border.all(color: Colors.yellow.shade700, width: 0.5),
+                                              borderRadius:
+                                                  BorderRadius.circular(4),
+                                              border: Border.all(
+                                                color: Colors.yellow.shade700,
+                                                width: 0.5,
+                                              ),
                                             ),
                                             child: Text(
                                               immatriculation,
@@ -2677,8 +2895,15 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                     if (u['document_url'] != null) ...[
                                       const SizedBox(width: 6),
                                       GestureDetector(
-                                        onTap: () => _showImageDialog(context, u['document_url']),
-                                        child: const Icon(Icons.badge_outlined, size: 14, color: _bleu),
+                                        onTap: () => _showImageDialog(
+                                          context,
+                                          u['document_url'],
+                                        ),
+                                        child: const Icon(
+                                          Icons.badge_outlined,
+                                          size: 14,
+                                          color: _bleu,
+                                        ),
                                       ),
                                     ],
                                   ],
@@ -2730,7 +2955,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                 ),
                               ),
                               DataCell(
-                                PopupMenuButton( 
+                                PopupMenuButton(
                                   icon: const Icon(
                                     Icons.more_vert_rounded,
                                     size: 18,
@@ -2784,7 +3009,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                             Icons.visibility_outlined,
                                             size: 16,
                                             color: _greyText,
-                                          ),  
+                                          ),
                                           SizedBox(width: 8),
                                           Text(
                                             'Détails',
@@ -2797,7 +3022,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                 ),
                               ),
                             ],
-                          );    
+                          );
                         }).toList(),
                       ),
                     ),
@@ -3024,7 +3249,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           future: _profileFuture,
           builder: (context, snapshot) {
             final profile = snapshot.data;
-            final nom = profile != null && profile['first_name'] != null 
+            final nom = profile != null && profile['first_name'] != null
                 ? profile['first_name']
                 : 'Admin';
             return Text(
@@ -3270,7 +3495,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         builder: (context, snapshot) {
           final users = snapshot.data ?? [];
           final livreurs = users.where((u) => u['role'] == 'livreur').length;
-          final vendeurs = users.where((u) => u['role'] == 'client_vendeur').length;
+          final vendeurs = users
+              .where((u) => u['role'] == 'client_vendeur')
+              .length;
           final acheteurs = users.where((u) => u['role'] == 'acheteur').length;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -3317,7 +3544,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     const SizedBox(height: 4),
                     Text(
                       '$vendeurs vendeurs • $livreurs livreurs • $acheteurs acheteurs',
-                      style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+                      style: TextStyle(
+                        color: Colors.grey.shade600,
+                        fontSize: 12,
+                      ),
                     ),
                   ],
                 ),
@@ -3345,9 +3575,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         builder: (context, snapshot) {
           final products = snapshot.data ?? [];
           final total = products.length;
-          final published = products.where((p) => p['is_published'] == true).length;
+          final published = products
+              .where((p) => p['is_published'] == true)
+              .length;
           final unpublished = total - published;
-          final pubPercent = total > 0 ? ((published / total) * 100).round() : 0;
+          final pubPercent = total > 0
+              ? ((published / total) * 100).round()
+              : 0;
           final unpubPercent = total > 0 ? 100 - pubPercent : 0;
 
           return Column(
@@ -3528,7 +3762,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                         height: 8,
                                         decoration: BoxDecoration(
                                           color: const Color(0xFFF0F4F8),
-                                          borderRadius: BorderRadius.circular(4),
+                                          borderRadius: BorderRadius.circular(
+                                            4,
+                                          ),
                                         ),
                                       ),
                                       FractionallySizedBox(
@@ -3537,7 +3773,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                           height: 8,
                                           decoration: BoxDecoration(
                                             color: const Color(0xFF4C758F),
-                                            borderRadius: BorderRadius.circular(4),
+                                            borderRadius: BorderRadius.circular(
+                                              4,
+                                            ),
                                           ),
                                         ),
                                       ),
@@ -3598,21 +3836,31 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             if (snapshot.hasData) {
               final orders = snapshot.data![0];
               final txs = snapshot.data![1];
-              orderCounts.add(orders.where((o) {
-                final d = DateTime.tryParse(o['created_at'] ?? '');
-                return d != null && d.year == m.year && d.month == m.month;
-              }).length);
-              txCounts.add(txs.where((t) {
-                final d = DateTime.tryParse(t['created_at'] ?? '');
-                return d != null && d.year == m.year && d.month == m.month;
-              }).length);
+              orderCounts.add(
+                orders.where((o) {
+                  final d = DateTime.tryParse(o['created_at'] ?? '');
+                  return d != null && d.year == m.year && d.month == m.month;
+                }).length,
+              );
+              txCounts.add(
+                txs.where((t) {
+                  final d = DateTime.tryParse(t['created_at'] ?? '');
+                  return d != null && d.year == m.year && d.month == m.month;
+                }).length,
+              );
             } else {
               orderCounts.add(0);
               txCounts.add(0);
             }
           }
 
-          final maxY = ([...orderCounts, ...txCounts].fold<int>(0, (a, b) => a > b ? a : b) + 2).toDouble();
+          final maxY =
+              ([
+                        ...orderCounts,
+                        ...txCounts,
+                      ].fold<int>(0, (a, b) => a > b ? a : b) +
+                      2)
+                  .toDouble();
 
           return Column(
             children: [
@@ -3640,7 +3888,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     gridData: FlGridData(
                       show: true,
                       drawVerticalLine: false,
-                      horizontalInterval: maxY > 10 ? (maxY / 5).ceilToDouble() : 2,
+                      horizontalInterval: maxY > 10
+                          ? (maxY / 5).ceilToDouble()
+                          : 2,
                       getDrawingHorizontalLine: (value) {
                         return FlLine(
                           color: Colors.grey.shade200,
@@ -3664,10 +3914,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                           interval: 1,
                           getTitlesWidget: (value, meta) {
                             final idx = value.toInt();
-                            if (idx < 0 || idx >= months.length) return const SizedBox.shrink();
+                            if (idx < 0 || idx >= months.length)
+                              return const SizedBox.shrink();
                             return SideTitleWidget(
                               meta: meta,
-                              child: Text(months[idx], style: const TextStyle(color: Color(0xFF254761), fontSize: 12)),
+                              child: Text(
+                                months[idx],
+                                style: const TextStyle(
+                                  color: Color(0xFF254761),
+                                  fontSize: 12,
+                                ),
+                              ),
                             );
                           },
                         ),
@@ -3681,7 +3938,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                             if (value == 0) return const SizedBox.shrink();
                             return Text(
                               '${value.toInt()}',
-                              style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+                              style: TextStyle(
+                                color: Colors.grey.shade600,
+                                fontSize: 12,
+                              ),
                             );
                           },
                         ),
@@ -3695,7 +3955,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     lineBarsData: [
                       // Commandes (green)
                       LineChartBarData(
-                        spots: List.generate(7, (i) => FlSpot(i.toDouble(), orderCounts[i].toDouble())),
+                        spots: List.generate(
+                          7,
+                          (i) =>
+                              FlSpot(i.toDouble(), orderCounts[i].toDouble()),
+                        ),
                         isCurved: true,
                         color: const Color(0xFF67B594),
                         barWidth: 3,
@@ -3708,7 +3972,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       ),
                       // Transactions (orange)
                       LineChartBarData(
-                        spots: List.generate(7, (i) => FlSpot(i.toDouble(), txCounts[i].toDouble())),
+                        spots: List.generate(
+                          7,
+                          (i) => FlSpot(i.toDouble(), txCounts[i].toDouble()),
+                        ),
                         isCurved: true,
                         color: const Color(0xFFE58774),
                         barWidth: 3,
@@ -3727,11 +3994,25 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Container(width: 12, height: 12, decoration: BoxDecoration(color: const Color(0xFF67B594), borderRadius: BorderRadius.circular(3))),
+                  Container(
+                    width: 12,
+                    height: 12,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF67B594),
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
                   const SizedBox(width: 6),
                   const Text('Commandes', style: TextStyle(fontSize: 12)),
                   const SizedBox(width: 20),
-                  Container(width: 12, height: 12, decoration: BoxDecoration(color: const Color(0xFFE58774), borderRadius: BorderRadius.circular(3))),
+                  Container(
+                    width: 12,
+                    height: 12,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE58774),
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
                   const SizedBox(width: 6),
                   const Text('Transactions', style: TextStyle(fontSize: 12)),
                 ],
@@ -3744,7 +4025,20 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   String _monthLabel(int month) {
-    const labels = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Jun', 'Jul', 'Aoû', 'Sep', 'Oct', 'Nov', 'Déc'];
+    const labels = [
+      'Jan',
+      'Fév',
+      'Mar',
+      'Avr',
+      'Mai',
+      'Jun',
+      'Jul',
+      'Aoû',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Déc',
+    ];
     return labels[(month - 1) % 12];
   }
 
@@ -3793,8 +4087,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     }
   }
 
-
-
   Widget _buildMessagesView() {
     _messagesFuture ??= _fetchMessagesSafely();
     return FutureBuilder<List<Map<String, dynamic>>>(
@@ -3823,10 +4115,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         ),
                   )
                   .toList();
-                  
-        final filteredMessages = _messageRoleFilter == 'Tous' 
-            ? filteredBySearch 
-            : filteredBySearch.where((m) => m['role'] == _messageRoleFilter).toList();
+
+        final filteredMessages = _messageRoleFilter == 'Tous'
+            ? filteredBySearch
+            : filteredBySearch
+                  .where((m) => m['role'] == _messageRoleFilter)
+                  .toList();
 
         return Container(
           height: 800,
@@ -3853,30 +4147,38 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       child: SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
                         child: Row(
-                          children: ['Tous', 'Acheteur', 'Vendeur', 'Livreur'].map((role) {
-                            final isSelected = _messageRoleFilter == role;
-                            return Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: ChoiceChip(
-                                label: Text(role),
-                                selected: isSelected,
-                                onSelected: (val) {
-                                  if (val) {
-                                    setState(() {
-                                      _messageRoleFilter = role;
-                                      _selectedMessageIndex = 0;
-                                    });
-                                  }
-                                },
-                                selectedColor: const Color(0xFF2979FF).withOpacity(0.15),
-                                labelStyle: TextStyle(
-                                  color: isSelected ? const Color(0xFF2979FF) : Colors.grey.shade700,
-                                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                                ),
-                                showCheckmark: false,
-                              ),
-                            );
-                          }).toList(),
+                          children: ['Tous', 'Acheteur', 'Vendeur', 'Livreur']
+                              .map((role) {
+                                final isSelected = _messageRoleFilter == role;
+                                return Padding(
+                                  padding: const EdgeInsets.only(right: 8),
+                                  child: ChoiceChip(
+                                    label: Text(role),
+                                    selected: isSelected,
+                                    onSelected: (val) {
+                                      if (val) {
+                                        setState(() {
+                                          _messageRoleFilter = role;
+                                          _selectedMessageIndex = 0;
+                                        });
+                                      }
+                                    },
+                                    selectedColor: const Color(
+                                      0xFF2979FF,
+                                    ).withOpacity(0.15),
+                                    labelStyle: TextStyle(
+                                      color: isSelected
+                                          ? const Color(0xFF2979FF)
+                                          : Colors.grey.shade700,
+                                      fontWeight: isSelected
+                                          ? FontWeight.bold
+                                          : FontWeight.normal,
+                                    ),
+                                    showCheckmark: false,
+                                  ),
+                                );
+                              })
+                              .toList(),
                         ),
                       ),
                     ),
@@ -3940,7 +4242,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         itemBuilder: (context, index) {
                           final msg = filteredMessages[index];
                           final msgIndexInAll = _messages.indexOf(msg);
-                          final isSelected = _selectedMessageIndex == msgIndexInAll;
+                          final isSelected =
+                              _selectedMessageIndex == msgIndexInAll;
                           // Background logic: Light green if unread or selected, based on the image
                           final bgColor = isSelected
                               ? const Color(0xFFF4FBF4)
@@ -4002,25 +4305,31 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                             ),
                                             const SizedBox(width: 6),
                                             Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 6,
+                                                    vertical: 2,
+                                                  ),
                                               decoration: BoxDecoration(
                                                 color: msg['role'] == 'Livreur'
                                                     ? const Color(0xFFE0F2FE)
                                                     : msg['role'] == 'Vendeur'
-                                                        ? const Color(0xFFFEF3C7)
-                                                        : const Color(0xFFECFCCB),
-                                                borderRadius: BorderRadius.circular(8),
+                                                    ? const Color(0xFFFEF3C7)
+                                                    : const Color(0xFFECFCCB),
+                                                borderRadius:
+                                                    BorderRadius.circular(8),
                                               ),
                                               child: Text(
                                                 msg['role'] ?? '',
                                                 style: TextStyle(
                                                   fontSize: 9,
                                                   fontWeight: FontWeight.w600,
-                                                  color: msg['role'] == 'Livreur'
+                                                  color:
+                                                      msg['role'] == 'Livreur'
                                                       ? const Color(0xFF0369A1)
                                                       : msg['role'] == 'Vendeur'
-                                                          ? const Color(0xFF92400E)
-                                                          : const Color(0xFF4D7C0F),
+                                                      ? const Color(0xFF92400E)
+                                                      : const Color(0xFF4D7C0F),
                                                 ),
                                               ),
                                             ),
@@ -4580,8 +4889,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   // ─── TRANSACTIONS VIEW ───
   String _transactionsSearchQuery = '';
   Future<List<Map<String, dynamic>>>? _transactionsFuture;
-
-
 
   Widget _buildTransactionsView() {
     _transactionsFuture ??= _fetchTransactionsSafely();

@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../models/product.dart';
+import '../../models/banner_data.dart';
 import 'profil_vendeur_screen.dart';
 import 'notification_vendeur_screen.dart';
 import 'nouvelle_annonce_screen.dart';
@@ -10,23 +12,8 @@ import '../page_acheteur/home_acheteur_screen.dart';
 import '../page_acheteur/panier_screen.dart';
 import 'commandes_vendeur_screen.dart';
 import 'messagerie_vendeur_screen.dart';
+import '../../services/supabase_service.dart';
 
-
-// ─── Modèle produit ──────────────────────────────────────────────────────────
-class Product {
-  final String name;
-  final String category;
-  final String price;
-  final IconData icon;
-  final String? imageUrl;
-  const Product({
-    required this.name,
-    required this.category,
-    required this.price,
-    required this.icon,
-    this.imageUrl,
-  });
-}
 
 // ─── Écran principal ─────────────────────────────────────────────────────────
 class HomeVendeurScreen extends StatefulWidget {
@@ -34,20 +21,6 @@ class HomeVendeurScreen extends StatefulWidget {
 
   @override
   State<HomeVendeurScreen> createState() => _HomeVendeurScreenState();
-}
-
-// ─── Modèle bannière ────────────────────────────────────────────────────────
-class BannerData {
-  final String title;
-  final String subtitle;
-  final String buttonLabel;
-  final List<Color> gradient;
-  const BannerData({
-    required this.title,
-    required this.subtitle,
-    required this.buttonLabel,
-    required this.gradient,
-  });
 }
 
 class _HomeVendeurScreenState extends State<HomeVendeurScreen>
@@ -80,12 +53,6 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
       buttonLabel: 'Voir tout',
       gradient: [Color(0xFF4527A0), Color(0xFF7C4DFF), Color(0xFF9575CD)],
     ),
-     BannerData(
-      title: 'Nouveautés\nTextile & Mode',
-      subtitle: 'Découvrez la collection',
-      buttonLabel: 'Voir tout',
-      gradient: [Color(0xFF4527A0), Color(0xFF7C4DFF), Color(0xFF9575CD)],
-    ),
   ];
 
   late AnimationController _animController;
@@ -107,40 +74,39 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
     'Aliments',
   ];
 
-  final List<Product> _products = const [
-    Product(
-      name: 'Faso Danfani',
-      category: 'Textile',
-      price: '4 500 FCFA/m',
-      icon: Icons.style_rounded,
-      imageUrl: 'https://images.unsplash.com/photo-1558769132-cb1aea458c5e?w=400&h=300&fit=crop',
-    ),
-    Product(
-      name: 'Robe en laine',
-      category: 'Vêtements',
-      price: '3 000 FCFA',
-      icon: Icons.checkroom_rounded,
-      imageUrl: 'https://images.unsplash.com/photo-1434389677669-e08b4cac3105?w=400&h=300&fit=crop',
-    ),
-    Product(
-      name: 'Foutou banane',
-      category: 'Aliments',
-      price: '2 000 FCFA',
-      icon: Icons.restaurant_rounded,
-      imageUrl: 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=400&h=300&fit=crop',
-    ),
-    Product(
-      name: 'Fauteuils 3 places',
-      category: 'Habitation',
-      price: '90 000 FCFA',
-      icon: Icons.weekend_rounded,
-      imageUrl: 'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=400&h=300&fit=crop',
-    ),
-  ];
+  List<Product>? _products;
+
+  Future<void> _fetchProducts() async {
+    try {
+      final data = await SupabaseService.fetchProducts();
+      if (mounted) {
+        setState(() {
+          _products = data.map((map) {
+            return Product(
+              name: map['name'] ?? 'Inconnu',
+              category: map['category'] ?? 'Divers',
+              price: '${map['price'] ?? 0} FCFA',
+              icon: Icons.inventory_2_rounded,
+              imageUrl: map['image_url'] ?? map['photo_url'] ?? '',
+              boutique: map['shops']?['name'] ?? 'Boutique GoDeliver',
+            );
+          }).toList();
+        });
+      }
+    } catch (e) {
+      print("Erreur chargement produits: $e");
+      if (mounted) {
+        setState(() {
+          _products = [];
+        });
+      }
+    }
+  }
 
   @override
   void initState() {
     super.initState();
+    _fetchProducts();
     _animController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 700),
@@ -271,12 +237,24 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
               color: const Color(0xFFF0F4FF),
               borderRadius: BorderRadius.circular(22),
               border: Border.all(color: const Color(0xFFE2E8F0))),
-            child: const Row(children: [
-              SizedBox(width: 14),
-              Icon(Icons.search_rounded, color: Color(0xFF64748B), size: 18),
-              SizedBox(width: 8),
-              Expanded(child: Text('Rechercher un produit...',
-                  style: TextStyle(color: Color(0xFF94A3B8), fontSize: 13))),
+            child: Row(children: [
+              const SizedBox(width: 14),
+              const Icon(Icons.search_rounded, color: Color(0xFF64748B), size: 18),
+              const SizedBox(width: 8),
+              Expanded(
+                child: TextField(
+                  onChanged: (val) {
+                    // La logique de recherche viendra plus tard, pour l'instant le champ est interactif
+                  },
+                  decoration: const InputDecoration(
+                    hintText: 'Rechercher un produit...',
+                    hintStyle: TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
+                    border: InputBorder.none,
+                    isDense: true,
+                  ),
+                  style: const TextStyle(fontSize: 13, color: Color(0xFF1A1A2E)),
+                ),
+              ),
             ]))),
       ]));
   }
@@ -536,6 +514,25 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
 
   // ─── Grille produits ──────────────────────────────────────────────────────
   Widget _buildProductsGrid() {
+    if (_products == null) {
+      return const Padding(
+        padding: EdgeInsets.all(40.0),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    if (_products!.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.all(40.0),
+        child: Center(
+          child: Text(
+            'Aucun produit trouvé',
+            style: TextStyle(color: _textGrey, fontSize: 16),
+          ),
+        ),
+      );
+    }
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: LayoutBuilder(
@@ -543,17 +540,17 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
           final cols = constraints.maxWidth > 900 ? 4
               : constraints.maxWidth > 600 ? 3 : 2;
           return GridView.builder(
-        physics: const NeverScrollableScrollPhysics(),
-        shrinkWrap: true,
-        itemCount: _products.length,
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: cols,
-          crossAxisSpacing: 14,
-          mainAxisSpacing: 14,
-          childAspectRatio: 1.1,
-        ),
-        itemBuilder: (_, i) => _buildProductCard(_products[i]),
-        );
+            physics: const NeverScrollableScrollPhysics(),
+            shrinkWrap: true,
+            itemCount: _products!.length,
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: cols,
+              crossAxisSpacing: 14,
+              mainAxisSpacing: 14,
+              childAspectRatio: 1.1,
+            ),
+            itemBuilder: (_, i) => _buildProductCard(_products![i]),
+          );
         }),
     );
   }
@@ -579,8 +576,8 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
             height: 100,
             child: ClipRRect(
               borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-              child: p.imageUrl != null
-                  ? Image.network(p.imageUrl!, fit: BoxFit.cover, width: double.infinity,
+              child: p.imageUrl.isNotEmpty
+                  ? Image.network(p.imageUrl, fit: BoxFit.cover, width: double.infinity,
                       errorBuilder: (_, __, ___) => Container(color: const Color(0xFFF0F6FF),
                           child: Center(child: Icon(p.icon, size: 40, color: const Color(0xFF1A56DB)))))
                   : Container(color: const Color(0xFFF0F6FF),
@@ -667,7 +664,13 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
                           ),
                         );
                         setState(() {});
-                        Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const HomeAcheteurScreen()));
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('${p.name} ajouté au panier'),
+                            backgroundColor: _teal,
+                            duration: const Duration(seconds: 2),
+                          ),
+                        );
                       },
                       child: Container(
                         width: 30,

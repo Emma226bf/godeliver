@@ -6,6 +6,7 @@ import '../chekete/historique_livraison_screen.dart';
 import '../chekete/livraison_screen.dart';
 import 'demandes_livraison_screen.dart';
 import '../../services/godeliver_state.dart';
+import '../../services/supabase_service.dart';
 
 class HomeLivreurScreen extends StatefulWidget {
   const HomeLivreurScreen({super.key});
@@ -25,9 +26,34 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
   // ── Getter dynamique connecté à l'état global ──
   int get _nouvellesDemandes => goDeliverState.demandesEnAttente.length;
 
+  Map<String, dynamic>? _livreurProfile;
+  bool _isLoadingProfile = true;
+
+  int get _solde => (_livreurProfile?['wallet_balance'] as num?)?.toInt() ?? 0;
+
+  Future<void> _fetchProfile() async {
+    try {
+      final profile = await SupabaseService.getProfile();
+      if (mounted) {
+        setState(() {
+          _livreurProfile = profile;
+          _isLoadingProfile = false;
+        });
+      }
+    } catch (e) {
+      print('Erreur fetchProfile: $e');
+      if (mounted) {
+        setState(() {
+          _isLoadingProfile = false;
+        });
+      }
+    }
+  }
+
   @override
   void initState() {
     super.initState();
+    _fetchProfile();
     _animController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 800),
@@ -86,8 +112,8 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                       color: Color(0xFF1A1A2E))),
             ]),
             const SizedBox(height: 6),
-            const Text('Solde disponible : 7 500 FCFA',
-                style: TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
+            Text('Solde disponible : $_solde FCFA',
+                style: const TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
             const SizedBox(height: 20),
             Row(children: [
               Expanded(
@@ -302,8 +328,8 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                       color: Color(0xFF1A1A2E))),
             ]),
             const SizedBox(height: 6),
-            const Text('Solde disponible : 7 500 FCFA',
-                style: TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
+            Text('Solde disponible : $_solde FCFA',
+                style: const TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
             const SizedBox(height: 20),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -439,7 +465,7 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
             ]),
             const SizedBox(height: 20),
             Row(children: [
-              _statCard('7 500', 'FCFA', 'Solde',
+              _statCard('$_solde', 'FCFA', 'Solde',
                   Icons.account_balance_wallet_rounded, const Color(0xFF2196F3)),
               const SizedBox(width: 12),
               _statCard('3', 'livraisons', 'Aujourd\'hui',
@@ -459,8 +485,8 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                 const Text('Objectif journalier',
                     style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13,
                         color: Color(0xFF1A1A2E))),
-                const Text('7 500 / 15 000 FCFA',
-                    style: TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
+                Text('$_solde / 15 000 FCFA',
+                    style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
               ]),
               const SizedBox(height: 8),
               ClipRRect(
@@ -801,13 +827,16 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                               child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Text('Tapsoba Jonathan',
-                                        style: TextStyle(fontSize: 22,
+                                    Text(
+                                        _isLoadingProfile 
+                                            ? 'Chargement...' 
+                                            : '${_livreurProfile?['first_name'] ?? 'Livreur'} ${_livreurProfile?['last_name'] ?? ''}',
+                                        style: const TextStyle(fontSize: 22,
                                             fontWeight: FontWeight.bold,
                                             color: Colors.white)),
                                     const SizedBox(height: 14),
-                                    const Text('Orange money: 56891214',
-                                        style: TextStyle(
+                                    Text('Orange money: ${_livreurProfile?['phone'] ?? 'Non défini'}',
+                                        style: const TextStyle(
                                             color: Colors.white,
                                             fontSize: 15,
                                             fontWeight: FontWeight.w500)),
@@ -816,8 +845,8 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                                         mainAxisAlignment:
                                             MainAxisAlignment.spaceBetween,
                                         children: [
-                                          const Text('7500 FCFA',
-                                              style: TextStyle(
+                                          Text('$_solde FCFA',
+                                              style: const TextStyle(
                                                   fontSize: 28,
                                                   fontWeight: FontWeight.bold,
                                                   color: Colors.white)),

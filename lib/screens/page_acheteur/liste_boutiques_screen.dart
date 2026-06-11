@@ -51,15 +51,18 @@ class _ListeBoutiquesScreenState extends State<ListeBoutiquesScreen> {
   Future<void> _loadBoutiques() async {
     try {
       final data = await SupabaseService.fetchData('shops');
-      
+      print('DEBUG ListeBoutiques: ${data.length} boutiques récupérées');
+
       if (mounted) {
         setState(() {
           _boutiques = data.map((item) {
-            return Boutique(
+            final boutique = Boutique(
               id: item['id']?.toString() ?? '',
               name: item['name'] ?? 'Boutique Sans Nom',
               category: item['category'] ?? 'Divers',
-              logoUrl: item['logo_url'] ?? 'https://picsum.photos/seed/${item['id'] ?? 'shop'}/100/100',
+              logoUrl:
+                  item['logo_url'] ??
+                  'https://picsum.photos/seed/${item['id'] ?? 'shop'}/100/100',
               rating: 4.5,
               deliveryTime: '20-30 min',
               productPreviews: [
@@ -68,14 +71,21 @@ class _ListeBoutiquesScreenState extends State<ListeBoutiquesScreen> {
                 'https://picsum.photos/seed/${item['id'] ?? 'c'}3/200/200',
               ],
             );
+            print(
+              'DEBUG ListeBoutiques: Boutique "${boutique.name}" ID=${boutique.id}',
+            );
+            return boutique;
           }).toList();
-          
+
           _categories = ['Tout'];
-          _categories.addAll(_boutiques.map((b) => b.category).toSet().toList());
+          _categories.addAll(
+            _boutiques.map((b) => b.category).toSet().toList(),
+          );
           _isLoading = false;
         });
       }
     } catch (e) {
+      print('ERROR ListeBoutiques: $e');
       if (mounted) {
         setState(() => _isLoading = false);
         debugPrint('Erreur chargement boutiques: $e');
@@ -85,8 +95,11 @@ class _ListeBoutiquesScreenState extends State<ListeBoutiquesScreen> {
 
   List<Boutique> get _filteredBoutiques {
     return _boutiques.where((b) {
-      final matchesCategory = _selectedCategory == 'Tout' || b.category == _selectedCategory;
-      final matchesSearch = b.name.toLowerCase().contains(_searchQuery.toLowerCase());
+      final matchesCategory =
+          _selectedCategory == 'Tout' || b.category == _selectedCategory;
+      final matchesSearch = b.name.toLowerCase().contains(
+        _searchQuery.toLowerCase(),
+      );
       return matchesCategory && matchesSearch;
     }).toList();
   }
@@ -115,15 +128,15 @@ class _ListeBoutiquesScreenState extends State<ListeBoutiquesScreen> {
         children: [
           _buildSearchAndFilter(),
           Expanded(
-            child: _isLoading 
-              ? const Center(child: CircularProgressIndicator())
-              : filteredBoutiques.isEmpty
-                  ? const Center(
-                      child: Text(
-                        'Aucune boutique trouvée',
-                        style: TextStyle(color: _textGrey, fontSize: 16),
-                      ),
-                    )
+            child: _isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : filteredBoutiques.isEmpty
+                ? const Center(
+                    child: Text(
+                      'Aucune boutique trouvée',
+                      style: TextStyle(color: _textGrey, fontSize: 16),
+                    ),
+                  )
                 : ListView.separated(
                     padding: const EdgeInsets.all(16),
                     physics: const BouncingScrollPhysics(),
@@ -181,7 +194,11 @@ class _ListeBoutiquesScreenState extends State<ListeBoutiquesScreen> {
                     },
                     child: const Padding(
                       padding: EdgeInsets.symmetric(horizontal: 12),
-                      child: Icon(Icons.close_rounded, size: 18, color: _textGrey),
+                      child: Icon(
+                        Icons.close_rounded,
+                        size: 18,
+                        color: _textGrey,
+                      ),
                     ),
                   ),
               ],
@@ -216,7 +233,9 @@ class _ListeBoutiquesScreenState extends State<ListeBoutiquesScreen> {
                       cat,
                       style: TextStyle(
                         fontSize: 13,
-                        fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                        fontWeight: isSelected
+                            ? FontWeight.bold
+                            : FontWeight.w500,
                         color: isSelected ? Colors.white : _textDark,
                       ),
                     ),
@@ -279,10 +298,7 @@ class _ListeBoutiquesScreenState extends State<ListeBoutiquesScreen> {
                       const SizedBox(height: 4),
                       Text(
                         boutique.category,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: _textGrey,
-                        ),
+                        style: const TextStyle(fontSize: 12, color: _textGrey),
                       ),
                     ],
                   ),
@@ -292,7 +308,11 @@ class _ListeBoutiquesScreenState extends State<ListeBoutiquesScreen> {
                   children: [
                     Row(
                       children: [
-                        const Icon(Icons.star_rounded, color: Colors.amber, size: 16),
+                        const Icon(
+                          Icons.star_rounded,
+                          color: Colors.amber,
+                          size: 16,
+                        ),
                         const SizedBox(width: 4),
                         Text(
                           boutique.rating.toString(),
@@ -307,7 +327,11 @@ class _ListeBoutiquesScreenState extends State<ListeBoutiquesScreen> {
                     const SizedBox(height: 4),
                     Row(
                       children: [
-                        const Icon(Icons.access_time_rounded, color: _textGrey, size: 14),
+                        const Icon(
+                          Icons.access_time_rounded,
+                          color: _textGrey,
+                          size: 14,
+                        ),
                         const SizedBox(width: 4),
                         Text(
                           boutique.deliveryTime,
@@ -323,7 +347,7 @@ class _ListeBoutiquesScreenState extends State<ListeBoutiquesScreen> {
               ],
             ),
           ),
-          
+
           // Aperçu des produits
           const Padding(
             padding: EdgeInsets.symmetric(horizontal: 12),
@@ -343,7 +367,9 @@ class _ListeBoutiquesScreenState extends State<ListeBoutiquesScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 12),
               scrollDirection: Axis.horizontal,
               physics: const BouncingScrollPhysics(),
-              itemCount: boutique.productPreviews.length + 1, // +1 pour le bouton "Voir plus"
+              itemCount:
+                  boutique.productPreviews.length +
+                  1, // +1 pour le bouton "Voir plus"
               separatorBuilder: (_, __) => const SizedBox(width: 10),
               itemBuilder: (context, index) {
                 if (index == boutique.productPreviews.length) {
@@ -363,44 +389,48 @@ class _ListeBoutiquesScreenState extends State<ListeBoutiquesScreen> {
                     },
                     child: Container(
                       width: 100,
-                    decoration: BoxDecoration(
-                      color: _bgLight,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.grey.shade200),
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            shape: BoxShape.circle,
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withOpacity(0.05),
-                                blurRadius: 5,
-                              ),
-                            ],
+                      decoration: BoxDecoration(
+                        color: _bgLight,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Colors.grey.shade200),
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              shape: BoxShape.circle,
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withOpacity(0.05),
+                                  blurRadius: 5,
+                                ),
+                              ],
+                            ),
+                            child: const Icon(
+                              Icons.arrow_forward_rounded,
+                              color: _blue,
+                              size: 20,
+                            ),
                           ),
-                          child: const Icon(Icons.arrow_forward_rounded, color: _blue, size: 20),
-                        ),
-                        const SizedBox(height: 8),
-                        const Text(
-                          'Voir\nla boutique',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: _blue,
+                          const SizedBox(height: 8),
+                          const Text(
+                            'Voir\nla boutique',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: _blue,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
                   );
                 }
-                
+
                 // Image produit
                 return Container(
                   width: 100,
