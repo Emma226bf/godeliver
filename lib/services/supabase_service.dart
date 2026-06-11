@@ -29,7 +29,10 @@ class SupabaseService {
 
   /// Connexion d'un utilisateur
   static Future<AuthResponse> signIn(String email, String password) async {
-    return await client.auth.signInWithPassword(email: email, password: password);
+    return await client.auth.signInWithPassword(
+      email: email,
+      password: password,
+    );
   }
 
   /// Déconnexion
@@ -44,37 +47,32 @@ class SupabaseService {
   static Future<void> updateProfile(Map<String, dynamic> data) async {
     final userId = client.auth.currentUser?.id;
     if (userId == null) throw Exception("Non authentifié");
-    await client.from('profiles').upsert({
-      'id': userId,
-      ...data,
-    });
+    await client.from('profiles').upsert({'id': userId, ...data});
   }
 
   /// Créer une boutique
   static Future<void> createShop(Map<String, dynamic> data) async {
     final userId = client.auth.currentUser?.id;
     if (userId == null) throw Exception("Non authentifié");
-    await client.from('shops').insert({
-      ...data,
-      'owner_id': userId,
-    });
+    await client.from('shops').insert({...data, 'owner_id': userId});
   }
 
   /// Créer un véhicule
   static Future<void> createVehicle(Map<String, dynamic> data) async {
     final userId = client.auth.currentUser?.id;
     if (userId == null) throw Exception("Non authentifié");
-    await client.from('vehicles').insert({
-      ...data,
-      'driver_id': userId,
-    });
+    await client.from('vehicles').insert({...data, 'driver_id': userId});
   }
 
   /// Récupérer le profil de l'utilisateur connecté
   static Future<Map<String, dynamic>?> getProfile() async {
     final userId = client.auth.currentUser?.id;
     if (userId == null) return null;
-    return await client.from('profiles').select().eq('id', userId).maybeSingle();
+    return await client
+        .from('profiles')
+        .select()
+        .eq('id', userId)
+        .maybeSingle();
   }
 
   // --- DATABASE HELPERS ---
@@ -83,7 +81,10 @@ class SupabaseService {
     return await client.from(tableName).select();
   }
 
-  static Future<void> insertData(String tableName, Map<String, dynamic> data) async {
+  static Future<void> insertData(
+    String tableName,
+    Map<String, dynamic> data,
+  ) async {
     await client.from(tableName).insert(data);
   }
 
@@ -96,7 +97,9 @@ class SupabaseService {
           .from('profiles')
           .select('*, vehicles(*)')
           .order('created_at', ascending: false);
-      print('SUPABASE_DEBUG: ${response.length} utilisateurs récupérés avec véhicules.');
+      print(
+        'SUPABASE_DEBUG: ${response.length} utilisateurs récupérés avec véhicules.',
+      );
       return response;
     } catch (e) {
       print('SUPABASE_DEBUG: fetchUsersWithRoles error with vehicles: $e');
@@ -104,7 +107,9 @@ class SupabaseService {
           .from('profiles')
           .select('*')
           .order('created_at', ascending: false);
-      print('SUPABASE_DEBUG: ${response.length} utilisateurs récupérés sans véhicules (fallback).');
+      print(
+        'SUPABASE_DEBUG: ${response.length} utilisateurs récupérés sans véhicules (fallback).',
+      );
       return response;
     }
   }
@@ -137,7 +142,10 @@ class SupabaseService {
 
   /// Active ou désactive un compte utilisateur
   static Future<void> toggleUserActive(String userId, bool isActive) async {
-    await client.from('profiles').update({'is_active': isActive}).eq('id', userId);
+    await client
+        .from('profiles')
+        .update({'is_active': isActive})
+        .eq('id', userId);
   }
 
   // --- ADMIN : GESTION INVENTAIRE ---
@@ -150,14 +158,78 @@ class SupabaseService {
         .order('created_at', ascending: false);
   }
 
+  /// Récupère les produits d'une boutique spécifique par shopId
+  static Future<List<Map<String, dynamic>>> fetchProductsByShopId(
+    String shopId,
+  ) async {
+    try {
+      print('═══════════════════════════════════════════════════');
+      print('DEBUG fetchProductsByShopId: DÉBUT');
+      print('  Recherche pour shop_id = "$shopId"');
+      print('─────────────────────────────────────────────────');
+
+      // D'abord récupérer TOUS les produits
+      print('DEBUG: Récupération de TOUS les produits...');
+      final allProducts = await client
+          .from('products')
+          .select('id, name, shop_id, price')
+          .order('created_at', ascending: false);
+
+      print('DEBUG: ✓ ${allProducts.length} TOTAL produits trouvés en base');
+      print('─────────────────────────────────────────────────');
+      print('DEBUG: Liste des produits et leurs shop_id:');
+      for (var i = 0; i < allProducts.length; i++) {
+        final p = allProducts[i];
+        final pShopId = p['shop_id']?.toString() ?? 'NULL';
+        final match = pShopId == shopId ? ' ✓ CORRESPOND' : '';
+        print('  [$i] "${p['name']}" | shop_id=$pShopId$match');
+      }
+      print('─────────────────────────────────────────────────');
+
+      // Filtrer les produits qui correspondent
+      final matchingProducts = allProducts.where((p) {
+        return p['shop_id']?.toString() == shopId;
+      }).toList();
+
+      print(
+        'DEBUG: ✓ ${matchingProducts.length} produits correspondent à shop_id=$shopId',
+      );
+
+      // Si des produits correspondent, récupérer leurs détails complets
+      if (matchingProducts.isNotEmpty) {
+        print('DEBUG: Récupération des détails complets...');
+        final fullProducts = await client
+            .from('products')
+            .select()
+            .eq('shop_id', shopId)
+            .order('created_at', ascending: false);
+        print('DEBUG: ✓ ${fullProducts.length} détails récupérés');
+        print('═══════════════════════════════════════════════════');
+        return fullProducts;
+      } else {
+        print('⚠️  AUCUN produit ne correspond à ce shop_id!');
+        print('═══════════════════════════════════════════════════');
+        return [];
+      }
+    } catch (e) {
+      print('❌ ERROR fetchProductsByShopId: $e');
+      print('═══════════════════════════════════════════════════');
+      rethrow;
+    }
+  }
+
   /// Récupère l'ID de la boutique du vendeur actuel (ou en crée une par défaut)
   static Future<String> getOrCreateSellerShop() async {
     final userId = client.auth.currentUser?.id;
-    if (userId == null) throw Exception("Vous devez être connecté (Non authentifié)");
+    if (userId == null)
+      throw Exception("Vous devez être connecté (Non authentifié)");
 
     // Chercher une boutique existante
     try {
-      final shops = await client.from('shops').select('id').eq('owner_id', userId);
+      final shops = await client
+          .from('shops')
+          .select('id')
+          .eq('owner_id', userId);
       if (shops.isNotEmpty) {
         return shops[0]['id'];
       }
@@ -170,7 +242,11 @@ class SupabaseService {
     String shopCity = 'Non spécifiée';
 
     try {
-      final profile = await client.from('profiles').select('first_name').eq('id', userId).maybeSingle();
+      final profile = await client
+          .from('profiles')
+          .select('first_name')
+          .eq('id', userId)
+          .maybeSingle();
       if (profile != null && profile['first_name'] != null) {
         shopName = 'Boutique de ${profile['first_name']}';
       }
@@ -179,11 +255,11 @@ class SupabaseService {
     }
 
     try {
-      final newShop = await client.from('shops').insert({
-        'name': shopName,
-        'city': shopCity,
-        'owner_id': userId,
-      }).select('id').single();
+      final newShop = await client
+          .from('shops')
+          .insert({'name': shopName, 'city': shopCity, 'owner_id': userId})
+          .select('id')
+          .single();
       return newShop['id'];
     } catch (e) {
       print('Erreur création boutique: $e');
@@ -195,11 +271,18 @@ class SupabaseService {
   static Future<Map<String, dynamic>?> getSellerShopDetails() async {
     final userId = client.auth.currentUser?.id;
     if (userId == null) return null;
-    return await client.from('shops').select().eq('owner_id', userId).maybeSingle();
+    return await client
+        .from('shops')
+        .select()
+        .eq('owner_id', userId)
+        .maybeSingle();
   }
 
   /// Met à jour les informations d'une boutique
-  static Future<void> updateShop(String shopId, Map<String, dynamic> data) async {
+  static Future<void> updateShop(
+    String shopId,
+    Map<String, dynamic> data,
+  ) async {
     await client.from('shops').update(data).eq('id', shopId);
   }
 
@@ -246,7 +329,9 @@ class SupabaseService {
   static Future<List<Map<String, dynamic>>> fetchMessages() async {
     return await client
         .from('messages')
-        .select('*, sender:profiles!sender_id(first_name, last_name, email, role)')
+        .select(
+          '*, sender:profiles!sender_id(first_name, last_name, email, role)',
+        )
         .order('created_at', ascending: false);
   }
 
@@ -274,9 +359,12 @@ class SupabaseService {
   static Future<List<Map<String, dynamic>>> fetchDemandesLivreur() async {
     final userId = client.auth.currentUser?.id;
     if (userId == null) return [];
-    final response = await client.from('livraisons')
+    final response = await client
+        .from('livraisons')
         .select('*, acheteur:profiles!acheteur_id(first_name, last_name)')
-        .or('livreur_id.eq.$userId,and(statut.eq.en_attente,livreur_id.is.null)')
+        .or(
+          'livreur_id.eq.$userId,and(statut.eq.en_attente,livreur_id.is.null)',
+        )
         .order('created_at', ascending: false);
     return response;
   }
@@ -303,28 +391,32 @@ class SupabaseService {
   static Future<void> accepterCommande(String orderId) async {
     final userId = client.auth.currentUser?.id;
     if (userId == null) throw Exception("Non authentifié");
-    await client.from('livraisons').update({
-      'statut': 'en_cours',
-      'livreur_id': userId,
-    }).eq('id', orderId);
+    await client
+        .from('livraisons')
+        .update({'statut': 'en_cours', 'livreur_id': userId})
+        .eq('id', orderId);
   }
 
   /// Livreur refuse une demande
   static Future<void> refuserCommande(String orderId, {String? message}) async {
     final userId = client.auth.currentUser?.id;
     if (userId == null) throw Exception("Non authentifié");
-    await client.from('livraisons').update({
-      'statut': 'refuse',
-      'livreur_id': userId,
-      if (message != null) 'note_refus': message,
-    }).eq('id', orderId);
+    await client
+        .from('livraisons')
+        .update({
+          'statut': 'refuse',
+          'livreur_id': userId,
+          if (message != null) 'note_refus': message,
+        })
+        .eq('id', orderId);
   }
 
   /// Livreur marque une commande comme terminée
   static Future<void> terminerCommande(String orderId) async {
-    await client.from('livraisons').update({
-      'statut': 'livre',
-    }).eq('id', orderId);
+    await client
+        .from('livraisons')
+        .update({'statut': 'livre'})
+        .eq('id', orderId);
   }
 
   // --- STORAGE ---
@@ -333,7 +425,7 @@ class SupabaseService {
   /// Supprime accents, caractères spéciaux, remplace espaces par _
   static String _sanitizeName(String name) {
     const accents = 'àáâãäåèéêëìíîïòóôõöùúûüýÿñçÀÁÂÃÄÅÈÉÊËÌÍÎÏÒÓÔÕÖÙÚÛÜÝŸÑÇ';
-    const normal  = 'aaaaaaeeeeiiiioooooouuuuyynçAAAAAAEEEEIIIIOOOOOUUUUYYNC';
+    const normal = 'aaaaaaeeeeiiiioooooouuuuyynçAAAAAAEEEEIIIIOOOOOUUUUYYNC';
     String result = name.toLowerCase().trim();
     for (int i = 0; i < accents.length; i++) {
       result = result.replaceAll(accents[i], normal[i]);
@@ -355,7 +447,8 @@ class SupabaseService {
     // 2. Si pas dispo, chercher dans la table profiles
     if (firstName == null || firstName.isEmpty) {
       try {
-        final profile = await client.from('profiles')
+        final profile = await client
+            .from('profiles')
             .select('first_name, last_name')
             .eq('id', user.id)
             .maybeSingle();
@@ -382,7 +475,12 @@ class SupabaseService {
   /// [bucket] : nom du bucket Supabase ('avatars', 'documents', etc.)
   /// [subfolder] : sous-dossier optionnel pour organiser (ex: 'cnib', 'permis', 'boutiques', 'vehicules')
   /// [fileName] : nom du fichier
-  static Future<String> uploadImage(XFile file, String bucket, String fileName, {String? subfolder}) async {
+  static Future<String> uploadImage(
+    XFile file,
+    String bucket,
+    String fileName, {
+    String? subfolder,
+  }) async {
     final userFolder = await _getUserFolderName();
 
     // Chemin : prenom_nom/subfolder/fileName ou prenom_nom/fileName
@@ -391,11 +489,13 @@ class SupabaseService {
         : '$userFolder/$fileName';
     final bytes = await file.readAsBytes();
 
-    await client.storage.from(bucket).uploadBinary(
-      path,
-      bytes,
-      fileOptions: const FileOptions(upsert: true),
-    );
+    await client.storage
+        .from(bucket)
+        .uploadBinary(
+          path,
+          bytes,
+          fileOptions: const FileOptions(upsert: true),
+        );
 
     return client.storage.from(bucket).getPublicUrl(path);
   }
@@ -407,16 +507,19 @@ class SupabaseService {
     final random = DateTime.now().millisecondsSinceEpoch;
     final code = ((random % 90000) + 10000).toString();
 
-    await client.from('livraisons').update({
-      'code_confirmation': code,
-      'statut': 'en_cours',
-    }).eq('id', livraisonId);
+    await client
+        .from('livraisons')
+        .update({'code_confirmation': code, 'statut': 'en_cours'})
+        .eq('id', livraisonId);
 
     return code;
   }
 
   /// Vérifie le code saisi par le livreur et termine la livraison si correct
-  static Future<bool> verifierCodeConfirmation(String livraisonId, String codeSaisi) async {
+  static Future<bool> verifierCodeConfirmation(
+    String livraisonId,
+    String codeSaisi,
+  ) async {
     final result = await client
         .from('livraisons')
         .select('code_confirmation')
@@ -424,10 +527,13 @@ class SupabaseService {
         .maybeSingle();
 
     if (result != null && result['code_confirmation'] == codeSaisi) {
-      await client.from('livraisons').update({
-        'statut': 'termine',
-        'date_livraison': DateTime.now().toIso8601String(),
-      }).eq('id', livraisonId);
+      await client
+          .from('livraisons')
+          .update({
+            'statut': 'termine',
+            'date_livraison': DateTime.now().toIso8601String(),
+          })
+          .eq('id', livraisonId);
       return true;
     }
     return false;
@@ -442,5 +548,39 @@ class SupabaseService {
         .maybeSingle();
 
     return result?['code_confirmation'];
+  }
+
+  // --- COMMANDES (ORDERS) ---
+
+  /// Insérer une commande
+  static Future<Map<String, dynamic>> createOrder(
+    Map<String, dynamic> data,
+  ) async {
+    final response = await client.from('orders').insert(data).select().single();
+    return response;
+  }
+
+  /// Mettre à jour le statut d'une commande
+  static Future<void> updateOrderStatus(
+    String orderId,
+    String status, {
+    String? messageRefus,
+    String? livreurId,
+    String? livreurNom,
+  }) async {
+    final updateData = <String, dynamic>{'statut': status};
+    if (messageRefus != null) updateData['message_refus'] = messageRefus;
+    if (livreurId != null) updateData['livreur_id'] = livreurId;
+    if (livreurNom != null) updateData['livreur_nom'] = livreurNom;
+
+    await client.from('orders').update(updateData).eq('id', orderId);
+  }
+
+  /// Flux en temps réel des commandes
+  static Stream<List<Map<String, dynamic>>> getOrdersStream() {
+    return client
+        .from('orders')
+        .stream(primaryKey: ['id'])
+        .order('created_at', ascending: false);
   }
 }

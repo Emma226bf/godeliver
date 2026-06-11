@@ -5,6 +5,7 @@ import 'home_acheteur_screen.dart';
 import 'login_screen.dart';
 import 'inscription_livreur_screen.dart';
 import 'inscription_vendeur_screen.dart';
+import 'email_confirmation_screen.dart';
 enum UserRole { acheteur, clientVendeur, livreur }
 
 class RegisterScreen extends StatefulWidget {
@@ -95,57 +96,22 @@ class _RegisterScreenState extends State<RegisterScreen>
           const SnackBar(content: Text('Inscription réussie !')),
         );
 
-        if (_selectedRole == UserRole.livreur) {
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(builder: (_) => const InscriptionLivreurScreen()),
-          );
-        } else if (_selectedRole == UserRole.clientVendeur) {
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(builder: (_) => const InscriptionVendeurScreen()),
-          );
-        } else {
-          // Acheteur → accès direct
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(builder: (_) => const HomeAcheteurScreen()),
-          );
-        }
+        if (!mounted) return;
+
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => EmailConfirmationScreen(email: _emailController.text.trim())),
+        );
       } catch (e) {
         if (!mounted) return;
-        // En cas d'erreur Supabase (ex: confirmation email), sauvegarder localement
-        await goDeliverState.saveProfileToPrefs(
-          name: '${_firstNameController.text.trim()} ${_lastNameController.text.trim()}',
-          email: _emailController.text.trim(),
-          phone: _phoneController.text.trim(),
-        );
         
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Info: ${e.toString().contains('email') ? "Vérifiez votre email pour confirmer votre compte." : e.toString()}'),
-            backgroundColor: Colors.orange,
+            content: Text('Erreur: ${e.toString()}'),
+            backgroundColor: Colors.red,
             duration: const Duration(seconds: 4),
           ),
         );
-
-        // Rediriger quand même
-        if (_selectedRole == UserRole.livreur) {
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(builder: (_) => const InscriptionLivreurScreen()),
-          );
-        } else if (_selectedRole == UserRole.clientVendeur) {
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(builder: (_) => const InscriptionVendeurScreen()),
-          );
-        } else {
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(builder: (_) => const HomeAcheteurScreen()),
-          );
-        }
       } finally {
         if (mounted) setState(() => _isLoading = false);
       }
@@ -219,7 +185,7 @@ class _RegisterScreenState extends State<RegisterScreen>
                           ),
                           const SizedBox(height: 4),
                           const Text(
-                            'Soyez Livreur et devenez independant',
+                            'La livraison rapide à portée de main',
                             style: TextStyle(
                               fontSize: 13.5,
                               color: Color(0xFF6B7280),

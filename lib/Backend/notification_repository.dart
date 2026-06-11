@@ -1,4 +1,5 @@
-﻿import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'notification_model.dart';
 
 class NotificationRepository {
@@ -22,24 +23,36 @@ class NotificationRepository {
     });
   }
 
-  // ─── Envoyer à tous les livreurs disponibles ─────────────────
+  // ─── Envoyer à tous les livreurs (rôle 'livreur') ─────────────
   static Future<void> envoyerTousLivreurs({
     required String titre,
     required String corps,
     required NotifType type,
     String? referenceId,
   }) async {
-    final livreurs = await _db
-        .from('profiles')
-        .select('id')
-        .eq('role', 'livreur')
-        .eq('is_active', true);
-    for (final l in livreurs) {
-      await envoyer(
-        userId: l['id'] as String,
-        titre: titre, corps: corps,
-        type: type, referenceId: referenceId,
+    try {
+      // On récupère TOUS les livreurs (is_active peut être null ou false)
+      final livreurs = await _db
+          .from('profiles')
+          .select('id')
+          .eq('role', 'livreur');
+      debugPrint(
+        '[NotifRepo] envoyerTousLivreurs: ${livreurs.length} livreur(s) trouvé(s)',
       );
+      for (final l in livreurs) {
+        final uid = l['id'] as String?;
+        if (uid == null) continue;
+        await envoyer(
+          userId: uid,
+          titre: titre,
+          corps: corps,
+          type: type,
+          referenceId: referenceId,
+        );
+        debugPrint('[NotifRepo] Notif envoyée à livreur $uid');
+      }
+    } catch (e) {
+      debugPrint('[NotifRepo] Erreur envoyerTousLivreurs: $e');
     }
   }
 
@@ -67,7 +80,7 @@ class NotificationRepository {
   static Future<void> marquerLue(String notifId) async {
     await _db.from('notifications').update({'lue': true}).eq('id', notifId);
   }
-
+     
   // ─── Marquer toutes les notifs comme lues ────────────────────
   static Future<void> toutMarquerLu(String userId) async {
     await _db.from('notifications')
@@ -91,3 +104,4 @@ class NotificationRepository {
     return rows.length;
   }
 }
+      
