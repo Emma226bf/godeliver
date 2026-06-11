@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
-import '../services/godeliver_state.dart';
-import '../services/supabase_service.dart';
-import 'chat_screen.dart';
+import '../../services/godeliver_state.dart';
+import '../../services/supabase_service.dart';
+import '../chat_screen.dart';
 import 'checkout_screen.dart';
 import 'receipt_screen.dart';
 

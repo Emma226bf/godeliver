@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'dart:io';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:image_picker/image_picker.dart';
-import '../services/supabase_service.dart';
-import '../services/godeliver_state.dart';
-import 'home_acheteur_screen.dart';
-import 'home_vendeur_screen.dart';
+import '../../services/supabase_service.dart';
+import '../../services/godeliver_state.dart';
+import '../page_acheteur/home_acheteur_screen.dart';
+import '../page_vendeur/home_vendeur_screen.dart';
 
 class InscriptionVendeurScreen extends StatefulWidget {
   const InscriptionVendeurScreen({super.key});
@@ -127,32 +127,43 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
       builder: (_) => const Center(child: CircularProgressIndicator()),
     );
     try {
-      String? cnibUrl, photoBoutiqueUrl;
+      // Vérifier si l'utilisateur est authentifié
+      final userId = SupabaseService.client.auth.currentUser?.id;
 
-      if (_cnibFile != null) {
-        cnibUrl = await SupabaseService.uploadImage(_cnibFile!, 'documents', 'cnib_${DateTime.now().millisecondsSinceEpoch}.jpg', subfolder: 'cnib');
+      if (userId != null) {
+        // Utilisateur authentifié → sauvegarder sur Supabase
+        String? cnibUrl, photoBoutiqueUrl;
+
+        if (_cnibFile != null) {
+          cnibUrl = await SupabaseService.uploadImage(_cnibFile!, 'documents', 'cnib_${DateTime.now().millisecondsSinceEpoch}.jpg', subfolder: 'cnib');
+        }
+        if (_photoBoutiqueFile != null) {
+          photoBoutiqueUrl = await SupabaseService.uploadImage(_photoBoutiqueFile!, 'documents', 'boutique_${DateTime.now().millisecondsSinceEpoch}.jpg', subfolder: 'boutiques');
+        }
+
+        // 1. Mettre à jour le profil avec les infos personnelles
+        await SupabaseService.updateProfile({
+          'birth_date': _dateNaissCtrl.text,
+          'profession': _professionCtrl.text,
+          'country': _pays,
+          'city': _villeCtrl.text,
+          if (cnibUrl != null) 'document_url': cnibUrl,
+        });
+
+        // 2. Créer la boutique
+        await SupabaseService.createShop({
+          'name': _nomBoutiqueCtrl.text,
+          'description': _descCtrl.text,
+          'category': _categorieBoutique,
+          'address': _adresseCtrl.text,
+          if (photoBoutiqueUrl != null) 'photo_url': photoBoutiqueUrl,
+        });
+      } else {
+        // Utilisateur non authentifié (email non confirmé) → sauvegarder localement
+        await goDeliverState.saveProfileToPrefs(
+          name: '${_prenomCtrl.text.trim()} ${_nomCtrl.text.trim()}',
+        );
       }
-      if (_photoBoutiqueFile != null) {
-        photoBoutiqueUrl = await SupabaseService.uploadImage(_photoBoutiqueFile!, 'documents', 'boutique_${DateTime.now().millisecondsSinceEpoch}.jpg', subfolder: 'boutiques');
-      }
-
-      // 1. Mettre à jour le profil avec les infos personnelles
-      await SupabaseService.updateProfile({
-        'birth_date': _dateNaissCtrl.text,
-        'profession': _professionCtrl.text,
-        'country': _pays,
-        'city': _villeCtrl.text,
-        if (cnibUrl != null) 'document_url': cnibUrl,
-      });
-
-      // 2. Créer la boutique
-      await SupabaseService.createShop({
-        'name': _nomBoutiqueCtrl.text,
-        'description': _descCtrl.text,
-        'category': _categorieBoutique,
-        'address': _adresseCtrl.text,
-        if (photoBoutiqueUrl != null) 'photo_url': photoBoutiqueUrl,
-      });
 
       if (!mounted) return;
       Navigator.pop(context); // Close loading
@@ -182,7 +193,10 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
                       fontSize: 18, fontWeight: FontWeight.bold)),
               const SizedBox(height: 10),
               Text(
-                'Votre boutique "${_nomBoutiqueCtrl.text}" a été créée avec succès.',
+                userId != null
+                    ? 'Votre boutique "${_nomBoutiqueCtrl.text}" a été créée avec succès.'
+                    : 'Votre dossier a été sauvegardé localement.\n'
+                      'Confirmez votre email pour finaliser l\'inscription.',
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                     fontSize: 13, color: Color(0xFF6B7280)),

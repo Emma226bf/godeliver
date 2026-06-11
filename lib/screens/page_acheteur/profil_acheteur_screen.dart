@@ -3,19 +3,19 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:image_picker/image_picker.dart';
-import '../services/supabase_service.dart';
-import 'login_screen.dart';
+import '../../services/supabase_service.dart';
+import '../page_connexion/login_screen.dart';
 import 'home_acheteur_screen.dart';
-import 'home_livreur_screen.dart';
-import 'home_vendeur_screen.dart';
-import 'inscription_livreur_screen.dart';
-import 'inscription_vendeur_screen.dart';
+import '../page_livreur/home_livreur_screen.dart';
+import '../page_vendeur/home_vendeur_screen.dart';
+import '../page_connexion/inscription_livreur_screen.dart';
+import '../page_connexion/inscription_vendeur_screen.dart';
 import 'historique_achats_screen.dart';
-import '../services/godeliver_state.dart';
+import '../../services/godeliver_state.dart';
 import 'package:image_picker/image_picker.dart';
 import 'dart:convert';
 import 'messagerie_acheteur_screen.dart';
-import 'chat_screen.dart';
+import '../chat_screen.dart';
 
 
 class ProfilAcheteurScreen extends StatefulWidget {

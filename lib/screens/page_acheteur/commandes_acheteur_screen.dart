@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 
 const _blue  = Color(0xFF1A56DB);
 const _teal  = Color(0xFF00BFA5);

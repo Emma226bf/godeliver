@@ -1,4 +1,4 @@
-﻿enum NotifType { nouvelleDemande, demandeAnnulee, commandeAcceptee, commandeRefusee, livraisonEnRoute, livraisonLivree, nouvelleCommande, commandePayee, messageAdmin, nouveauMessage, }
+enum NotifType { nouvelleDemande, demandeAnnulee, commandeAcceptee, commandeRefusee, livraisonEnRoute, livraisonLivree, nouvelleCommande, commandePayee, messageAdmin, nouveauMessage, }
 
 class NotificationModel {
   final String id;

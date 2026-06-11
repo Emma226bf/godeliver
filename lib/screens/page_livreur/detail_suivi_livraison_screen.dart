@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'chat_screen.dart';
+import '../chat_screen.dart';
 import 'confirmation_flow.dart';
 
 class DetailSuiviLivraisonScreen extends StatefulWidget {
@@ -49,22 +49,22 @@ class _DetailSuiviLivraisonScreenState extends State<DetailSuiviLivraisonScreen>
 
   final List<Map<String, dynamic>> _etapes = [
     {
-      'label': 'Demande envoyée\nRequest sent',
+      'label': 'Demande envoyée',
       'icon': Icons.send_rounded,
       'heure': '10:30',
     },
     {
-      'label': 'Livreur assigné\nDriver assigned',
+      'label': 'Livreur assigné',
       'icon': Icons.person_pin,
       'heure': '10:35',
     },
     {
-      'label': 'En cours de livraison\nOn the way',
+      'label': 'En cours de livraison',
       'icon': Icons.delivery_dining,
       'heure': '10:45',
     },
     {
-      'label': 'Livraison terminée\nDelivered',
+      'label': 'Livraison terminée',
       'icon': Icons.check_circle_rounded,
       'heure': '--:--',
     },
@@ -82,7 +82,7 @@ class _DetailSuiviLivraisonScreenState extends State<DetailSuiviLivraisonScreen>
           onPressed: () => Navigator.pop(context),
         ),
         title: const Text(
-          'Suivi livraison / Track delivery',
+          'Suivi livraison',
           style: TextStyle(
             color: Colors.white,
             fontWeight: FontWeight.bold,
@@ -133,10 +133,10 @@ class _DetailSuiviLivraisonScreenState extends State<DetailSuiviLivraisonScreen>
 
   Widget _buildStatutPrincipal() {
     final statuts = [
-      {'label': '⏳ En attente\nWaiting', 'couleur': Colors.orange},
-      {'label': '✅ Livreur assigné\nDriver assigned', 'couleur': const Color(0xFF2979FF)},
-      {'label': '🚴 En cours\nOn the way', 'couleur': const Color(0xFF7C4DFF)},
-      {'label': '🎉 Livré!\nDelivered!', 'couleur': const Color(0xFF43A047)},
+      {'label': '⏳ En attente', 'couleur': Colors.orange},
+      {'label': '✅ Livreur assigné', 'couleur': const Color(0xFF2979FF)},
+      {'label': '🚴 En cours', 'couleur': const Color(0xFF7C4DFF)},
+      {'label': '🎉 Livré!', 'couleur': const Color(0xFF43A047)},
     ];
 
     final statut = statuts[_etapeActuelle];
@@ -247,7 +247,7 @@ class _DetailSuiviLivraisonScreenState extends State<DetailSuiviLivraisonScreen>
               Icon(Icons.timeline, color: Color(0xFF2979FF), size: 18),
               SizedBox(width: 8),
               Text(
-                'Étapes / Steps',
+                'Étapes',
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 15,
@@ -367,7 +367,7 @@ class _DetailSuiviLivraisonScreenState extends State<DetailSuiviLivraisonScreen>
                   color: Color(0xFF2979FF), size: 18),
               SizedBox(width: 8),
               Text(
-                'Votre livreur / Your driver',
+                'Votre livreur',
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 15,
@@ -491,7 +491,7 @@ class _DetailSuiviLivraisonScreenState extends State<DetailSuiviLivraisonScreen>
                   color: Color(0xFF2979FF), size: 18),
               SizedBox(width: 8),
               Text(
-                'Détails commande / Order details',
+                'Détails commande',
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 15,
@@ -511,7 +511,7 @@ class _DetailSuiviLivraisonScreenState extends State<DetailSuiviLivraisonScreen>
               'Documents administratifs', const Color(0xFF2979FF)),
           const Divider(height: 16),
           _buildInfoRow(
-              Icons.flash_on_outlined, 'Urgence', '🔴 Urgent', Colors.red),
+              Icons.flash_on_outlined, 'Urgence', 'Urgent', Colors.red),
           const Divider(height: 16),
           _buildInfoRow(Icons.payments_outlined, 'Montant',
               '2500 FCFA', const Color(0xFF2979FF)),
@@ -558,7 +558,7 @@ class _DetailSuiviLivraisonScreenState extends State<DetailSuiviLivraisonScreen>
           child: Column(
             children: [
               const Text(
-                '🎉 Livraison terminée !',
+                'Livraison terminée !',
                 style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 16,
@@ -566,7 +566,7 @@ class _DetailSuiviLivraisonScreenState extends State<DetailSuiviLivraisonScreen>
               ),
               const SizedBox(height: 8),
               const Text(
-                'Notez votre livreur / Rate your driver',
+                'Notez votre livreur',
                 style: TextStyle(fontSize: 13, color: Colors.grey),
               ),
               const SizedBox(height: 12),
@@ -592,7 +592,7 @@ class _DetailSuiviLivraisonScreenState extends State<DetailSuiviLivraisonScreen>
                   onPressed: () {
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
-                        content: Text('✅ Note envoyée, merci !'),
+                        content: Text('Note envoyée, merci !'),
                         backgroundColor: Color(0xFF43A047),
                       ),
                     );
@@ -605,7 +605,7 @@ class _DetailSuiviLivraisonScreenState extends State<DetailSuiviLivraisonScreen>
                     padding: const EdgeInsets.symmetric(
                         horizontal: 30, vertical: 12),
                   ),
-                  child: const Text('Envoyer la note / Submit rating'),
+                  child: const Text('Envoyer la note'),
                 ),
             ],
           ),

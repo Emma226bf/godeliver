@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'checkout_screen.dart';
-import 'chat_screen.dart';
-import '../services/godeliver_state.dart';
-import '../services/supabase_service.dart';
+import '../chat_screen.dart';
+import '../../services/godeliver_state.dart';
+import '../../services/supabase_service.dart';
 
 // ─── Palette GoDeliver Premium ────────────────────────────────────────────────
 const _blue = Color(0xFF1A56DB);

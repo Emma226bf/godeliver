@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'profil_livreur_screen.dart';
 import 'notification_livreur_screen.dart';
 import 'cadeaux_screen.dart';
-import 'chekete/historique_livraison_screen.dart';
-import 'chekete/livraison_screen.dart';
+import '../chekete/historique_livraison_screen.dart';
+import '../chekete/livraison_screen.dart';
 import 'demandes_livraison_screen.dart';
-import '../services/godeliver_state.dart';
-import '../services/supabase_service.dart';
+import '../../services/godeliver_state.dart';
+import '../../services/supabase_service.dart';
 
 class HomeLivreurScreen extends StatefulWidget {
   const HomeLivreurScreen({super.key});

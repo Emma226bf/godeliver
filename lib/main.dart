@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'screens/welcome_screen.dart';
+import 'screens/page_connexion/welcome_screen.dart';
 import 'services/godeliver_state.dart';
 import 'theme/app_theme.dart';
 

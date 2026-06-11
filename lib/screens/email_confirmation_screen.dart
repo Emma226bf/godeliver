@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'login_screen.dart';
+import 'page_connexion/login_screen.dart';
 
 class EmailConfirmationScreen extends StatelessWidget {
   final String email;
@@ -31,7 +31,11 @@ class EmailConfirmationScreen extends StatelessWidget {
                     ),
                   ],
                 ),
-                child: const Icon(Icons.mark_email_unread_rounded, size: 50, color: Color(0xFF2196F3)),
+                child: const Icon(
+                  Icons.mark_email_unread_rounded,
+                  size: 50,
+                  color: Color(0xFF2196F3),
+                ),
               ),
               const SizedBox(height: 32),
               const Text(
@@ -77,10 +81,15 @@ class EmailConfirmationScreen extends StatelessWidget {
                     backgroundColor: const Color(0xFF2196F3),
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
                     elevation: 4,
                   ),
-                  child: const Text('Aller à la connexion', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  child: const Text(
+                    'Aller à la connexion',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
                 ),
               ),
             ],

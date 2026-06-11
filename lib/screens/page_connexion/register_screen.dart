@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import '../services/supabase_service.dart';
-import '../services/godeliver_state.dart';
-import 'home_acheteur_screen.dart';
+import '../../services/supabase_service.dart';
+import '../../services/godeliver_state.dart';
+import '../page_acheteur/home_acheteur_screen.dart';
 import 'login_screen.dart';
 import 'inscription_livreur_screen.dart';
 import 'inscription_vendeur_screen.dart';
-import 'email_confirmation_screen.dart';
+import '../email_confirmation_screen.dart';
 enum UserRole { acheteur, clientVendeur, livreur }
 
 class RegisterScreen extends StatefulWidget {

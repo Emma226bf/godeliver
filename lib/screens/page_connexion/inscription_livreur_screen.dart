@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'dart:io';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:image_picker/image_picker.dart';
-import '../services/supabase_service.dart';
-import '../services/godeliver_state.dart';
-import 'home_livreur_screen.dart';
+import '../../services/supabase_service.dart';
+import '../../services/godeliver_state.dart';
+import '../page_livreur/home_livreur_screen.dart';
 
 class InscriptionLivreurScreen extends StatefulWidget {
   const InscriptionLivreurScreen({super.key});
@@ -120,34 +120,45 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
       builder: (_) => const Center(child: CircularProgressIndicator()),
     );
     try {
-      String? cnibUrl, permisUrl, vehiculeUrl;
+      // Vérifier si l'utilisateur est authentifié
+      final userId = SupabaseService.client.auth.currentUser?.id;
+      
+      if (userId != null) {
+        // Utilisateur authentifié → sauvegarder sur Supabase
+        String? cnibUrl, permisUrl, vehiculeUrl;
 
-      if (_cnibFile != null) {
-        cnibUrl = await SupabaseService.uploadImage(_cnibFile!, 'documents', 'cnib_${DateTime.now().millisecondsSinceEpoch}.jpg', subfolder: 'cnib');
-      }
-      if (_permisFile != null) {
-        permisUrl = await SupabaseService.uploadImage(_permisFile!, 'documents', 'permis_${DateTime.now().millisecondsSinceEpoch}.jpg', subfolder: 'permis');
-      }
-      if (_photoVehiculeFile != null) {
-        vehiculeUrl = await SupabaseService.uploadImage(_photoVehiculeFile!, 'documents', 'vehicule_${DateTime.now().millisecondsSinceEpoch}.jpg', subfolder: 'vehicules');
-      }
+        if (_cnibFile != null) {
+          cnibUrl = await SupabaseService.uploadImage(_cnibFile!, 'documents', 'cnib_${DateTime.now().millisecondsSinceEpoch}.jpg', subfolder: 'cnib');
+        }
+        if (_permisFile != null) {
+          permisUrl = await SupabaseService.uploadImage(_permisFile!, 'documents', 'permis_${DateTime.now().millisecondsSinceEpoch}.jpg', subfolder: 'permis');
+        }
+        if (_photoVehiculeFile != null) {
+          vehiculeUrl = await SupabaseService.uploadImage(_photoVehiculeFile!, 'documents', 'vehicule_${DateTime.now().millisecondsSinceEpoch}.jpg', subfolder: 'vehicules');
+        }
 
-      // 1. Mettre à jour le profil
-      await SupabaseService.updateProfile({
-        'birth_date': _dateNaissCtrl.text,
-        'profession': _professionCtrl.text,
-        'country': _pays,
-        'city': _villeCtrl.text,
-        if (cnibUrl != null) 'document_url': cnibUrl, // on met cnib_url dans document_url par ex
-        if (permisUrl != null) 'permis_url': permisUrl,
-      });
+        // 1. Mettre à jour le profil
+        await SupabaseService.updateProfile({
+          'birth_date': _dateNaissCtrl.text,
+          'profession': _professionCtrl.text,
+          'country': _pays,
+          'city': _villeCtrl.text,
+          if (cnibUrl != null) 'document_url': cnibUrl,
+          if (permisUrl != null) 'permis_url': permisUrl,
+        });
 
-      // 2. Créer le véhicule
-      await SupabaseService.createVehicle({
-        'type': _typeVehicule,
-        'license_plate': _immaCtrl.text,
-        if (vehiculeUrl != null) 'photo_url': vehiculeUrl,
-      });
+        // 2. Créer le véhicule
+        await SupabaseService.createVehicle({
+          'type': _typeVehicule,
+          'license_plate': _immaCtrl.text,
+          if (vehiculeUrl != null) 'photo_url': vehiculeUrl,
+        });
+      } else {
+        // Utilisateur non authentifié (email non confirmé) → sauvegarder localement
+        await goDeliverState.saveProfileToPrefs(
+          name: '${_prenomCtrl.text.trim()} ${_nomCtrl.text.trim()}',
+        );
+      }
 
       if (!mounted) return;
       Navigator.pop(context); // fermer le loading
@@ -175,11 +186,14 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
                   style: TextStyle(
                       fontSize: 18, fontWeight: FontWeight.bold)),
               const SizedBox(height: 10),
-              const Text(
-                'Votre dossier a été enregistré avec succès.\n'
-                'Vous pouvez maintenant commencer à livrer.',
+              Text(
+                userId != null
+                    ? 'Votre dossier a été enregistré avec succès.\n'
+                      'Vous pouvez maintenant commencer à livrer.'
+                    : 'Votre dossier a été sauvegardé localement.\n'
+                      'Confirmez votre email pour finaliser l\'inscription.',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 13, color: Color(0xFF6B7280)),
+                style: const TextStyle(fontSize: 13, color: Color(0xFF6B7280)),
               ),
               const SizedBox(height: 20),
               SizedBox(
