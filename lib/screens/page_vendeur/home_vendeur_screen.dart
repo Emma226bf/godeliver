@@ -29,7 +29,91 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
     with TickerProviderStateMixin {
   int _selectedNavIndex = 0;
   int _selectedCategoryIndex = 0;
+  String _searchQuery = '';
+  final TextEditingController _searchCtrl = TextEditingController();
   int get _cartCount => globalCartItems.fold(0, (sum, item) => sum + item.quantity);
+
+  String _selectedCity = 'Ouagadougou';
+  final List<String> _cities = [
+    'Ouagadougou',
+    'Bobo-Dioulasso',
+    'Koudougou',
+    'Ouahigouya',
+    'Banfora',
+    'Dédougou',
+    'Tenkodogo',
+    'Kaya',
+    'Fada N\'Gourma'
+  ];
+
+  void _showCitySelector() {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(20, 20, 20, 10),
+                child: Text(
+                  'Sélectionnez une ville',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1A1A2E)),
+                ),
+              ),
+              Flexible(
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  physics: const BouncingScrollPhysics(),
+                  itemCount: _cities.length,
+                  itemBuilder: (context, index) {
+                    final city = _cities[index];
+                    final isSelected = city == _selectedCity;
+                    return ListTile(
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+                      title: Text(
+                        city,
+                        style: TextStyle(
+                          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                          color: isSelected ? const Color(0xFF1A56DB) : const Color(0xFF1A1A2E),
+                        ),
+                      ),
+                      trailing: isSelected
+                          ? const Icon(Icons.check_circle_rounded, color: Color(0xFF1A56DB))
+                          : null,
+                      onTap: () {
+                        setState(() {
+                          _selectedCity = city;
+                        });
+                        Navigator.pop(context);
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  List<Product>? get _filteredProducts {
+    if (_products == null) return null;
+    final query = _searchQuery.trim().toLowerCase();
+    return _products!.where((p) {
+      final matchesCategory = _selectedCategoryIndex == 0 ||
+          p.category.toLowerCase() == _categories[_selectedCategoryIndex].toLowerCase();
+      final matchesSearch = query.isEmpty ||
+          p.name.toLowerCase().contains(query) ||
+          p.category.toLowerCase().contains(query);
+      return matchesCategory && matchesSearch;
+    }).toList();
+  }
 
   // ── Carousel bannières ──
   late PageController _bannerController;
@@ -132,6 +216,7 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
 
   @override
   void dispose() {
+    _searchCtrl.dispose();
     _animController.dispose();
     _bannerController.dispose();
     _bannerTimer?.cancel();
@@ -216,21 +301,18 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
                   children: [
                     GestureDetector(
                       onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(builder: (_) => const ZoneLivraisonScreen()),
-                        );
+                        _showCitySelector();
                       },
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                         decoration: BoxDecoration(color: const Color(0x0F1A56DB),
                             borderRadius: BorderRadius.circular(20)),
-                        child: const Row(mainAxisSize: MainAxisSize.min, children: [
-                          Icon(Icons.location_on_rounded, color: Color(0xFF1A56DB), size: 14),
-                          SizedBox(width: 4),
-                          Text('Ouagadougou', style: TextStyle(fontSize: 12,
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          const Icon(Icons.location_on_rounded, color: Color(0xFF1A56DB), size: 14),
+                          const SizedBox(width: 4),
+                          Text(_selectedCity, style: const TextStyle(fontSize: 12,
                               fontWeight: FontWeight.w600, color: Color(0xFF1A56DB))),
-                          Icon(Icons.keyboard_arrow_down_rounded, color: Color(0xFF1A56DB), size: 14),
+                          const Icon(Icons.keyboard_arrow_down_rounded, color: Color(0xFF1A56DB), size: 14),
                         ])),
                     ),
                     const SizedBox(width: 8),
@@ -272,8 +354,11 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
               const SizedBox(width: 8),
               Expanded(
                 child: TextField(
+                  controller: _searchCtrl,
                   onChanged: (val) {
-                    // La logique de recherche viendra plus tard, pour l'instant le champ est interactif
+                    setState(() {
+                      _searchQuery = val;
+                    });
                   },
                   decoration: const InputDecoration(
                     hintText: 'Rechercher un produit...',
@@ -284,6 +369,19 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
                   style: const TextStyle(fontSize: 13, color: Color(0xFF1A1A2E)),
                 ),
               ),
+              if (_searchQuery.isNotEmpty)
+                GestureDetector(
+                  onTap: () {
+                    _searchCtrl.clear();
+                    setState(() {
+                      _searchQuery = '';
+                    });
+                  },
+                  child: const Padding(
+                    padding: EdgeInsets.only(right: 14),
+                    child: Icon(Icons.close_rounded, color: Color(0xFF64748B), size: 18),
+                  ),
+                ),
             ]))),
       ]));
   }
@@ -543,14 +641,15 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
 
   // ─── Grille produits ──────────────────────────────────────────────────────
   Widget _buildProductsGrid() {
-    if (_products == null) {
+    final displayedProducts = _filteredProducts;
+    if (displayedProducts == null) {
       return const Padding(
         padding: EdgeInsets.all(40.0),
         child: Center(child: CircularProgressIndicator()),
       );
     }
 
-    if (_products!.isEmpty) {
+    if (displayedProducts.isEmpty) {
       return const Padding(
         padding: EdgeInsets.all(40.0),
         child: Center(
@@ -571,14 +670,14 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
           return GridView.builder(
             physics: const NeverScrollableScrollPhysics(),
             shrinkWrap: true,
-            itemCount: _products!.length,
+            itemCount: displayedProducts.length,
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: cols,
               crossAxisSpacing: 14,
               mainAxisSpacing: 14,
               childAspectRatio: 1.1,
             ),
-            itemBuilder: (_, i) => _buildProductCard(_products![i]),
+            itemBuilder: (_, i) => _buildProductCard(displayedProducts[i]),
           );
         }),
     );
@@ -869,54 +968,57 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
             setState(() => _selectedNavIndex = index);
         }
       },
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          if (hasBadge)
-            Positioned(
-              top: 2,
-              right: 6,
-              child: Container(
-                width: 16,
-                height: 16,
-                decoration: const BoxDecoration(color: Colors.orange, shape: BoxShape.circle),
-                child: Center(
-                  child: Text(
-                    '$_pendingOrdersCount',
-                    style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
-                  ),
-                ),
-              ),
-            ),
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  icon,
-                  color: selected
-                      ? const Color(0xFF1A56DB)
-                      : const Color(0xFF64748B),
-                  size: 22,
-                ),
-                const SizedBox(height: 2),
-                AnimatedDefaultTextStyle(
-                  duration: const Duration(milliseconds: 200),
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+      behavior: HitTestBehavior.opaque,
+      child: Center(
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    icon,
                     color: selected
                         ? const Color(0xFF1A56DB)
                         : const Color(0xFF64748B),
+                    size: 22,
                   ),
-                  child: Text(label),
-                ),
-              ],
+                  const SizedBox(height: 2),
+                  AnimatedDefaultTextStyle(
+                    duration: const Duration(milliseconds: 200),
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                      color: selected
+                          ? const Color(0xFF1A56DB)
+                          : const Color(0xFF64748B),
+                    ),
+                    child: Text(label),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+            if (hasBadge)
+              Positioned(
+                top: 4,
+                right: 4,
+                child: Container(
+                  width: 16,
+                  height: 16,
+                  decoration: const BoxDecoration(color: Colors.orange, shape: BoxShape.circle),
+                  child: Center(
+                    child: Text(
+                      '$_pendingOrdersCount',
+                      style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
