@@ -12,12 +12,9 @@ import '../page_acheteur/home_acheteur_screen.dart';
 import '../page_acheteur/panier_screen.dart';
 import 'commandes_vendeur_screen.dart';
 import 'messagerie_vendeur_screen.dart';
-<<<<<<< HEAD:lib/screens/home_vendeur_screen.dart
 import 'interface_vendeur_screen.dart';
-import 'zone_livraison_screen.dart';
-=======
+import '../page_livreur/zone_livraison_screen.dart';
 import '../../services/supabase_service.dart';
->>>>>>> 92689ae40a09c641f6dace07df91050c1df86aeb:lib/screens/page_vendeur/home_vendeur_screen.dart
 
 
 // ─── Écran principal ─────────────────────────────────────────────────────────
@@ -685,37 +682,6 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
                     GestureDetector(
                       onTap: () {
                         int parsedPrice = int.tryParse(p.price.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
-<<<<<<< HEAD:lib/screens/home_vendeur_screen.dart
-                          globalCartItems.add(
-                            CartItem(
-                              name: p.name,
-                              brand: p.category,
-                              detail: '1 unité',
-                              price: parsedPrice,
-                              quantity: 1,
-                              icon: p.icon,
-                            ),
-                          );
-                          setState(() {});
-                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                            content: Row(children: [
-                              const Icon(Icons.check_circle_rounded, color: Colors.white, size: 16),
-                              const SizedBox(width: 8),
-                              Expanded(child: Text('${p.name} ajouté au panier', style: const TextStyle(fontSize: 12))),
-                            ]),
-                            backgroundColor: _green,
-                            duration: const Duration(seconds: 2),
-                            behavior: SnackBarBehavior.floating,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                            action: SnackBarAction(
-                              label: 'Voir',
-                              textColor: Colors.white,
-                              onPressed: () => Navigator.of(context, rootNavigator: true).push(
-                                MaterialPageRoute(builder: (_) => const PanierScreen())
-                              ),
-                            ),
-                          ));
-=======
                         globalCartItems.add(
                           CartItem(
                             name: p.name,
@@ -734,7 +700,6 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
                             duration: const Duration(seconds: 2),
                           ),
                         );
->>>>>>> 92689ae40a09c641f6dace07df91050c1df86aeb:lib/screens/page_vendeur/home_vendeur_screen.dart
                       },
                       child: Container(
                         width: 30,
