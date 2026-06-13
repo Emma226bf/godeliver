@@ -927,9 +927,18 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                       ),
                     ),
                   ),
-                  // ── Bouton menu ──
+                  // ── Bouton Retour ──
                   Positioned(
                     top: 48, left: 8,
+                    child: IconButton(
+                      icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 22),
+                      onPressed: () => Navigator.pop(context),
+                      tooltip: 'Retour',
+                    ),
+                  ),
+                  // ── Bouton menu ──
+                  Positioned(
+                    top: 48, left: 54,
                     child: Builder(
                       builder: (context) => IconButton(
                         icon: const Icon(Icons.menu_rounded, color: Colors.white, size: 24),
@@ -940,7 +949,7 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                   ),
                   // ── Bouton Recherche (à côté du menu) ──
                   Positioned(
-                    top: 48, left: 54,
+                    top: 48, left: 100,
                     child: IconButton(
                       icon: const Icon(Icons.search_rounded, color: Colors.white, size: 22),
                       onPressed: _showSearchDialog,
