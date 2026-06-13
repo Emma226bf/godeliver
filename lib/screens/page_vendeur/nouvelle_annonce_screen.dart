@@ -1,12 +1,8 @@
 import 'package:flutter/material.dart';
-<<<<<<< HEAD:lib/screens/nouvelle_annonce_screen.dart
-import '../services/supabase_service.dart';
 import 'dart:io';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
-=======
 import '../../services/supabase_service.dart';
->>>>>>> 92689ae40a09c641f6dace07df91050c1df86aeb:lib/screens/page_vendeur/nouvelle_annonce_screen.dart
 
 class NouvelleAnnonceScreen extends StatefulWidget {
   const NouvelleAnnonceScreen({super.key});
