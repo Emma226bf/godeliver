@@ -12,6 +12,7 @@ import 'mes_commandes_screen.dart';
 import 'nouvelle_demande_screen.dart';
 import 'commandes_acheteur_screen.dart';
 import 'nouvelle_livraison_screen.dart';
+import 'liste_boutiques_screen.dart';
 
 
 
@@ -26,9 +27,8 @@ import 'nouvelle_livraison_screen.dart';
 
 
 
+// ─── Modèles ──────────────────────────────────────────────────────────
 
-// ─── Modèles / Bannière ───────────────────────────────────────────────────────
-// ─── Modèle Bannière ─────────────────────────────────────────────────────────
 class BannerData {
   final String title;
   final String subtitle;
@@ -321,10 +321,24 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
               ]),
             ),
             const SizedBox(width: 8),
+            // Alertes / Notifications
+            GestureDetector(
+              onTap: () => Navigator.push(context, MaterialPageRoute(
+                  builder: (_) => const AlerteScreen())),
+              child: Container(
+                width: 34, height: 34,
+                decoration: BoxDecoration(
+                  color: _blue.withOpacity(0.06),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.notifications_none_rounded, color: _blue, size: 20),
+              ),
+            ),
+            const SizedBox(width: 8),
             // Panier avec badge + texte
             GestureDetector(
               onTap: () => Navigator.push(context, MaterialPageRoute(
-                  builder: (_) => const PanierScreen())),
+                  builder: (_) => const PanierScreen())).then((_) => setState(() {})),
               child: Container(
                 padding: const EdgeInsets.symmetric(
                     horizontal: 12, vertical: 7),
@@ -684,31 +698,22 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
   Widget _buildServices(double w) {
     final services = [
 
-      {'label': 'Livraison', 'icon': Icons.delivery_dining_rounded,
-
-
-
+      {'label': 'Achats', 'icon': Icons.shopping_bag_outlined,
         'bg': const Color(0xFFEFF6FF), 'color': const Color(0xFF1A56DB),
         'action': () => Navigator.push(context, MaterialPageRoute(
-            builder: (_) => const NouvelleDemandeLivraisonScreen()))},
-      {'label': 'Livreurs', 'icon': Icons.people_alt_outlined,
+            builder: (_) => const CommandesAcheteurScreen()))},
+      {'label': 'Boutiques', 'icon': Icons.store,
         'bg': const Color(0xFFEAF3DE), 'color': const Color(0xFF16A34A),
         'action': () => Navigator.push(context, MaterialPageRoute(
-            builder: (_) => const ListeLivreursScreen()))},
-      {'label': 'Colis', 'icon': Icons.inventory_2_outlined,
+            builder: (_) => ListeBoutiquesScreen()))},
+      {'label': 'Suivies', 'icon': Icons.shopping_cart_checkout_outlined,
         'bg': const Color(0xFFFFF7ED), 'color': const Color(0xFFF59E0B),
         'action': () => Navigator.push(context, MaterialPageRoute(
-            builder: (_) => const MesCommandesScreen()))},  
-      {'label': 'Alertes', 'icon': Icons.notifications_outlined,
+            builder: (_) => const MesCommandesScreen()))},
+      {'label': 'Favories', 'icon': Icons.favorite_border_outlined,
         'bg': const Color(0xFFFDF2F8), 'color': const Color(0xFFEC4899),
-
-
-
-
-
-
         'action': () => Navigator.push(context, MaterialPageRoute(
-            builder: (_) => const AlerteScreen()))},
+            builder: (_) => const FavorisScreen()))},
     ];
 
     final maxW = w > 600 ? 600.0 : w;
@@ -758,7 +763,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
           icon: p.icon,
           imageUrl: p.imageUrl,
         ),
-      )),
+      )).then((_) => setState(() {})),
       child: Container(
         decoration: BoxDecoration(
           color: _white,
@@ -911,9 +916,9 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
                             action: SnackBarAction(
                               label: 'Voir',
                               textColor: Colors.white,
-                              onPressed: () => Navigator.push(
-                                  context, MaterialPageRoute(
-                                  builder: (_) => const PanierScreen())),
+                              onPressed: () => Navigator.of(context, rootNavigator: true).push(
+                                  MaterialPageRoute(
+                                  builder: (_) => const PanierScreen())).then((_) => setState(() {})),
                             ),
                           ));
                         },
@@ -978,8 +983,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
     final items = [
       {'icon': Icons.home_rounded, 'label': 'Accueil'},
       {'icon': Icons.people_alt_outlined, 'label': 'Livreurs'},
-      {'icon': Icons.receipt_long_rounded, 'label': 'Commandes'},
-      {'icon': Icons.notifications_outlined, 'label': 'Alertes'},
+      {'icon': Icons.store, 'label': 'Boutiques'},
       {'icon': Icons.person_outline_rounded, 'label': 'Profil'},
     ];
 
@@ -1006,15 +1010,10 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
                     }
                     if (i == 2) {
                       Navigator.push(context, MaterialPageRoute(
-                          builder: (_) => const CommandesAcheteurScreen()));
+                          builder: (_) => ListeBoutiquesScreen()));
                       return;
                     }
                     if (i == 3) {
-                      Navigator.push(context, MaterialPageRoute(
-                          builder: (_) => const AlerteScreen()));
-                      return;
-                    }
-                    if (i == 4) {
                       Navigator.push(context, MaterialPageRoute(
                           builder: (_) => const ProfilAcheteurScreen()));
                       return;

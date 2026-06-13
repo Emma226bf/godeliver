@@ -1,5 +1,8 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'supabase_service.dart';
+import '../Backend/notification_triggers.dart';
 
 // ─── Statuts d'une demande de livraison ──────────────────────────────────────
 enum StatutDemande {
@@ -59,13 +62,42 @@ class DemandeLivraison {
       dateCreation: dateCreation,
     );
   }
+
+  static DemandeLivraison fromMap(Map<String, dynamic> map) {
+    return DemandeLivraison(
+      id: map['id'],
+      acheteurNom: map['acheteur_nom'] ?? 'Inconnu',
+      livreurId: map['livreur_id'],
+      livreurNom: map['livreur_nom'],
+      articles: List<String>.from(map['articles'] ?? []),
+      montantTotal: map['montant_total'] ?? 0,
+      fraisLivraison: map['frais_livraison'] ?? 0,
+      adresseLivraison: map['adresse_livraison'] ?? '',
+      statut: _parseStatut(map['statut']),
+      messageRefus: map['message_refus'],
+      dateCreation: map['created_at'] != null ? DateTime.parse(map['created_at']) : null,
+    );
+  }
+
+  static StatutDemande _parseStatut(String? s) {
+    switch (s) {
+      case 'acceptee': return StatutDemande.acceptee;
+      case 'refusee': return StatutDemande.refusee;
+      case 'enCours': return StatutDemande.enCours;
+      case 'terminee': return StatutDemande.terminee;
+      case 'annulee': return StatutDemande.annulee;
+      default: return StatutDemande.enAttente;
+    }
+  }
 }
 
 // ─── État global singleton ────────────────────────────────────────────────────
 class GoDeliverState extends ChangeNotifier {
   static final GoDeliverState _instance = GoDeliverState._internal();
   factory GoDeliverState() => _instance;
-  GoDeliverState._internal();
+  GoDeliverState._internal() {
+    initRealtimeOrders();
+  }
 
   // ─── Disponibilité livreur (partagée entre Home et Profil) ────────────────
   bool _isAvailable = true;
@@ -127,28 +159,26 @@ class GoDeliverState extends ChangeNotifier {
     notifyListeners();
   }
 
-  // ─── Liste des demandes en mémoire ─────────────────────────────────────────
-  final List<DemandeLivraison> _demandes = [
-    DemandeLivraison(
-      id: 'ORD-8821',
-      acheteurNom: 'Lina Armand',
-      articles: ['Pizza Royale x1', 'Coca 33cl x2'],
-      montantTotal: 8500,
-      fraisLivraison: 1000,
-      adresseLivraison: 'Zogona, Rue 14.22',
-      statut: StatutDemande.enAttente,
-    ),
-    DemandeLivraison(
-      id: 'ORD-7742',
-      acheteurNom: 'Arnaud B.',
-      articles: ['Burger Special x2', 'Frites Familiales x1'],
-      montantTotal: 12500,
-      fraisLivraison: 1500,
-      adresseLivraison: 'Ouaga 2000, Villa 45',
-      statut: StatutDemande.acceptee,
-      livreurNom: 'Madi Konaté',
-    ),
-  ];
+  // ─── Liste des demandes en mémoire (synchro avec Supabase) ───────────────
+  List<DemandeLivraison> _demandes = [];
+  StreamSubscription? _ordersSubscription;
+
+  void initRealtimeOrders() {
+    try {
+      _ordersSubscription = SupabaseService.getOrdersStream().listen((data) {
+        _demandes = data.map((e) => DemandeLivraison.fromMap(e)).toList();
+        notifyListeners();
+      });
+    } catch (e) {
+      print("Erreur initialisation realtime orders: $e");
+    }
+  }
+
+  @override
+  void dispose() {
+    _ordersSubscription?.cancel();
+    super.dispose();
+  }
 
   List<DemandeLivraison> get demandes => List.unmodifiable(_demandes);
 
@@ -158,7 +188,7 @@ class GoDeliverState extends ChangeNotifier {
   List<DemandeLivraison> get demandesAcheteur => List.unmodifiable(_demandes);
 
   // ─── Acheteur : Envoyer une demande au livreur ────────────────────────────
-  void envoyerDemande({
+  Future<void> envoyerDemande({
     required String livreurId,
     required String livreurNom,
     required List<String> articles,
@@ -166,58 +196,65 @@ class GoDeliverState extends ChangeNotifier {
     required int fraisLivraison,
     required String adresseLivraison,
     required String acheteurNom,
-  }) {
-    final nouvelle = DemandeLivraison(
-      id: 'ORD-${(1000 + _demandes.length).toString()}',
-      acheteurNom: acheteurNom,
-      livreurId: livreurId,
-      livreurNom: livreurNom,
-      articles: articles,
-      montantTotal: montantTotal,
-      fraisLivraison: fraisLivraison,
-      adresseLivraison: adresseLivraison,
-      statut: StatutDemande.enAttente,
-    );
-    _demandes.insert(0, nouvelle);
-    notifyListeners();
+  }) async {
+    try {
+      final order = await SupabaseService.createOrder({
+        'acheteur_nom': acheteurNom,
+        'livreur_id': livreurId,
+        'livreur_nom': livreurNom,
+        'articles': articles,
+        'montant_total': montantTotal,
+        'frais_livraison': fraisLivraison,
+        'adresse_livraison': adresseLivraison,
+        'statut': 'enAttente'
+      });
+      // ── Notifier tous les livreurs disponibles ──
+      final orderId = order['id'] as String? ?? '';
+      if (orderId.isNotEmpty) {
+        await NotificationTriggers.nouvelleDemande(
+          orderId: orderId,
+          adresse: adresseLivraison,
+          montant: montantTotal.toString(),
+        );
+      }
+    } catch (e) {
+      print('Erreur envoyerDemande: $e');
+    }
   }
 
   // ─── Livreur : Accepter une demande ──────────────────────────────────────
-  void accepterDemande(String id) {
-    final index = _demandes.indexWhere((d) => d.id == id);
-    if (index != -1) {
-      _demandes[index] = _demandes[index].copyWith(statut: StatutDemande.acceptee);
-      notifyListeners();
+  Future<void> accepterDemande(String id) async {
+    try {
+      await SupabaseService.updateOrderStatus(id, 'acceptee');
+    } catch (e) {
+      print('Erreur accepterDemande: $e');
     }
   }
 
   // ─── Livreur : Refuser une demande ───────────────────────────────────────
-  void refuserDemande(String id, {String? message}) {
-    final index = _demandes.indexWhere((d) => d.id == id);
-    if (index != -1) {
-      _demandes[index] = _demandes[index].copyWith(
-        statut: StatutDemande.refusee,
-        messageRefus: message,
-      );
-      notifyListeners();
+  Future<void> refuserDemande(String id, {String? message}) async {
+    try {
+      await SupabaseService.updateOrderStatus(id, 'refusee', messageRefus: message);
+    } catch (e) {
+      print('Erreur refuserDemande: $e');
     }
   }
 
   // ─── Livreur : Démarrer la livraison ──────────────────────────────────────
-  void demarrerLivraison(String id) {
-    final index = _demandes.indexWhere((d) => d.id == id);
-    if (index != -1) {
-      _demandes[index] = _demandes[index].copyWith(statut: StatutDemande.enCours);
-      notifyListeners();
+  Future<void> demarrerLivraison(String id) async {
+    try {
+      await SupabaseService.updateOrderStatus(id, 'enCours');
+    } catch (e) {
+      print('Erreur demarrerLivraison: $e');
     }
   }
 
   // ─── Livreur : Terminer la livraison ──────────────────────────────────────
-  void terminerLivraison(String id) {
-    final index = _demandes.indexWhere((d) => d.id == id);
-    if (index != -1) {
-      _demandes[index] = _demandes[index].copyWith(statut: StatutDemande.terminee);
-      notifyListeners();
+  Future<void> terminerLivraison(String id) async {
+    try {
+      await SupabaseService.updateOrderStatus(id, 'terminee');
+    } catch (e) {
+      print('Erreur terminerLivraison: $e');
     }
   }
 
@@ -225,10 +262,10 @@ class GoDeliverState extends ChangeNotifier {
   String statutLabel(StatutDemande statut) {
     switch (statut) {
       case StatutDemande.enAttente: return 'En attente';
-      case StatutDemande.acceptee:  return 'Acceptée ✓';
-      case StatutDemande.refusee:   return 'Refusée ✗';
-      case StatutDemande.enCours:   return 'En cours 🛵';
-      case StatutDemande.terminee:  return 'Terminée ✓';
+      case StatutDemande.acceptee:  return 'Acceptée';
+      case StatutDemande.refusee:   return 'Refusée';
+      case StatutDemande.enCours:   return 'En cours';
+      case StatutDemande.terminee:  return 'Terminée';
       case StatutDemande.annulee:   return 'Annulée';
     }
   }

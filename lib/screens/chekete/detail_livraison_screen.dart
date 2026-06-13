@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'livraison_screen.dart';
 import 'accepter_livraison_screen.dart';
 import 'refuser_livraison_screen.dart';
-import '../confirmation_flow.dart';
+import '../page_livreur/confirmation_flow.dart';
 
 class DetailLivraisonScreen extends StatefulWidget {
   final Livraison livraison;
