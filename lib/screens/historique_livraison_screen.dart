@@ -39,7 +39,7 @@ class HistoriqueLivraisonScreen extends StatefulWidget {
 class _HistoriqueLivraisonScreenState
     extends State<HistoriqueLivraisonScreen> {
   String _filtrePeriode = 'Tout';
-   String _filtrePeriode = 'Après';
+  String _filtreStatut = 'Tout';
 
   final List<HistoriqueLivraison> _historique = [
     HistoriqueLivraison(

@@ -14,6 +14,9 @@ import 'historique_achats_screen.dart';
 import '../services/godeliver_state.dart';
 import 'package:image_picker/image_picker.dart';
 import 'dart:convert';
+import 'messagerie_acheteur_screen.dart';
+import 'chat_screen.dart';
+
 
 class ProfilAcheteurScreen extends StatefulWidget {
   const ProfilAcheteurScreen({super.key});
@@ -461,6 +464,20 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
                 title: 'Envoyer un Email',
                 subtitle: 'Réponse sous 24h',
                 onTap: () => _launchURL('mailto:support@godeliver.com')),
+            const SizedBox(height: 12),
+            _buildSupportOption(
+                icon: Icons.forum_rounded,
+                color: const Color(0xFF2979FF),
+                title: 'Chat en direct',
+                subtitle: 'Discutez avec notre équipe dans l\'application',
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => const ChatScreen(
+                    nomInterlocuteur: 'Support GoDeliver',
+                    interlocuteurDisponible: true,
+                    isSupportChat: true,
+                  )));
+                }),
             const SizedBox(height: 30),
           ],
         ),
@@ -684,60 +701,134 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
     return Column(
       children: [
         Stack(
-          alignment: Alignment.bottomRight,
+          clipBehavior: Clip.none,
+          alignment: Alignment.bottomCenter,
           children: [
             Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: const LinearGradient(
-                    colors: [_primaryColor, _accentColor]),
-                boxShadow: [
-                  BoxShadow(
-                      color: _primaryColor.withOpacity(0.2),
-                      blurRadius: 20,
-                      offset: const Offset(0, 10))
+              height: 180,
+              width: double.infinity,
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFF2979FF), Color(0xFF1565C0)],
+                ),
+              ),
+              child: Stack(
+                children: [
+                  Positioned(
+                    top: -20, right: -20,
+                    child: Container(
+                      width: 120, height: 120,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.white.withOpacity(0.1),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    bottom: -10, left: 20,
+                    child: Container(
+                      width: 80, height: 80,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.white.withOpacity(0.08),
+                      ),
+                    ),
+                  ),
+                  // ── Bouton retour ──
+                  Positioned(
+                    top: 48, left: 4,
+                    child: IconButton(
+                      icon: const Icon(Icons.arrow_back_ios_new_rounded,
+                          color: Colors.white, size: 20),
+                      onPressed: () => Navigator.pushReplacement(context,
+                          MaterialPageRoute(builder: (_) => const HomeAcheteurScreen())),
+                    ),
+                  ),
+                  // ── Bouton Changer de compte ──
+                  Positioned(
+                    top: 60, right: 20,
+                    child: GestureDetector(
+                      onTap: _ouvrirChangerCompte,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.2),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                              color: Colors.white.withOpacity(0.4)),
+                        ),
+                        child: const Row(
+                          children: [
+                            Icon(Icons.swap_horiz_rounded,
+                                color: Colors.white, size: 14),
+                            SizedBox(width: 4),
+                            Text('Changer',
+                                style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
                 ],
               ),
-              child: CircleAvatar(
-                radius: 50,
-                backgroundColor: Colors.white,
-                backgroundImage: _profileData?['avatar_url'] != null
-                    ? NetworkImage(_profileData!['avatar_url'])
-                    : null,
-                child: _profileData?['avatar_url'] == null
-                    ? const Icon(Icons.person_rounded,
-                        size: 60, color: Color(0xFFE0E0E0))
-                    : null,
-              ),
             ),
-            GestureDetector(
-              onTap: _pickAndUploadAvatar,
-              child: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: const BoxDecoration(
-                    color: Colors.white,
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(color: Colors.black12, blurRadius: 4)
-                    ]),
-                child: _isUploadingAvatar
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          valueColor:
-                              AlwaysStoppedAnimation<Color>(_primaryColor),
+            Positioned(
+              bottom: -45,
+              child: GestureDetector(
+                onTap: _pickAndUploadAvatar,
+                child: Stack(
+                  children: [
+                    Container(
+                      width: 90, height: 90,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 3),
+                        color: const Color(0xFFE0E0E0),
+                      ),
+                      child: CircleAvatar(
+                        backgroundColor: const Color(0xFFE0E0E0),
+                        backgroundImage: _profileData?['avatar_url'] != null
+                            ? NetworkImage(_profileData!['avatar_url'])
+                            : null,
+                        child: _profileData?['avatar_url'] == null
+                            ? const Icon(Icons.person_rounded,
+                                size: 50, color: Colors.grey)
+                            : null,
+                      ),
+                    ),
+                    Positioned(
+                      bottom: 0, right: 0,
+                      child: Container(
+                        width: 28, height: 28,
+                        decoration: const BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Color(0xFF2979FF),
                         ),
-                      )
-                    : const Icon(Icons.camera_alt_rounded,
-                        size: 18, color: _primaryColor),
+                        child: _isUploadingAvatar
+                            ? const Padding(
+                                padding: EdgeInsets.all(6.0),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                                ),
+                              )
+                            : const Icon(Icons.camera_alt_rounded,
+                                size: 16, color: Colors.white),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 55),
         Text(
           '${_profileData?['first_name'] ?? ''} ${_profileData?['last_name'] ?? ''}'
               .trim(),
@@ -780,8 +871,8 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
         const SizedBox(width: 20),
         GestureDetector(
           onTap: () => Navigator.push(context,
-              MaterialPageRoute(builder: (_) => const HistoriqueAchatsScreen())),
-          child: _buildCircularButton(Icons.history_rounded),
+              MaterialPageRoute(builder: (_) => const MessagerieAcheteurScreen())),
+          child: _buildCircularButton(Icons.chat_bubble_rounded),
         ),
         const SizedBox(width: 20),
         _buildCircularButton(Icons.more_horiz_rounded),
@@ -1039,39 +1130,10 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: _backgroundColor,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded,
-              color: _textDark, size: 20),
-          onPressed: () => Navigator.pushReplacement(context,
-              MaterialPageRoute(builder: (_) => const HomeAcheteurScreen())),
-        ),
-        title: const Text('Profil',
-            style: TextStyle(
-                color: _textDark,
-                fontWeight: FontWeight.bold,
-                fontSize: 18)),
-        centerTitle: true,
-        actions: [
-          TextButton.icon(
-            onPressed: _ouvrirChangerCompte,
-            icon: const Icon(Icons.swap_horiz_rounded,
-                color: _primaryColor, size: 18),
-            label: const Text('Changer',
-                style: TextStyle(
-                    color: _primaryColor,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600)),
-          ),
-        ],
-      ),
       body: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
         child: Column(
           children: [
-            const SizedBox(height: 10),
             _buildProfileHeader(),
             const SizedBox(height: 25),
             _buildDashedDivider(),

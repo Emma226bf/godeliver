@@ -706,45 +706,10 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
     return Scaffold(
       backgroundColor: _backgroundColor,
       drawer: _buildDrawer(),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 1,
-        leading: Builder(
-          builder: (context) => IconButton(
-            icon: const Icon(Icons.menu_rounded, color: _primaryColor, size: 24),
-            onPressed: () => Scaffold.of(context).openDrawer(),
-            tooltip: 'Menu',
-          ),
-        ),
-        title: const Text('Profil Vendeur',
-            style: TextStyle(
-                color: _textDark,
-                fontWeight: FontWeight.bold,
-                fontSize: 18)),
-        centerTitle: true,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.search_rounded, color: _primaryColor),
-            tooltip: 'Rechercher',
-            onPressed: () => _showSearchDialog(),
-          ),
-          TextButton.icon(
-            onPressed: _ouvrirChangerCompte,
-            icon: const Icon(Icons.swap_horiz_rounded,
-                color: _primaryColor, size: 18),
-            label: const Text('Changer',
-                style: TextStyle(
-                    color: _primaryColor,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600)),
-          ),
-        ],
-      ),
       body: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
         child: Column(
           children: [
-            const SizedBox(height: 10),
             _buildProfileHeader(),
             const SizedBox(height: 30),
             _buildStatsSection(),
@@ -926,69 +891,156 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
 
     return Column(
       children: [
-        GestureDetector(
-          onTap: _pickAndUploadAvatar,
-          child: Stack(
-            alignment: Alignment.bottomRight,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: const LinearGradient(
-                      colors: [_primaryColor, _accentColor]),
-                  boxShadow: [
-                    BoxShadow(
-                      color: _primaryColor.withOpacity(0.2),
-                      blurRadius: 20,
-                      offset: const Offset(0, 10),
+        Stack(
+          clipBehavior: Clip.none,
+          alignment: Alignment.bottomCenter,
+          children: [
+            Container(
+              height: 180,
+              width: double.infinity,
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFF2979FF), Color(0xFF1565C0)],
+                ),
+              ),
+              child: Stack(
+                children: [
+                  Positioned(
+                    top: -20, right: -20,
+                    child: Container(
+                      width: 120, height: 120,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.white.withOpacity(0.1),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    bottom: -10, left: 20,
+                    child: Container(
+                      width: 80, height: 80,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.white.withOpacity(0.08),
+                      ),
+                    ),
+                  ),
+                  // ── Bouton menu ──
+                  Positioned(
+                    top: 48, left: 8,
+                    child: Builder(
+                      builder: (context) => IconButton(
+                        icon: const Icon(Icons.menu_rounded, color: Colors.white, size: 24),
+                        onPressed: () => Scaffold.of(context).openDrawer(),
+                        tooltip: 'Menu',
+                      ),
+                    ),
+                  ),
+                  // ── Bouton Recherche (à côté du menu) ──
+                  Positioned(
+                    top: 48, left: 54,
+                    child: IconButton(
+                      icon: const Icon(Icons.search_rounded, color: Colors.white, size: 22),
+                      onPressed: _showSearchDialog,
+                    ),
+                  ),
+                  // ── Bouton Changer de compte ──
+                  Positioned(
+                    top: 60, right: 20,
+                    child: GestureDetector(
+                      onTap: _ouvrirChangerCompte,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.2),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                              color: Colors.white.withOpacity(0.4)),
+                        ),
+                        child: const Row(
+                          children: [
+                            Icon(Icons.swap_horiz_rounded,
+                                color: Colors.white, size: 14),
+                            SizedBox(width: 4),
+                            Text('Changer',
+                                style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Positioned(
+              bottom: -45,
+              child: GestureDetector(
+                onTap: _pickAndUploadAvatar,
+                child: Stack(
+                  children: [
+                    Container(
+                      width: 90, height: 90,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 3),
+                        color: const Color(0xFFE0E0E0),
+                      ),
+                      child: CircleAvatar(
+                        backgroundColor: const Color(0xFFE0E0E0),
+                        backgroundImage: avatarUrl.isNotEmpty
+                          ? NetworkImage(avatarUrl) as ImageProvider
+                          : (goDeliverState.currentUserAvatarBase64 != null
+                              ? MemoryImage(base64Decode(goDeliverState.currentUserAvatarBase64!))
+                              : null),
+                        child: (avatarUrl.isEmpty && goDeliverState.currentUserAvatarBase64 == null)
+                          ? const Icon(Icons.store, size: 45, color: Colors.grey)
+                          : null,
+                      ),
+                    ),
+                    Positioned(
+                      bottom: 0, right: 0,
+                      child: Container(
+                        width: 28, height: 28,
+                        decoration: const BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Color(0xFF2979FF),
+                        ),
+                        child: _isUploadingAvatar 
+                            ? const Padding(
+                                padding: EdgeInsets.all(6.0),
+                                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                              )
+                            : const Icon(Icons.camera_alt, color: Colors.white, size: 16),
+                      ),
                     ),
                   ],
                 ),
-                child: CircleAvatar(
-                  radius: 50,
-                  backgroundColor: Colors.white,
-                  backgroundImage: avatarUrl.isNotEmpty
-                    ? NetworkImage(avatarUrl) as ImageProvider
-                    : (goDeliverState.currentUserAvatarBase64 != null
-                        ? MemoryImage(base64Decode(goDeliverState.currentUserAvatarBase64!))
-                        : null),
-                  child: (avatarUrl.isEmpty && goDeliverState.currentUserAvatarBase64 == null)
-                    ? const Icon(Icons.person_rounded, size: 60, color: Color(0xFFE0E0E0))
-                    : null,
-                ),
               ),
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(color: Colors.black12, blurRadius: 4)
-                  ],
-                ),
-                child: _isUploadingAvatar 
-                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.camera_alt_rounded, size: 18, color: _primaryColor),
-              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 55),
+        if (_isLoadingProfile)
+          const CircularProgressIndicator()
+        else
+          Column(
+            children: [
+              Text(nom,
+                  style: const TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.bold,
+                      color: _textDark)),
+              const SizedBox(height: 4),
+              Text(email,
+                  style: const TextStyle(fontSize: 14, color: _textGrey)),
             ],
           ),
-        ),
-        const SizedBox(height: 16),
-        _isLoadingProfile 
-          ? const CircularProgressIndicator()
-          : Column(
-              children: [
-                Text(nom,
-                    style: const TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        color: _textDark)),
-                const SizedBox(height: 4),
-                Text(email,
-                    style: const TextStyle(fontSize: 14, color: _textGrey)),
-              ],
-            ),
       ],
     );
   }
