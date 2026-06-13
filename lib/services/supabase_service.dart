@@ -330,4 +330,23 @@ class SupabaseService {
 
     return result?['code_confirmation'];
   }
+
+  static Future<List<Map<String, dynamic>>> fetchUsersWithDocuments() async {
+    try {
+      final data = await client.from('users').select('*').order('created_at', ascending: false);
+      return List<Map<String, dynamic>>.from(data);
+    } catch (_) {
+      return [];
+    }
+  }
+
+  static Future<List<Map<String, dynamic>>> fetchTransactionsPlain() async {
+    try {
+      final data = await client.from('transactions').select('*').order('created_at', ascending: false);
+      return List<Map<String, dynamic>>.from(data);
+    } catch (_) {
+      return [];
+    }
+  }
+
 }
