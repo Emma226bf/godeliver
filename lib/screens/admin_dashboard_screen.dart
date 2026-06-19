@@ -5,7 +5,7 @@ import '../services/supabase_service.dart';
 import 'package:godeliver_2026/screens/alerte_screen.dart';
 import 'page_connexion/welcome_screen.dart';
 
-part 'admin_tabs/admin_boutiques_tab.dart';
+part 'page_admin/admin_boutiques_tab.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
   const AdminDashboardScreen({super.key});
