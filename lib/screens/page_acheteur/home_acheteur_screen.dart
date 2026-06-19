@@ -222,7 +222,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
     'Textile',
     'Aliments',
   ];
-  late final List<Product> _catalogue;
+  List<Product> _catalogue = [];
 
   @override
   void initState() {
