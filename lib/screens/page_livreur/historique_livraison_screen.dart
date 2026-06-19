@@ -36,8 +36,7 @@ class HistoriqueLivraisonScreen extends StatefulWidget {
       _HistoriqueLivraisonScreenState();
 }
 
-class _HistoriqueLivraisonScreenState
-    extends State<HistoriqueLivraisonScreen> {
+class _HistoriqueLivraisonScreenState extends State<HistoriqueLivraisonScreen> {
   String _filtrePeriode = 'Tout';
   String _filtreStatut = 'Tout';
 
@@ -89,8 +88,7 @@ class _HistoriqueLivraisonScreenState
       nomClient: 'Issouf Traoré',
       adresseDepart: 'Zone du Bois, Ouagadougou',
       adresseArrivee: 'Wemtenga, Ouagadougou',
-      trajetComplet:
-          'Zone du Bois → Boulevard Charles de Gaulle → Wemtenga',
+      trajetComplet: 'Zone du Bois → Boulevard Charles de Gaulle → Wemtenga',
       montant: 4000,
       distanceKm: 15.2,
       statut: 'termine',
@@ -103,8 +101,7 @@ class _HistoriqueLivraisonScreenState
       nomClient: 'Mariam Compaoré',
       adresseDepart: 'Dassasgho, Ouagadougou',
       adresseArrivee: 'Tampouy, Ouagadougou',
-      trajetComplet:
-          'Dassasgho → Avenue Kwame Nkrumah → Tampouy',
+      trajetComplet: 'Dassasgho → Avenue Kwame Nkrumah → Tampouy',
       montant: 2000,
       distanceKm: 9.7,
       statut: 'termine',
@@ -117,8 +114,7 @@ class _HistoriqueLivraisonScreenState
       nomClient: 'Salif Ouédraogo',
       adresseDepart: 'Karpala, Ouagadougou',
       adresseArrivee: 'Secteur 30, Ouagadougou',
-      trajetComplet:
-          'Karpala → Route de Fada → Secteur 30',
+      trajetComplet: 'Karpala → Route de Fada → Secteur 30',
       montant: 3500,
       distanceKm: 18.4,
       statut: 'termine',
@@ -128,18 +124,18 @@ class _HistoriqueLivraisonScreenState
     ),
   ];
 
- List<HistoriqueLivraison> get _livraisonsFiltrees {
-  List<HistoriqueLivraison> result = _historique;
-  if (_filtrePeriode != 'Tout') {
-    result = result.where((l) => l.date == _filtrePeriode).toList();
+  List<HistoriqueLivraison> get _livraisonsFiltrees {
+    List<HistoriqueLivraison> result = _historique;
+    if (_filtrePeriode != 'Tout') {
+      result = result.where((l) => l.date == _filtrePeriode).toList();
+    }
+    if (_filtreStatut == 'Terminé') {
+      result = result.where((l) => l.statut == 'termine').toList();
+    } else if (_filtreStatut == 'Annulé') {
+      result = result.where((l) => l.statut == 'annule').toList();
+    }
+    return result;
   }
-  if (_filtreStatut == 'Terminé') {
-    result = result.where((l) => l.statut == 'termine').toList();
-  } else if (_filtreStatut == 'Annulé') {
-    result = result.where((l) => l.statut == 'annule').toList();
-  }
-  return result;
-}
 
   double get _totalGains => _livraisonsFiltrees
       .where((l) => l.statut == 'termine')
@@ -189,8 +185,7 @@ class _HistoriqueLivraisonScreenState
                     padding: const EdgeInsets.all(16),
                     itemCount: _livraisonsFiltrees.length,
                     itemBuilder: (context, index) {
-                      return _buildCarteHistorique(
-                          _livraisonsFiltrees[index]);
+                      return _buildCarteHistorique(_livraisonsFiltrees[index]);
                     },
                   ),
           ),
@@ -205,9 +200,21 @@ class _HistoriqueLivraisonScreenState
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
       child: Row(
         children: [
-          _buildStatResume('$_totalTerminees', 'Terminées', Icons.check_circle_outline),
-          _buildStatResume('${_totalKm.toStringAsFixed(1)} km', 'Distance', Icons.route),
-          _buildStatResume('${_totalGains.toInt()} F', 'Gains', Icons.account_balance_wallet_outlined),
+          _buildStatResume(
+            '$_totalTerminees',
+            'Terminées',
+            Icons.check_circle_outline,
+          ),
+          _buildStatResume(
+            '${_totalKm.toStringAsFixed(1)} km',
+            'Distance',
+            Icons.route,
+          ),
+          _buildStatResume(
+            '${_totalGains.toInt()} F',
+            'Gains',
+            Icons.account_balance_wallet_outlined,
+          ),
         ],
       ),
     );
@@ -219,22 +226,26 @@ class _HistoriqueLivraisonScreenState
         margin: const EdgeInsets.symmetric(horizontal: 5),
         padding: const EdgeInsets.symmetric(vertical: 12),
         decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.12),
+          color: Colors.white.withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(16),
         ),
         child: Column(
           children: [
             Icon(icon, color: Colors.white, size: 22),
             const SizedBox(height: 6),
-            Text(value,
-                style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 15)),
+            Text(
+              value,
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+                fontSize: 15,
+              ),
+            ),
             const SizedBox(height: 2),
-            Text(label,
-                style: const TextStyle(
-                    color: Colors.white70, fontSize: 11)),
+            Text(
+              label,
+              style: const TextStyle(color: Colors.white70, fontSize: 11),
+            ),
           ],
         ),
       ),
@@ -256,74 +267,85 @@ class _HistoriqueLivraisonScreenState
         scrollDirection: Axis.horizontal,
         child: Row(
           children: periodes
-              .map((p) => GestureDetector(
-                    onTap: () =>
-                        setState(() => _filtrePeriode = p),
-                    child: Container(
-                      margin: const EdgeInsets.only(right: 8),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: _filtrePeriode == p
-                            ? const Color(0xFF2979FF)
-                            : const Color(0xFFF0F0F0),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        p,
-                        style: TextStyle(
-                          color: _filtrePeriode == p
-                              ? Colors.white
-                              : Colors.grey,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
+              .map(
+                (p) => GestureDetector(
+                  onTap: () => setState(() => _filtrePeriode = p),
+                  child: Container(
+                    margin: const EdgeInsets.only(right: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _filtrePeriode == p
+                          ? const Color(0xFF2979FF)
+                          : const Color(0xFFF0F0F0),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      p,
+                      style: TextStyle(
+                        color: _filtrePeriode == p ? Colors.white : Colors.grey,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                  ))
+                  ),
+                ),
+              )
               .toList(),
         ),
       ),
     );
   }
+
   Widget _buildFiltreStatut() {
-  final statuts = ['Tout', 'Terminé', 'Annulé'];
-  return Container(
-    color: Colors.white,
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-    child: SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: statuts.map((s) => GestureDetector(
-          onTap: () => setState(() => _filtreStatut = s),
-          child: Container(
-            margin: const EdgeInsets.only(right: 8),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-            decoration: BoxDecoration(
-              color: _filtreStatut == s
-                  ? const Color(0xFF2979FF)
-                  : const Color(0xFFF0F0F0),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Text(s,
-              style: TextStyle(
-                color: _filtreStatut == s ? Colors.white : Colors.grey,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              )),
-          ),
-        )).toList(),
+    final statuts = ['Tout', 'Terminé', 'Annulé'];
+    return Container(
+      color: Colors.white,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: statuts
+              .map(
+                (s) => GestureDetector(
+                  onTap: () => setState(() => _filtreStatut = s),
+                  child: Container(
+                    margin: const EdgeInsets.only(right: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _filtreStatut == s
+                          ? const Color(0xFF2979FF)
+                          : const Color(0xFFF0F0F0),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      s,
+                      style: TextStyle(
+                        color: _filtreStatut == s ? Colors.white : Colors.grey,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              )
+              .toList(),
+        ),
       ),
-    ),
-  );
-}
+    );
+  }
 
   Widget _buildCarteHistorique(HistoriqueLivraison livraison) {
     final bool estTerminee = livraison.statut == 'termine';
-    final Color couleurStatut =
-        estTerminee ? const Color(0xFF43A047) : Colors.red;
-    final String labelStatut =
-        estTerminee ? 'Terminé' : 'Annulé';
+    final Color couleurStatut = estTerminee
+        ? const Color(0xFF43A047)
+        : Colors.red;
+    final String labelStatut = estTerminee ? 'Terminé' : 'Annulé';
 
     bool _afficherTrajet = false;
 
@@ -336,7 +358,7 @@ class _HistoriqueLivraisonScreenState
             borderRadius: BorderRadius.circular(16),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.03),
+                color: Colors.black.withValues(alpha: 0.03),
                 blurRadius: 10,
                 offset: const Offset(0, 4),
               ),
@@ -347,42 +369,60 @@ class _HistoriqueLivraisonScreenState
               // En-tête
               Container(
                 padding: const EdgeInsets.symmetric(
-                    horizontal: 16, vertical: 12),
+                  horizontal: 16,
+                  vertical: 12,
+                ),
                 decoration: BoxDecoration(
-                  color: couleurStatut.withOpacity(0.08),
+                  color: couleurStatut.withValues(alpha: 0.08),
                   borderRadius: const BorderRadius.vertical(
-                      top: Radius.circular(16)),
+                    top: Radius.circular(16),
+                  ),
                 ),
                 child: Row(
                   children: [
-                    Text(livraison.id,
-                        style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 14,
-                            color: Color(0xFF1A1A2E))),
+                    Text(
+                      livraison.id,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                        color: Color(0xFF1A1A2E),
+                      ),
+                    ),
                     const Spacer(),
                     Text(
                       '${livraison.date} • ${livraison.heure}',
                       style: const TextStyle(
-                          fontSize: 12, color: Colors.grey, fontWeight: FontWeight.w500),
+                        fontSize: 12,
+                        color: Colors.grey,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                     const SizedBox(width: 10),
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 4),
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
-                        color: couleurStatut.withOpacity(0.15),
+                        color: couleurStatut.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Row(
                         children: [
-                          Icon(estTerminee ? Icons.check_circle : Icons.cancel, size: 12, color: couleurStatut),
+                          Icon(
+                            estTerminee ? Icons.check_circle : Icons.cancel,
+                            size: 12,
+                            color: couleurStatut,
+                          ),
                           const SizedBox(width: 4),
-                          Text(labelStatut,
-                              style: TextStyle(
-                                  color: couleurStatut,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold)),
+                          Text(
+                            labelStatut,
+                            style: TextStyle(
+                              color: couleurStatut,
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -401,30 +441,44 @@ class _HistoriqueLivraisonScreenState
                         Container(
                           padding: const EdgeInsets.all(6),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF2979FF).withOpacity(0.1),
+                            color: const Color(
+                              0xFF2979FF,
+                            ).withValues(alpha: 0.1),
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(Icons.person,
-                              size: 16, color: Color(0xFF2979FF)),
+                          child: const Icon(
+                            Icons.person,
+                            size: 16,
+                            color: Color(0xFF2979FF),
+                          ),
                         ),
                         const SizedBox(width: 10),
-                        Text(livraison.nomClient,
-                            style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 15,
-                                color: Color(0xFF1A1A2E))),
+                        Text(
+                          livraison.nomClient,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                            color: Color(0xFF1A1A2E),
+                          ),
+                        ),
                         const Spacer(),
                         if (estTerminee)
                           Row(
                             children: [
-                              const Icon(Icons.access_time_filled,
-                                  size: 14, color: Colors.grey),
+                              const Icon(
+                                Icons.access_time_filled,
+                                size: 14,
+                                color: Colors.grey,
+                              ),
                               const SizedBox(width: 4),
-                              Text(livraison.duree,
-                                  style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: Colors.grey)),
+                              Text(
+                                livraison.duree,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.grey,
+                                ),
+                              ),
                             ],
                           ),
                       ],
@@ -438,14 +492,21 @@ class _HistoriqueLivraisonScreenState
                         Column(
                           children: [
                             const SizedBox(height: 2),
-                            const Icon(Icons.trip_origin,
-                                size: 14, color: Color(0xFF43A047)),
+                            const Icon(
+                              Icons.trip_origin,
+                              size: 14,
+                              color: Color(0xFF43A047),
+                            ),
                             Container(
-                                width: 2,
-                                height: 24,
-                                color: Colors.grey.shade300),
-                            const Icon(Icons.location_on,
-                                size: 14, color: Color(0xFFE53935)),
+                              width: 2,
+                              height: 24,
+                              color: Colors.grey.shade300,
+                            ),
+                            const Icon(
+                              Icons.location_on,
+                              size: 14,
+                              color: Color(0xFFE53935),
+                            ),
                           ],
                         ),
                         const SizedBox(width: 12),
@@ -453,17 +514,23 @@ class _HistoriqueLivraisonScreenState
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(livraison.adresseDepart,
-                                  style: const TextStyle(
-                                      fontSize: 13,
-                                      color: Colors.grey,
-                                      fontWeight: FontWeight.w500)),
+                              Text(
+                                livraison.adresseDepart,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  color: Colors.grey,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
                               const SizedBox(height: 16),
-                              Text(livraison.adresseArrivee,
-                                  style: const TextStyle(
-                                      fontSize: 13,
-                                      color: Color(0xFF1A1A2E),
-                                      fontWeight: FontWeight.bold)),
+                              Text(
+                                livraison.adresseArrivee,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  color: Color(0xFF1A1A2E),
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -483,35 +550,52 @@ class _HistoriqueLivraisonScreenState
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
-                          children: livraison.trajetComplet.split('→').asMap().entries.map((entry) {
-                            final index = entry.key;
-                            final etape = entry.value;
-                            final etapes = livraison.trajetComplet.split('→');
-                            final isLast = index == etapes.length - 1;
-                            return Padding(
-                              padding: const EdgeInsets.only(bottom: 8),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Icon(
-                                    isLast ? Icons.location_on : Icons.adjust,
-                                    size: 14,
-                                    color: isLast ? Colors.red : const Color(0xFF2979FF),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(etape.trim(),
-                                      style: TextStyle(
-                                        fontSize: 12, 
-                                        color: isLast ? const Color(0xFF1A1A2E) : Colors.grey.shade700,
-                                        fontWeight: isLast ? FontWeight.bold : FontWeight.normal
+                          children: livraison.trajetComplet
+                              .split('→')
+                              .asMap()
+                              .entries
+                              .map((entry) {
+                                final index = entry.key;
+                                final etape = entry.value;
+                                final etapes = livraison.trajetComplet.split(
+                                  '→',
+                                );
+                                final isLast = index == etapes.length - 1;
+                                return Padding(
+                                  padding: const EdgeInsets.only(bottom: 8),
+                                  child: Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Icon(
+                                        isLast
+                                            ? Icons.location_on
+                                            : Icons.adjust,
+                                        size: 14,
+                                        color: isLast
+                                            ? Colors.red
+                                            : const Color(0xFF2979FF),
                                       ),
-                                    ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          etape.trim(),
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: isLast
+                                                ? const Color(0xFF1A1A2E)
+                                                : Colors.grey.shade700,
+                                            fontWeight: isLast
+                                                ? FontWeight.bold
+                                                : FontWeight.normal,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                ],
-                              ),
-                            );
-                          }).toList(),
+                                );
+                              })
+                              .toList(),
                         ),
                       ),
                     ],
@@ -525,20 +609,23 @@ class _HistoriqueLivraisonScreenState
                       children: [
                         // Montant
                         Column(
-                          crossAxisAlignment:
-                              CrossAxisAlignment.start,
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
                               '${livraison.montant.toInt()} FCFA',
                               style: const TextStyle(
-                                  color: Color(0xFF2979FF),
-                                  fontWeight: FontWeight.w900,
-                                  fontSize: 18),
+                                color: Color(0xFF2979FF),
+                                fontWeight: FontWeight.w900,
+                                fontSize: 18,
+                              ),
                             ),
                             Text(
                               '${livraison.distanceKm} km parcourus',
                               style: const TextStyle(
-                                  fontSize: 11, color: Colors.grey, fontWeight: FontWeight.w500),
+                                fontSize: 11,
+                                color: Colors.grey,
+                                fontWeight: FontWeight.w500,
+                              ),
                             ),
                           ],
                         ),
@@ -546,32 +633,53 @@ class _HistoriqueLivraisonScreenState
                         // Boutons
                         TextButton(
                           onPressed: () => setLocalState(
-                              () => _afficherTrajet = !_afficherTrajet),
+                            () => _afficherTrajet = !_afficherTrajet,
+                          ),
                           style: TextButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
                             minimumSize: Size.zero,
                             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           ),
                           child: Text(
                             _afficherTrajet ? 'Masquer' : 'Détails',
                             style: const TextStyle(
-                                color: Colors.grey,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600),
+                              color: Colors.grey,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                         const SizedBox(width: 8),
                         TextButton.icon(
-                          onPressed: () {}, // Temporaire, le Navigator posait problème s'il n'est pas importé
+                          onPressed:
+                              () {}, // Temporaire, le Navigator posait problème s'il n'est pas importé
                           style: TextButton.styleFrom(
-                            backgroundColor: const Color(0xFF43A047).withOpacity(0.1),
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            backgroundColor: const Color(
+                              0xFF43A047,
+                            ).withValues(alpha: 0.1),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
                           ),
-                          icon: const Icon(Icons.map, size: 16, color: Color(0xFF43A047)),
+                          icon: const Icon(
+                            Icons.map,
+                            size: 16,
+                            color: Color(0xFF43A047),
+                          ),
                           label: const Text(
                             'Carte',
-                            style: TextStyle(color: Color(0xFF43A047), fontSize: 13, fontWeight: FontWeight.bold),
+                            style: TextStyle(
+                              color: Color(0xFF43A047),
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         ),
                       ],
@@ -593,8 +701,10 @@ class _HistoriqueLivraisonScreenState
         children: [
           Icon(Icons.history, size: 60, color: Colors.grey),
           SizedBox(height: 12),
-          Text('Aucun historique trouvé',
-              style: TextStyle(color: Colors.grey, fontSize: 15)),
+          Text(
+            'Aucun historique trouvé',
+            style: TextStyle(color: Colors.grey, fontSize: 15),
+          ),
         ],
       ),
     );

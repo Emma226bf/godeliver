@@ -59,8 +59,10 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
       duration: const Duration(milliseconds: 800),
     );
     _fadeAnim = CurvedAnimation(parent: _animController, curve: Curves.easeOut);
-    _slideAnim = Tween<Offset>(begin: const Offset(0, 0.15), end: Offset.zero)
-        .animate(CurvedAnimation(parent: _animController, curve: Curves.easeOut));
+    _slideAnim = Tween<Offset>(
+      begin: const Offset(0, 0.15),
+      end: Offset.zero,
+    ).animate(CurvedAnimation(parent: _animController, curve: Curves.easeOut));
     _animController.forward();
     // ── Écouter les nouvelles demandes de l'acheteur ──
     goDeliverState.addListener(_onNouvellesDemandes);
@@ -82,111 +84,187 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
       builder: (_) => Padding(
         padding: EdgeInsets.only(
-          left: 24, right: 24, top: 24,
+          left: 24,
+          right: 24,
+          top: 24,
           bottom: MediaQuery.of(context).viewInsets.bottom + 24,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(width: 40, height: 4,
-                decoration: BoxDecoration(color: Colors.grey.shade300,
-                    borderRadius: BorderRadius.circular(2))),
-            const SizedBox(height: 20),
-            Row(children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                      colors: [Color(0xFF2196F3), Color(0xFF00BFA5)]),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(Icons.account_balance_wallet_rounded,
-                    color: Colors.white, size: 20),
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Colors.grey.shade300,
+                borderRadius: BorderRadius.circular(2),
               ),
-              const SizedBox(width: 12),
-              const Text('Mon Portefeuille',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold,
-                      color: Color(0xFF1A1A2E))),
-            ]),
+            ),
+            const SizedBox(height: 20),
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF2196F3), Color(0xFF00BFA5)],
+                    ),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(
+                    Icons.account_balance_wallet_rounded,
+                    color: Colors.white,
+                    size: 20,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                const Text(
+                  'Mon Portefeuille',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF1A1A2E),
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: 6),
-            Text('Solde disponible : $_solde FCFA',
-                style: const TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
+            Text(
+              'Solde disponible : $_solde FCFA',
+              style: const TextStyle(fontSize: 13, color: Color(0xFF6B7280)),
+            ),
             const SizedBox(height: 20),
-            Row(children: [
-              Expanded(
-                child: GestureDetector(
-                  onTap: () { Navigator.pop(context); _ouvrirRecharge(); },
-                  child: Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        begin: Alignment.topLeft, end: Alignment.bottomRight,
-                        colors: [Color(0xFF43A047), Color(0xFF66BB6A)],
+            Row(
+              children: [
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () {
+                      Navigator.pop(context);
+                      _ouvrirRecharge();
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [Color(0xFF43A047), Color(0xFF66BB6A)],
+                        ),
+                        borderRadius: BorderRadius.circular(14),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(
+                              0xFF43A047,
+                            ).withValues(alpha: 0.3),
+                            blurRadius: 10,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
                       ),
-                      borderRadius: BorderRadius.circular(14),
-                      boxShadow: [BoxShadow(
-                          color: const Color(0xFF43A047).withOpacity(0.3),
-                          blurRadius: 10, offset: const Offset(0, 4))],
+                      child: Column(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.2),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.add_rounded,
+                              color: Colors.white,
+                              size: 26,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          const Text(
+                            'Recharger',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Ajouter des fonds',
+                            style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.8),
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                    child: Column(children: [
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.2),
-                            shape: BoxShape.circle),
-                        child: const Icon(Icons.add_rounded, color: Colors.white, size: 26),
-                      ),
-                      const SizedBox(height: 10),
-                      const Text('Recharger',
-                          style: TextStyle(color: Colors.white,
-                              fontWeight: FontWeight.bold, fontSize: 14)),
-                      const SizedBox(height: 4),
-                      Text('Ajouter des fonds',
-                          style: TextStyle(color: Colors.white.withOpacity(0.8), fontSize: 11)),
-                    ]),
                   ),
                 ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: GestureDetector(
-                  onTap: () { Navigator.pop(context); _ouvrirRetrait(); },
-                  child: Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        begin: Alignment.topLeft, end: Alignment.bottomRight,
-                        colors: [Color(0xFF2196F3), Color(0xFF00BFA5)],
+                const SizedBox(width: 14),
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () {
+                      Navigator.pop(context);
+                      _ouvrirRetrait();
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [Color(0xFF2196F3), Color(0xFF00BFA5)],
+                        ),
+                        borderRadius: BorderRadius.circular(14),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(
+                              0xFF2196F3,
+                            ).withValues(alpha: 0.3),
+                            blurRadius: 10,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
                       ),
-                      borderRadius: BorderRadius.circular(14),
-                      boxShadow: [BoxShadow(
-                          color: const Color(0xFF2196F3).withOpacity(0.3),
-                          blurRadius: 10, offset: const Offset(0, 4))],
+                      child: Column(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.2),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.arrow_upward_rounded,
+                              color: Colors.white,
+                              size: 26,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          const Text(
+                            'Retirer',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Vers Orange Money',
+                            style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.8),
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                    child: Column(children: [
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.2),
-                            shape: BoxShape.circle),
-                        child: const Icon(Icons.arrow_upward_rounded,
-                            color: Colors.white, size: 26),
-                      ),
-                      const SizedBox(height: 10),
-                      const Text('Retirer',
-                          style: TextStyle(color: Colors.white,
-                              fontWeight: FontWeight.bold, fontSize: 14)),
-                      const SizedBox(height: 4),
-                      Text('Vers Orange Money',
-                          style: TextStyle(color: Colors.white.withOpacity(0.8), fontSize: 11)),
-                    ]),
                   ),
                 ),
-              ),
-            ]),
+              ],
+            ),
             const SizedBox(height: 8),
           ],
         ),
@@ -200,52 +278,107 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
       builder: (_) => Padding(
         padding: EdgeInsets.only(
-          left: 24, right: 24, top: 24,
+          left: 24,
+          right: 24,
+          top: 24,
           bottom: MediaQuery.of(context).viewInsets.bottom + 24,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Center(child: Container(width: 40, height: 4,
-                decoration: BoxDecoration(color: Colors.grey.shade300,
-                    borderRadius: BorderRadius.circular(2)))),
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade300,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
             const SizedBox(height: 20),
-            Row(children: [
-              Container(padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(color: const Color(0xFF43A047),
-                      borderRadius: BorderRadius.circular(10)),
-                  child: const Icon(Icons.add_rounded, color: Colors.white, size: 20)),
-              const SizedBox(width: 12),
-              const Text('Recharger mon compte',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold,
-                      color: Color(0xFF1A1A2E))),
-            ]),
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF43A047),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(
+                    Icons.add_rounded,
+                    color: Colors.white,
+                    size: 20,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                const Text(
+                  'Recharger mon compte',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF1A1A2E),
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: 16),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              decoration: BoxDecoration(color: const Color(0xFFF4F7FB),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFD1D5DB))),
-              child: Row(children: [
-                Container(width: 36, height: 36,
+              decoration: BoxDecoration(
+                color: const Color(0xFFF4F7FB),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFD1D5DB)),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
                     decoration: BoxDecoration(
-                        color: Colors.orange.withOpacity(0.15),
-                        borderRadius: BorderRadius.circular(8)),
-                    child: const Icon(Icons.phone_android_rounded,
-                        color: Colors.orange, size: 20)),
-                const SizedBox(width: 12),
-                const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Orange Money', style: TextStyle(fontWeight: FontWeight.bold,
-                      fontSize: 14, color: Color(0xFF1A1A2E))),
-                  Text('56891214', style: TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
-                ]),
-                const Spacer(),
-                const Icon(Icons.check_circle_rounded, color: Colors.orange, size: 20),
-              ]),
+                      color: Colors.orange.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Icon(
+                      Icons.phone_android_rounded,
+                      color: Colors.orange,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  const Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Orange Money',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                          color: Color(0xFF1A1A2E),
+                        ),
+                      ),
+                      Text(
+                        '56891214',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF6B7280),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const Spacer(),
+                  const Icon(
+                    Icons.check_circle_rounded,
+                    color: Colors.orange,
+                    size: 20,
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 16),
             TextField(
@@ -254,12 +387,23 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
               decoration: InputDecoration(
                 hintText: 'Montant à recharger (FCFA)',
                 hintStyle: const TextStyle(color: Color(0xFF9CA3AF)),
-                prefixIcon: const Icon(Icons.attach_money_rounded, color: Color(0xFF43A047)),
-                filled: true, fillColor: const Color(0xFFF4F7FB),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide.none),
-                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: Color(0xFF43A047), width: 1.5)),
+                prefixIcon: const Icon(
+                  Icons.attach_money_rounded,
+                  color: Color(0xFF43A047),
+                ),
+                filled: true,
+                fillColor: const Color(0xFFF4F7FB),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide.none,
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(
+                    color: Color(0xFF43A047),
+                    width: 1.5,
+                  ),
+                ),
               ),
             ),
             const SizedBox(height: 20),
@@ -268,21 +412,29 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
               child: ElevatedButton(
                 onPressed: () {
                   Navigator.pop(context);
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                    content: const Text('✅ Demande de recharge envoyée !'),
-                    backgroundColor: const Color(0xFF43A047),
-                    behavior: SnackBarBehavior.floating,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  ));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: const Text('✅ Demande de recharge envoyée !'),
+                      backgroundColor: const Color(0xFF43A047),
+                      behavior: SnackBarBehavior.floating,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  );
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF43A047),
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                 ),
-                child: const Text('Confirmer la recharge',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                child: const Text(
+                  'Confirmer la recharge',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                ),
               ),
             ),
           ],
@@ -297,39 +449,62 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
       builder: (_) => Padding(
         padding: EdgeInsets.only(
-          left: 24, right: 24, top: 24,
+          left: 24,
+          right: 24,
+          top: 24,
           bottom: MediaQuery.of(context).viewInsets.bottom + 24,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Center(child: Container(width: 40, height: 4,
-                decoration: BoxDecoration(color: Colors.grey.shade300,
-                    borderRadius: BorderRadius.circular(2)))),
-            const SizedBox(height: 20),
-            Row(children: [
-              Container(
-                padding: const EdgeInsets.all(8),
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                      colors: [Color(0xFF2196F3), Color(0xFF00BFA5)]),
-                  borderRadius: BorderRadius.circular(10),
+                  color: Colors.grey.shade300,
+                  borderRadius: BorderRadius.circular(2),
                 ),
-                child: const Icon(Icons.account_balance_wallet_rounded,
-                    color: Colors.white, size: 20),
               ),
-              const SizedBox(width: 12),
-              const Text('Retirer des fonds',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold,
-                      color: Color(0xFF1A1A2E))),
-            ]),
+            ),
+            const SizedBox(height: 20),
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF2196F3), Color(0xFF00BFA5)],
+                    ),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(
+                    Icons.account_balance_wallet_rounded,
+                    color: Colors.white,
+                    size: 20,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                const Text(
+                  'Retirer des fonds',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF1A1A2E),
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: 6),
-            Text('Solde disponible : $_solde FCFA',
-                style: const TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
+            Text(
+              'Solde disponible : $_solde FCFA',
+              style: const TextStyle(fontSize: 13, color: Color(0xFF6B7280)),
+            ),
             const SizedBox(height: 20),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -338,22 +513,50 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: const Color(0xFFD1D5DB)),
               ),
-              child: Row(children: [
-                Container(width: 36, height: 36,
+              child: Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
                     decoration: BoxDecoration(
-                        color: Colors.orange.withOpacity(0.15),
-                        borderRadius: BorderRadius.circular(8)),
-                    child: const Icon(Icons.phone_android_rounded,
-                        color: Colors.orange, size: 20)),
-                const SizedBox(width: 12),
-                const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Orange Money', style: TextStyle(fontWeight: FontWeight.bold,
-                      fontSize: 14, color: Color(0xFF1A1A2E))),
-                  Text('56891214', style: TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
-                ]),
-                const Spacer(),
-                const Icon(Icons.check_circle_rounded, color: Colors.orange, size: 20),
-              ]),
+                      color: Colors.orange.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Icon(
+                      Icons.phone_android_rounded,
+                      color: Colors.orange,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  const Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Orange Money',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                          color: Color(0xFF1A1A2E),
+                        ),
+                      ),
+                      Text(
+                        '56891214',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF6B7280),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const Spacer(),
+                  const Icon(
+                    Icons.check_circle_rounded,
+                    color: Colors.orange,
+                    size: 20,
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 16),
             TextField(
@@ -362,12 +565,23 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
               decoration: InputDecoration(
                 hintText: 'Montant à retirer (FCFA)',
                 hintStyle: const TextStyle(color: Color(0xFF9CA3AF)),
-                prefixIcon: const Icon(Icons.attach_money_rounded, color: Color(0xFF2196F3)),
-                filled: true, fillColor: const Color(0xFFF4F7FB),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide.none),
-                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: Color(0xFF2196F3), width: 1.5)),
+                prefixIcon: const Icon(
+                  Icons.attach_money_rounded,
+                  color: Color(0xFF2196F3),
+                ),
+                filled: true,
+                fillColor: const Color(0xFFF4F7FB),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide.none,
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(
+                    color: Color(0xFF2196F3),
+                    width: 1.5,
+                  ),
+                ),
               ),
             ),
             const SizedBox(height: 20),
@@ -376,21 +590,29 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
               child: ElevatedButton(
                 onPressed: () {
                   Navigator.pop(context);
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                    content: const Text('✅ Demande de retrait envoyée !'),
-                    backgroundColor: const Color(0xFF2196F3),
-                    behavior: SnackBarBehavior.floating,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  ));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: const Text('✅ Demande de retrait envoyée !'),
+                      backgroundColor: const Color(0xFF2196F3),
+                      behavior: SnackBarBehavior.floating,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  );
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF2196F3),
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                 ),
-                child: const Text('Confirmer le retrait',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                child: const Text(
+                  'Confirmer le retrait',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                ),
               ),
             ),
           ],
@@ -403,29 +625,62 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
       builder: (_) => Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Center(child: Container(width: 40, height: 4,
-                decoration: BoxDecoration(color: Colors.grey.shade300,
-                    borderRadius: BorderRadius.circular(2)))),
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade300,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
             const SizedBox(height: 20),
-            const Text('Plus d\'options',
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold,
-                    color: Color(0xFF1A1A2E))),
+            const Text(
+              'Plus d\'options',
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF1A1A2E),
+              ),
+            ),
             const SizedBox(height: 16),
-            _optionItem(Icons.map_rounded, 'Carte GPS', 'Voir les zones de livraison',
-                const Color(0xFF2196F3), () => Navigator.pop(context)),
-            _optionItem(Icons.bar_chart_rounded, 'Statistiques', 'Vos performances du mois',
-                const Color(0xFF7C4DFF), () => Navigator.pop(context)),
-            _optionItem(Icons.support_agent_rounded, 'Support', 'Contacter l\'assistance GoDeliver',
-                const Color(0xFF00BFA5), () => Navigator.pop(context)),
-            _optionItem(Icons.settings_rounded, 'Paramètres', 'Gérer votre compte',
-                const Color(0xFF9CA3AF), () => Navigator.pop(context)),
+            _optionItem(
+              Icons.map_rounded,
+              'Carte GPS',
+              'Voir les zones de livraison',
+              const Color(0xFF2196F3),
+              () => Navigator.pop(context),
+            ),
+            _optionItem(
+              Icons.bar_chart_rounded,
+              'Statistiques',
+              'Vos performances du mois',
+              const Color(0xFF7C4DFF),
+              () => Navigator.pop(context),
+            ),
+            _optionItem(
+              Icons.support_agent_rounded,
+              'Support',
+              'Contacter l\'assistance GoDeliver',
+              const Color(0xFF00BFA5),
+              () => Navigator.pop(context),
+            ),
+            _optionItem(
+              Icons.settings_rounded,
+              'Paramètres',
+              'Gérer votre compte',
+              const Color(0xFF9CA3AF),
+              () => Navigator.pop(context),
+            ),
             const SizedBox(height: 8),
           ],
         ),
@@ -437,70 +692,135 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
       builder: (_) => Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Center(child: Container(width: 40, height: 4,
-                decoration: BoxDecoration(color: Colors.grey.shade300,
-                    borderRadius: BorderRadius.circular(2)))),
-            const SizedBox(height: 20),
-            Row(children: [
-              Container(
-                padding: const EdgeInsets.all(8),
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                      colors: [Color(0xFF2196F3), Color(0xFF00BFA5)]),
-                  borderRadius: BorderRadius.circular(10),
+                  color: Colors.grey.shade300,
+                  borderRadius: BorderRadius.circular(2),
                 ),
-                child: const Icon(Icons.dashboard_rounded, color: Colors.white, size: 20),
               ),
-              const SizedBox(width: 12),
-              const Text('Tableau de bord',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold,
-                      color: Color(0xFF1A1A2E))),
-            ]),
+            ),
             const SizedBox(height: 20),
-            Row(children: [
-              _statCard('$_solde', 'FCFA', 'Solde',
-                  Icons.account_balance_wallet_rounded, const Color(0xFF2196F3)),
-              const SizedBox(width: 12),
-              _statCard('3', 'livraisons', 'Aujourd\'hui',
-                  Icons.delivery_dining_rounded, const Color(0xFF00BFA5)),
-            ]),
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF2196F3), Color(0xFF00BFA5)],
+                    ),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(
+                    Icons.dashboard_rounded,
+                    color: Colors.white,
+                    size: 20,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                const Text(
+                  'Tableau de bord',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF1A1A2E),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            Row(
+              children: [
+                _statCard(
+                  '$_solde',
+                  'FCFA',
+                  'Solde',
+                  Icons.account_balance_wallet_rounded,
+                  const Color(0xFF2196F3),
+                ),
+                const SizedBox(width: 12),
+                _statCard(
+                  '3',
+                  'livraisons',
+                  'Aujourd\'hui',
+                  Icons.delivery_dining_rounded,
+                  const Color(0xFF00BFA5),
+                ),
+              ],
+            ),
             const SizedBox(height: 12),
-            Row(children: [
-              _statCard('1', 'en cours', 'Active',
-                  Icons.sync_rounded, const Color(0xFF7C4DFF)),
-              const SizedBox(width: 12),
-              _statCard('4.8', '/ 5', 'Note',
-                  Icons.star_rounded, const Color(0xFFFFB300)),
-            ]),
-            const SizedBox(height: 20),
-            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                const Text('Objectif journalier',
-                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13,
-                        color: Color(0xFF1A1A2E))),
-                Text('$_solde / 15 000 FCFA',
-                    style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
-              ]),
-              const SizedBox(height: 8),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(6),
-                child: const LinearProgressIndicator(
-                  value: 0.5, minHeight: 10,
-                  backgroundColor: Color(0xFFE0E0E0),
-                  valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF2196F3)),
+            Row(
+              children: [
+                _statCard(
+                  '1',
+                  'en cours',
+                  'Active',
+                  Icons.sync_rounded,
+                  const Color(0xFF7C4DFF),
                 ),
-              ),
-              const SizedBox(height: 4),
-              const Text('50% de l\'objectif atteint 🎯',
-                  style: TextStyle(fontSize: 11, color: Color(0xFF6B7280))),
-            ]),
+                const SizedBox(width: 12),
+                _statCard(
+                  '4.8',
+                  '/ 5',
+                  'Note',
+                  Icons.star_rounded,
+                  const Color(0xFFFFB300),
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Objectif journalier',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                        color: Color(0xFF1A1A2E),
+                      ),
+                    ),
+                    Text(
+                      '$_solde / 15 000 FCFA',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFF6B7280),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: const LinearProgressIndicator(
+                    value: 0.5,
+                    minHeight: 10,
+                    backgroundColor: Color(0xFFE0E0E0),
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      Color(0xFF2196F3),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  '50% de l\'objectif atteint 🎯',
+                  style: TextStyle(fontSize: 11, color: Color(0xFF6B7280)),
+                ),
+              ],
+            ),
             const SizedBox(height: 8),
           ],
         ),
@@ -508,73 +828,135 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
     );
   }
 
-  Widget _statCard(String value, String unit, String label,
-      IconData icon, Color color) {
+  Widget _statCard(
+    String value,
+    String unit,
+    String label,
+    IconData icon,
+    Color color,
+  ) {
     return Expanded(
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: color.withOpacity(0.07),
+          color: color.withValues(alpha: 0.07),
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: color.withOpacity(0.15)),
+          border: Border.all(color: color.withValues(alpha: 0.15)),
         ),
-        child: Row(children: [
-          Container(
+        child: Row(
+          children: [
+            Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                  color: color.withOpacity(0.15),
-                  borderRadius: BorderRadius.circular(10)),
-              child: Icon(icon, color: color, size: 20)),
-          const SizedBox(width: 10),
-          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            RichText(text: TextSpan(children: [
-              TextSpan(text: value, style: TextStyle(
-                  fontWeight: FontWeight.bold, fontSize: 16, color: color)),
-              TextSpan(text: ' $unit', style: const TextStyle(
-                  fontSize: 10, color: Color(0xFF6B7280))),
-            ])),
-            Text(label, style: const TextStyle(
-                fontSize: 11, color: Color(0xFF6B7280))),
-          ]),
-        ]),
+                color: color.withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icon, color: color, size: 20),
+            ),
+            const SizedBox(width: 10),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                RichText(
+                  text: TextSpan(
+                    children: [
+                      TextSpan(
+                        text: value,
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                          color: color,
+                        ),
+                      ),
+                      TextSpan(
+                        text: ' $unit',
+                        style: const TextStyle(
+                          fontSize: 10,
+                          color: Color(0xFF6B7280),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: Color(0xFF6B7280),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _optionItem(IconData icon, String titre, String sousTitre,
-      Color couleur, VoidCallback onTap) {
+  Widget _optionItem(
+    IconData icon,
+    String titre,
+    String sousTitre,
+    Color couleur,
+    VoidCallback onTap,
+  ) {
     return GestureDetector(
       onTap: onTap,
       child: Container(
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: couleur.withOpacity(0.06),
+          color: couleur.withValues(alpha: 0.06),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: couleur.withOpacity(0.15)),
+          border: Border.all(color: couleur.withValues(alpha: 0.15)),
         ),
-        child: Row(children: [
-          Container(width: 40, height: 40,
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
               decoration: BoxDecoration(
-                  color: couleur.withOpacity(0.12),
-                  borderRadius: BorderRadius.circular(10)),
-              child: Icon(icon, color: couleur, size: 22)),
-          const SizedBox(width: 14),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(titre, style: const TextStyle(fontWeight: FontWeight.bold,
-                fontSize: 14, color: Color(0xFF1A1A2E))),
-            Text(sousTitre, style: const TextStyle(
-                fontSize: 12, color: Color(0xFF6B7280))),
-          ])),
-          Icon(Icons.arrow_forward_ios_rounded, size: 14, color: couleur),
-        ]),
+                color: couleur.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icon, color: couleur, size: 22),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    titre,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                      color: Color(0xFF1A1A2E),
+                    ),
+                  ),
+                  Text(
+                    sousTitre,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Color(0xFF6B7280),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.arrow_forward_ios_rounded, size: 14, color: couleur),
+          ],
+        ),
       ),
     );
   }
 
   Widget _decorCircle(double size, Color color) {
-    return Container(width: size, height: size,
-        decoration: BoxDecoration(shape: BoxShape.circle, color: color));
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+    );
   }
 
   @override
@@ -584,14 +966,29 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
       animation: goDeliverState,
       builder: (context, _) {
         final List<Map<String, dynamic>> historiques = [
-          {'titre': 'Livraison SIAO', 'date': 'Hier  10:35', 'montant': '+2500', 'statut': 'Payé'},
-          {'titre': 'Livraison SAABA', 'date': 'Hier  9:30', 'montant': '+3500', 'statut': 'Payé'},
-          {'titre': 'Livraison ZAD', 'date': 'Jeudi  8:15', 'montant': '+1500', 'statut': 'Payé'},
+          {
+            'titre': 'Livraison SIAO',
+            'date': 'Hier  10:35',
+            'montant': '+2500',
+            'statut': 'Payé',
+          },
+          {
+            'titre': 'Livraison SAABA',
+            'date': 'Hier  9:30',
+            'montant': '+3500',
+            'statut': 'Payé',
+          },
+          {
+            'titre': 'Livraison ZAD',
+            'date': 'Jeudi  8:15',
+            'montant': '+1500',
+            'statut': 'Payé',
+          },
         ];
 
         return Scaffold(
           bottomNavigationBar: BottomAppBar(
-            color: Colors.white.withOpacity(0.92),
+            color: Colors.white.withValues(alpha: 0.92),
             elevation: 10,
             shape: const CircularNotchedRectangle(),
             notchMargin: 8,
@@ -603,28 +1000,51 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                   _buildNavItem(Icons.home_rounded, 'Home', true, () {}),
                   // ── Bouton Livraison → DemandesLivraisonScreen ──
                   GestureDetector(
-                    onTap: () => Navigator.push(context, MaterialPageRoute(
-                        builder: (_) => const DemandesLivraisonScreen())),
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const DemandesLivraisonScreen(),
+                      ),
+                    ),
                     behavior: HitTestBehavior.opaque,
                     child: Stack(
                       clipBehavior: Clip.none,
                       children: [
-                        Column(mainAxisSize: MainAxisSize.min, children: const [
-                          Icon(Icons.delivery_dining,
-                              color: Color(0xFF9CA3AF), size: 24),
-                          Text('Livraison',
-                              style: TextStyle(fontSize: 11, color: Color(0xFF9CA3AF))),
-                        ]),
+                        Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: const [
+                            Icon(
+                              Icons.delivery_dining,
+                              color: Color(0xFF9CA3AF),
+                              size: 24,
+                            ),
+                            Text(
+                              'Livraison',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: Color(0xFF9CA3AF),
+                              ),
+                            ),
+                          ],
+                        ),
                         if (_nouvellesDemandes > 0)
                           Positioned(
-                            top: -4, right: -8,
+                            top: -4,
+                            right: -8,
                             child: Container(
                               padding: const EdgeInsets.all(3),
                               decoration: const BoxDecoration(
-                                  color: Colors.red, shape: BoxShape.circle),
-                              child: Text('$_nouvellesDemandes',
-                                  style: const TextStyle(color: Colors.white,
-                                      fontSize: 9, fontWeight: FontWeight.bold)),
+                                color: Colors.red,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Text(
+                                '$_nouvellesDemandes',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
                             ),
                           ),
                       ],
@@ -632,12 +1052,20 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                   ),
                   const SizedBox(width: 48),
                   _buildNavItem(Icons.history, 'Historique', false, () {
-                    Navigator.push(context, MaterialPageRoute(
-                        builder: (_) => const HistoriqueLivraisonScreen()));
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const HistoriqueLivraisonScreen(),
+                      ),
+                    );
                   }),
                   _buildNavItem(Icons.person_outline, 'Profil', false, () {
-                    Navigator.push(context, MaterialPageRoute(
-                        builder: (context) => const ProfilLivreurScreen()));
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const ProfilLivreurScreen(),
+                      ),
+                    );
                   }),
                 ],
               ),
@@ -647,49 +1075,81 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
           floatingActionButton: GestureDetector(
             onTap: _ouvrirTableauDeBord,
             child: Container(
-              width: 56, height: 56,
+              width: 56,
+              height: 56,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 gradient: const LinearGradient(
-                    colors: [Color(0xFF2196F3), Color(0xFF00BFA5)]),
-                boxShadow: [BoxShadow(
-                    color: const Color(0xFF2196F3).withOpacity(0.4),
-                    blurRadius: 12, offset: const Offset(0, 4))],
+                  colors: [Color(0xFF2196F3), Color(0xFF00BFA5)],
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF2196F3).withValues(alpha: 0.4),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
               ),
-              child: const Icon(Icons.dashboard_rounded,
-                  color: Colors.white, size: 28),
+              child: const Icon(
+                Icons.dashboard_rounded,
+                color: Colors.white,
+                size: 28,
+              ),
             ),
           ),
-          floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
+          floatingActionButtonLocation:
+              FloatingActionButtonLocation.centerDocked,
 
           body: Container(
             decoration: const BoxDecoration(
               gradient: LinearGradient(
-                begin: Alignment.topLeft, end: Alignment.bottomRight,
-                colors: [Color(0xFFEDF6FB), Color(0xFFE8F5F0),
-                  Color(0xFFF7FBFF), Color(0xFFEAF7F0)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Color(0xFFEDF6FB),
+                  Color(0xFFE8F5F0),
+                  Color(0xFFF7FBFF),
+                  Color(0xFFEAF7F0),
+                ],
                 stops: [0.0, 0.35, 0.65, 1.0],
               ),
             ),
             child: SafeArea(
               child: Stack(
                 children: [
-                  Positioned(top: -60, left: -80,
-                      child: _decorCircle(220,
-                          const Color(0xFFB2E8D5).withOpacity(0.35))),
-                  Positioned(bottom: -40, right: -60,
-                      child: _decorCircle(180,
-                          const Color(0xFFB3D9F5).withOpacity(0.3))),
-                  Positioned(top: 100, right: -50,
-                      child: _decorCircle(130,
-                          const Color(0xFFC8F0E0).withOpacity(0.25))),
+                  Positioned(
+                    top: -60,
+                    left: -80,
+                    child: _decorCircle(
+                      220,
+                      const Color(0xFFB2E8D5).withValues(alpha: 0.35),
+                    ),
+                  ),
+                  Positioned(
+                    bottom: -40,
+                    right: -60,
+                    child: _decorCircle(
+                      180,
+                      const Color(0xFFB3D9F5).withValues(alpha: 0.3),
+                    ),
+                  ),
+                  Positioned(
+                    top: 100,
+                    right: -50,
+                    child: _decorCircle(
+                      130,
+                      const Color(0xFFC8F0E0).withValues(alpha: 0.25),
+                    ),
+                  ),
                   FadeTransition(
                     opacity: _fadeAnim,
                     child: SlideTransition(
                       position: _slideAnim,
                       child: SingleChildScrollView(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 20, vertical: 16),
+                          horizontal: 20,
+                          vertical: 16,
+                        ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -701,108 +1161,170 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                                 Row(
                                   children: [
                                     Container(
-                                      width: 34, height: 34,
+                                      width: 34,
+                                      height: 34,
                                       decoration: BoxDecoration(
                                         gradient: const LinearGradient(
-                                          colors: [Color(0xFF2196F3), Color(0xFF00BFA5)],
+                                          colors: [
+                                            Color(0xFF2196F3),
+                                            Color(0xFF00BFA5),
+                                          ],
                                         ),
                                         borderRadius: BorderRadius.circular(10),
                                       ),
                                       child: const Center(
-                                        child: Text('Go',
-                                            style: TextStyle(
-                                                color: Colors.white,
-                                                fontWeight: FontWeight.bold,
-                                                fontSize: 14)),
+                                        child: Text(
+                                          'Go',
+                                          style: TextStyle(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 14,
+                                          ),
+                                        ),
                                       ),
                                     ),
                                     const SizedBox(width: 8),
                                     RichText(
-                                      text: const TextSpan(children: [
-                                        TextSpan(
+                                      text: const TextSpan(
+                                        children: [
+                                          TextSpan(
                                             text: 'Go',
                                             style: TextStyle(
-                                                fontSize: 18,
-                                                fontWeight: FontWeight.bold,
-                                                color: Color(0xFF2196F3))),
-                                        TextSpan(
+                                              fontSize: 18,
+                                              fontWeight: FontWeight.bold,
+                                              color: Color(0xFF2196F3),
+                                            ),
+                                          ),
+                                          TextSpan(
                                             text: 'Deliver',
                                             style: TextStyle(
-                                                fontSize: 18,
-                                                fontWeight: FontWeight.bold,
-                                                color: Color(0xFF00BFA5))),
-                                      ]),
+                                              fontSize: 18,
+                                              fontWeight: FontWeight.bold,
+                                              color: Color(0xFF00BFA5),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ],
                                 ),
                                 // Boutons droite
-                                Row(children: [
-                                  // Ouagadougou
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 10, vertical: 6),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFE8F5F0),
-                                      borderRadius: BorderRadius.circular(20),
-                                    ),
-                                    child: Row(children: const [
-                                      Icon(Icons.location_on,
-                                          color: Color(0xFF00BFA5), size: 16),
-                                      SizedBox(width: 4),
-                                      Text('Ouagadougou',
-                                          style: TextStyle(
-                                              color: Color(0xFF00BFA5),
-                                              fontWeight: FontWeight.w600,
-                                              fontSize: 12)),
-                                      SizedBox(width: 2),
-                                      Icon(Icons.keyboard_arrow_down_rounded,
-                                          color: Color(0xFF00BFA5), size: 16),
-                                    ]),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  // Cadeaux
-                                  GestureDetector(
-                                    onTap: () => Navigator.push(context,
-                                        MaterialPageRoute(
-                                            builder: (_) => const CadeauxScreen())),
-                                    child: Container(
+                                Row(
+                                  children: [
+                                    // Ouagadougou
+                                    Container(
                                       padding: const EdgeInsets.symmetric(
-                                          horizontal: 12, vertical: 6),
+                                        horizontal: 10,
+                                        vertical: 6,
+                                      ),
                                       decoration: BoxDecoration(
-                                        gradient: const LinearGradient(colors: [
-                                          Color(0xFFE8F5F0), Color(0xFFF7FBFF)
-                                        ]),
+                                        color: const Color(0xFFE8F5F0),
                                         borderRadius: BorderRadius.circular(20),
                                       ),
-                                      child: Row(children: const [
-                                        Icon(Icons.card_giftcard,
-                                            color: Color(0xFF00BFA5), size: 18),
-                                        SizedBox(width: 4),
-                                        Text('Cadeaux',
+                                      child: Row(
+                                        children: const [
+                                          Icon(
+                                            Icons.location_on,
+                                            color: Color(0xFF00BFA5),
+                                            size: 16,
+                                          ),
+                                          SizedBox(width: 4),
+                                          Text(
+                                            'Ouagadougou',
                                             style: TextStyle(
+                                              color: Color(0xFF00BFA5),
+                                              fontWeight: FontWeight.w600,
+                                              fontSize: 12,
+                                            ),
+                                          ),
+                                          SizedBox(width: 2),
+                                          Icon(
+                                            Icons.keyboard_arrow_down_rounded,
+                                            color: Color(0xFF00BFA5),
+                                            size: 16,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    // Cadeaux
+                                    GestureDetector(
+                                      onTap: () => Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (_) => const CadeauxScreen(),
+                                        ),
+                                      ),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 6,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          gradient: const LinearGradient(
+                                            colors: [
+                                              Color(0xFFE8F5F0),
+                                              Color(0xFFF7FBFF),
+                                            ],
+                                          ),
+                                          borderRadius: BorderRadius.circular(
+                                            20,
+                                          ),
+                                        ),
+                                        child: Row(
+                                          children: const [
+                                            Icon(
+                                              Icons.card_giftcard,
+                                              color: Color(0xFF00BFA5),
+                                              size: 18,
+                                            ),
+                                            SizedBox(width: 4),
+                                            Text(
+                                              'Cadeaux',
+                                              style: TextStyle(
                                                 color: Color(0xFF00BFA5),
                                                 fontWeight: FontWeight.w600,
-                                                fontSize: 13)),
-                                      ]),
+                                                fontSize: 13,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
                                     ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  // Notifications
-                                  GestureDetector(
-                                    onTap: () => Navigator.push(context,
-                                        MaterialPageRoute(builder: (context) =>
-                                            const NotificationLivreurScreen())),
-                                    child: Stack(children: [
-                                      const Icon(Icons.notifications_outlined,
-                                          size: 28, color: Color(0xFF1A1A2E)),
-                                      Positioned(right: 0, top: 0,
-                                          child: Container(width: 8, height: 8,
+                                    const SizedBox(width: 8),
+                                    // Notifications
+                                    GestureDetector(
+                                      onTap: () => Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (context) =>
+                                              const NotificationLivreurScreen(),
+                                        ),
+                                      ),
+                                      child: Stack(
+                                        children: [
+                                          const Icon(
+                                            Icons.notifications_outlined,
+                                            size: 28,
+                                            color: Color(0xFF1A1A2E),
+                                          ),
+                                          Positioned(
+                                            right: 0,
+                                            top: 0,
+                                            child: Container(
+                                              width: 8,
+                                              height: 8,
                                               decoration: const BoxDecoration(
-                                                  color: Colors.red,
-                                                  shape: BoxShape.circle))),
-                                    ]),
-                                  ),
-                                ]),
+                                                color: Colors.red,
+                                                shape: BoxShape.circle,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ],
                             ),
 
@@ -816,64 +1338,89 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                                 gradient: const LinearGradient(
                                   begin: Alignment.topLeft,
                                   end: Alignment.bottomRight,
-                                  colors: [Color(0xFF2196F3), Color(0xFF00BFA5)],
+                                  colors: [
+                                    Color(0xFF2196F3),
+                                    Color(0xFF00BFA5),
+                                  ],
                                 ),
                                 borderRadius: BorderRadius.circular(20),
-                                boxShadow: [BoxShadow(
-                                    color: Colors.blue.withOpacity(0.07),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.blue.withValues(alpha: 0.07),
                                     blurRadius: 30,
-                                    offset: const Offset(0, 10))],
+                                    offset: const Offset(0, 10),
+                                  ),
+                                ],
                               ),
                               child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                        _isLoadingProfile 
-                                            ? 'Chargement...' 
-                                            : '${_livreurProfile?['first_name'] ?? 'Livreur'} ${_livreurProfile?['last_name'] ?? ''}',
-                                        style: const TextStyle(fontSize: 22,
-                                            fontWeight: FontWeight.bold,
-                                            color: Colors.white)),
-                                    const SizedBox(height: 14),
-                                    Text('Orange money: ${_livreurProfile?['phone'] ?? 'Non défini'}',
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    _isLoadingProfile
+                                        ? 'Chargement...'
+                                        : '${_livreurProfile?['first_name'] ?? 'Livreur'} ${_livreurProfile?['last_name'] ?? ''}',
+                                    style: const TextStyle(
+                                      fontSize: 22,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 14),
+                                  Text(
+                                    'Orange money: ${_livreurProfile?['phone'] ?? 'Non défini'}',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Text(
+                                        '$_solde FCFA',
                                         style: const TextStyle(
+                                          fontSize: 28,
+                                          fontWeight: FontWeight.bold,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                      ElevatedButton.icon(
+                                        onPressed: _ouvrirPortefeuille,
+                                        icon: const Icon(
+                                          Icons.account_balance_wallet_rounded,
+                                          size: 16,
+                                          color: Colors.white,
+                                        ),
+                                        label: const Text(
+                                          'Gérer',
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.w600,
                                             color: Colors.white,
-                                            fontSize: 15,
-                                            fontWeight: FontWeight.w500)),
-                                    const SizedBox(height: 10),
-                                    Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.spaceBetween,
-                                        children: [
-                                          Text('$_solde FCFA',
-                                              style: const TextStyle(
-                                                  fontSize: 28,
-                                                  fontWeight: FontWeight.bold,
-                                                  color: Colors.white)),
-                                          ElevatedButton.icon(
-                                            onPressed: _ouvrirPortefeuille,
-                                            icon: const Icon(
-                                                Icons.account_balance_wallet_rounded,
-                                                size: 16,
-                                                color: Colors.white),
-                                            label: const Text('Gérer',
-                                                style: TextStyle(
-                                                    fontWeight: FontWeight.w600,
-                                                    color: Colors.white)),
-                                            style: ElevatedButton.styleFrom(
-                                              backgroundColor:
-                                                  Colors.black.withOpacity(0.2),
-                                              foregroundColor: Colors.white,
-                                              elevation: 0,
-                                              shape: RoundedRectangleBorder(
-                                                  borderRadius:
-                                                      BorderRadius.circular(20)),
-                                              padding: const EdgeInsets.symmetric(
-                                                  horizontal: 16, vertical: 10),
+                                          ),
+                                        ),
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: Colors.black
+                                              .withValues(alpha: 0.2),
+                                          foregroundColor: Colors.white,
+                                          elevation: 0,
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              20,
                                             ),
                                           ),
-                                        ]),
-                                  ]),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 16,
+                                            vertical: 10,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
                             ),
 
                             const SizedBox(height: 16),
@@ -881,46 +1428,59 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                             // ── Disponibilité ──
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 16, vertical: 12),
+                                horizontal: 16,
+                                vertical: 12,
+                              ),
                               decoration: BoxDecoration(
                                 color: _isAvailable
-                                    ? const Color(0xFF43A047).withOpacity(0.1)
-                                    : Colors.red.withOpacity(0.1),
+                                    ? const Color(
+                                        0xFF43A047,
+                                      ).withValues(alpha: 0.1)
+                                    : Colors.red.withValues(alpha: 0.1),
                                 borderRadius: BorderRadius.circular(14),
                                 border: Border.all(
                                   color: _isAvailable
-                                      ? const Color(0xFF43A047).withOpacity(0.3)
-                                      : Colors.red.withOpacity(0.3),
+                                      ? const Color(
+                                          0xFF43A047,
+                                        ).withValues(alpha: 0.3)
+                                      : Colors.red.withValues(alpha: 0.3),
                                 ),
                               ),
-                              child: Row(children: [
-                                Container(width: 10, height: 10,
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 10,
+                                    height: 10,
                                     decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        color: _isAvailable
-                                            ? const Color(0xFF43A047)
-                                            : Colors.red)),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(
-                                    _isAvailable
-                                        ? '🟢 Disponible pour les livraisons'
-                                        : '🔴 Indisponible',
-                                    style: TextStyle(
+                                      shape: BoxShape.circle,
+                                      color: _isAvailable
+                                          ? const Color(0xFF43A047)
+                                          : Colors.red,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      _isAvailable
+                                          ? '🟢 Disponible pour les livraisons'
+                                          : '🔴 Indisponible',
+                                      style: TextStyle(
                                         fontWeight: FontWeight.w600,
                                         fontSize: 13,
                                         color: _isAvailable
                                             ? const Color(0xFF43A047)
-                                            : Colors.red),
+                                            : Colors.red,
+                                      ),
+                                    ),
                                   ),
-                                ),
-                                Switch(
-                                  value: _isAvailable,
-                                  onChanged: (val) =>
-                                      goDeliverState.setAvailable(val),
-                                  activeColor: const Color(0xFF43A047),
-                                ),
-                              ]),
+                                  Switch(
+                                    value: _isAvailable,
+                                    onChanged: (val) =>
+                                        goDeliverState.setAvailable(val),
+                                    activeColor: const Color(0xFF43A047),
+                                  ),
+                                ],
+                              ),
                             ),
 
                             const SizedBox(height: 16),
@@ -928,52 +1488,85 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                             // ── Badge nouvelles demandes → DemandesLivraisonScreen ──
                             if (_nouvellesDemandes > 0)
                               GestureDetector(
-                                onTap: () => Navigator.push(context,
-                                    MaterialPageRoute(builder: (_) =>
-                                        const DemandesLivraisonScreen())),
+                                onTap: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        const DemandesLivraisonScreen(),
+                                  ),
+                                ),
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(
-                                      horizontal: 16, vertical: 12),
+                                    horizontal: 16,
+                                    vertical: 12,
+                                  ),
                                   decoration: BoxDecoration(
-                                    color: Colors.orange.withOpacity(0.1),
+                                    color: Colors.orange.withValues(alpha: 0.1),
                                     borderRadius: BorderRadius.circular(14),
                                     border: Border.all(
-                                        color: Colors.orange.withOpacity(0.3)),
-                                  ),
-                                  child: Row(children: [
-                                    Container(
-                                      width: 32, height: 32,
-                                      decoration: BoxDecoration(
-                                          color: Colors.orange,
-                                          borderRadius: BorderRadius.circular(8)),
-                                      child: Center(
-                                          child: Text('$_nouvellesDemandes',
-                                              style: const TextStyle(
-                                                  color: Colors.white,
-                                                  fontWeight: FontWeight.bold,
-                                                  fontSize: 14))),
+                                      color: Colors.orange.withValues(
+                                        alpha: 0.3,
+                                      ),
                                     ),
-                                    const SizedBox(width: 12),
-                                    const Expanded(child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text('Nouvelles demandes !',
-                                            style: TextStyle(
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        width: 32,
+                                        height: 32,
+                                        decoration: BoxDecoration(
+                                          color: Colors.orange,
+                                          borderRadius: BorderRadius.circular(
+                                            8,
+                                          ),
+                                        ),
+                                        child: Center(
+                                          child: Text(
+                                            '$_nouvellesDemandes',
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 14,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      const Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              'Nouvelles demandes !',
+                                              style: TextStyle(
                                                 fontWeight: FontWeight.bold,
                                                 fontSize: 13,
-                                                color: Color(0xFF1A1A2E))),
-                                        Text('Appuyez pour voir et répondre',
-                                            style: TextStyle(
-                                                fontSize: 11, color: Colors.grey)),
-                                      ],
-                                    )),
-                                    const Icon(Icons.arrow_forward_ios,
-                                        size: 14, color: Colors.orange),
-                                  ]),
+                                                color: Color(0xFF1A1A2E),
+                                              ),
+                                            ),
+                                            Text(
+                                              'Appuyez pour voir et répondre',
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                color: Colors.grey,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const Icon(
+                                        Icons.arrow_forward_ios,
+                                        size: 14,
+                                        color: Colors.orange,
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
 
-                            if (_nouvellesDemandes > 0) const SizedBox(height: 16),
+                            if (_nouvellesDemandes > 0)
+                              const SizedBox(height: 16),
 
                             const SizedBox(height: 24),
 
@@ -981,20 +1574,39 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceAround,
                               children: [
-                                _buildActionButton(Icons.sync_rounded, 'En cours',
-                                    onTap: () => Navigator.push(context,
-                                        MaterialPageRoute(builder: (_) =>
-                                            const LivraisonScreen(ongletInitial: 2)))),
-                                _buildActionButton(Icons.task_alt_rounded, 'Demandes',
-                                    onTap: () => Navigator.push(context,
-                                        MaterialPageRoute(builder: (_) =>
-                                            const DemandesLivraisonScreen()))),
                                 _buildActionButton(
-                                    Icons.account_balance_wallet_outlined,
-                                    'Retirer',
-                                    onTap: _ouvrirRetrait),
-                                _buildActionButton(Icons.more_horiz, 'Plus',
-                                    onTap: _ouvrirPlus),
+                                  Icons.sync_rounded,
+                                  'En cours',
+                                  onTap: () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => const LivraisonScreen(
+                                        ongletInitial: 2,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                _buildActionButton(
+                                  Icons.task_alt_rounded,
+                                  'Demandes',
+                                  onTap: () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) =>
+                                          const DemandesLivraisonScreen(),
+                                    ),
+                                  ),
+                                ),
+                                _buildActionButton(
+                                  Icons.account_balance_wallet_outlined,
+                                  'Retirer',
+                                  onTap: _ouvrirRetrait,
+                                ),
+                                _buildActionButton(
+                                  Icons.more_horiz,
+                                  'Plus',
+                                  onTap: _ouvrirPlus,
+                                ),
                               ],
                             ),
 
@@ -1002,24 +1614,34 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
 
                             // ── Historiques ──
                             Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  const Text('Historiques',
-                                      style: TextStyle(
-                                          fontSize: 18,
-                                          fontWeight: FontWeight.bold,
-                                          color: Color(0xFF1A1A2E))),
-                                  TextButton(
-                                    onPressed: () => Navigator.push(context,
-                                        MaterialPageRoute(builder: (_) =>
-                                            const HistoriqueLivraisonScreen())),
-                                    child: const Text('Tout voir',
-                                        style: TextStyle(
-                                            color: Color(0xFF2196F3),
-                                            fontWeight: FontWeight.w600)),
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                const Text(
+                                  'Historiques',
+                                  style: TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.bold,
+                                    color: Color(0xFF1A1A2E),
                                   ),
-                                ]),
+                                ),
+                                TextButton(
+                                  onPressed: () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) =>
+                                          const HistoriqueLivraisonScreen(),
+                                    ),
+                                  ),
+                                  child: const Text(
+                                    'Tout voir',
+                                    style: TextStyle(
+                                      color: Color(0xFF2196F3),
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                             const SizedBox(height: 8),
                             ...historiques
                                 .map((item) => _buildHistoriqueItem(item))
@@ -1038,27 +1660,38 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
     );
   }
 
-  Widget _buildActionButton(IconData icon, String label,
-      {required VoidCallback onTap}) {
+  Widget _buildActionButton(
+    IconData icon,
+    String label, {
+    required VoidCallback onTap,
+  }) {
     return GestureDetector(
       onTap: onTap,
-      child: Column(children: [
-        Container(
-          width: 60, height: 60,
-          decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.92),
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: [BoxShadow(
-                color: Colors.blue.withOpacity(0.07),
-                blurRadius: 30,
-                offset: const Offset(0, 10))],
+      child: Column(
+        children: [
+          Container(
+            width: 60,
+            height: 60,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.92),
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.blue.withValues(alpha: 0.07),
+                  blurRadius: 30,
+                  offset: const Offset(0, 10),
+                ),
+              ],
+            ),
+            child: Icon(icon, color: const Color(0xFF1A1A2E), size: 26),
           ),
-          child: Icon(icon, color: const Color(0xFF1A1A2E), size: 26),
-        ),
-        const SizedBox(height: 6),
-        Text(label,
-            style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
-      ]),
+          const SizedBox(height: 6),
+          Text(
+            label,
+            style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280)),
+          ),
+        ],
+      ),
     );
   }
 
@@ -1067,60 +1700,107 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.92),
+        color: Colors.white.withValues(alpha: 0.92),
         borderRadius: BorderRadius.circular(18),
-        boxShadow: [BoxShadow(
-            color: Colors.blue.withOpacity(0.07),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.blue.withValues(alpha: 0.07),
             blurRadius: 30,
-            offset: const Offset(0, 10))],
+            offset: const Offset(0, 10),
+          ),
+        ],
       ),
-      child: Row(children: [
-        Container(width: 36, height: 36,
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
             decoration: BoxDecoration(
-                color: const Color(0xFFE8F5F0),
-                borderRadius: BorderRadius.circular(10)),
-            child: const Icon(Icons.check_circle_outline,
-                color: Color(0xFF00BFA5), size: 22)),
-        const SizedBox(width: 12),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(item['titre'], style: const TextStyle(
-                  fontWeight: FontWeight.w600, fontSize: 14,
-                  color: Color(0xFF1A1A2E))),
-              const SizedBox(height: 3),
-              Text(item['date'], style: const TextStyle(
-                  fontSize: 12, color: Color(0xFF6B7280))),
-            ])),
-        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Text(item['montant'], style: const TextStyle(
+              color: const Color(0xFFE8F5F0),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Icon(
+              Icons.check_circle_outline,
               color: Color(0xFF00BFA5),
-              fontWeight: FontWeight.bold, fontSize: 15)),
-          const SizedBox(height: 3),
-          Text(item['statut'], style: const TextStyle(
-              fontSize: 12, color: Color(0xFF6B7280))),
-        ]),
-      ]),
+              size: 22,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  item['titre'],
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 14,
+                    color: Color(0xFF1A1A2E),
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  item['date'],
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: Color(0xFF6B7280),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                item['montant'],
+                style: const TextStyle(
+                  color: Color(0xFF00BFA5),
+                  fontWeight: FontWeight.bold,
+                  fontSize: 15,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                item['statut'],
+                style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280)),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
-  Widget _buildNavItem(IconData icon, String label,
-      bool isActive, VoidCallback onTap) {
+  Widget _buildNavItem(
+    IconData icon,
+    String label,
+    bool isActive,
+    VoidCallback onTap,
+  ) {
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Icon(icon,
-            color: isActive
-                ? const Color(0xFF2196F3)
-                : const Color(0xFF9CA3AF),
-            size: 24),
-        Text(label, style: TextStyle(
-            fontSize: 11,
-            color: isActive
-                ? const Color(0xFF2196F3)
-                : const Color(0xFF9CA3AF),
-            fontWeight: isActive ? FontWeight.w600 : FontWeight.normal)),
-      ]),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            icon,
+            color: isActive ? const Color(0xFF2196F3) : const Color(0xFF9CA3AF),
+            size: 24,
+          ),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              color: isActive
+                  ? const Color(0xFF2196F3)
+                  : const Color(0xFF9CA3AF),
+              fontWeight: isActive ? FontWeight.w600 : FontWeight.normal,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

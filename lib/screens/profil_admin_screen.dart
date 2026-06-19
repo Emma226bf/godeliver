@@ -116,7 +116,9 @@ class _ProfilAdminScreenState extends State<ProfilAdminScreen> {
           _isLoadingProfile = false;
 
           // Initialiser les contrôleurs avec les données
-          _nomController.text = '${profile?['first_name'] ?? ''} ${profile?['last_name'] ?? ''}'.trim();
+          _nomController.text =
+              '${profile?['first_name'] ?? ''} ${profile?['last_name'] ?? ''}'
+                  .trim();
           _telephoneController.text = profile?['phone'] ?? '';
           _emailController.text = _email ?? '';
           _adresseController.text = profile?['address'] ?? '';
@@ -220,9 +222,9 @@ class _ProfilAdminScreenState extends State<ProfilAdminScreen> {
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Erreur: $e')),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text('Erreur: $e')));
         }
       } finally {
         if (mounted) setState(() => _isUploadingAvatar = false);
@@ -264,8 +266,10 @@ class _ProfilAdminScreenState extends State<ProfilAdminScreen> {
               borderRadius: BorderRadius.circular(10),
               borderSide: BorderSide.none,
             ),
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 12,
+            ),
           ),
         ),
       ],
@@ -363,11 +367,14 @@ class _ProfilAdminScreenState extends State<ProfilAdminScreen> {
                       style: OutlinedButton.styleFrom(
                         side: const BorderSide(color: Colors.grey),
                         shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12)),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                         padding: const EdgeInsets.symmetric(vertical: 12),
                       ),
-                      child: const Text('Annuler',
-                          style: TextStyle(color: Colors.grey)),
+                      child: const Text(
+                        'Annuler',
+                        style: TextStyle(color: Colors.grey),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -389,10 +396,7 @@ class _ProfilAdminScreenState extends State<ProfilAdminScreen> {
 
                           if (mounted) {
                             setState(() {
-                              _profileData = {
-                                ...?_profileData,
-                                ...updatedData,
-                              };
+                              _profileData = {...?_profileData, ...updatedData};
                             });
                           }
 
@@ -403,7 +407,9 @@ class _ProfilAdminScreenState extends State<ProfilAdminScreen> {
                           if (mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
-                                content: Text('✓ Profil mis à jour avec succès'),
+                                content: Text(
+                                  '✓ Profil mis à jour avec succès',
+                                ),
                                 backgroundColor: Color(0xFF254761),
                                 duration: Duration(seconds: 2),
                               ),
@@ -424,14 +430,16 @@ class _ProfilAdminScreenState extends State<ProfilAdminScreen> {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: _primaryColor,
                         shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12)),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                         padding: const EdgeInsets.symmetric(vertical: 12),
                       ),
                       child: const Text(
                         'Enregistrer',
                         style: TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold),
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
                   ),
@@ -453,13 +461,13 @@ class _ProfilAdminScreenState extends State<ProfilAdminScreen> {
         appBar: AppBar(
           backgroundColor: _primaryColor,
           elevation: 0,
-          title: const Text('Profil Administrateur',
-              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+          title: const Text(
+            'Profil Administrateur',
+            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          ),
           centerTitle: true,
         ),
-        body: const Center(
-          child: CircularProgressIndicator(),
-        ),
+        body: const Center(child: CircularProgressIndicator()),
       );
     }
 
@@ -468,8 +476,10 @@ class _ProfilAdminScreenState extends State<ProfilAdminScreen> {
       appBar: AppBar(
         backgroundColor: _primaryColor,
         elevation: 0,
-        title: const Text('Profil Administrateur',
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        title: const Text(
+          'Profil Administrateur',
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        ),
         centerTitle: true,
       ),
       body: SingleChildScrollView(
@@ -494,8 +504,11 @@ class _ProfilAdminScreenState extends State<ProfilAdminScreen> {
                         ? NetworkImage(_profileData!['avatar_url'])
                         : null,
                     child: _profileData?['avatar_url'] == null
-                        ? const Icon(Icons.admin_panel_settings,
-                            size: 60, color: _primaryColor)
+                        ? const Icon(
+                            Icons.admin_panel_settings,
+                            size: 60,
+                            color: _primaryColor,
+                          )
                         : null,
                   ),
                 ),
@@ -504,23 +517,28 @@ class _ProfilAdminScreenState extends State<ProfilAdminScreen> {
                   child: Container(
                     padding: const EdgeInsets.all(10),
                     decoration: const BoxDecoration(
-                        color: _primaryColor,
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(color: Colors.black26, blurRadius: 4)
-                        ]),
+                      color: _primaryColor,
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(color: Colors.black26, blurRadius: 4),
+                      ],
+                    ),
                     child: _isUploadingAvatar
                         ? const SizedBox(
                             width: 20,
                             height: 20,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              valueColor:
-                                  AlwaysStoppedAnimation<Color>(Colors.white),
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                Colors.white,
+                              ),
                             ),
                           )
-                        : const Icon(Icons.camera_alt_rounded,
-                            size: 20, color: Colors.white),
+                        : const Icon(
+                            Icons.camera_alt_rounded,
+                            size: 20,
+                            color: Colors.white,
+                          ),
                   ),
                 ),
               ],
@@ -532,13 +550,16 @@ class _ProfilAdminScreenState extends State<ProfilAdminScreen> {
                   ? '${_profileData!['first_name']} ${_profileData!['last_name'] ?? ''}'
                   : 'Administrateur',
               style: const TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                  color: _textDark),
+                fontSize: 22,
+                fontWeight: FontWeight.bold,
+                color: _textDark,
+              ),
             ),
             const SizedBox(height: 4),
-            Text(_email ?? 'admin@godeliver.com',
-                style: const TextStyle(fontSize: 14, color: _textGrey)),
+            Text(
+              _email ?? 'admin@godeliver.com',
+              style: const TextStyle(fontSize: 14, color: _textGrey),
+            ),
             const SizedBox(height: 30),
             // ── Carte info ──
             Container(
@@ -548,31 +569,42 @@ class _ProfilAdminScreenState extends State<ProfilAdminScreen> {
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(16),
                 boxShadow: [
-                  BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 8)
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.05),
+                    blurRadius: 8,
+                  ),
                 ],
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Informations de profil',
-                      style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: _textDark)),
+                  const Text(
+                    'Informations de profil',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: _textDark,
+                    ),
+                  ),
                   const SizedBox(height: 16),
-                  _buildInfoRow('📱 Téléphone',
-                      _profileData?['phone'] ?? 'Non fourni'),
+                  _buildInfoRow(
+                    '📱 Téléphone',
+                    _profileData?['phone'] ?? 'Non fourni',
+                  ),
                   const SizedBox(height: 12),
                   _buildInfoRow(
-                      '📍 Adresse', _profileData?['address'] ?? 'Non fourni'),
+                    '📍 Adresse',
+                    _profileData?['address'] ?? 'Non fourni',
+                  ),
                   const SizedBox(height: 12),
                   _buildInfoRow('📧 Email', _email ?? 'Non fourni'),
-                  if (_profileData?['description'] != null)
-                    ...[
-                      const SizedBox(height: 12),
-                      _buildInfoRow('ℹ️ Description',
-                          _profileData!['description'] ?? 'Non fourni'),
-                    ],
+                  if (_profileData?['description'] != null) ...[
+                    const SizedBox(height: 12),
+                    _buildInfoRow(
+                      'ℹ️ Description',
+                      _profileData!['description'] ?? 'Non fourni',
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -590,7 +622,8 @@ class _ProfilAdminScreenState extends State<ProfilAdminScreen> {
                     backgroundColor: _primaryColor,
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12)),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
                 ),
@@ -615,7 +648,8 @@ class _ProfilAdminScreenState extends State<ProfilAdminScreen> {
                     foregroundColor: Colors.red,
                     side: const BorderSide(color: Colors.red),
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12)),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
                 ),
@@ -632,13 +666,20 @@ class _ProfilAdminScreenState extends State<ProfilAdminScreen> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label,
-            style: const TextStyle(
-                fontSize: 13, fontWeight: FontWeight.w600, color: _textGrey)),
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: _textGrey,
+          ),
+        ),
         const SizedBox(width: 12),
         Expanded(
-          child: Text(value,
-              style: const TextStyle(fontSize: 13, color: _textDark)),
+          child: Text(
+            value,
+            style: const TextStyle(fontSize: 13, color: _textDark),
+          ),
         ),
       ],
     );

@@ -9,13 +9,14 @@ class NouvelleLivraisonScreen extends StatefulWidget {
   const NouvelleLivraisonScreen({super.key});
 
   @override
-  State<NouvelleLivraisonScreen> createState() => _NouvelleLivraisonScreenState();
+  State<NouvelleLivraisonScreen> createState() =>
+      _NouvelleLivraisonScreenState();
 }
 
 class _NouvelleLivraisonScreenState extends State<NouvelleLivraisonScreen> {
   final TextEditingController _descriptionController = TextEditingController();
   final TextEditingController _phoneController = TextEditingController();
-  
+
   LatLng? _departCoords;
   LatLng? _arriveeCoords;
   String _departAddress = '';
@@ -39,7 +40,10 @@ class _NouvelleLivraisonScreenState extends State<NouvelleLivraisonScreen> {
       final url = Uri.parse(
         'https://nominatim.openstreetmap.org/reverse?format=json&lat=${coords.latitude}&lon=${coords.longitude}&zoom=18&addressdetails=1',
       );
-      final resp = await http.get(url, headers: {'User-Agent': 'GoDeliver/1.0'});
+      final resp = await http.get(
+        url,
+        headers: {'User-Agent': 'GoDeliver/1.0'},
+      );
       if (resp.statusCode == 200) {
         final data = jsonDecode(resp.body);
         return data['display_name'] ?? 'Position sélectionnée';
@@ -64,7 +68,7 @@ class _NouvelleLivraisonScreenState extends State<NouvelleLivraisonScreen> {
           final route = data['routes'][0];
           final distance = route['distance'] / 1000.0; // meters to km
           final coordinates = route['geometry']['coordinates'] as List;
-          
+
           setState(() {
             _distanceKm = distance;
             _routePoints = coordinates
@@ -77,7 +81,11 @@ class _NouvelleLivraisonScreenState extends State<NouvelleLivraisonScreen> {
       debugPrint('Error calculating distance: $e');
       // Fallback to straight line distance if OSRM fails
       final Distance distance = const Distance();
-      final double km = distance.as(LengthUnit.Kilometer, _departCoords!, _arriveeCoords!);
+      final double km = distance.as(
+        LengthUnit.Kilometer,
+        _departCoords!,
+        _arriveeCoords!,
+      );
       setState(() {
         _distanceKm = km;
         _routePoints = [_departCoords!, _arriveeCoords!];
@@ -117,11 +125,21 @@ class _NouvelleLivraisonScreenState extends State<NouvelleLivraisonScreen> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: _textDark, size: 20),
+          icon: const Icon(
+            Icons.arrow_back_ios_new_rounded,
+            color: _textDark,
+            size: 20,
+          ),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text('Nouvelle demande',
-            style: TextStyle(color: _textDark, fontWeight: FontWeight.bold, fontSize: 18)),
+        title: const Text(
+          'Nouvelle demande',
+          style: TextStyle(
+            color: _textDark,
+            fontWeight: FontWeight.bold,
+            fontSize: 18,
+          ),
+        ),
         centerTitle: true,
       ),
       body: SingleChildScrollView(
@@ -129,7 +147,10 @@ class _NouvelleLivraisonScreenState extends State<NouvelleLivraisonScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildSectionHeader('Description du colis', Icons.description_outlined),
+            _buildSectionHeader(
+              'Description du colis',
+              Icons.description_outlined,
+            ),
             const SizedBox(height: 12),
             _buildTextField(
               controller: _descriptionController,
@@ -160,23 +181,36 @@ class _NouvelleLivraisonScreenState extends State<NouvelleLivraisonScreen> {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: _accentColor.withOpacity(0.1),
+                  color: _accentColor.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: _accentColor.withOpacity(0.2)),
+                  border: Border.all(
+                    color: _accentColor.withValues(alpha: 0.2),
+                  ),
                 ),
                 child: Column(
                   children: [
                     Row(
                       children: [
-                        const Icon(Icons.route_rounded, color: _accentColor, size: 20),
+                        const Icon(
+                          Icons.route_rounded,
+                          color: _accentColor,
+                          size: 20,
+                        ),
                         const SizedBox(width: 12),
                         Text(
                           'Distance estimée : ',
-                          style: TextStyle(fontSize: 13, color: _textDark.withOpacity(0.7)),
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: _textDark.withValues(alpha: 0.7),
+                          ),
                         ),
                         Text(
                           '${_distanceKm!.toStringAsFixed(2)} km',
-                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: _accentColor),
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                            color: _accentColor,
+                          ),
                         ),
                       ],
                     ),
@@ -189,17 +223,28 @@ class _NouvelleLivraisonScreenState extends State<NouvelleLivraisonScreen> {
                       children: [
                         Row(
                           children: [
-                            const Icon(Icons.payments_outlined, color: _accentColor, size: 20),
+                            const Icon(
+                              Icons.payments_outlined,
+                              color: _accentColor,
+                              size: 20,
+                            ),
                             const SizedBox(width: 12),
                             Text(
                               'Tarif estimé : ',
-                              style: TextStyle(fontSize: 13, color: _textDark.withOpacity(0.7)),
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: _textDark.withValues(alpha: 0.7),
+                              ),
                             ),
                           ],
                         ),
                         Text(
                           '${(1000 + (_distanceKm! * 200)).toStringAsFixed(0)} FCFA',
-                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: _textDark),
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: _textDark,
+                          ),
                         ),
                       ],
                     ),
@@ -214,7 +259,10 @@ class _NouvelleLivraisonScreenState extends State<NouvelleLivraisonScreen> {
             _buildTypeLivraisonSection(),
             const SizedBox(height: 24),
 
-            _buildSectionHeader('Contact du destinataire', Icons.phone_android_rounded),
+            _buildSectionHeader(
+              'Contact du destinataire',
+              Icons.phone_android_rounded,
+            ),
             const SizedBox(height: 12),
             _buildTextField(
               controller: _phoneController,
@@ -235,7 +283,14 @@ class _NouvelleLivraisonScreenState extends State<NouvelleLivraisonScreen> {
       children: [
         Icon(icon, size: 20, color: _primaryColor),
         const SizedBox(width: 10),
-        Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: _textDark)),
+        Text(
+          title,
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+            color: _textDark,
+          ),
+        ),
       ],
     );
   }
@@ -250,7 +305,13 @@ class _NouvelleLivraisonScreenState extends State<NouvelleLivraisonScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 10, offset: const Offset(0, 4))],
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: TextField(
         controller: controller,
@@ -281,13 +342,22 @@ class _NouvelleLivraisonScreenState extends State<NouvelleLivraisonScreen> {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(16),
-          boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 10, offset: const Offset(0, 4))],
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.03),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
         ),
         child: Row(
           children: [
             Container(
               padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(color: color.withOpacity(0.1), borderRadius: BorderRadius.circular(10)),
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(10),
+              ),
               child: Icon(icon, color: color, size: 20),
             ),
             const SizedBox(width: 16),
@@ -295,7 +365,10 @@ class _NouvelleLivraisonScreenState extends State<NouvelleLivraisonScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(label, style: const TextStyle(fontSize: 12, color: _textGrey)),
+                  Text(
+                    label,
+                    style: const TextStyle(fontSize: 12, color: _textGrey),
+                  ),
                   const SizedBox(height: 4),
                   Text(
                     value.isEmpty ? 'Sélectionner sur la carte' : value,
@@ -304,7 +377,9 @@ class _NouvelleLivraisonScreenState extends State<NouvelleLivraisonScreen> {
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w500,
-                      color: value.isEmpty ? _textGrey.withOpacity(0.5) : _textDark,
+                      color: value.isEmpty
+                          ? _textGrey.withValues(alpha: 0.5)
+                          : _textDark,
                     ),
                   ),
                 ],
@@ -353,7 +428,7 @@ class _NouvelleLivraisonScreenState extends State<NouvelleLivraisonScreen> {
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: selected ? color.withOpacity(0.08) : Colors.white,
+          color: selected ? color.withValues(alpha: 0.08) : Colors.white,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: selected ? color : Colors.grey.shade200,
@@ -361,7 +436,7 @@ class _NouvelleLivraisonScreenState extends State<NouvelleLivraisonScreen> {
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.03),
+              color: Colors.black.withValues(alpha: 0.03),
               blurRadius: 10,
               offset: const Offset(0, 4),
             ),
@@ -372,7 +447,7 @@ class _NouvelleLivraisonScreenState extends State<NouvelleLivraisonScreen> {
             Container(
               padding: const EdgeInsets.all(9),
               decoration: BoxDecoration(
-                color: color.withOpacity(0.12),
+                color: color.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Icon(icon, color: color, size: 20),
@@ -418,7 +493,11 @@ class _NouvelleLivraisonScreenState extends State<NouvelleLivraisonScreen> {
         gradient: const LinearGradient(colors: [_primaryColor, _accentColor]),
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
-          BoxShadow(color: _primaryColor.withOpacity(0.3), blurRadius: 12, offset: const Offset(0, 6)),
+          BoxShadow(
+            color: _primaryColor.withValues(alpha: 0.3),
+            blurRadius: 12,
+            offset: const Offset(0, 6),
+          ),
         ],
       ),
       child: ElevatedButton(
@@ -426,11 +505,17 @@ class _NouvelleLivraisonScreenState extends State<NouvelleLivraisonScreen> {
         style: ElevatedButton.styleFrom(
           backgroundColor: Colors.transparent,
           shadowColor: Colors.transparent,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
         ),
         child: const Text(
           'Valider la demande',
-          style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+          ),
         ),
       ),
     );
@@ -443,7 +528,11 @@ class _NouvelleLivraisonScreenState extends State<NouvelleLivraisonScreen> {
         _phoneController.text.isEmpty ||
         _distanceKm == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Veuillez remplir tous les champs et sélectionner les positions.')),
+        const SnackBar(
+          content: Text(
+            'Veuillez remplir tous les champs et sélectionner les positions.',
+          ),
+        ),
       );
       return;
     }
@@ -465,8 +554,10 @@ class _NouvelleLivraisonScreenState extends State<NouvelleLivraisonScreen> {
               style: const TextStyle(fontWeight: FontWeight.w500),
             ),
             const SizedBox(height: 8),
-            Text('Distance: ${_distanceKm!.toStringAsFixed(2)} km', 
-                style: const TextStyle(fontSize: 12, color: _textGrey)),
+            Text(
+              'Distance: ${_distanceKm!.toStringAsFixed(2)} km',
+              style: const TextStyle(fontSize: 12, color: _textGrey),
+            ),
           ],
         ),
       ),
@@ -480,9 +571,13 @@ class _NouvelleLivraisonScreenState extends State<NouvelleLivraisonScreen> {
         showDialog(
           context: context,
           builder: (_) => AlertDialog(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            title: const Text('Demande placee en livraison',
-                style: TextStyle(fontWeight: FontWeight.bold)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            title: const Text(
+              'Demande placee en livraison',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
             content: const Text(
               'Votre demande standard a ete placee dans les livraisons en attente.',
               style: TextStyle(fontSize: 13, height: 1.4),
@@ -496,7 +591,9 @@ class _NouvelleLivraisonScreenState extends State<NouvelleLivraisonScreen> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: _primaryColor,
                   foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                 ),
                 child: const Text('OK'),
               ),
@@ -506,7 +603,7 @@ class _NouvelleLivraisonScreenState extends State<NouvelleLivraisonScreen> {
         return;
       }
       Navigator.pop(context); // Fermer le dialog de chargement
-      
+
       // Naviguer vers la liste des livreurs disponibles
       Navigator.pushReplacement(
         context,
@@ -515,7 +612,9 @@ class _NouvelleLivraisonScreenState extends State<NouvelleLivraisonScreen> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Demande envoyée ! Voici les livreurs disponibles près de chez vous.'),
+          content: Text(
+            'Demande envoyée ! Voici les livreurs disponibles près de chez vous.',
+          ),
           backgroundColor: _accentColor,
         ),
       );
@@ -525,7 +624,9 @@ class _NouvelleLivraisonScreenState extends State<NouvelleLivraisonScreen> {
   Widget _buildMapPicker() {
     return Scaffold(
       appBar: AppBar(
-        title: Text(_isSelectingDepart ? 'Point de départ' : 'Point d\'arrivée'),
+        title: Text(
+          _isSelectingDepart ? 'Point de départ' : 'Point d\'arrivée',
+        ),
         backgroundColor: _primaryColor,
         foregroundColor: Colors.white,
       ),
@@ -548,30 +649,46 @@ class _NouvelleLivraisonScreenState extends State<NouvelleLivraisonScreen> {
                     Polyline(
                       points: _routePoints,
                       strokeWidth: 4,
-                      color: _primaryColor.withOpacity(0.7),
+                      color: _primaryColor.withValues(alpha: 0.7),
                     ),
                   ],
                 ),
               if (_departCoords != null)
-                MarkerLayer(markers: [
-                  Marker(
-                    point: _departCoords!,
-                    width: 40, height: 40,
-                    child: const Icon(Icons.my_location_rounded, color: _primaryColor, size: 30),
-                  ),
-                ]),
+                MarkerLayer(
+                  markers: [
+                    Marker(
+                      point: _departCoords!,
+                      width: 40,
+                      height: 40,
+                      child: const Icon(
+                        Icons.my_location_rounded,
+                        color: _primaryColor,
+                        size: 30,
+                      ),
+                    ),
+                  ],
+                ),
               if (_arriveeCoords != null)
-                MarkerLayer(markers: [
-                  Marker(
-                    point: _arriveeCoords!,
-                    width: 40, height: 40,
-                    child: const Icon(Icons.location_on_rounded, color: Colors.redAccent, size: 30),
-                  ),
-                ]),
+                MarkerLayer(
+                  markers: [
+                    Marker(
+                      point: _arriveeCoords!,
+                      width: 40,
+                      height: 40,
+                      child: const Icon(
+                        Icons.location_on_rounded,
+                        color: Colors.redAccent,
+                        size: 30,
+                      ),
+                    ),
+                  ],
+                ),
             ],
           ),
           const Positioned(
-            top: 20, left: 20, right: 20,
+            top: 20,
+            left: 20,
+            right: 20,
             child: Card(
               child: Padding(
                 padding: EdgeInsets.all(12),

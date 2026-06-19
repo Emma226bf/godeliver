@@ -95,8 +95,11 @@ class _SuiviLivraisonScreenState extends State<SuiviLivraisonScreen>
         elevation: 0,
         surfaceTintColor: Colors.white,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_rounded,
-              color: Color(0xFF1A1A2E), size: 20),
+          icon: const Icon(
+            Icons.arrow_back_ios_rounded,
+            color: Color(0xFF1A1A2E),
+            size: 20,
+          ),
           onPressed: () => Navigator.pop(context),
         ),
         title: const Text(
@@ -125,7 +128,7 @@ class _SuiviLivraisonScreenState extends State<SuiviLivraisonScreen>
                 borderRadius: BorderRadius.circular(10),
                 boxShadow: [
                   BoxShadow(
-                    color: const Color(0xFF2979FF).withOpacity(0.3),
+                    color: const Color(0xFF2979FF).withValues(alpha: 0.3),
                     blurRadius: 8,
                     offset: const Offset(0, 2),
                   ),
@@ -135,10 +138,14 @@ class _SuiviLivraisonScreenState extends State<SuiviLivraisonScreen>
               dividerColor: Colors.transparent,
               labelColor: Colors.white,
               unselectedLabelColor: Colors.grey.shade600,
-              labelStyle:
-                  const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-              unselectedLabelStyle:
-                  const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+              labelStyle: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.bold,
+              ),
+              unselectedLabelStyle: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
               tabs: [
                 Tab(text: 'En route (${_enRoute.length})'),
                 Tab(text: 'En attente (${_enAttente.length})'),
@@ -151,7 +158,10 @@ class _SuiviLivraisonScreenState extends State<SuiviLivraisonScreen>
         controller: _tabCtrl,
         children: [
           _buildListe(
-              _enRoute, Icons.delivery_dining_rounded, const Color(0xFF2979FF)),
+            _enRoute,
+            Icons.delivery_dining_rounded,
+            const Color(0xFF2979FF),
+          ),
           _buildListe(_enAttente, Icons.schedule_rounded, Colors.orange),
         ],
       ),
@@ -169,9 +179,10 @@ class _SuiviLivraisonScreenState extends State<SuiviLivraisonScreen>
             Text(
               'Aucun colis',
               style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.grey.shade500),
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: Colors.grey.shade500,
+              ),
             ),
           ],
         ),
@@ -195,8 +206,8 @@ class _SuiviLivraisonScreenState extends State<SuiviLivraisonScreen>
         Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (_) => const DetailSuiviLivraisonScreen(
-                codeConfirmation: '0000'),
+            builder: (_) =>
+                const DetailSuiviLivraisonScreen(codeConfirmation: '0000'),
           ),
         );
       },
@@ -206,7 +217,7 @@ class _SuiviLivraisonScreenState extends State<SuiviLivraisonScreen>
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.04),
+              color: Colors.black.withValues(alpha: 0.04),
               blurRadius: 10,
               offset: const Offset(0, 4),
             ),
@@ -224,15 +235,18 @@ class _SuiviLivraisonScreenState extends State<SuiviLivraisonScreen>
                   Text(
                     colis.id,
                     style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
-                        color: Color(0xFF1A1A2E)),
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                      color: Color(0xFF1A1A2E),
+                    ),
                   ),
                   Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 4),
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
-                      color: color.withOpacity(0.1),
+                      color: color.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
@@ -240,9 +254,10 @@ class _SuiviLivraisonScreenState extends State<SuiviLivraisonScreen>
                           ? 'En route'
                           : 'En attente',
                       style: TextStyle(
-                          color: color,
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold),
+                        color: color,
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
                 ],
@@ -252,16 +267,20 @@ class _SuiviLivraisonScreenState extends State<SuiviLivraisonScreen>
               // Description
               Row(
                 children: [
-                  Icon(Icons.inventory_2_outlined,
-                      size: 16, color: Colors.grey.shade600),
+                  Icon(
+                    Icons.inventory_2_outlined,
+                    size: 16,
+                    color: Colors.grey.shade600,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       colis.description,
                       style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF1A1A2E)),
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF1A1A2E),
+                      ),
                     ),
                   ),
                 ],
@@ -274,10 +293,21 @@ class _SuiviLivraisonScreenState extends State<SuiviLivraisonScreen>
                 children: [
                   Column(
                     children: [
-                      Icon(Icons.circle, size: 10, color: Colors.green.shade600),
+                      Icon(
+                        Icons.circle,
+                        size: 10,
+                        color: Colors.green.shade600,
+                      ),
                       Container(
-                          width: 2, height: 20, color: Colors.grey.shade300),
-                      Icon(Icons.location_on, size: 14, color: Colors.red.shade500),
+                        width: 2,
+                        height: 20,
+                        color: Colors.grey.shade300,
+                      ),
+                      Icon(
+                        Icons.location_on,
+                        size: 14,
+                        color: Colors.red.shade500,
+                      ),
                     ],
                   ),
                   const SizedBox(width: 12),
@@ -285,13 +315,21 @@ class _SuiviLivraisonScreenState extends State<SuiviLivraisonScreen>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(colis.depart,
-                            style: TextStyle(
-                                fontSize: 12, color: Colors.grey.shade700)),
+                        Text(
+                          colis.depart,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.grey.shade700,
+                          ),
+                        ),
                         const SizedBox(height: 12),
-                        Text(colis.arrivee,
-                            style: TextStyle(
-                                fontSize: 12, color: Colors.grey.shade700)),
+                        Text(
+                          colis.arrivee,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.grey.shade700,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -310,29 +348,35 @@ class _SuiviLivraisonScreenState extends State<SuiviLivraisonScreen>
                       children: [
                         CircleAvatar(
                           radius: 12,
-                          backgroundColor: color.withOpacity(0.1),
+                          backgroundColor: color.withValues(alpha: 0.1),
                           child: Icon(Icons.person, size: 14, color: color),
                         ),
                         const SizedBox(width: 8),
                         Text(
                           colis.livreur ?? 'Livreur inconnu',
                           style: const TextStyle(
-                              fontSize: 12, fontWeight: FontWeight.w600),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ],
                     ),
                     if (colis.heureEstimee != null)
                       Row(
                         children: [
-                          Icon(Icons.access_time_rounded,
-                              size: 14, color: color),
+                          Icon(
+                            Icons.access_time_rounded,
+                            size: 14,
+                            color: color,
+                          ),
                           const SizedBox(width: 4),
                           Text(
                             '~ ${colis.heureEstimee}',
                             style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                                color: color),
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: color,
+                            ),
                           ),
                         ],
                       ),

@@ -78,7 +78,7 @@ class ProfilPublicLivreurScreen extends StatelessWidget {
                       height: 120,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: Colors.white.withOpacity(0.1),
+                        color: Colors.white.withValues(alpha: 0.1),
                       ),
                     ),
                   ),
@@ -90,7 +90,7 @@ class ProfilPublicLivreurScreen extends StatelessWidget {
                       height: 80,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: Colors.white.withOpacity(0.08),
+                        color: Colors.white.withValues(alpha: 0.08),
                       ),
                     ),
                   ),
@@ -105,12 +105,14 @@ class ProfilPublicLivreurScreen extends StatelessWidget {
                         height: 90,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          border:
-                              Border.all(color: Colors.white, width: 3),
-                          color: Colors.white.withOpacity(0.2),
+                          border: Border.all(color: Colors.white, width: 3),
+                          color: Colors.white.withValues(alpha: 0.2),
                         ),
-                        child: const Icon(Icons.person,
-                            color: Colors.white, size: 50),
+                        child: const Icon(
+                          Icons.person,
+                          color: Colors.white,
+                          size: 50,
+                        ),
                       ),
                     ),
                   ),
@@ -139,11 +141,13 @@ class ProfilPublicLivreurScreen extends StatelessWidget {
                   const SizedBox(height: 6),
                   Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 6),
+                      horizontal: 14,
+                      vertical: 6,
+                    ),
                     decoration: BoxDecoration(
                       color: disponible
-                          ? const Color(0xFF43A047).withOpacity(0.1)
-                          : Colors.red.withOpacity(0.1),
+                          ? const Color(0xFF43A047).withValues(alpha: 0.1)
+                          : Colors.red.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
@@ -167,30 +171,36 @@ class ProfilPublicLivreurScreen extends StatelessWidget {
                     icon: Icons.info_outline,
                     child: Column(
                       children: [
-                        _buildInfoRow(
-                            Icons.email_outlined, 'Email', email),
+                        _buildInfoRow(Icons.email_outlined, 'Email', email),
                         const Divider(height: 16),
                         _buildInfoRow(
-                            Icons.phone, 'Téléphone / Phone', telephone),
+                          Icons.phone,
+                          'Téléphone / Phone',
+                          telephone,
+                        ),
                         const Divider(height: 16),
-                        _buildInfoRow(
-                            Icons.location_on_outlined, 'Zone', zone),
+                        _buildInfoRow(Icons.location_on_outlined, 'Zone', zone),
                         const Divider(height: 16),
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Icon(Icons.person_outline,
-                                size: 18, color: Color(0xFF555555)),
+                            const Icon(
+                              Icons.person_outline,
+                              size: 18,
+                              color: Color(0xFF555555),
+                            ),
                             const SizedBox(width: 10),
                             Expanded(
                               child: Column(
-                                crossAxisAlignment:
-                                    CrossAxisAlignment.start,
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text('Biographie / Biography',
-                                      style: TextStyle(
-                                          fontSize: 13,
-                                          color: Colors.grey)),
+                                  const Text(
+                                    'Biographie / Biography',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: Colors.grey,
+                                    ),
+                                  ),
                                   const SizedBox(height: 4),
                                   Text(
                                     biographie,
@@ -238,8 +248,7 @@ class ProfilPublicLivreurScreen extends StatelessWidget {
 
                   // ── Satisfaction ──
                   _buildSection(
-                    titre:
-                        'Satisfaction clients / Customer satisfaction',
+                    titre: 'Satisfaction clients / Customer satisfaction',
                     icon: Icons.sentiment_satisfied_alt,
                     child: Row(
                       children: [
@@ -254,15 +263,13 @@ class ProfilPublicLivreurScreen extends StatelessWidget {
                         const SizedBox(width: 16),
                         Expanded(
                           child: Column(
-                            crossAxisAlignment:
-                                CrossAxisAlignment.start,
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               ClipRRect(
                                 borderRadius: BorderRadius.circular(10),
                                 child: LinearProgressIndicator(
                                   value: tauxSatisfaction / 100,
-                                  backgroundColor:
-                                      Colors.grey.shade200,
+                                  backgroundColor: Colors.grey.shade200,
                                   color: const Color(0xFF43A047),
                                   minHeight: 12,
                                 ),
@@ -271,7 +278,9 @@ class ProfilPublicLivreurScreen extends StatelessWidget {
                               Text(
                                 '$totalLivraisons livraisons • $distanceTotale km',
                                 style: const TextStyle(
-                                    fontSize: 11, color: Colors.grey),
+                                  fontSize: 11,
+                                  color: Colors.grey,
+                                ),
                               ),
                             ],
                           ),
@@ -306,10 +315,10 @@ class ProfilPublicLivreurScreen extends StatelessWidget {
                               return Expanded(
                                 child: Padding(
                                   padding: const EdgeInsets.symmetric(
-                                      horizontal: 4),
+                                    horizontal: 4,
+                                  ),
                                   child: Column(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.end,
+                                    mainAxisAlignment: MainAxisAlignment.end,
                                     children: [
                                       Text(
                                         '${d['valeur']}',
@@ -331,8 +340,9 @@ class ProfilPublicLivreurScreen extends StatelessWidget {
                                               Color(0xFF90CAF9),
                                             ],
                                           ),
-                                          borderRadius:
-                                              BorderRadius.circular(8),
+                                          borderRadius: BorderRadius.circular(
+                                            8,
+                                          ),
                                         ),
                                       ),
                                       const SizedBox(height: 8),
@@ -371,19 +381,15 @@ class ProfilPublicLivreurScreen extends StatelessWidget {
                               ),
                             ),
                           ),
-                          icon: const Icon(
-                              Icons.chat_bubble_outline,
-                              size: 18),
+                          icon: const Icon(Icons.chat_bubble_outline, size: 18),
                           label: const Text('Chat'),
                           style: OutlinedButton.styleFrom(
-                            side: const BorderSide(
-                                color: Color(0xFF2979FF)),
+                            side: const BorderSide(color: Color(0xFF2979FF)),
                             foregroundColor: const Color(0xFF2979FF),
-                            padding: const EdgeInsets.symmetric(
-                                vertical: 14),
+                            padding: const EdgeInsets.symmetric(vertical: 14),
                             shape: RoundedRectangleBorder(
-                                borderRadius:
-                                    BorderRadius.circular(12)),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
                           ),
                         ),
                       ),
@@ -392,13 +398,10 @@ class ProfilPublicLivreurScreen extends StatelessWidget {
                         child: ElevatedButton.icon(
                           onPressed: disponible
                               ? () {
-                                  ScaffoldMessenger.of(context)
-                                      .showSnackBar(
+                                  ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
-                                      content: Text(
-                                          '✅ $nom sélectionné !'),
-                                      backgroundColor:
-                                          const Color(0xFF43A047),
+                                      content: Text('✅ $nom sélectionné !'),
+                                      backgroundColor: const Color(0xFF43A047),
                                     ),
                                   );
                                 }
@@ -408,11 +411,10 @@ class ProfilPublicLivreurScreen extends StatelessWidget {
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFF2979FF),
                             foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(
-                                vertical: 14),
+                            padding: const EdgeInsets.symmetric(vertical: 14),
                             shape: RoundedRectangleBorder(
-                                borderRadius:
-                                    BorderRadius.circular(12)),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
                           ),
                         ),
                       ),
@@ -440,7 +442,7 @@ class ProfilPublicLivreurScreen extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: Colors.black.withValues(alpha: 0.04),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -454,11 +456,14 @@ class ProfilPublicLivreurScreen extends StatelessWidget {
             children: [
               Icon(icon, color: const Color(0xFF2979FF), size: 18),
               const SizedBox(width: 8),
-              Text(titre,
-                  style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 15,
-                      color: Color(0xFF1A1A2E))),
+              Text(
+                titre,
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 15,
+                  color: Color(0xFF1A1A2E),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 14),
@@ -473,17 +478,17 @@ class ProfilPublicLivreurScreen extends StatelessWidget {
       children: [
         Icon(icon, size: 18, color: const Color(0xFF555555)),
         const SizedBox(width: 10),
-        Text(label,
-            style: const TextStyle(fontSize: 13, color: Colors.grey)),
+        Text(label, style: const TextStyle(fontSize: 13, color: Colors.grey)),
         const Spacer(),
         Flexible(
           child: Text(
             value,
             textAlign: TextAlign.right,
             style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF1A1A2E)),
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF1A1A2E),
+            ),
           ),
         ),
       ],
@@ -503,7 +508,7 @@ class ProfilPublicLivreurScreen extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: Colors.black.withValues(alpha: 0.04),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -514,16 +519,22 @@ class ProfilPublicLivreurScreen extends StatelessWidget {
         children: [
           Icon(icon, color: couleur, size: 22),
           const SizedBox(height: 8),
-          Text(titre,
-              style: const TextStyle(
-                  fontSize: 11, color: Colors.grey, height: 1.4)),
+          Text(
+            titre,
+            style: const TextStyle(
+              fontSize: 11,
+              color: Colors.grey,
+              height: 1.4,
+            ),
+          ),
           const SizedBox(height: 8),
           Text(
             '$note / 5',
             style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-                color: couleur),
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+              color: couleur,
+            ),
           ),
           const SizedBox(height: 6),
           Row(
@@ -532,8 +543,8 @@ class ProfilPublicLivreurScreen extends StatelessWidget {
                 i < note.floor()
                     ? Icons.star_rounded
                     : (i < note
-                        ? Icons.star_half_rounded
-                        : Icons.star_outline_rounded),
+                          ? Icons.star_half_rounded
+                          : Icons.star_outline_rounded),
                 color: Colors.amber,
                 size: 16,
               );

@@ -122,12 +122,21 @@ class _MesCommandesScreenState extends State<MesCommandesScreen> {
         elevation: 0,
         surfaceTintColor: _white,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_rounded, color: _dark, size: 20),
+          icon: const Icon(
+            Icons.arrow_back_ios_rounded,
+            color: _dark,
+            size: 20,
+          ),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text('Suivi des Achats',
-            style: TextStyle(
-                color: _dark, fontSize: 18, fontWeight: FontWeight.bold)),
+        title: const Text(
+          'Suivi des Achats',
+          style: TextStyle(
+            color: _dark,
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
         centerTitle: true,
       ),
       body: Column(
@@ -200,16 +209,18 @@ class _MesCommandesScreenState extends State<MesCommandesScreen> {
           color: isActive ? bgColor : _white,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: isActive ? color.withOpacity(0.3) : const Color(0xFFE2E8F0),
+            color: isActive
+                ? color.withValues(alpha: 0.3)
+                : const Color(0xFFE2E8F0),
             width: isThisSelected ? 1.5 : 1,
           ),
           boxShadow: isThisSelected
               ? [
                   BoxShadow(
-                    color: color.withOpacity(0.2),
+                    color: color.withValues(alpha: 0.2),
                     blurRadius: 8,
                     offset: const Offset(0, 4),
-                  )
+                  ),
                 ]
               : [],
         ),
@@ -220,27 +231,35 @@ class _MesCommandesScreenState extends State<MesCommandesScreen> {
               width: 36,
               height: 36,
               decoration: BoxDecoration(
-                color: isActive ? color.withOpacity(0.15) : const Color(0xFFF1F5F9),
+                color: isActive
+                    ? color.withValues(alpha: 0.15)
+                    : const Color(0xFFF1F5F9),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Icon(icon, color: isActive ? color : _grey, size: 18),
             ),
             const SizedBox(height: 10),
-            Text(title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                    color: isActive ? color : _dark)),
+            Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.bold,
+                color: isActive ? color : _dark,
+              ),
+            ),
             const SizedBox(height: 2),
-            Text('$count commande(s)',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                    fontSize: 10,
-                    color: isActive ? color.withOpacity(0.7) : _grey,
-                    fontWeight: FontWeight.w500)),
+            Text(
+              '$count commande(s)',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 10,
+                color: isActive ? color.withValues(alpha: 0.7) : _grey,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
           ],
         ),
       ),
@@ -277,10 +296,12 @@ class _MesCommandesScreenState extends State<MesCommandesScreen> {
       onTap: () {
         if (cmd.statut == StatutCommande.enChemin) {
           Navigator.push(
-              context,
-              MaterialPageRoute(
-                  builder: (_) =>
-                      const DetailSuiviLivraisonScreen(codeConfirmation: '0000')));
+            context,
+            MaterialPageRoute(
+              builder: (_) =>
+                  const DetailSuiviLivraisonScreen(codeConfirmation: '0000'),
+            ),
+          );
         }
       },
       child: Container(
@@ -289,9 +310,10 @@ class _MesCommandesScreenState extends State<MesCommandesScreen> {
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
-                color: Colors.black.withOpacity(0.04),
-                blurRadius: 10,
-                offset: const Offset(0, 4)),
+              color: Colors.black.withValues(alpha: 0.04),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
           ],
         ),
         child: Column(
@@ -305,20 +327,25 @@ class _MesCommandesScreenState extends State<MesCommandesScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(cmd.id,
-                          style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                              color: _dark)),
-                      Text(cmd.date,
-                          style:
-                              const TextStyle(fontSize: 11, color: _grey)),
+                      Text(
+                        cmd.id,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: _dark,
+                        ),
+                      ),
+                      Text(
+                        cmd.date,
+                        style: const TextStyle(fontSize: 11, color: _grey),
+                      ),
                     ],
                   ),
                   const Divider(
-                      height: 20,
-                      thickness: 1,
-                      color: Color(0xFFF3F4F6)),
+                    height: 20,
+                    thickness: 1,
+                    color: Color(0xFFF3F4F6),
+                  ),
 
                   // Product row
                   Row(
@@ -333,12 +360,15 @@ class _MesCommandesScreenState extends State<MesCommandesScreen> {
                         ),
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(12),
-                          child: Image.network(cmd.imageUrl,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => const Icon(
-                                  Icons.image_outlined,
-                                  color: _blue,
-                                  size: 24)),
+                          child: Image.network(
+                            cmd.imageUrl,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => const Icon(
+                              Icons.image_outlined,
+                              color: _blue,
+                              size: 24,
+                            ),
+                          ),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -346,24 +376,34 @@ class _MesCommandesScreenState extends State<MesCommandesScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(cmd.boutiqueName,
-                                style: const TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: _blue)),
+                            Text(
+                              cmd.boutiqueName,
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: _blue,
+                              ),
+                            ),
                             const SizedBox(height: 3),
-                            Text(cmd.productNames.join(', '),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.bold,
-                                    color: _dark,
-                                    height: 1.3)),
+                            Text(
+                              cmd.productNames.join(', '),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.bold,
+                                color: _dark,
+                                height: 1.3,
+                              ),
+                            ),
                             if (cmd.itemCount > 1)
-                              Text('${cmd.itemCount} articles',
-                                  style: const TextStyle(
-                                      fontSize: 10, color: _grey)),
+                              Text(
+                                '${cmd.itemCount} articles',
+                                style: const TextStyle(
+                                  fontSize: 10,
+                                  color: _grey,
+                                ),
+                              ),
                           ],
                         ),
                       ),
@@ -378,40 +418,53 @@ class _MesCommandesScreenState extends State<MesCommandesScreen> {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Montant total',
-                              style: TextStyle(
-                                  fontSize: 10, color: _grey)),
-                          Text('${cmd.totalAmount.toInt()} FCFA',
-                              style: const TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.bold,
-                                  color: _green)),
+                          const Text(
+                            'Montant total',
+                            style: TextStyle(fontSize: 10, color: _grey),
+                          ),
+                          Text(
+                            '${cmd.totalAmount.toInt()} FCFA',
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                              color: _green,
+                            ),
+                          ),
                         ],
                       ),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 5),
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
                         decoration: BoxDecoration(
-                          color: (statusInfo['color'] as Color)
-                              .withOpacity(0.1),
+                          color: (statusInfo['color'] as Color).withValues(
+                            alpha: 0.1,
+                          ),
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(
-                              color: (statusInfo['color'] as Color)
-                                  .withOpacity(0.3)),
+                            color: (statusInfo['color'] as Color).withValues(
+                              alpha: 0.3,
+                            ),
+                          ),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(statusInfo['icon'] as IconData,
-                                color: statusInfo['color'] as Color,
-                                size: 13),
+                            Icon(
+                              statusInfo['icon'] as IconData,
+                              color: statusInfo['color'] as Color,
+                              size: 13,
+                            ),
                             const SizedBox(width: 4),
-                            Text(statusInfo['label'] as String,
-                                style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.bold,
-                                    color:
-                                        statusInfo['color'] as Color)),
+                            Text(
+                              statusInfo['label'] as String,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: statusInfo['color'] as Color,
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -426,38 +479,46 @@ class _MesCommandesScreenState extends State<MesCommandesScreen> {
                 cmd.estimatedDelivery != null)
               Container(
                 width: double.infinity,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
-                  color: _purple.withOpacity(0.05),
+                  color: _purple.withValues(alpha: 0.05),
                   borderRadius: const BorderRadius.vertical(
-                      bottom: Radius.circular(16)),
+                    bottom: Radius.circular(16),
+                  ),
                 ),
                 child: Row(
                   children: [
-                    Icon(Icons.access_time_rounded,
-                        color: _purple, size: 14),
+                    Icon(Icons.access_time_rounded, color: _purple, size: 14),
                     const SizedBox(width: 6),
                     Text(
-                        'Livraison estimée : ${cmd.estimatedDelivery}',
-                        style: TextStyle(
-                            fontSize: 11,
-                            color: _purple,
-                            fontWeight: FontWeight.w600)),
+                      'Livraison estimée : ${cmd.estimatedDelivery}',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: _purple,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                     const Spacer(),
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 4),
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
-                        gradient:
-                            const LinearGradient(colors: [_blue, _teal]),
+                        gradient: const LinearGradient(colors: [_blue, _teal]),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: const Text('Suivre',
-                          style: TextStyle(
-                              color: _white,
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold)),
+                      child: const Text(
+                        'Suivre',
+                        style: TextStyle(
+                          color: _white,
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -486,21 +547,27 @@ class _MesCommandesScreenState extends State<MesCommandesScreen> {
   }
 
   Widget _buildEmptyState(String msg) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(40),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.inbox_rounded,
-                  size: 60, color: _grey.withOpacity(0.3)),
-              const SizedBox(height: 12),
-              Text(msg,
-                  style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                      color: _grey)),
-            ],
+    child: Padding(
+      padding: const EdgeInsets.all(40),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.inbox_rounded,
+            size: 60,
+            color: _grey.withValues(alpha: 0.3),
           ),
-        ),
-      );
+          const SizedBox(height: 12),
+          Text(
+            msg,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.bold,
+              color: _grey,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }

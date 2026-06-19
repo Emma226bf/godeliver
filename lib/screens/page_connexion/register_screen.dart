@@ -6,6 +6,7 @@ import 'login_screen.dart';
 import 'inscription_livreur_screen.dart';
 import 'inscription_vendeur_screen.dart';
 import '../email_confirmation_screen.dart';
+
 enum UserRole { acheteur, clientVendeur, livreur }
 
 class RegisterScreen extends StatefulWidget {
@@ -39,13 +40,11 @@ class _RegisterScreenState extends State<RegisterScreen>
       vsync: this,
       duration: const Duration(milliseconds: 800),
     );
-    _fadeAnim =
-        CurvedAnimation(parent: _animController, curve: Curves.easeOut);
+    _fadeAnim = CurvedAnimation(parent: _animController, curve: Curves.easeOut);
     _slideAnim = Tween<Offset>(
       begin: const Offset(0, 0.15),
       end: Offset.zero,
-    ).animate(
-        CurvedAnimation(parent: _animController, curve: Curves.easeOut));
+    ).animate(CurvedAnimation(parent: _animController, curve: Curves.easeOut));
     _animController.forward();
   }
 
@@ -63,7 +62,7 @@ class _RegisterScreenState extends State<RegisterScreen>
   void _handleRegister() async {
     if (_formKey.currentState!.validate()) {
       setState(() => _isLoading = true);
-      
+
       try {
         String role;
         if (_selectedRole == UserRole.livreur) {
@@ -73,7 +72,7 @@ class _RegisterScreenState extends State<RegisterScreen>
         } else {
           role = 'acheteur';
         }
-        
+
         await SupabaseService.signUp(
           email: _emailController.text.trim(),
           password: _passwordController.text.trim(),
@@ -85,26 +84,30 @@ class _RegisterScreenState extends State<RegisterScreen>
 
         // Sauvegarder localement
         await goDeliverState.saveProfileToPrefs(
-          name: '${_firstNameController.text.trim()} ${_lastNameController.text.trim()}',
+          name:
+              '${_firstNameController.text.trim()} ${_lastNameController.text.trim()}',
           email: _emailController.text.trim(),
           phone: _phoneController.text.trim(),
         );
 
         if (!mounted) return;
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Inscription réussie !')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Inscription réussie !')));
 
         if (!mounted) return;
 
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(builder: (_) => EmailConfirmationScreen(email: _emailController.text.trim())),
+          MaterialPageRoute(
+            builder: (_) =>
+                EmailConfirmationScreen(email: _emailController.text.trim()),
+          ),
         );
       } catch (e) {
         if (!mounted) return;
-        
+
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Erreur: ${e.toString()}'),
@@ -117,6 +120,7 @@ class _RegisterScreenState extends State<RegisterScreen>
       }
     }
   }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -135,33 +139,41 @@ class _RegisterScreenState extends State<RegisterScreen>
           ),
         ),
         child: SafeArea(
-          child: Stack(  
+          child: Stack(
             children: [
               // Cercles décoratifs
               Positioned(
                 top: -60,
                 left: -80,
                 child: _decorCircle(
-                    220, const Color(0xFFB2E8D5).withOpacity(0.35)),
+                  220,
+                  const Color(0xFFB2E8D5).withValues(alpha: 0.35),
+                ),
               ),
               Positioned(
                 bottom: -40,
                 right: -60,
                 child: _decorCircle(
-                    180, const Color(0xFFB3D9F5).withOpacity(0.3)),
+                  180,
+                  const Color(0xFFB3D9F5).withValues(alpha: 0.3),
+                ),
               ),
               Positioned(
                 top: 100,
                 right: -50,
                 child: _decorCircle(
-                    130, const Color(0xFFC8F0E0).withOpacity(0.25)),
+                  130,
+                  const Color(0xFFC8F0E0).withValues(alpha: 0.25),
+                ),
               ),
 
               // Contenu principal
               Center(
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.symmetric(
-                      horizontal: 24, vertical: 32),
+                    horizontal: 24,
+                    vertical: 32,
+                  ),
                   child: FadeTransition(
                     opacity: _fadeAnim,
                     child: SlideTransition(
@@ -179,7 +191,7 @@ class _RegisterScreenState extends State<RegisterScreen>
                             style: TextStyle(
                               fontSize: 26,
                               fontWeight: FontWeight.bold,
-                              color: Colors.blue ,
+                              color: Colors.blue,
                               letterSpacing: 0.3,
                             ),
                           ),
@@ -234,17 +246,13 @@ class _RegisterScreenState extends State<RegisterScreen>
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF00BFA5).withOpacity(0.35),
+            color: const Color(0xFF00BFA5).withValues(alpha: 0.35),
             blurRadius: 16,
             offset: const Offset(0, 6),
           ),
         ],
       ),
-      child: const Icon(
-        Icons.delivery_dining,
-        color: Colors.white,
-        size: 34,
-      ),
+      child: const Icon(Icons.delivery_dining, color: Colors.white, size: 34),
     );
   }
 
@@ -252,18 +260,17 @@ class _RegisterScreenState extends State<RegisterScreen>
     return Container(
       constraints: const BoxConstraints(maxWidth: 480),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.92),
+        color: Colors.white.withValues(alpha: 0.92),
         borderRadius: BorderRadius.circular(18),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.07),
+            color: Colors.black.withValues(alpha: 0.07),
             blurRadius: 30,
             offset: const Offset(0, 10),
           ),
         ],
       ),
-      padding:
-          const EdgeInsets.symmetric(horizontal: 32, vertical: 36),
+      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 36),
       child: Form(
         key: _formKey,
         child: Column(
@@ -294,9 +301,8 @@ class _RegisterScreenState extends State<RegisterScreen>
                       _buildTextField(
                         controller: _firstNameController,
                         hint: 'Emmanuel',
-                        validator: (v) => v == null || v.isEmpty
-                            ? 'Requis'
-                            : null,
+                        validator: (v) =>
+                            v == null || v.isEmpty ? 'Requis' : null,
                       ),
                     ],
                   ),
@@ -311,9 +317,8 @@ class _RegisterScreenState extends State<RegisterScreen>
                       _buildTextField(
                         controller: _lastNameController,
                         hint: 'Idogo',
-                        validator: (v) => v == null || v.isEmpty
-                            ? 'Requis'
-                            : null,
+                        validator: (v) =>
+                            v == null || v.isEmpty ? 'Requis' : null,
                       ),
                     ],
                   ),
@@ -329,8 +334,7 @@ class _RegisterScreenState extends State<RegisterScreen>
               controller: _phoneController,
               hint: '+226 56907045',
               keyboardType: TextInputType.phone,
-              validator: (v) =>
-                  v == null || v.isEmpty ? 'Requis' : null,
+              validator: (v) => v == null || v.isEmpty ? 'Requis' : null,
             ),
             const SizedBox(height: 18),
 
@@ -349,8 +353,8 @@ class _RegisterScreenState extends State<RegisterScreen>
               keyboardType: TextInputType.emailAddress,
               validator: (v) {
                 if (v == null || v.isEmpty) return 'Requis';
-                if (!RegExp(r'^[\w-.]+@([\w-]+\.)+[\w]{2,4}$')
-                    .hasMatch(v)) return 'Email invalide';
+                if (!RegExp(r'^[\w-.]+@([\w-]+\.)+[\w]{2,4}$').hasMatch(v))
+                  return 'Email invalide';
                 return null;
               },
             ),
@@ -365,14 +369,12 @@ class _RegisterScreenState extends State<RegisterScreen>
               obscureText: _obscurePassword,
               suffixIcon: IconButton(
                 icon: Icon(
-                  _obscurePassword
-                      ? Icons.visibility_off
-                      : Icons.visibility,
+                  _obscurePassword ? Icons.visibility_off : Icons.visibility,
                   color: const Color(0xFF9CA3AF),
                   size: 20,
                 ),
-                onPressed: () => setState(
-                    () => _obscurePassword = !_obscurePassword),
+                onPressed: () =>
+                    setState(() => _obscurePassword = !_obscurePassword),
               ),
               validator: (v) {
                 if (v == null || v.isEmpty) return 'Requis';
@@ -394,8 +396,7 @@ class _RegisterScreenState extends State<RegisterScreen>
                   borderRadius: BorderRadius.circular(8),
                   boxShadow: [
                     BoxShadow(
-                      color:
-                          const Color(0xFF00C48C).withOpacity(0.3),
+                      color: const Color(0xFF00C48C).withValues(alpha: 0.3),
                       blurRadius: 12,
                       offset: const Offset(0, 4),
                     ),
@@ -439,7 +440,8 @@ class _RegisterScreenState extends State<RegisterScreen>
                 onPressed: () {
                   Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => const LoginScreen()//const HomeAcheteurScreen() ,
+                      builder: (_) =>
+                          const LoginScreen(), //const HomeAcheteurScreen() ,
                     ),
                   );
                 },
@@ -478,7 +480,9 @@ class _RegisterScreenState extends State<RegisterScreen>
                 duration: const Duration(milliseconds: 220),
                 curve: Curves.easeInOut,
                 padding: const EdgeInsets.symmetric(
-                    horizontal: 12, vertical: 10),
+                  horizontal: 12,
+                  vertical: 10,
+                ),
                 decoration: BoxDecoration(
                   gradient: isSelected
                       ? const LinearGradient(
@@ -496,14 +500,16 @@ class _RegisterScreenState extends State<RegisterScreen>
                   boxShadow: isSelected
                       ? [
                           BoxShadow(
-                            color: const Color(0xFF2196F3).withOpacity(0.25),
+                            color: const Color(
+                              0xFF2196F3,
+                            ).withValues(alpha: 0.25),
                             blurRadius: 10,
                             offset: const Offset(0, 4),
                           ),
                         ]
                       : [
                           BoxShadow(
-                            color: Colors.black.withOpacity(0.04),
+                            color: Colors.black.withValues(alpha: 0.04),
                             blurRadius: 4,
                             offset: const Offset(0, 2),
                           ),
@@ -565,36 +571,32 @@ class _RegisterScreenState extends State<RegisterScreen>
       keyboardType: keyboardType,
       obscureText: obscureText,
       validator: validator,
-      style:
-          const TextStyle(fontSize: 14, color: Color(0xFF1A1A2E)),
+      style: const TextStyle(fontSize: 14, color: Color(0xFF1A1A2E)),
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle:
-            const TextStyle(color: Color(0xFFD1D5DB), fontSize: 13),
+        hintStyle: const TextStyle(color: Color(0xFFD1D5DB), fontSize: 13),
         suffixIcon: suffixIcon,
         contentPadding: const EdgeInsets.symmetric(
-            horizontal: 14, vertical: 12),
+          horizontal: 14,
+          vertical: 12,
+        ),
         filled: true,
         fillColor: Colors.white,
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(7),
-          borderSide:
-              const BorderSide(color: Color(0xFFD1D5DB), width: 1),
+          borderSide: const BorderSide(color: Color(0xFFD1D5DB), width: 1),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(7),
-          borderSide: const BorderSide(
-              color: Color(0xFF2196F3), width: 1.6),
+          borderSide: const BorderSide(color: Color(0xFF2196F3), width: 1.6),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(7),
-          borderSide:
-              const BorderSide(color: Color(0xFFEF4444), width: 1),
+          borderSide: const BorderSide(color: Color(0xFFEF4444), width: 1),
         ),
         focusedErrorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(7),
-          borderSide: const BorderSide(
-              color: Color(0xFFEF4444), width: 1.6),
+          borderSide: const BorderSide(color: Color(0xFFEF4444), width: 1.6),
         ),
       ),
     );
@@ -602,14 +604,12 @@ class _RegisterScreenState extends State<RegisterScreen>
 
   Widget _buildBadge() {
     return Container(
-      padding:
-          const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.7),
+        color: Colors.white.withValues(alpha: 0.7),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: Colors.black12),
       ),
-      
     );
   }
 }

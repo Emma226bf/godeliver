@@ -8,10 +8,10 @@ class MethodesRetraitScreen extends StatefulWidget {
 }
 
 class _MethodesRetraitScreenState extends State<MethodesRetraitScreen> {
-  static const Color _primaryColor    = Color(0xFF2196F3);
+  static const Color _primaryColor = Color(0xFF2196F3);
   static const Color _backgroundColor = Color(0xFFF4F7FB);
-  static const Color _textDark        = Color(0xFF1A1A2E);
-  static const Color _textGrey        = Color(0xFF6B7280);
+  static const Color _textDark = Color(0xFF1A1A2E);
+  static const Color _textGrey = Color(0xFF6B7280);
 
   @override
   Widget build(BuildContext context) {
@@ -21,10 +21,21 @@ class _MethodesRetraitScreenState extends State<MethodesRetraitScreen> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: _textDark, size: 20),
+          icon: const Icon(
+            Icons.arrow_back_ios_new_rounded,
+            color: _textDark,
+            size: 20,
+          ),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text('Méthodes de retrait', style: TextStyle(color: _textDark, fontWeight: FontWeight.bold, fontSize: 18)),
+        title: const Text(
+          'Méthodes de retrait',
+          style: TextStyle(
+            color: _textDark,
+            fontWeight: FontWeight.bold,
+            fontSize: 18,
+          ),
+        ),
         centerTitle: true,
       ),
       body: ListView(
@@ -46,22 +57,36 @@ class _MethodesRetraitScreenState extends State<MethodesRetraitScreen> {
           const SizedBox(height: 32),
           OutlinedButton.icon(
             onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ajout de méthode prochainement disponible')));
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Ajout de méthode prochainement disponible'),
+                ),
+              );
             },
             icon: const Icon(Icons.add, color: _primaryColor),
-            label: const Text('Ajouter une méthode', style: TextStyle(color: _primaryColor)),
+            label: const Text(
+              'Ajouter une méthode',
+              style: TextStyle(color: _primaryColor),
+            ),
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 16),
               side: const BorderSide(color: _primaryColor),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
-          )
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildMethodCard({required IconData icon, required String title, required String subtitle, required bool isActive}) {
+  Widget _buildMethodCard({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required bool isActive,
+  }) {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -69,10 +94,10 @@ class _MethodesRetraitScreenState extends State<MethodesRetraitScreen> {
         border: isActive ? Border.all(color: _primaryColor, width: 2) : null,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withValues(alpha: 0.05),
             blurRadius: 10,
             offset: const Offset(0, 4),
-          )
+          ),
         ],
       ),
       child: ListTile(
@@ -80,12 +105,15 @@ class _MethodesRetraitScreenState extends State<MethodesRetraitScreen> {
         leading: Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: _primaryColor.withOpacity(0.1),
+            color: _primaryColor.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Icon(icon, color: _primaryColor),
         ),
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold, color: _textDark)),
+        title: Text(
+          title,
+          style: const TextStyle(fontWeight: FontWeight.bold, color: _textDark),
+        ),
         subtitle: Text(subtitle, style: const TextStyle(color: _textGrey)),
         trailing: isActive
             ? const Icon(Icons.check_circle, color: _primaryColor)

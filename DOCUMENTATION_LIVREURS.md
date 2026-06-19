@@ -613,7 +613,7 @@ class _LivreurSheetState extends State<_LivreurSheet> {
               child: Container(
                 margin: const EdgeInsets.only(bottom: 12),
                 decoration: BoxDecoration(
-                  color: s ? _blue.withOpacity(0.08) : _white,
+                  color: s ? _blue.withValues(alpha:0.08) : _white,
                   border: Border.all(
                     color: s ? _blue : Colors.grey.shade200,
                     width: s ? 2 : 1,
@@ -621,7 +621,7 @@ class _LivreurSheetState extends State<_LivreurSheet> {
                   borderRadius: BorderRadius.circular(12),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.05),
+                      color: Colors.black.withValues(alpha:0.05),
                       blurRadius: 8,
                     ),
                   ],
@@ -633,7 +633,7 @@ class _LivreurSheetState extends State<_LivreurSheet> {
                       Container(
                         width: 44, height: 44,
                         decoration: BoxDecoration(
-                          color: _blue.withOpacity(0.1),
+                          color: _blue.withValues(alpha:0.1),
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Icon(

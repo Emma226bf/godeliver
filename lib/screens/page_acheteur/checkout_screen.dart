@@ -73,7 +73,6 @@ class CheckoutScreen extends StatefulWidget {
   final String? acheteurNom;
   final String? acheteurTel;
 
-
   const CheckoutScreen({
     super.key,
     required this.items,
@@ -115,8 +114,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       _selectedLivreurId = widget.livreurId;
     }
     if (widget.nomRecepteur != null) _nomController.text = widget.nomRecepteur!;
-    if (widget.telRecepteur != null) _telephoneController.text = widget.telRecepteur!;
-    if (widget.adresseLivraison != null) _adresseController.text = widget.adresseLivraison!;
+    if (widget.telRecepteur != null)
+      _telephoneController.text = widget.telRecepteur!;
+    if (widget.adresseLivraison != null)
+      _adresseController.text = widget.adresseLivraison!;
   }
 
   Future<void> _chargerLivreursReal() async {
@@ -131,28 +132,34 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           final last = profile['last_name'] as String? ?? '';
           final fullName = '$first $last'.trim();
           final nom = fullName.isNotEmpty ? fullName : 'Livreur ${i + 1}';
-          
-          final biographie = profile['profession'] as String? ?? 'Livreur professionnel GoDeliver.';
+
+          final biographie =
+              profile['profession'] as String? ??
+              'Livreur professionnel GoDeliver.';
           final disponible = profile['is_active'] as bool? ?? true;
           final zone = profile['city'] as String? ?? 'Ouagadougou';
           final phone = profile['phone'] as String? ?? '+226 70 00 00 00';
           final email = profile['email'] as String? ?? 'livreur@godeliver.com';
-          
-          loaded.add(Livreur(
-            id: profileId,
-            nom: nom,
-            email: email,
-            telephone: phone,
-            biographie: biographie,
-            noteClients: 4.5 + (i % 5) * 0.1,
-            noteApp: 4.4 + (i % 4) * 0.1,
-            tauxSatisfaction: 85.0 + (i % 3) * 5,
-            totalLivraisons: 10 + i * 5,
-            distanceTotale: 100.0 + i * 50,
-            disponible: disponible,
-            zone: zone,
-            tempsEstime: disponible ? '${15 + (i % 3) * 5} min' : 'Indisponible',
-          ));
+
+          loaded.add(
+            Livreur(
+              id: profileId,
+              nom: nom,
+              email: email,
+              telephone: phone,
+              biographie: biographie,
+              noteClients: 4.5 + (i % 5) * 0.1,
+              noteApp: 4.4 + (i % 4) * 0.1,
+              tauxSatisfaction: 85.0 + (i % 3) * 5,
+              totalLivraisons: 10 + i * 5,
+              distanceTotale: 100.0 + i * 50,
+              disponible: disponible,
+              zone: zone,
+              tempsEstime: disponible
+                  ? '${15 + (i % 3) * 5} min'
+                  : 'Indisponible',
+            ),
+          );
         }
         if (mounted) {
           setState(() {
@@ -164,7 +171,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       print('Erreur chargement livreurs reels dans checkout: $e');
     }
   }
-
 
   final _nomController = TextEditingController();
   final _adresseController = TextEditingController();
@@ -300,12 +306,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   void _nextStep() {
     // Vérifier numéro mobile money si sélectionné
-    if (_currentStep == 0 && _selectedPayment == 0 && _mobileController.text.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: const Text('Entrez votre numéro Mobile Money'),
-        backgroundColor: Colors.red.shade400,
-        behavior: SnackBarBehavior.floating,
-      ));
+    if (_currentStep == 0 &&
+        _selectedPayment == 0 &&
+        _mobileController.text.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Entrez votre numéro Mobile Money'),
+          backgroundColor: Colors.red.shade400,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
       return;
     }
     if (_currentStep < _totalSteps - 1) setState(() => _currentStep++);
@@ -321,16 +331,20 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       final userId = Supabase.instance.client.auth.currentUser?.id;
       if (userId != null) {
         // Insertion dans la table 'orders' (schéma correct)
-        final result = await Supabase.instance.client.from('orders').insert({
-          'acheteur_nom': widget.acheteurNom ?? 'Acheteur',
-          'livreur_id': _selectedLivreurId,
-          'livreur_nom': widget.livreurNom,
-          'articles': widget.items.map((i) => i.name).toList(),
-          'montant_total': _grandTotal,
-          'frais_livraison': _deliveryFee,
-          'adresse_livraison': widget.adresseLivraison ?? 'Ouagadougou',
-          'statut': 'enAttente',
-        }).select('id').single();
+        final result = await Supabase.instance.client
+            .from('orders')
+            .insert({
+              'acheteur_nom': widget.acheteurNom ?? 'Acheteur',
+              'livreur_id': _selectedLivreurId,
+              'livreur_nom': widget.livreurNom,
+              'articles': widget.items.map((i) => i.name).toList(),
+              'montant_total': _grandTotal,
+              'frais_livraison': _deliveryFee,
+              'adresse_livraison': widget.adresseLivraison ?? 'Ouagadougou',
+              'statut': 'enAttente',
+            })
+            .select('id')
+            .single();
         final orderId = result['id'] as String;
         // Notifier les livreurs de la nouvelle demande
         await NotificationTriggers.nouvelleDemande(
@@ -353,19 +367,30 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         boutique: 'Boutique GoDeliver',
         livreurNom: widget.livreurNom ?? 'Livreur assigné',
         adresseLivraison: widget.adresseLivraison ?? 'Ouagadougou',
-        modePaiement: ['Mobile Money', 'Carte bancaire', 'Espèces à la livraison'][_selectedPayment],
-        articles: widget.items.map((i) => ReceiptItem(
-          nom: i.name, detail: i.detail,
-          prix: i.price, quantite: i.quantity,
-        )).toList(),
+        modePaiement: [
+          'Mobile Money',
+          'Carte bancaire',
+          'Espèces à la livraison',
+        ][_selectedPayment],
+        articles: widget.items
+            .map(
+              (i) => ReceiptItem(
+                nom: i.name,
+                detail: i.detail,
+                prix: i.price,
+                quantite: i.quantity,
+              ),
+            )
+            .toList(),
         sousTotal: widget.subTotal,
         remise: widget.discount,
         fraisLivraison: _deliveryFee,
         total: _grandTotal,
       );
-      Navigator.pushReplacement(context, MaterialPageRoute(
-        builder: (_) => ReceiptScreen(data: receipt),
-      ));
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => ReceiptScreen(data: receipt)),
+      );
     }
   }
 
@@ -501,7 +526,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         border: Border(
-          bottom: BorderSide(color: Colors.grey.withOpacity(0.12)),
+          bottom: BorderSide(color: Colors.grey.withValues(alpha: 0.12)),
         ),
       ),
       child: Row(
@@ -528,7 +553,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   color: isDone
                       ? _blue
                       : isActive
-                      ? _blue.withOpacity(0.12)
+                      ? _blue.withValues(alpha: 0.12)
                       : const Color(0xFFF3F4F6),
                   shape: BoxShape.circle,
                   border: isActive ? Border.all(color: _blue, width: 2) : null,
@@ -669,7 +694,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: sel ? _blue.withOpacity(0.05) : Colors.white,
+          color: sel ? _blue.withValues(alpha: 0.05) : Colors.white,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: sel ? _blue : const Color(0xFFE5E7EB),
@@ -682,7 +707,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: sel ? _blue.withOpacity(0.1) : const Color(0xFFF3F4F6),
+                color: sel
+                    ? _blue.withValues(alpha: 0.1)
+                    : const Color(0xFFF3F4F6),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Icon(icon, color: sel ? _blue : _textGrey, size: 20),
@@ -735,10 +762,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             gradient: LinearGradient(
-              colors: [_blue.withOpacity(0.08), _teal.withOpacity(0.05)],
+              colors: [
+                _blue.withValues(alpha: 0.08),
+                _teal.withValues(alpha: 0.05),
+              ],
             ),
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: _blue.withOpacity(0.15)),
+            border: Border.all(color: _blue.withValues(alpha: 0.15)),
           ),
           child: Row(
             children: [
@@ -746,7 +776,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: _blue.withOpacity(0.12),
+                  color: _blue.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Icon(
@@ -814,7 +844,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   Icon(
                     Icons.people_outline,
                     size: 48,
-                    color: _textGrey.withOpacity(0.5),
+                    color: _textGrey.withValues(alpha: 0.5),
                   ),
                   const SizedBox(height: 10),
                   const Text(
@@ -843,7 +873,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         margin: const EdgeInsets.only(bottom: 12),
         decoration: BoxDecoration(
           color: isSel
-              ? _blue.withOpacity(0.04)
+              ? _blue.withValues(alpha: 0.04)
               : isDisponible
               ? Colors.white
               : const Color(0xFFFAFAFA),
@@ -859,14 +889,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           boxShadow: isSel
               ? [
                   BoxShadow(
-                    color: _blue.withOpacity(0.1),
+                    color: _blue.withValues(alpha: 0.1),
                     blurRadius: 12,
                     offset: const Offset(0, 4),
                   ),
                 ]
               : [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.03),
+                    color: Colors.black.withValues(alpha: 0.03),
                     blurRadius: 6,
                     offset: const Offset(0, 2),
                   ),
@@ -885,12 +915,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: isDisponible
-                          ? _blue.withOpacity(0.1)
-                          : Colors.grey.withOpacity(0.1),
+                          ? _blue.withValues(alpha: 0.1)
+                          : Colors.grey.withValues(alpha: 0.1),
                       border: Border.all(
                         color: isDisponible
-                            ? _blue.withOpacity(0.3)
-                            : Colors.grey.withOpacity(0.3),
+                            ? _blue.withValues(alpha: 0.3)
+                            : Colors.grey.withValues(alpha: 0.3),
                         width: 2,
                       ),
                     ),
@@ -940,7 +970,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                               vertical: 2,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.red.withOpacity(0.1),
+                              color: Colors.red.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: const Text(
@@ -1016,17 +1046,17 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                           Icon(
                             Icons.visibility_outlined,
                             size: 13,
-                            color: _blue.withOpacity(0.7),
+                            color: _blue.withValues(alpha: 0.7),
                           ),
                           const SizedBox(width: 4),
                           Text(
                             'Voir profil',
                             style: TextStyle(
                               fontSize: 11,
-                              color: _blue.withOpacity(0.7),
+                              color: _blue.withValues(alpha: 0.7),
                               fontWeight: FontWeight.w600,
                               decoration: TextDecoration.underline,
-                              decorationColor: _blue.withOpacity(0.4),
+                              decorationColor: _blue.withValues(alpha: 0.4),
                             ),
                           ),
                         ],
@@ -1072,7 +1102,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.08),
+        color: color.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Text(
@@ -1123,7 +1153,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               margin: const EdgeInsets.only(bottom: 12),
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: sel ? _blue.withOpacity(0.05) : Colors.white,
+                color: sel ? _blue.withValues(alpha: 0.05) : Colors.white,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
                   color: sel ? _blue : const Color(0xFFE5E7EB),
@@ -1136,7 +1166,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     width: 44,
                     height: 44,
                     decoration: BoxDecoration(
-                      color: sel ? _blue.withOpacity(0.1) : _bgLight,
+                      color: sel ? _blue.withValues(alpha: 0.1) : _bgLight,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Icon(
@@ -1242,9 +1272,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: _green.withOpacity(0.05),
+              color: _green.withValues(alpha: 0.05),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: _green.withOpacity(0.2)),
+              border: Border.all(color: _green.withValues(alpha: 0.2)),
             ),
             child: Row(
               children: [
@@ -1253,8 +1283,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   height: 46,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: _blue.withOpacity(0.1),
-                    border: Border.all(color: _blue.withOpacity(0.3), width: 2),
+                    color: _blue.withValues(alpha: 0.1),
+                    border: Border.all(
+                      color: _blue.withValues(alpha: 0.3),
+                      width: 2,
+                    ),
                   ),
                   child: const Icon(Icons.person, color: _blue, size: 24),
                 ),
@@ -1304,23 +1337,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         const SizedBox(height: 12),
         _infoCard(
           children: [
-            _infoRow(
-              Icons.person_outline_rounded,
-              widget.nomRecepteur ?? '—',
-            ),
-            _infoRow(
-              Icons.phone_outlined,
-              widget.telRecepteur ?? '—',
-
-
-            ),
-            _infoRow(
-              Icons.home_outlined,
-              widget.adresseLivraison ?? '—',
-
-
-            ),
-
+            _infoRow(Icons.person_outline_rounded, widget.nomRecepteur ?? '—'),
+            _infoRow(Icons.phone_outlined, widget.telRecepteur ?? '—'),
+            _infoRow(Icons.home_outlined, widget.adresseLivraison ?? '—'),
           ],
         ),
         const SizedBox(height: 20),
@@ -1385,7 +1404,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               color: _bgLight,
               borderRadius: BorderRadius.circular(10),
             ),
-            child: Icon(item.icon, color: _blue.withOpacity(0.5), size: 22),
+            child: Icon(
+              item.icon,
+              color: _blue.withValues(alpha: 0.5),
+              size: 22,
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -1439,7 +1462,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         color: Colors.white,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: Colors.black.withValues(alpha: 0.04),
             blurRadius: 20,
             offset: const Offset(0, -8),
           ),
@@ -1473,7 +1496,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   borderRadius: BorderRadius.circular(18),
                   boxShadow: [
                     BoxShadow(
-                      color: _blue.withOpacity(0.3),
+                      color: _blue.withValues(alpha: 0.3),
                       blurRadius: 12,
                       offset: const Offset(0, 6),
                     ),

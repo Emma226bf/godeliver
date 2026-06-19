@@ -5,7 +5,7 @@ class Interlocuteur {
   final String id;
   final String nom;
   final String role; // 'Vendeur', 'Livreur', etc.
-  
+
   Interlocuteur({required this.id, required this.nom, required this.role});
 }
 
@@ -60,18 +60,23 @@ class _ChatScreenState extends State<ChatScreen> {
     super.initState();
     _messages = [];
     _localMessages = [];
-    
+
     // Si c'est un chat de démo (pas d'ID et pas un chat support), on ajoute un message initial
-    if (widget.interlocuteurId == null && !widget.isSupportChat && widget.groupeInterlocuteurs == null) {
-      _messages.add(Message(
-        id: 'mock_1',
-        contenu: 'Bonjour !',
-        estMoi: false,
-        heure: '${DateTime.now().hour}:${DateTime.now().minute.toString().padLeft(2, '0')}',
-        lu: true,
-      ));
+    if (widget.interlocuteurId == null &&
+        !widget.isSupportChat &&
+        widget.groupeInterlocuteurs == null) {
+      _messages.add(
+        Message(
+          id: 'mock_1',
+          contenu: 'Bonjour !',
+          estMoi: false,
+          heure:
+              '${DateTime.now().hour}:${DateTime.now().minute.toString().padLeft(2, '0')}',
+          lu: true,
+        ),
+      );
     }
-    
+
     _initStream();
   }
 
@@ -93,15 +98,19 @@ class _ChatScreenState extends State<ChatScreen> {
     try {
       final messageTexte = texte;
       setState(() {
-        _localMessages.add(Message(
-          id: DateTime.now().millisecondsSinceEpoch.toString(),
-          contenu: messageTexte,
-          estMoi: true,
-          heure: '${DateTime.now().hour}:${DateTime.now().minute.toString().padLeft(2, '0')}',
-          lu: false,
-        ));
+        _localMessages.add(
+          Message(
+            id: DateTime.now().millisecondsSinceEpoch.toString(),
+            contenu: messageTexte,
+            estMoi: true,
+            heure:
+                '${DateTime.now().hour}:${DateTime.now().minute.toString().padLeft(2, '0')}',
+            lu: false,
+          ),
+        );
       });
-      if (widget.groupeInterlocuteurs != null && widget.groupeInterlocuteurs!.isNotEmpty) {
+      if (widget.groupeInterlocuteurs != null &&
+          widget.groupeInterlocuteurs!.isNotEmpty) {
         for (var inter in widget.groupeInterlocuteurs!) {
           await SupabaseService.sendMessage(
             content: messageTexte,
@@ -118,13 +127,16 @@ class _ChatScreenState extends State<ChatScreen> {
         Future.delayed(const Duration(seconds: 1), () {
           if (mounted) {
             setState(() {
-              _localMessages.add(Message(
-                id: DateTime.now().millisecondsSinceEpoch.toString(),
-                contenu: 'Ceci est un message de démonstration.',
-                estMoi: false,
-                heure: '${DateTime.now().hour}:${DateTime.now().minute.toString().padLeft(2, '0')}',
-                lu: true,
-              ));
+              _localMessages.add(
+                Message(
+                  id: DateTime.now().millisecondsSinceEpoch.toString(),
+                  contenu: 'Ceci est un message de démonstration.',
+                  estMoi: false,
+                  heure:
+                      '${DateTime.now().hour}:${DateTime.now().minute.toString().padLeft(2, '0')}',
+                  lu: true,
+                ),
+              );
             });
             if (_scrollController.hasClients) {
               _scrollController.animateTo(
@@ -181,10 +193,11 @@ class _ChatScreenState extends State<ChatScreen> {
         title: Row(
           children: [
             Container(
-              width: 38, height: 38,
+              width: 38,
+              height: 38,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: Colors.white.withOpacity(0.2),
+                color: Colors.white.withValues(alpha: 0.2),
                 border: Border.all(color: Colors.white, width: 1.5),
               ),
               child: const Icon(Icons.person, color: Colors.white, size: 22),
@@ -193,38 +206,51 @@ class _ChatScreenState extends State<ChatScreen> {
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(widget.nomInterlocuteur,
-                    style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 15)),
-                Row(children: [
-                  Container(
-                    width: 7, height: 7,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: widget.interlocuteurDisponible
-                          ? const Color(0xFF43A047)
-                          : Colors.grey,
-                    ),
+                Text(
+                  widget.nomInterlocuteur,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 15,
                   ),
-                  const SizedBox(width: 4),
-                  Text(
-                    widget.interlocuteurDisponible ? 'En ligne' : 'Hors ligne',
-                    style: const TextStyle(
-                        color: Colors.white70, fontSize: 11)),
-                ]),
+                ),
+                Row(
+                  children: [
+                    Container(
+                      width: 7,
+                      height: 7,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: widget.interlocuteurDisponible
+                            ? const Color(0xFF43A047)
+                            : Colors.grey,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      widget.interlocuteurDisponible
+                          ? 'En ligne'
+                          : 'Hors ligne',
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 11,
+                      ),
+                    ),
+                  ],
+                ),
               ],
             ),
           ],
         ),
         actions: [
           IconButton(
-              icon: const Icon(Icons.phone, color: Colors.white),
-              onPressed: () {}),
+            icon: const Icon(Icons.phone, color: Colors.white),
+            onPressed: () {},
+          ),
           IconButton(
-              icon: const Icon(Icons.more_vert, color: Colors.white),
-              onPressed: () {}),
+            icon: const Icon(Icons.more_vert, color: Colors.white),
+            onPressed: () {},
+          ),
         ],
       ),
       body: Column(
@@ -236,19 +262,26 @@ class _ChatScreenState extends State<ChatScreen> {
                 List<Message> displayMessages = _messages;
 
                 if (snapshot.hasData && snapshot.data!.isNotEmpty) {
-                  final myId =
-                      SupabaseService.client.auth.currentUser?.id;
+                  final myId = SupabaseService.client.auth.currentUser?.id;
                   final rawData = snapshot.data!.where((m) {
                     if (widget.isSupportChat) {
-                      return (m['sender_id'] == myId && m['receiver_id'] == null) ||
-                             (m['receiver_id'] == myId && m['sender_id'] == null);
-                    } else if (widget.groupeInterlocuteurs != null && widget.groupeInterlocuteurs!.isNotEmpty) {
-                      final groupIds = widget.groupeInterlocuteurs!.map((e) => e.id).toList();
-                      return (m['sender_id'] == myId && groupIds.contains(m['receiver_id'])) ||
-                             (groupIds.contains(m['sender_id']) && m['receiver_id'] == myId);
+                      return (m['sender_id'] == myId &&
+                              m['receiver_id'] == null) ||
+                          (m['receiver_id'] == myId && m['sender_id'] == null);
+                    } else if (widget.groupeInterlocuteurs != null &&
+                        widget.groupeInterlocuteurs!.isNotEmpty) {
+                      final groupIds = widget.groupeInterlocuteurs!
+                          .map((e) => e.id)
+                          .toList();
+                      return (m['sender_id'] == myId &&
+                              groupIds.contains(m['receiver_id'])) ||
+                          (groupIds.contains(m['sender_id']) &&
+                              m['receiver_id'] == myId);
                     } else if (widget.interlocuteurId != null) {
-                      return (m['sender_id'] == myId && m['receiver_id'] == widget.interlocuteurId) ||
-                             (m['sender_id'] == widget.interlocuteurId && m['receiver_id'] == myId);
+                      return (m['sender_id'] == myId &&
+                              m['receiver_id'] == widget.interlocuteurId) ||
+                          (m['sender_id'] == widget.interlocuteurId &&
+                              m['receiver_id'] == myId);
                     }
                     return false;
                   }).toList();
@@ -257,12 +290,14 @@ class _ChatScreenState extends State<ChatScreen> {
                     final isMoi = m['sender_id'] == myId;
                     final createdAt =
                         DateTime.tryParse(m['created_at'] ?? '') ??
-                            DateTime.now();
-                    
+                        DateTime.now();
+
                     String? senderName;
                     if (!isMoi && widget.groupeInterlocuteurs != null) {
                       try {
-                        final inter = widget.groupeInterlocuteurs!.firstWhere((e) => e.id == m['sender_id']);
+                        final inter = widget.groupeInterlocuteurs!.firstWhere(
+                          (e) => e.id == m['sender_id'],
+                        );
                         senderName = '${inter.role} - ${inter.nom}';
                       } catch (_) {}
                     }
@@ -279,10 +314,13 @@ class _ChatScreenState extends State<ChatScreen> {
                   }).toList();
 
                   // Filtrer les doublons de mes propres messages dans le cas d'un envoi de groupe
-                  if (widget.groupeInterlocuteurs != null && widget.groupeInterlocuteurs!.isNotEmpty) {
+                  if (widget.groupeInterlocuteurs != null &&
+                      widget.groupeInterlocuteurs!.isNotEmpty) {
                     final uniqueMessages = <String, Message>{};
                     for (var msg in displayMessages) {
-                      final key = msg.estMoi ? '${msg.contenu}_${msg.heure}' : msg.id;
+                      final key = msg.estMoi
+                          ? '${msg.contenu}_${msg.heure}'
+                          : msg.id;
                       if (!uniqueMessages.containsKey(key)) {
                         uniqueMessages[key] = msg;
                       }
@@ -292,28 +330,38 @@ class _ChatScreenState extends State<ChatScreen> {
 
                   // Ajouter les messages locaux qui ne sont pas encore dans la BDD (basé sur le contenu récent pour éviter les doublons grossiers)
                   for (var localMsg in _localMessages) {
-                    if (!displayMessages.any((msg) => msg.contenu == localMsg.contenu && msg.estMoi == localMsg.estMoi)) {
+                    if (!displayMessages.any(
+                      (msg) =>
+                          msg.contenu == localMsg.contenu &&
+                          msg.estMoi == localMsg.estMoi,
+                    )) {
                       displayMessages.add(localMsg);
                     }
                   }
                 } else {
-                  displayMessages = List.from(_messages)..addAll(_localMessages);
+                  displayMessages = List.from(_messages)
+                    ..addAll(_localMessages);
                 }
 
                 return ListView.builder(
                   controller: _scrollController,
                   padding: const EdgeInsets.symmetric(
-                      horizontal: 16, vertical: 12),
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
                   itemCount: displayMessages.length,
                   itemBuilder: (context, index) {
                     final message = displayMessages[index];
-                    final bool afficherDate = index == 0 ||
+                    final bool afficherDate =
+                        index == 0 ||
                         displayMessages[index - 1].heure != message.heure;
-                    return Column(children: [
-                      if (afficherDate && index == 0)
-                        _buildDateSeparator('Aujourd\'hui'),
-                      _buildBulle(message),
-                    ]);
+                    return Column(
+                      children: [
+                        if (afficherDate && index == 0)
+                          _buildDateSeparator('Aujourd\'hui'),
+                        _buildBulle(message),
+                      ],
+                    );
                   },
                 );
               },
@@ -328,17 +376,19 @@ class _ChatScreenState extends State<ChatScreen> {
   Widget _buildDateSeparator(String date) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Row(children: [
-        Expanded(child: Divider(color: Colors.grey.shade300)),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          child: Text(
-            widget.isSupportChat ? 'Aujourd\'hui' : date,
-            style: const TextStyle(fontSize: 11, color: Colors.grey),
+      child: Row(
+        children: [
+          Expanded(child: Divider(color: Colors.grey.shade300)),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Text(
+              widget.isSupportChat ? 'Aujourd\'hui' : date,
+              style: const TextStyle(fontSize: 11, color: Colors.grey),
+            ),
           ),
-        ),
-        Expanded(child: Divider(color: Colors.grey.shade300)),
-      ]),
+          Expanded(child: Divider(color: Colors.grey.shade300)),
+        ],
+      ),
     );
   }
 
@@ -353,18 +403,25 @@ class _ChatScreenState extends State<ChatScreen> {
         children: [
           if (!message.estMoi) ...[
             Container(
-              width: 30, height: 30,
+              width: 30,
+              height: 30,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: const Color(0xFF2979FF).withOpacity(0.1),
+                color: const Color(0xFF2979FF).withValues(alpha: 0.1),
               ),
-              child: const Icon(Icons.person,
-                  color: Color(0xFF2979FF), size: 18)),
+              child: const Icon(
+                Icons.person,
+                color: Color(0xFF2979FF),
+                size: 18,
+              ),
+            ),
             const SizedBox(width: 6),
           ],
           Flexible(
             child: Column(
-              crossAxisAlignment: message.estMoi ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+              crossAxisAlignment: message.estMoi
+                  ? CrossAxisAlignment.end
+                  : CrossAxisAlignment.start,
               children: [
                 if (!message.estMoi && message.senderName != null)
                   Padding(
@@ -380,9 +437,12 @@ class _ChatScreenState extends State<ChatScreen> {
                   ),
                 Container(
                   constraints: BoxConstraints(
-                      maxWidth: MediaQuery.of(context).size.width * 0.72),
+                    maxWidth: MediaQuery.of(context).size.width * 0.72,
+                  ),
                   padding: const EdgeInsets.symmetric(
-                      horizontal: 14, vertical: 10),
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
                   decoration: BoxDecoration(
                     color: message.estMoi
                         ? const Color(0xFF2979FF)
@@ -397,40 +457,52 @@ class _ChatScreenState extends State<ChatScreen> {
                           ? const Radius.circular(4)
                           : const Radius.circular(16),
                     ),
-                    boxShadow: [BoxShadow(
-                        color: Colors.black.withOpacity(0.05),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.05),
                         blurRadius: 4,
-                        offset: const Offset(0, 1))],
+                        offset: const Offset(0, 1),
+                      ),
+                    ],
                   ),
                   child: Column(
                     crossAxisAlignment: message.estMoi
                         ? CrossAxisAlignment.end
                         : CrossAxisAlignment.start,
                     children: [
-                      Text(message.contenu,
-                          style: TextStyle(
-                              color: message.estMoi
-                                  ? Colors.white
-                                  : const Color(0xFF1A1A2E),
-                              fontSize: 13, height: 1.4)),
+                      Text(
+                        message.contenu,
+                        style: TextStyle(
+                          color: message.estMoi
+                              ? Colors.white
+                              : const Color(0xFF1A1A2E),
+                          fontSize: 13,
+                          height: 1.4,
+                        ),
+                      ),
                       const SizedBox(height: 4),
-                      Row(mainAxisSize: MainAxisSize.min, children: [
-                        Text(message.heure,
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            message.heure,
                             style: TextStyle(
-                                fontSize: 10,
-                                color: message.estMoi
-                                    ? Colors.white60
-                                    : Colors.grey)),
-                        if (message.estMoi) ...[
-                          const SizedBox(width: 4),
-                          Icon(
+                              fontSize: 10,
+                              color: message.estMoi
+                                  ? Colors.white60
+                                  : Colors.grey,
+                            ),
+                          ),
+                          if (message.estMoi) ...[
+                            const SizedBox(width: 4),
+                            Icon(
                               message.lu ? Icons.done_all : Icons.done,
                               size: 14,
-                              color: message.lu
-                                  ? Colors.white
-                                  : Colors.white60),
+                              color: message.lu ? Colors.white : Colors.white60,
+                            ),
+                          ],
                         ],
-                      ]),
+                      ),
                     ],
                   ),
                 ),
@@ -448,57 +520,77 @@ class _ChatScreenState extends State<ChatScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         color: Colors.white,
-        boxShadow: [BoxShadow(
-            color: Colors.black.withOpacity(0.06),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.06),
             blurRadius: 8,
-            offset: const Offset(0, -2))],
+            offset: const Offset(0, -2),
+          ),
+        ],
       ),
       child: SafeArea(
-        child: Row(children: [
-          GestureDetector(
-            onTap: () {},
-            child: Container(
-              width: 40, height: 40,
-              decoration: const BoxDecoration(
+        child: Row(
+          children: [
+            GestureDetector(
+              onTap: () {},
+              child: Container(
+                width: 40,
+                height: 40,
+                decoration: const BoxDecoration(
                   shape: BoxShape.circle,
-                  color: Color(0xFFF5F7FA)),
-              child: const Icon(Icons.emoji_emotions_outlined,
-                  color: Colors.grey, size: 22)),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Container(
-              decoration: BoxDecoration(
-                  color: const Color(0xFFF5F7FA),
-                  borderRadius: BorderRadius.circular(24)),
-              child: TextField(
-                controller: _messageController,
-                maxLines: null,
-                textCapitalization: TextCapitalization.sentences,
-                style: const TextStyle(fontSize: 14),
-                decoration: const InputDecoration(
-                  hintText: 'Écrire un message...',
-                  hintStyle: TextStyle(color: Colors.grey, fontSize: 13),
-                  border: InputBorder.none,
-                  contentPadding: EdgeInsets.symmetric(
-                      horizontal: 16, vertical: 10),
+                  color: Color(0xFFF5F7FA),
                 ),
-                onSubmitted: (_) => _envoyerMessage(),
+                child: const Icon(
+                  Icons.emoji_emotions_outlined,
+                  color: Colors.grey,
+                  size: 22,
+                ),
               ),
             ),
-          ),
-          const SizedBox(width: 8),
-          GestureDetector(
-            onTap: _envoyerMessage,
-            child: Container(
-              width: 44, height: 44,
-              decoration: const BoxDecoration(
+            const SizedBox(width: 8),
+            Expanded(
+              child: Container(
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF5F7FA),
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                child: TextField(
+                  controller: _messageController,
+                  maxLines: null,
+                  textCapitalization: TextCapitalization.sentences,
+                  style: const TextStyle(fontSize: 14),
+                  decoration: const InputDecoration(
+                    hintText: 'Écrire un message...',
+                    hintStyle: TextStyle(color: Colors.grey, fontSize: 13),
+                    border: InputBorder.none,
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
+                  ),
+                  onSubmitted: (_) => _envoyerMessage(),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            GestureDetector(
+              onTap: _envoyerMessage,
+              child: Container(
+                width: 44,
+                height: 44,
+                decoration: const BoxDecoration(
                   shape: BoxShape.circle,
-                  color: Color(0xFF2979FF)),
-              child: const Icon(Icons.send_rounded,
-                  color: Colors.white, size: 20)),
-          ),
-        ]),
+                  color: Color(0xFF2979FF),
+                ),
+                child: const Icon(
+                  Icons.send_rounded,
+                  color: Colors.white,
+                  size: 20,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

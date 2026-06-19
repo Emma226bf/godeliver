@@ -29,7 +29,8 @@ final List<Livreur> _mockLivreurs = [
   Livreur(
     id: 'L001',
     nom: 'Madi Konaté',
-    biographie: 'Livreur expérimenté avec 2 ans d\'expérience à Ouagadougou. Rapide et fiable.',
+    biographie:
+        'Livreur expérimenté avec 2 ans d\'expérience à Ouagadougou. Rapide et fiable.',
     noteClients: 4.8,
     totalLivraisons: 47,
     disponible: true,
@@ -78,7 +79,8 @@ class ListeLivreursScreen extends StatefulWidget {
 class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
   final MapController _mapController = MapController();
   Livreur? _livreurSelectionne;
-  final TextEditingController _preoccupationsController = TextEditingController();
+  final TextEditingController _preoccupationsController =
+      TextEditingController();
 
   String _recherche = '';
   List<Livreur> _livreurs = [];
@@ -102,25 +104,29 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
           final last = profile['last_name'] as String? ?? '';
           final fullName = '$first $last'.trim();
           final nom = fullName.isNotEmpty ? fullName : 'Livreur ${i + 1}';
-          
-          final biographie = profile['profession'] as String? ?? 'Livreur professionnel GoDeliver.';
+
+          final biographie =
+              profile['profession'] as String? ??
+              'Livreur professionnel GoDeliver.';
           final disponible = profile['is_active'] as bool? ?? true;
           final quartier = profile['city'] as String? ?? 'Ouagadougou';
-          
+
           final latOffset = ((i + 1) * 0.007) * (i % 2 == 0 ? 1 : -1);
           final lngOffset = ((i + 1) * 0.009) * (i % 2 == 0 ? -1 : 1);
           final position = LatLng(12.3681 + latOffset, -1.5275 + lngOffset);
-          
-          loaded.add(Livreur(
-            id: profileId,
-            nom: nom,
-            biographie: biographie,
-            noteClients: 4.5 + (i % 5) * 0.1,
-            totalLivraisons: 10 + i * 5,
-            disponible: disponible,
-            quartier: quartier,
-            position: position,
-          ));
+
+          loaded.add(
+            Livreur(
+              id: profileId,
+              nom: nom,
+              biographie: biographie,
+              noteClients: 4.5 + (i % 5) * 0.1,
+              totalLivraisons: 10 + i * 5,
+              disponible: disponible,
+              quartier: quartier,
+              position: position,
+            ),
+          );
         }
       }
       if (mounted) {
@@ -136,9 +142,13 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
   List<Livreur> get _livreursFiltres {
     if (_recherche.trim().isEmpty) return _livreurs;
     final r = _recherche.toLowerCase();
-    return _livreurs.where((l) =>
-        l.nom.toLowerCase().contains(r) ||
-        l.quartier.toLowerCase().contains(r)).toList();
+    return _livreurs
+        .where(
+          (l) =>
+              l.nom.toLowerCase().contains(r) ||
+              l.quartier.toLowerCase().contains(r),
+        )
+        .toList();
   }
 
   void _selectionnerLivreur(Livreur livreur) {
@@ -165,7 +175,9 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
 
   Widget _buildBottomSheetContent(Livreur livreur) {
     return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
       child: Container(
         decoration: const BoxDecoration(
           color: Colors.white,
@@ -190,12 +202,17 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
             Row(
               children: [
                 Container(
-                  width: 60, height: 60,
+                  width: 60,
+                  height: 60,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: const Color(0xFF2979FF).withOpacity(0.1),
+                    color: const Color(0xFF2979FF).withValues(alpha: 0.1),
                   ),
-                  child: const Icon(Icons.motorcycle, color: Color(0xFF2979FF), size: 30),
+                  child: const Icon(
+                    Icons.motorcycle,
+                    color: Color(0xFF2979FF),
+                    size: 30,
+                  ),
                 ),
                 const SizedBox(width: 15),
                 Expanded(
@@ -204,33 +221,55 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
                     children: [
                       Text(
                         livreur.nom,
-                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                       const SizedBox(height: 5),
                       Row(
                         children: [
                           const Icon(Icons.star, color: Colors.amber, size: 16),
                           const SizedBox(width: 4),
-                          Text('${livreur.noteClients} (${livreur.totalLivraisons} courses)'),
+                          Text(
+                            '${livreur.noteClients} (${livreur.totalLivraisons} courses)',
+                          ),
                         ],
                       ),
                       const SizedBox(height: 5),
                       Row(
                         children: [
-                          Icon(Icons.location_on, color: Colors.grey.shade500, size: 14),
+                          Icon(
+                            Icons.location_on,
+                            color: Colors.grey.shade500,
+                            size: 14,
+                          ),
                           const SizedBox(width: 4),
-                          Text(livreur.quartier, style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
+                          Text(
+                            livreur.quartier,
+                            style: TextStyle(
+                              color: Colors.grey.shade600,
+                              fontSize: 13,
+                            ),
+                          ),
                           const Spacer(),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
                             decoration: BoxDecoration(
-                              color: livreur.disponible ? Colors.green.shade50 : Colors.red.shade50,
+                              color: livreur.disponible
+                                  ? Colors.green.shade50
+                                  : Colors.red.shade50,
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(
                               livreur.disponible ? 'Disponible' : 'Occupé',
                               style: TextStyle(
-                                color: livreur.disponible ? Colors.green : Colors.red,
+                                color: livreur.disponible
+                                    ? Colors.green
+                                    : Colors.red,
                                 fontSize: 12,
                                 fontWeight: FontWeight.bold,
                               ),
@@ -259,8 +298,12 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
                 controller: _preoccupationsController,
                 maxLines: 3,
                 decoration: InputDecoration(
-                  hintText: 'Ex: Je suis au portail rouge, veuillez m\'appeler à votre arrivée...',
-                  hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 13),
+                  hintText:
+                      'Ex: Je suis au portail rouge, veuillez m\'appeler à votre arrivée...',
+                  hintStyle: TextStyle(
+                    color: Colors.grey.shade400,
+                    fontSize: 13,
+                  ),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                     borderSide: BorderSide(color: Colors.grey.shade300),
@@ -294,7 +337,11 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
                   },
                   child: const Text(
                     'Confirmer le livreur',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
                   ),
                 ),
               ),
@@ -331,7 +378,10 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
           children: [
             const CircularProgressIndicator(color: Color(0xFF2979FF)),
             const SizedBox(height: 16),
-            Text('Transmission de la demande à ${livreur.nom}...', textAlign: TextAlign.center),
+            Text(
+              'Transmission de la demande à ${livreur.nom}...',
+              textAlign: TextAlign.center,
+            ),
           ],
         ),
       ),
@@ -347,16 +397,29 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
       context: context,
       builder: (_) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Demande envoyée ! ⏳', style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF2979FF))),
-        content: Text('Votre demande a bien été notifiée à ${livreur.nom}. Vous recevrez une alerte dès qu\'il acceptera la course.'),
+        title: const Text(
+          'Demande envoyée ! ⏳',
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            color: Color(0xFF2979FF),
+          ),
+        ),
+        content: Text(
+          'Votre demande a bien été notifiée à ${livreur.nom}. Vous recevrez une alerte dès qu\'il acceptera la course.',
+        ),
         actions: [
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2979FF)),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF2979FF),
+            ),
             onPressed: () {
               Navigator.pop(context); // Ferme le dialog
               Navigator.pop(context); // Retour à l'accueil
             },
-            child: const Text('Retour à l\'accueil', style: TextStyle(color: Colors.white)),
+            child: const Text(
+              'Retour à l\'accueil',
+              style: TextStyle(color: Colors.white),
+            ),
           ),
         ],
       ),
@@ -390,14 +453,18 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
             borderRadius: BorderRadius.circular(20),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.1),
+                color: Colors.black.withValues(alpha: 0.1),
                 blurRadius: 10,
               ),
             ],
           ),
           child: const Text(
             'Livreurs à proximité',
-            style: TextStyle(color: Colors.black, fontSize: 14, fontWeight: FontWeight.bold),
+            style: TextStyle(
+              color: Colors.black,
+              fontSize: 14,
+              fontWeight: FontWeight.bold,
+            ),
           ),
         ),
         centerTitle: true,
@@ -428,12 +495,14 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
                         duration: const Duration(milliseconds: 300),
                         curve: Curves.elasticOut,
                         decoration: BoxDecoration(
-                          color: livreur.disponible ? const Color(0xFF2979FF) : Colors.grey,
+                          color: livreur.disponible
+                              ? const Color(0xFF2979FF)
+                              : Colors.grey,
                           shape: BoxShape.circle,
                           border: Border.all(color: Colors.white, width: 2),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withOpacity(0.2),
+                              color: Colors.black.withValues(alpha: 0.2),
                               blurRadius: 6,
                               offset: const Offset(0, 3),
                             ),
@@ -461,7 +530,7 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
                 borderRadius: BorderRadius.circular(15),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.1),
+                    color: Colors.black.withValues(alpha: 0.1),
                     blurRadius: 10,
                     offset: const Offset(0, 5),
                   ),
@@ -474,7 +543,10 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
                   hintStyle: TextStyle(color: Colors.grey, fontSize: 14),
                   prefixIcon: Icon(Icons.search, color: Colors.grey),
                   border: InputBorder.none,
-                  contentPadding: EdgeInsets.symmetric(horizontal: 15, vertical: 15),
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: 15,
+                    vertical: 15,
+                  ),
                 ),
               ),
             ),

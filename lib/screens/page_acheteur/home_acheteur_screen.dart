@@ -346,7 +346,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
       elevation: _scrolled ? 2 : 0,
       backgroundColor: _white,
       surfaceTintColor: _white,
-      shadowColor: Colors.black.withOpacity(0.08),
+      shadowColor: Colors.black.withValues(alpha: 0.08),
       title: Center(
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: maxW),
@@ -402,7 +402,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
                   vertical: 6,
                 ),
                 decoration: BoxDecoration(
-                  color: _blue.withOpacity(0.06),
+                  color: _blue.withValues(alpha: 0.06),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Row(
@@ -441,7 +441,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
                   width: 34,
                   height: 34,
                   decoration: BoxDecoration(
-                    color: _blue.withOpacity(0.06),
+                    color: _blue.withValues(alpha: 0.06),
                     shape: BoxShape.circle,
                   ),
                   child: const Icon(
@@ -468,7 +468,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
                     borderRadius: BorderRadius.circular(20),
                     boxShadow: [
                       BoxShadow(
-                        color: _blue.withOpacity(0.25),
+                        color: _blue.withValues(alpha: 0.25),
                         blurRadius: 8,
                         offset: const Offset(0, 3),
                       ),
@@ -501,7 +501,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
                             shape: BoxShape.circle,
                             boxShadow: [
                               BoxShadow(
-                                color: Colors.black.withOpacity(0.15),
+                                color: Colors.black.withValues(alpha: 0.15),
                                 blurRadius: 4,
                               ),
                             ],
@@ -557,7 +557,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
                     decoration: InputDecoration(
                       hintText: 'Rechercher un produit...',
                       hintStyle: TextStyle(
-                        color: _grey.withOpacity(0.6),
+                        color: _grey.withValues(alpha: 0.6),
                         fontSize: 13,
                       ),
                       border: InputBorder.none,
@@ -738,7 +738,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
             borderRadius: BorderRadius.circular(22),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF1A56DB).withOpacity(0.25),
+                color: const Color(0xFF1A56DB).withValues(alpha: 0.25),
                 blurRadius: 10,
                 offset: const Offset(0, 3),
               ),
@@ -833,7 +833,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
               decoration: BoxDecoration(
                 color: sel
                     ? const Color(0xFF1A56DB)
-                    : const Color(0xFF1A56DB).withOpacity(0.2),
+                    : const Color(0xFF1A56DB).withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(3),
               ),
             );
@@ -855,7 +855,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
         borderRadius: BorderRadius.circular(18),
         boxShadow: [
           BoxShadow(
-            color: b.gradient.first.withOpacity(0.3),
+            color: b.gradient.first.withValues(alpha: 0.3),
             blurRadius: 14,
             offset: const Offset(0, 5),
           ),
@@ -871,7 +871,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
               height: 110,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: Colors.white.withOpacity(0.07),
+                color: Colors.white.withValues(alpha: 0.07),
               ),
             ),
           ),
@@ -883,7 +883,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
               height: 70,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: Colors.white.withOpacity(0.05),
+                color: Colors.white.withValues(alpha: 0.05),
               ),
             ),
           ),
@@ -902,7 +902,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
                           vertical: 3,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.2),
+                          color: Colors.white.withValues(alpha: 0.2),
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Text(
@@ -1026,9 +1026,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
                               borderRadius: BorderRadius.circular(14),
                               boxShadow: [
                                 BoxShadow(
-                                  color: (s['color'] as Color).withOpacity(
-                                    0.12,
-                                  ),
+                                  color: (s['color'] as Color).withValues(alpha: 0.12),
                                   blurRadius: 8,
                                   offset: const Offset(0, 3),
                                 ),
@@ -1084,7 +1082,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
           borderRadius: BorderRadius.circular(14),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.05),
+              color: Colors.black.withValues(alpha: 0.05),
               blurRadius: 10,
               offset: const Offset(0, 3),
             ),
@@ -1117,7 +1115,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
                                   height: 16,
                                   child: CircularProgressIndicator(
                                     strokeWidth: 2,
-                                    color: _blue.withOpacity(0.4),
+                                    color: _blue.withValues(alpha: 0.4),
                                   ),
                                 ),
                               ),
@@ -1126,7 +1124,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
                         color: const Color(0xFFEFF6FF),
                         child: Icon(
                           p.icon,
-                          color: _blue.withOpacity(0.3),
+                          color: _blue.withValues(alpha: 0.3),
                           size: 32,
                         ),
                       ),
@@ -1169,7 +1167,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
                           shape: BoxShape.circle,
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withOpacity(0.1),
+                              color: Colors.black.withValues(alpha: 0.1),
                               blurRadius: 4,
                             ),
                           ],
@@ -1201,7 +1199,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
                           vertical: 2,
                         ),
                         decoration: BoxDecoration(
-                          color: _blue.withOpacity(0.08),
+                          color: _blue.withValues(alpha: 0.08),
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
@@ -1341,7 +1339,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
                             borderRadius: BorderRadius.circular(10),
                             boxShadow: [
                               BoxShadow(
-                                color: _blue.withOpacity(0.25),
+                                color: _blue.withValues(alpha: 0.25),
                                 blurRadius: 6,
                                 offset: const Offset(0, 2),
                               ),
@@ -1388,7 +1386,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
           Icon(
             Icons.search_off_rounded,
             size: 60,
-            color: _grey.withOpacity(0.3),
+            color: _grey.withValues(alpha: 0.3),
           ),
           const SizedBox(height: 12),
           Text(
@@ -1402,7 +1400,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
           const SizedBox(height: 4),
           Text(
             'Essayez une autre recherche',
-            style: TextStyle(fontSize: 12, color: _grey.withOpacity(0.7)),
+            style: TextStyle(fontSize: 12, color: _grey.withValues(alpha: 0.7)),
           ),
         ],
       ),
@@ -1426,7 +1424,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
         color: _white,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.06),
+            color: Colors.black.withValues(alpha: 0.06),
             blurRadius: 16,
             offset: const Offset(0, -4),
           ),
@@ -1479,7 +1477,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
                         height: sel ? 40 : 36,
                         decoration: BoxDecoration(
                           color: sel
-                              ? _blue.withOpacity(0.1)
+                              ? _blue.withValues(alpha: 0.1)
                               : Colors.transparent,
                           borderRadius: BorderRadius.circular(12),
                         ),
