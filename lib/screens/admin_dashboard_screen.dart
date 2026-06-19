@@ -4,17 +4,17 @@ import 'package:url_launcher/url_launcher.dart';
 import '../services/supabase_service.dart';
 import 'page_connexion/welcome_screen.dart';
 
-part 'admin_tabs/admin_boutiques_tab.dart';
-part 'admin_tabs/admin_transactions_tab.dart';
-part 'admin_tabs/admin_messages_tab.dart';
-part 'admin_tabs/admin_documents_tab.dart';
-part 'admin_tabs/admin_galerie_articles_tab.dart';
-part 'admin_tabs/admin_commandes_tab.dart';
-part 'admin_tabs/admin_inventaire_tab.dart';
-part 'admin_tabs/admin_utilisateurs_tab.dart';
-part 'admin_tabs/admin_annonces_promo_tab.dart';
-part 'admin_tabs/admin_parametres_tab.dart';
-part 'admin_tabs/admin_support_tab.dart';
+part 'page_admin/admin_boutiques_tab.dart';
+part 'page_admin/admin_transactions_tab.dart';
+part 'page_admin/admin_messages_tab.dart';
+part 'page_admin/admin_documents_tab.dart';
+part 'page_admin/admin_galerie_articles_tab.dart';
+part 'page_admin/admin_commandes_tab.dart';
+part 'page_admin/admin_inventaire_tab.dart';
+part 'page_admin/admin_utilisateurs_tab.dart';
+part 'page_admin/admin_annonces_promo_tab.dart';
+part 'page_admin/admin_parametres_tab.dart';
+part 'page_admin/admin_support_tab.dart';
 
 const Color _bleu = Color(0xFF2196F3);
 const Color _vert = Color(0xFF00BFA5);
