@@ -416,7 +416,7 @@ class _PanierScreenState extends State<PanierScreen> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: _blue.withOpacity(0.1),
+                color: _blue.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Text(
@@ -455,13 +455,13 @@ class _PanierScreenState extends State<PanierScreen> {
           width: 100,
           height: 100,
           decoration: BoxDecoration(
-            color: _blue.withOpacity(0.08),
+            color: _blue.withValues(alpha: 0.08),
             shape: BoxShape.circle,
           ),
           child: Icon(
             Icons.shopping_basket_outlined,
             size: 48,
-            color: _blue.withOpacity(0.4),
+            color: _blue.withValues(alpha: 0.4),
           ),
         ),
         const SizedBox(height: 20),
@@ -488,7 +488,7 @@ class _PanierScreenState extends State<PanierScreen> {
               borderRadius: BorderRadius.circular(14),
               boxShadow: [
                 BoxShadow(
-                  color: _blue.withOpacity(0.3),
+                  color: _blue.withValues(alpha: 0.3),
                   blurRadius: 12,
                   offset: const Offset(0, 4),
                 ),
@@ -571,7 +571,7 @@ class _PanierScreenState extends State<PanierScreen> {
           borderRadius: BorderRadius.circular(20),
           boxShadow: [
             BoxShadow(
-              color: _blue.withOpacity(0.07),
+              color: _blue.withValues(alpha: 0.07),
               blurRadius: 16,
               offset: const Offset(0, 4),
             ),
@@ -595,7 +595,7 @@ class _PanierScreenState extends State<PanierScreen> {
                           color: _bg,
                           child: Icon(
                             item.icon,
-                            color: _blue.withOpacity(0.3),
+                            color: _blue.withValues(alpha: 0.3),
                             size: 36,
                           ),
                         ),
@@ -604,7 +604,7 @@ class _PanierScreenState extends State<PanierScreen> {
                         color: _bg,
                         child: Icon(
                           item.icon,
-                          color: _blue.withOpacity(0.3),
+                          color: _blue.withValues(alpha: 0.3),
                           size: 36,
                         ),
                       ),
@@ -637,14 +637,14 @@ class _PanierScreenState extends State<PanierScreen> {
                             Icon(
                               Icons.storefront_rounded,
                               size: 11,
-                              color: _grey.withOpacity(0.6),
+                              color: _grey.withValues(alpha: 0.6),
                             ),
                             const SizedBox(width: 3),
                             Text(
                               item.brand,
                               style: TextStyle(
                                 fontSize: 11,
-                                color: _grey.withOpacity(0.8),
+                                color: _grey.withValues(alpha: 0.8),
                               ),
                             ),
                           ],
@@ -672,7 +672,7 @@ class _PanierScreenState extends State<PanierScreen> {
                                 '× ${item.quantity} = ${_fmt(item.price * item.quantity)}',
                                 style: TextStyle(
                                   fontSize: 10,
-                                  color: _grey.withOpacity(0.7),
+                                  color: _grey.withValues(alpha: 0.7),
                                 ),
                               ),
                           ],
@@ -683,7 +683,9 @@ class _PanierScreenState extends State<PanierScreen> {
                           decoration: BoxDecoration(
                             color: _bg,
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: _blue.withOpacity(0.15)),
+                            border: Border.all(
+                              color: _blue.withValues(alpha: 0.15),
+                            ),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -770,12 +772,12 @@ class _PanierScreenState extends State<PanierScreen> {
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         colors: [
-                          _blue.withOpacity(0.05),
-                          _teal.withOpacity(0.05),
+                          _blue.withValues(alpha: 0.05),
+                          _teal.withValues(alpha: 0.05),
                         ],
                       ),
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: _blue.withOpacity(0.15)),
+                      border: Border.all(color: _blue.withValues(alpha: 0.15)),
                     ),
                     child: Row(
                       children: [
@@ -813,7 +815,7 @@ class _PanierScreenState extends State<PanierScreen> {
                                 '${_fmt(_livreur!.prixLivraison)}',
                                 style: TextStyle(
                                   fontSize: 11,
-                                  color: _grey.withOpacity(0.8),
+                                  color: _grey.withValues(alpha: 0.8),
                                 ),
                               ),
                             ],
@@ -827,7 +829,9 @@ class _PanierScreenState extends State<PanierScreen> {
                               vertical: 5,
                             ),
                             decoration: BoxDecoration(
-                              border: Border.all(color: _blue.withOpacity(0.3)),
+                              border: Border.all(
+                                color: _blue.withValues(alpha: 0.3),
+                              ),
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: const Text(
@@ -865,7 +869,7 @@ class _PanierScreenState extends State<PanierScreen> {
                       ],
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 10),
-                        child: Divider(color: _blue.withOpacity(0.1)),
+                        child: Divider(color: _blue.withValues(alpha: 0.1)),
                       ),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -910,7 +914,7 @@ class _PanierScreenState extends State<PanierScreen> {
                       borderRadius: BorderRadius.circular(14),
                       boxShadow: [
                         BoxShadow(
-                          color: _blue.withOpacity(0.35),
+                          color: _blue.withValues(alpha: 0.35),
                           blurRadius: 14,
                           offset: const Offset(0, 5),
                         ),
@@ -1084,7 +1088,7 @@ class _LivreurSheetState extends State<_LivreurSheet> {
                 borderRadius: BorderRadius.circular(20),
                 boxShadow: [
                   BoxShadow(
-                    color: _blue.withOpacity(0.1),
+                    color: _blue.withValues(alpha: 0.1),
                     blurRadius: 12,
                     offset: const Offset(0, 4),
                   ),
@@ -1112,8 +1116,8 @@ class _LivreurSheetState extends State<_LivreurSheet> {
                         CircleMarker(
                           point: _positionBoutique,
                           radius: 2500,
-                          color: _blue.withOpacity(0.06),
-                          borderColor: _blue.withOpacity(0.25),
+                          color: _blue.withValues(alpha: 0.06),
+                          borderColor: _blue.withValues(alpha: 0.25),
                           borderStrokeWidth: 1.5,
                           useRadiusInMeter: true,
                         ),
@@ -1137,7 +1141,9 @@ class _LivreurSheetState extends State<_LivreurSheet> {
                                   border: Border.all(color: _white, width: 2.5),
                                   boxShadow: [
                                     BoxShadow(
-                                      color: Colors.black.withOpacity(0.2),
+                                      color: Colors.black.withValues(
+                                        alpha: 0.2,
+                                      ),
                                       blurRadius: 8,
                                     ),
                                   ],
@@ -1213,7 +1219,9 @@ class _LivreurSheetState extends State<_LivreurSheet> {
                                       boxShadow: s
                                           ? [
                                               BoxShadow(
-                                                color: _blue.withOpacity(0.4),
+                                                color: _blue.withValues(
+                                                  alpha: 0.4,
+                                                ),
                                                 blurRadius: 10,
                                               ),
                                             ]
@@ -1242,7 +1250,9 @@ class _LivreurSheetState extends State<_LivreurSheet> {
                                       ),
                                       boxShadow: [
                                         BoxShadow(
-                                          color: Colors.black.withOpacity(0.08),
+                                          color: Colors.black.withValues(
+                                            alpha: 0.08,
+                                          ),
                                           blurRadius: 4,
                                         ),
                                       ],
@@ -1313,8 +1323,8 @@ class _LivreurSheetState extends State<_LivreurSheet> {
                       gradient: s
                           ? LinearGradient(
                               colors: [
-                                _blue.withOpacity(0.06),
-                                _teal.withOpacity(0.04),
+                                _blue.withValues(alpha: 0.06),
+                                _teal.withValues(alpha: 0.04),
                               ],
                             )
                           : null,
@@ -1324,14 +1334,14 @@ class _LivreurSheetState extends State<_LivreurSheet> {
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(
                         color: s
-                            ? _blue.withOpacity(0.3)
+                            ? _blue.withValues(alpha: 0.3)
                             : Colors.grey.shade200,
                         width: s ? 1.5 : 1,
                       ),
                       boxShadow: s
                           ? [
                               BoxShadow(
-                                color: _blue.withOpacity(0.08),
+                                color: _blue.withValues(alpha: 0.08),
                                 blurRadius: 8,
                               ),
                             ]
@@ -1347,8 +1357,8 @@ class _LivreurSheetState extends State<_LivreurSheet> {
                             gradient: l.disponible
                                 ? LinearGradient(
                                     colors: [
-                                      _blue.withOpacity(0.15),
-                                      _teal.withOpacity(0.15),
+                                      _blue.withValues(alpha: 0.15),
+                                      _teal.withValues(alpha: 0.15),
                                     ],
                                   )
                                 : null,
@@ -1426,7 +1436,7 @@ class _LivreurSheetState extends State<_LivreurSheet> {
                                     '  ·  ${l.vehicule}  ·  ${l.livraisons} livr.',
                                     style: TextStyle(
                                       fontSize: 11,
-                                      color: _grey.withOpacity(0.8),
+                                      color: _grey.withValues(alpha: 0.8),
                                     ),
                                   ),
                                 ],
@@ -1451,7 +1461,7 @@ class _LivreurSheetState extends State<_LivreurSheet> {
                               '~${l.tempsMin} min',
                               style: TextStyle(
                                 fontSize: 11,
-                                color: _grey.withOpacity(0.8),
+                                color: _grey.withValues(alpha: 0.8),
                               ),
                             ),
                             const SizedBox(height: 4),
@@ -1494,7 +1504,7 @@ class _LivreurSheetState extends State<_LivreurSheet> {
                                   ),
                                   decoration: BoxDecoration(
                                     border: Border.all(
-                                      color: _blue.withOpacity(0.4),
+                                      color: _blue.withValues(alpha: 0.4),
                                     ),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
@@ -1558,7 +1568,7 @@ class _LivreurSheetState extends State<_LivreurSheet> {
                   boxShadow: _sel != null
                       ? [
                           BoxShadow(
-                            color: _blue.withOpacity(0.35),
+                            color: _blue.withValues(alpha: 0.35),
                             blurRadius: 12,
                             offset: const Offset(0, 4),
                           ),
@@ -1789,7 +1799,9 @@ class _InfosLivraisonSheetState extends State<_InfosLivraisonSheet> {
                           width: 40,
                           height: 40,
                           decoration: BoxDecoration(
-                            color: const Color(0xFFDC2626).withOpacity(0.1),
+                            color: const Color(
+                              0xFFDC2626,
+                            ).withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: const Icon(
@@ -1815,7 +1827,7 @@ class _InfosLivraisonSheetState extends State<_InfosLivraisonSheet> {
                                 'Point de départ du colis',
                                 style: TextStyle(
                                   fontSize: 11,
-                                  color: _grey.withOpacity(0.8),
+                                  color: _grey.withValues(alpha: 0.8),
                                 ),
                               ),
                             ],
@@ -1824,7 +1836,7 @@ class _InfosLivraisonSheetState extends State<_InfosLivraisonSheet> {
                         Icon(
                           Icons.lock_outline_rounded,
                           size: 14,
-                          color: _grey.withOpacity(0.5),
+                          color: _grey.withValues(alpha: 0.5),
                         ),
                       ],
                     ),
@@ -1962,12 +1974,12 @@ class _InfosLivraisonSheetState extends State<_InfosLivraisonSheet> {
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         colors: [
-                          _blue.withOpacity(0.05),
-                          _teal.withOpacity(0.05),
+                          _blue.withValues(alpha: 0.05),
+                          _teal.withValues(alpha: 0.05),
                         ],
                       ),
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: _blue.withOpacity(0.15)),
+                      border: Border.all(color: _blue.withValues(alpha: 0.15)),
                     ),
                     child: Row(
                       children: [
@@ -2073,7 +2085,7 @@ class _InfosLivraisonSheetState extends State<_InfosLivraisonSheet> {
                   borderRadius: BorderRadius.circular(14),
                   boxShadow: [
                     BoxShadow(
-                      color: _blue.withOpacity(0.35),
+                      color: _blue.withValues(alpha: 0.35),
                       blurRadius: 12,
                       offset: const Offset(0, 4),
                     ),
@@ -2176,14 +2188,16 @@ class _InfosLivraisonSheetState extends State<_InfosLivraisonSheet> {
       }),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(color: s ? c.withOpacity(0.05) : _white),
+        decoration: BoxDecoration(
+          color: s ? c.withValues(alpha: 0.05) : _white,
+        ),
         child: Row(
           children: [
             Container(
               width: 38,
               height: 38,
               decoration: BoxDecoration(
-                color: s ? c.withOpacity(0.12) : Colors.grey.shade100,
+                color: s ? c.withValues(alpha: 0.12) : Colors.grey.shade100,
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Icon(icon, color: s ? c : Colors.grey, size: 19),
@@ -2205,7 +2219,7 @@ class _InfosLivraisonSheetState extends State<_InfosLivraisonSheet> {
                     sous,
                     style: TextStyle(
                       fontSize: 11,
-                      color: _grey.withOpacity(0.8),
+                      color: _grey.withValues(alpha: 0.8),
                     ),
                   ),
                 ],
@@ -2239,14 +2253,16 @@ class _InfosLivraisonSheetState extends State<_InfosLivraisonSheet> {
       onTap: () => setState(() => _cEstMoi = estMoi),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(color: s ? _blue.withOpacity(0.05) : _white),
+        decoration: BoxDecoration(
+          color: s ? _blue.withValues(alpha: 0.05) : _white,
+        ),
         child: Row(
           children: [
             Container(
               width: 38,
               height: 38,
               decoration: BoxDecoration(
-                color: s ? _blue.withOpacity(0.12) : Colors.grey.shade100,
+                color: s ? _blue.withValues(alpha: 0.12) : Colors.grey.shade100,
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Icon(icon, color: s ? _blue : Colors.grey, size: 19),
@@ -2268,7 +2284,7 @@ class _InfosLivraisonSheetState extends State<_InfosLivraisonSheet> {
                     sous,
                     style: TextStyle(
                       fontSize: 11,
-                      color: _grey.withOpacity(0.8),
+                      color: _grey.withValues(alpha: 0.8),
                     ),
                   ),
                 ],
@@ -2301,7 +2317,7 @@ class _InfosLivraisonSheetState extends State<_InfosLivraisonSheet> {
     decoration: BoxDecoration(
       color: const Color(0xFFDCFCE7),
       borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: _green.withOpacity(0.3)),
+      border: Border.all(color: _green.withValues(alpha: 0.3)),
     ),
     child: Row(
       children: [
@@ -2309,7 +2325,7 @@ class _InfosLivraisonSheetState extends State<_InfosLivraisonSheet> {
           width: 36,
           height: 36,
           decoration: BoxDecoration(
-            color: _green.withOpacity(0.15),
+            color: _green.withValues(alpha: 0.15),
             borderRadius: BorderRadius.circular(10),
           ),
           child: const Icon(Icons.my_location_rounded, color: _green, size: 18),
@@ -2376,7 +2392,7 @@ class _InfosLivraisonSheetState extends State<_InfosLivraisonSheet> {
                         border: Border.all(color: _white, width: 2),
                         boxShadow: [
                           BoxShadow(
-                            color: _blue.withOpacity(0.3),
+                            color: _blue.withValues(alpha: 0.3),
                             blurRadius: 8,
                           ),
                         ],
@@ -2411,9 +2427,9 @@ class _InfosLivraisonSheetState extends State<_InfosLivraisonSheet> {
   Widget _infoBox(String text) => Container(
     padding: const EdgeInsets.all(10),
     decoration: BoxDecoration(
-      color: _blue.withOpacity(0.05),
+      color: _blue.withValues(alpha: 0.05),
       borderRadius: BorderRadius.circular(10),
-      border: Border.all(color: _blue.withOpacity(0.15)),
+      border: Border.all(color: _blue.withValues(alpha: 0.15)),
     ),
     child: Row(
       children: [
@@ -2472,8 +2488,11 @@ class _InfosLivraisonSheetState extends State<_InfosLivraisonSheet> {
         style: const TextStyle(fontSize: 13, color: _dark),
         decoration: InputDecoration(
           hintText: hint,
-          hintStyle: TextStyle(color: _grey.withOpacity(0.4), fontSize: 12),
-          prefixIcon: Icon(icon, size: 17, color: _grey.withOpacity(0.6)),
+          hintStyle: TextStyle(
+            color: _grey.withValues(alpha: 0.4),
+            fontSize: 12,
+          ),
+          prefixIcon: Icon(icon, size: 17, color: _grey.withValues(alpha: 0.6)),
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 14,
             vertical: 13,
@@ -2512,7 +2531,7 @@ class _InfosLivraisonSheetState extends State<_InfosLivraisonSheet> {
     style: const TextStyle(fontSize: 12, color: _dark),
     decoration: InputDecoration(
       hintText: hint,
-      hintStyle: TextStyle(color: _grey.withOpacity(0.4), fontSize: 11),
+      hintStyle: TextStyle(color: _grey.withValues(alpha: 0.4), fontSize: 11),
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
       filled: true,
       fillColor: _white,

@@ -53,7 +53,7 @@ class _LoginScreenState extends State<LoginScreen>
   void _handleLogin() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _isLoading = true);
-    
+
     try {
       await SupabaseService.signIn(
         _emailController.text.trim(),
@@ -128,7 +128,7 @@ class _LoginScreenState extends State<LoginScreen>
                 left: -80,
                 child: _decorCircle(
                   220,
-                  const Color(0xFFB2E8D5).withOpacity(0.35),
+                  const Color(0xFFB2E8D5).withValues(alpha: 0.35),
                 ),
               ),
               Positioned(
@@ -136,7 +136,7 @@ class _LoginScreenState extends State<LoginScreen>
                 right: -60,
                 child: _decorCircle(
                   180,
-                  const Color(0xFFB3D9F5).withOpacity(0.3),
+                  const Color(0xFFB3D9F5).withValues(alpha: 0.3),
                 ),
               ),
               Positioned(
@@ -144,7 +144,7 @@ class _LoginScreenState extends State<LoginScreen>
                 right: -50,
                 child: _decorCircle(
                   130,
-                  const Color(0xFFC8F0E0).withOpacity(0.25),
+                  const Color(0xFFC8F0E0).withValues(alpha: 0.25),
                 ),
               ),
               Center(
@@ -218,7 +218,7 @@ class _LoginScreenState extends State<LoginScreen>
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF00BFA5).withOpacity(0.35),
+            color: const Color(0xFF00BFA5).withValues(alpha: 0.35),
             blurRadius: 16,
             offset: const Offset(0, 6),
           ),
@@ -232,11 +232,11 @@ class _LoginScreenState extends State<LoginScreen>
     return Container(
       constraints: const BoxConstraints(maxWidth: 480),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.92),
+        color: Colors.white.withValues(alpha: 0.92),
         borderRadius: BorderRadius.circular(18),
         boxShadow: [
           BoxShadow(
-            color: Colors.blue.withOpacity(0.07),
+            color: Colors.blue.withValues(alpha: 0.07),
             blurRadius: 30,
             offset: const Offset(0, 10),
           ),
@@ -311,7 +311,7 @@ class _LoginScreenState extends State<LoginScreen>
                   borderRadius: BorderRadius.circular(8),
                   boxShadow: [
                     BoxShadow(
-                      color: const Color(0xFF00C48C).withOpacity(0.3),
+                      color: const Color(0xFF00C48C).withValues(alpha: 0.3),
                       blurRadius: 12,
                       offset: const Offset(0, 4),
                     ),
@@ -380,7 +380,7 @@ class _LoginScreenState extends State<LoginScreen>
       constraints: const BoxConstraints(maxWidth: 480),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.7),
+        color: Colors.white.withValues(alpha: 0.7),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: const Color(0xFFFFCC02)),
       ),

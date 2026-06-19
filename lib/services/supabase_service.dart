@@ -95,43 +95,135 @@ class SupabaseService {
     try {
       final response = await client
           .from('profiles')
-          .select('*, vehicles(*)')
+          .select(
+            '*, vehicles(*), shops!owner_id(id, name, photo_url, logo_url, category, city, address, description)',
+          )
           .order('created_at', ascending: false);
       print(
-        'SUPABASE_DEBUG: ${response.length} utilisateurs récupérés avec véhicules.',
+        'SUPABASE_DEBUG: ${response.length} utilisateurs récupérés avec véhicules et boutiques.',
       );
       return response;
     } catch (e) {
-      print('SUPABASE_DEBUG: fetchUsersWithRoles error with vehicles: $e');
-      final response = await client
-          .from('profiles')
-          .select('*')
-          .order('created_at', ascending: false);
-      print(
-        'SUPABASE_DEBUG: ${response.length} utilisateurs récupérés sans véhicules (fallback).',
-      );
-      return response;
+      print('SUPABASE_DEBUG: fetchUsersWithRoles error with relations: $e');
+      try {
+        final profiles = await client
+            .from('profiles')
+            .select('*')
+            .order('created_at', ascending: false);
+
+        final userIds = profiles.map((p) => p['id']).whereType<String>().toList();
+        final vehiclesByDriver = <String, List<Map<String, dynamic>>>{};
+        final shopsByOwner = <String, List<Map<String, dynamic>>>{};
+
+        if (userIds.isNotEmpty) {
+          try {
+            final vehicles = await client
+                .from('vehicles')
+                .select('*')
+                .inFilter('driver_id', userIds);
+            for (final v in vehicles) {
+              final driverId = v['driver_id']?.toString() ?? '';
+              vehiclesByDriver.putIfAbsent(driverId, () => []).add(v);
+            }
+          } catch (_) {}
+
+          try {
+            final shops = await client
+                .from('shops')
+                .select(
+                  'id, name, photo_url, logo_url, category, city, address, description, owner_id',
+                )
+                .inFilter('owner_id', userIds);
+            for (final s in shops) {
+              final ownerId = s['owner_id']?.toString() ?? '';
+              shopsByOwner.putIfAbsent(ownerId, () => []).add(s);
+            }
+          } catch (_) {}
+        }
+
+        return profiles
+            .map(
+              (p) => {
+                ...p,
+                'vehicles': vehiclesByDriver[p['id']?.toString() ?? ''] ?? [],
+                'shops': shopsByOwner[p['id']?.toString() ?? ''] ?? [],
+              },
+            )
+            .toList();
+      } catch (e2) {
+        print('fetchUsersWithRoles fallback: $e2');
+        return [];
+      }
     }
   }
 
-  /// Récupère les utilisateurs ayant uploadé des documents, avec infos véhicules si disponibles
+  /// Récupère les utilisateurs ayant uploadé des documents, avec véhicules et boutiques
   static Future<List<Map<String, dynamic>>> fetchUsersWithDocuments() async {
     try {
       final response = await client
           .from('profiles')
-          .select('*, vehicles(*)')
-          .or('document_url.not.is.null,permis_url.not.is.null')
+          .select(
+            '*, vehicles(*), shops!owner_id(id, name, photo_url, logo_url, category, city, address)',
+          )
+          .or(
+            'document_url.not.is.null,permis_url.not.is.null,role.eq.livreur,role.eq.client_vendeur',
+          )
           .order('created_at', ascending: false);
       return response;
     } catch (e) {
       print('Erreur fetchUsersWithDocuments avec relations: $e');
-      // Fallback sans la relation si la foreign key n'est pas configurée
-      final response = await client
-          .from('profiles')
-          .select('*')
-          .or('document_url.not.is.null,permis_url.not.is.null')
-          .order('created_at', ascending: false);
-      return response;
+      try {
+        final profiles = await client
+            .from('profiles')
+            .select('*')
+            .or(
+              'document_url.not.is.null,permis_url.not.is.null,role.eq.livreur,role.eq.client_vendeur',
+            )
+            .order('created_at', ascending: false);
+
+        final ownerIds = profiles.map((p) => p['id']).whereType<String>().toList();
+        final vehiclesByDriver = <String, List<Map<String, dynamic>>>{};
+        final shopsByOwner = <String, List<Map<String, dynamic>>>{};
+
+        if (ownerIds.isNotEmpty) {
+          try {
+            final vehicles = await client
+                .from('vehicles')
+                .select('*')
+                .inFilter('driver_id', ownerIds);
+            for (final v in vehicles) {
+              final driverId = v['driver_id']?.toString() ?? '';
+              vehiclesByDriver.putIfAbsent(driverId, () => []).add(v);
+            }
+          } catch (_) {}
+
+          try {
+            final shops = await client
+                .from('shops')
+                .select(
+                  'id, name, photo_url, logo_url, category, city, address, owner_id',
+                )
+                .inFilter('owner_id', ownerIds);
+            for (final s in shops) {
+              final ownerId = s['owner_id']?.toString() ?? '';
+              shopsByOwner.putIfAbsent(ownerId, () => []).add(s);
+            }
+          } catch (_) {}
+        }
+
+        return profiles
+            .map(
+              (p) => {
+                ...p,
+                'vehicles': vehiclesByDriver[p['id']?.toString() ?? ''] ?? [],
+                'shops': shopsByOwner[p['id']?.toString() ?? ''] ?? [],
+              },
+            )
+            .toList();
+      } catch (e2) {
+        print('fetchUsersWithDocuments fallback: $e2');
+        return [];
+      }
     }
   }
 
@@ -152,10 +244,122 @@ class SupabaseService {
 
   /// Récupère tous les produits avec les infos de la boutique associée
   static Future<List<Map<String, dynamic>>> fetchProducts() async {
-    return await client
-        .from('products')
-        .select('*, shops(name, city)')
-        .order('created_at', ascending: false);
+    const shopSelect =
+        'id, name, city, address, description, logo_url, photo_url, category, owner_id, created_at, profiles!owner_id(city, first_name, last_name, phone, email, is_active)';
+    try {
+      return await client
+          .from('products')
+          .select('*, shops($shopSelect)')
+          .order('created_at', ascending: false);
+    } catch (e) {
+      print('fetchProducts avec shops détaillés: $e');
+      try {
+        return await client
+            .from('products')
+            .select('*, shops(name, city, photo_url, logo_url, address, category)')
+            .order('created_at', ascending: false);
+      } catch (e2) {
+        print('fetchProducts fallback intermédiaire: $e2');
+        try {
+          final products = await client
+              .from('products')
+              .select('*')
+              .order('created_at', ascending: false);
+          final shopIds = products
+              .map((p) => p['shop_id'])
+              .whereType<String>()
+              .toSet()
+              .toList();
+          if (shopIds.isEmpty) return products;
+
+          final shops = await client
+              .from('shops')
+              .select('*, profiles!owner_id(city, first_name, last_name, phone, email, is_active)')
+              .inFilter('id', shopIds);
+          final shopsMap = {
+            for (final s in shops) s['id']?.toString() ?? '': s,
+          };
+
+          return products
+              .map(
+                (p) => {
+                  ...p,
+                  'shops': shopsMap[p['shop_id']?.toString() ?? ''],
+                },
+              )
+              .toList();
+        } catch (e3) {
+          print('fetchProducts fallback: $e3');
+          return await client
+              .from('products')
+              .select('*')
+              .order('created_at', ascending: false);
+        }
+      }
+    }
+  }
+
+  /// Récupère toutes les boutiques avec vendeur et produits (admin)
+  static Future<List<Map<String, dynamic>>> fetchShopsWithDetails() async {
+    try {
+      return await client
+          .from('shops')
+          .select('''
+            *,
+            profiles!owner_id(first_name, last_name, email, phone, avatar_url, is_active, role),
+            products(id, name, price, stock, category, image_url, description, created_at, is_published)
+          ''')
+          .order('created_at', ascending: false);
+    } catch (e) {
+      print('fetchShopsWithDetails avec relations: $e');
+      try {
+        final shops = await client
+            .from('shops')
+            .select('*')
+            .order('created_at', ascending: false);
+        final products = await client
+            .from('products')
+            .select('*')
+            .order('created_at', ascending: false);
+
+        final productsByShop = <String, List<Map<String, dynamic>>>{};
+        for (final p in products) {
+          final shopId = p['shop_id']?.toString() ?? '';
+          productsByShop.putIfAbsent(shopId, () => []).add(p);
+        }
+
+        final ownerIds = shops
+            .map((s) => s['owner_id'])
+            .whereType<String>()
+            .toSet()
+            .toList();
+        final ownersMap = <String, Map<String, dynamic>>{};
+        if (ownerIds.isNotEmpty) {
+          final owners = await client
+              .from('profiles')
+              .select(
+                'id, first_name, last_name, email, phone, avatar_url, is_active, role',
+              )
+              .inFilter('id', ownerIds);
+          for (final o in owners) {
+            ownersMap[o['id']] = o;
+          }
+        }
+
+        return shops
+            .map(
+              (shop) => {
+                ...shop,
+                'profiles': ownersMap[shop['owner_id']],
+                'products': productsByShop[shop['id']?.toString() ?? ''] ?? [],
+              },
+            )
+            .toList();
+      } catch (e2) {
+        print('fetchShopsWithDetails fallback: $e2');
+        return [];
+      }
+    }
   }
 
   /// Récupère les produits d'une boutique spécifique par shopId
@@ -581,6 +785,16 @@ class SupabaseService {
     return client
         .from('orders')
         .stream(primaryKey: ['id'])
+        .order('created_at', ascending: false);
+  }
+
+  // --- ADMIN : GESTION ANNONCES ---
+
+  /// Récupère toutes les annonces
+  static Future<List<Map<String, dynamic>>> fetchAnnonces() async {
+    return await client
+        .from('annonces')
+        .select('*')
         .order('created_at', ascending: false);
   }
 }

@@ -104,9 +104,6 @@ class _StatsLivreurScreenState extends State<StatsLivreurScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-
-
-
             const SizedBox(height: 14),
 
             // ── Satisfaction clients ──
@@ -119,8 +116,7 @@ class _StatsLivreurScreenState extends State<StatsLivreurScreen> {
               titre: 'Taux de livraisons / Delivery rate',
               icon: Icons.delivery_dining,
               periode: _periodeLivraison,
-              onPeriodeChange: (p) =>
-                  setState(() => _periodeLivraison = p),
+              onPeriodeChange: (p) => setState(() => _periodeLivraison = p),
               donnees: _donneesLivraisons[_periodeLivraison]!,
               couleur: const Color(0xFF2979FF),
               unite: 'liv.',
@@ -134,8 +130,7 @@ class _StatsLivreurScreenState extends State<StatsLivreurScreen> {
               titre: 'Kilomètres parcourus / Distance',
               icon: Icons.route,
               periode: _periodeKm,
-              onPeriodeChange: (p) =>
-                  setState(() => _periodeKm = p),
+              onPeriodeChange: (p) => setState(() => _periodeKm = p),
               donnees: _donneesKm[_periodeKm]!,
               couleur: const Color(0xFF43A047),
               unite: 'km',
@@ -169,7 +164,7 @@ class _StatsLivreurScreenState extends State<StatsLivreurScreen> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: Colors.black.withValues(alpha: 0.04),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -183,7 +178,10 @@ class _StatsLivreurScreenState extends State<StatsLivreurScreen> {
           Text(
             titre,
             style: const TextStyle(
-                fontSize: 11, color: Colors.grey, height: 1.4),
+              fontSize: 11,
+              color: Colors.grey,
+              height: 1.4,
+            ),
           ),
           const SizedBox(height: 8),
           Text(
@@ -202,17 +200,18 @@ class _StatsLivreurScreenState extends State<StatsLivreurScreen> {
                 i < note.floor()
                     ? Icons.star_rounded
                     : (i < note
-                        ? Icons.star_half_rounded
-                        : Icons.star_outline_rounded),
+                          ? Icons.star_half_rounded
+                          : Icons.star_outline_rounded),
                 color: Colors.amber,
                 size: 16,
               );
             }),
           ),
           const SizedBox(height: 4),
-          Text(description,
-              style:
-                  const TextStyle(fontSize: 10, color: Colors.grey)),
+          Text(
+            description,
+            style: const TextStyle(fontSize: 10, color: Colors.grey),
+          ),
         ],
       ),
     );
@@ -228,7 +227,7 @@ class _StatsLivreurScreenState extends State<StatsLivreurScreen> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: Colors.black.withValues(alpha: 0.04),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -239,15 +238,19 @@ class _StatsLivreurScreenState extends State<StatsLivreurScreen> {
         children: [
           Row(
             children: const [
-              Icon(Icons.sentiment_satisfied_alt,
-                  color: Color(0xFF43A047), size: 20),
+              Icon(
+                Icons.sentiment_satisfied_alt,
+                color: Color(0xFF43A047),
+                size: 20,
+              ),
               SizedBox(width: 8),
               Text(
                 'Satisfaction clients / Customer satisfaction',
                 style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
-                    color: Color(0xFF1A1A2E)),
+                  fontWeight: FontWeight.bold,
+                  fontSize: 14,
+                  color: Color(0xFF1A1A2E),
+                ),
               ),
             ],
           ),
@@ -277,9 +280,10 @@ class _StatsLivreurScreenState extends State<StatsLivreurScreen> {
                       ),
                     ),
                     const SizedBox(height: 4),
-                    const Text('127 clients satisfaits / 137 total',
-                        style:
-                            TextStyle(fontSize: 11, color: Colors.grey)),
+                    const Text(
+                      '127 clients satisfaits / 137 total',
+                      style: TextStyle(fontSize: 11, color: Colors.grey),
+                    ),
                   ],
                 ),
               ),
@@ -300,10 +304,12 @@ class _StatsLivreurScreenState extends State<StatsLivreurScreen> {
     required String unite,
     required List<String> periodes,
   }) {
-    final maxVal =
-        donnees.map((d) => d['valeur'] as int).reduce((a, b) => a > b ? a : b);
-    final total =
-        donnees.map((d) => d['valeur'] as int).reduce((a, b) => a + b);
+    final maxVal = donnees
+        .map((d) => d['valeur'] as int)
+        .reduce((a, b) => a > b ? a : b);
+    final total = donnees
+        .map((d) => d['valeur'] as int)
+        .reduce((a, b) => a + b);
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -312,7 +318,7 @@ class _StatsLivreurScreenState extends State<StatsLivreurScreen> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: Colors.black.withValues(alpha: 0.04),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -327,25 +333,31 @@ class _StatsLivreurScreenState extends State<StatsLivreurScreen> {
               Icon(icon, color: couleur, size: 20),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(titre,
-                    style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
-                        color: Color(0xFF1A1A2E))),
+                child: Text(
+                  titre,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                    color: Color(0xFF1A1A2E),
+                  ),
+                ),
               ),
               Container(
                 padding: const EdgeInsets.symmetric(
-                    horizontal: 10, vertical: 4),
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
-                  color: couleur.withOpacity(0.1),
+                  color: couleur.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
                   'Total: $total $unite',
                   style: TextStyle(
-                      color: couleur,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600),
+                    color: couleur,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ],
@@ -357,30 +369,32 @@ class _StatsLivreurScreenState extends State<StatsLivreurScreen> {
             scrollDirection: Axis.horizontal,
             child: Row(
               children: periodes
-                  .map((p) => GestureDetector(
-                        onTap: () => onPeriodeChange(p),
-                        child: Container(
-                          margin: const EdgeInsets.only(right: 8),
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 14, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: periode == p
-                                ? couleur
-                                : const Color(0xFFF0F0F0),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(
-                            p,
-                            style: TextStyle(
-                              color: periode == p
-                                  ? Colors.white
-                                  : Colors.grey,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
+                  .map(
+                    (p) => GestureDetector(
+                      onTap: () => onPeriodeChange(p),
+                      child: Container(
+                        margin: const EdgeInsets.only(right: 8),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: periode == p
+                              ? couleur
+                              : const Color(0xFFF0F0F0),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          p,
+                          style: TextStyle(
+                            color: periode == p ? Colors.white : Colors.grey,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
-                      ))
+                      ),
+                    ),
+                  )
                   .toList(),
             ),
           ),
@@ -392,8 +406,7 @@ class _StatsLivreurScreenState extends State<StatsLivreurScreen> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: donnees.map((d) {
-                final hauteur =
-                    (d['valeur'] as int) / maxVal * 120;
+                final hauteur = (d['valeur'] as int) / maxVal * 120;
                 return Expanded(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.end,
@@ -401,9 +414,10 @@ class _StatsLivreurScreenState extends State<StatsLivreurScreen> {
                       Text(
                         '${d['valeur']}',
                         style: TextStyle(
-                            fontSize: 9,
-                            color: couleur,
-                            fontWeight: FontWeight.bold),
+                          fontSize: 9,
+                          color: couleur,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                       const SizedBox(height: 2),
                       Container(
@@ -413,10 +427,7 @@ class _StatsLivreurScreenState extends State<StatsLivreurScreen> {
                           gradient: LinearGradient(
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
-                            colors: [
-                              couleur,
-                              couleur.withOpacity(0.5),
-                            ],
+                            colors: [couleur, couleur.withValues(alpha: 0.5)],
                           ),
                           borderRadius: BorderRadius.circular(6),
                         ),
@@ -424,8 +435,7 @@ class _StatsLivreurScreenState extends State<StatsLivreurScreen> {
                       const SizedBox(height: 4),
                       Text(
                         d['label'],
-                        style: const TextStyle(
-                            fontSize: 9, color: Colors.grey),
+                        style: const TextStyle(fontSize: 9, color: Colors.grey),
                       ),
                     ],
                   ),
@@ -477,16 +487,24 @@ class _StatsLivreurScreenState extends State<StatsLivreurScreen> {
     return Expanded(
       child: Column(
         children: [
-          Text(value,
-              style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16)),
+          Text(
+            value,
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
+              fontSize: 16,
+            ),
+          ),
           const SizedBox(height: 4),
-          Text(label,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                  color: Colors.white70, fontSize: 10, height: 1.3)),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: Colors.white70,
+              fontSize: 10,
+              height: 1.3,
+            ),
+          ),
         ],
       ),
     );

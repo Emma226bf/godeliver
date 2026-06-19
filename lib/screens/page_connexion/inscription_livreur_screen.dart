@@ -18,41 +18,49 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
     with TickerProviderStateMixin {
   // ─── Couleurs ──────────────────────────────────────────────────
   static const Color _primary = Color(0xFF2196F3);
-  static const Color _teal    = Color(0xFF00BFA5);
+  static const Color _teal = Color(0xFF00BFA5);
   static const Color _surface = Color(0xFFF4F7FB);
-  static const Color _dark    = Color(0xFF1A1A2E);
-  static const Color _grey    = Color(0xFF6B7280);
+  static const Color _dark = Color(0xFF1A1A2E);
+  static const Color _grey = Color(0xFF6B7280);
 
   // ─── Étape actuelle ────────────────────────────────────────────
   int _etapeActuelle = 0;
   final int _totalEtapes = 4;
 
   // ─── Contrôleurs Étape 1 — Infos personnelles ──────────────────
-  final _nomCtrl        = TextEditingController();
-  final _prenomCtrl     = TextEditingController();
-  final _dateNaissCtrl  = TextEditingController();
+  final _nomCtrl = TextEditingController();
+  final _prenomCtrl = TextEditingController();
+  final _dateNaissCtrl = TextEditingController();
   final _professionCtrl = TextEditingController();
   String _pays = 'Burkina Faso';
   final _villeCtrl = TextEditingController();
-  final _formKey1  = GlobalKey<FormState>();
+  final _formKey1 = GlobalKey<FormState>();
 
   // ─── Contrôleurs Étape 2 — Documents identité ──────────────────
   String _typeDocument = 'CNIB';
-  final _numDocCtrl    = TextEditingController();
+  final _numDocCtrl = TextEditingController();
   XFile? _cnibFile;
   XFile? _permisFile;
-  final _formKey2      = GlobalKey<FormState>();
+  final _formKey2 = GlobalKey<FormState>();
 
   // ─── Contrôleurs Étape 3 — Véhicule ────────────────────────────
   String _typeVehicule = 'Moto';
-  final _immaCtrl      = TextEditingController();
+  final _immaCtrl = TextEditingController();
   XFile? _photoVehiculeFile;
-  final _formKey3      = GlobalKey<FormState>();
+  final _formKey3 = GlobalKey<FormState>();
 
   // ─── Listes ────────────────────────────────────────────────────
   final List<String> _pays_liste = [
-    'Burkina Faso', 'Côte d\'Ivoire', 'Mali', 'Sénégal',
-    'Niger', 'Ghana', 'Bénin', 'Togo', 'Guinée', 'Autre'
+    'Burkina Faso',
+    'Côte d\'Ivoire',
+    'Mali',
+    'Sénégal',
+    'Niger',
+    'Ghana',
+    'Bénin',
+    'Togo',
+    'Guinée',
+    'Autre',
   ];
   final List<String> _vehicules = ['Moto', 'Vélo', 'Voiture', 'Tricycle'];
   final List<String> _documents = ['CNIB', 'Passeport', 'Carte de résident'];
@@ -67,8 +75,7 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
       vsync: this,
       duration: const Duration(milliseconds: 400),
     );
-    _fadeAnim = CurvedAnimation(
-        parent: _animController, curve: Curves.easeOut);
+    _fadeAnim = CurvedAnimation(parent: _animController, curve: Curves.easeOut);
     _animController.forward();
   }
 
@@ -89,10 +96,18 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
   void _etapeSuivante() {
     bool valide = false;
     switch (_etapeActuelle) {
-      case 0: valide = _formKey1.currentState?.validate() ?? false; break;
-      case 1: valide = _formKey2.currentState?.validate() ?? false; break;
-      case 2: valide = _formKey3.currentState?.validate() ?? false; break;
-      case 3: valide = true; break;
+      case 0:
+        valide = _formKey1.currentState?.validate() ?? false;
+        break;
+      case 1:
+        valide = _formKey2.currentState?.validate() ?? false;
+        break;
+      case 2:
+        valide = _formKey3.currentState?.validate() ?? false;
+        break;
+      case 3:
+        valide = true;
+        break;
     }
     if (!valide) return;
 
@@ -122,19 +137,34 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
     try {
       // Vérifier si l'utilisateur est authentifié
       final userId = SupabaseService.client.auth.currentUser?.id;
-      
+
       if (userId != null) {
         // Utilisateur authentifié → sauvegarder sur Supabase
         String? cnibUrl, permisUrl, vehiculeUrl;
 
         if (_cnibFile != null) {
-          cnibUrl = await SupabaseService.uploadImage(_cnibFile!, 'documents', 'cnib_${DateTime.now().millisecondsSinceEpoch}.jpg', subfolder: 'cnib');
+          cnibUrl = await SupabaseService.uploadImage(
+            _cnibFile!,
+            'documents',
+            'cnib_${DateTime.now().millisecondsSinceEpoch}.jpg',
+            subfolder: 'cnib',
+          );
         }
         if (_permisFile != null) {
-          permisUrl = await SupabaseService.uploadImage(_permisFile!, 'documents', 'permis_${DateTime.now().millisecondsSinceEpoch}.jpg', subfolder: 'permis');
+          permisUrl = await SupabaseService.uploadImage(
+            _permisFile!,
+            'documents',
+            'permis_${DateTime.now().millisecondsSinceEpoch}.jpg',
+            subfolder: 'permis',
+          );
         }
         if (_photoVehiculeFile != null) {
-          vehiculeUrl = await SupabaseService.uploadImage(_photoVehiculeFile!, 'documents', 'vehicule_${DateTime.now().millisecondsSinceEpoch}.jpg', subfolder: 'vehicules');
+          vehiculeUrl = await SupabaseService.uploadImage(
+            _photoVehiculeFile!,
+            'documents',
+            'vehicule_${DateTime.now().millisecondsSinceEpoch}.jpg',
+            subfolder: 'vehicules',
+          );
         }
 
         // 1. Mettre à jour le profil
@@ -167,7 +197,9 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
         context: context,
         barrierDismissible: false,
         builder: (_) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -178,20 +210,24 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
                   color: const Color(0xFFE8F5E9),
                   borderRadius: BorderRadius.circular(32),
                 ),
-                child: const Icon(Icons.check_circle_outline,
-                    color: Color(0xFF2E7D32), size: 36),
+                child: const Icon(
+                  Icons.check_circle_outline,
+                  color: Color(0xFF2E7D32),
+                  size: 36,
+                ),
               ),
               const SizedBox(height: 16),
-              const Text('Inscription terminée !',
-                  style: TextStyle(
-                      fontSize: 18, fontWeight: FontWeight.bold)),
+              const Text(
+                'Inscription terminée !',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
               const SizedBox(height: 10),
               Text(
                 userId != null
                     ? 'Votre dossier a été enregistré avec succès.\n'
-                      'Vous pouvez maintenant commencer à livrer.'
+                          'Vous pouvez maintenant commencer à livrer.'
                     : 'Votre dossier a été sauvegardé localement.\n'
-                      'Confirmez votre email pour finaliser l\'inscription.',
+                          'Confirmez votre email pour finaliser l\'inscription.',
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 13, color: Color(0xFF6B7280)),
               ),
@@ -204,16 +240,20 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
                     Navigator.pushReplacement(
                       context,
                       MaterialPageRoute(
-                          builder: (_) => const HomeLivreurScreen()),
+                        builder: (_) => const HomeLivreurScreen(),
+                      ),
                     );
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: _primary,
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10)),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
-                  child: const Text('Commencer',
-                      style: TextStyle(color: Colors.white)),
+                  child: const Text(
+                    'Commencer',
+                    style: TextStyle(color: Colors.white),
+                  ),
                 ),
               ),
             ],
@@ -222,7 +262,7 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
       );
     } catch (e) {
       if (mounted) Navigator.pop(context); // fermer le loading en cas d'erreur
-      
+
       if (!mounted) return;
       // Afficher l'erreur réelle pour debug
       ScaffoldMessenger.of(context).showSnackBar(
@@ -252,7 +292,10 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
         title: Text(
           'Inscription Livreur',
           style: const TextStyle(
-              color: _dark, fontWeight: FontWeight.bold, fontSize: 16),
+            color: _dark,
+            fontWeight: FontWeight.bold,
+            fontSize: 16,
+          ),
         ),
         centerTitle: true,
       ),
@@ -280,12 +323,7 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
 
   // ─── BARRE DE PROGRESSION ──────────────────────────────────────
   Widget _buildProgressBar() {
-    final etapes = [
-      'Infos perso.',
-      'Documents',
-      'Véhicule',
-      'Confirmation',
-    ];
+    final etapes = ['Infos perso.', 'Documents', 'Véhicule', 'Confirmation'];
 
     return Container(
       color: Colors.white,
@@ -294,7 +332,7 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
         children: [
           Row(
             children: List.generate(_totalEtapes, (i) {
-              final fait     = i < _etapeActuelle;
+              final fait = i < _etapeActuelle;
               final actuelle = i == _etapeActuelle;
               return Expanded(
                 child: Row(
@@ -307,11 +345,14 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
                             backgroundColor: fait
                                 ? _teal
                                 : actuelle
-                                    ? _primary
-                                    : Colors.grey.shade200,
+                                ? _primary
+                                : Colors.grey.shade200,
                             child: fait
-                                ? const Icon(Icons.check,
-                                    color: Colors.white, size: 14)
+                                ? const Icon(
+                                    Icons.check,
+                                    color: Colors.white,
+                                    size: 14,
+                                  )
                                 : Text(
                                     '${i + 1}',
                                     style: TextStyle(
@@ -361,11 +402,16 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
   // ─── ÉTAPE ACTUELLE ────────────────────────────────────────────
   Widget _buildEtapeActuelle() {
     switch (_etapeActuelle) {
-      case 0: return _buildEtape1();
-      case 1: return _buildEtape2();
-      case 2: return _buildEtape3();
-      case 3: return _buildEtape4();
-      default: return _buildEtape1();
+      case 0:
+        return _buildEtape1();
+      case 1:
+        return _buildEtape2();
+      case 2:
+        return _buildEtape3();
+      case 3:
+        return _buildEtape4();
+      default:
+        return _buildEtape1();
     }
   }
 
@@ -378,8 +424,10 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _titreEtape('Informations personnelles',
-              'Renseignez vos informations de base'),
+          _titreEtape(
+            'Informations personnelles',
+            'Renseignez vos informations de base',
+          ),
           const SizedBox(height: 20),
 
           // Nom + Prénom
@@ -391,8 +439,7 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
                   label: 'Prénom',
                   hint: 'Emmanuel',
                   icon: Icons.person_outline,
-                  validator: (v) =>
-                      v!.isEmpty ? 'Champ requis' : null,
+                  validator: (v) => v!.isEmpty ? 'Champ requis' : null,
                 ),
               ),
               const SizedBox(width: 12),
@@ -402,8 +449,7 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
                   label: 'Nom',
                   hint: 'Konaté',
                   icon: Icons.person_outline,
-                  validator: (v) =>
-                      v!.isEmpty ? 'Champ requis' : null,
+                  validator: (v) => v!.isEmpty ? 'Champ requis' : null,
                 ),
               ),
             ],
@@ -480,8 +526,10 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _titreEtape('Documents d\'identité',
-              'Fournissez vos pièces justificatives'),
+          _titreEtape(
+            'Documents d\'identité',
+            'Fournissez vos pièces justificatives',
+          ),
           const SizedBox(height: 20),
 
           // Type de document
@@ -539,14 +587,12 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
             ),
             child: const Row(
               children: [
-                Icon(Icons.info_outline,
-                    size: 16, color: Color(0xFF856404)),
+                Icon(Icons.info_outline, size: 16, color: Color(0xFF856404)),
                 SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     'Vos documents sont sécurisés et ne seront utilisés que pour la vérification.',
-                    style: TextStyle(
-                        fontSize: 11, color: Color(0xFF856404)),
+                    style: TextStyle(fontSize: 11, color: Color(0xFF856404)),
                   ),
                 ),
               ],
@@ -566,8 +612,10 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _titreEtape('Informations véhicule',
-              'Décrivez votre moyen de transport'),
+          _titreEtape(
+            'Informations véhicule',
+            'Décrivez votre moyen de transport',
+          ),
           const SizedBox(height: 20),
 
           // Type de véhicule
@@ -580,20 +628,29 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
               final selectionne = _typeVehicule == v;
               IconData icone;
               switch (v) {
-                case 'Moto':     icone = Icons.two_wheeler; break;
-                case 'Vélo':     icone = Icons.directions_bike; break;
-                case 'Voiture':  icone = Icons.directions_car; break;
-                default:         icone = Icons.electric_rickshaw;
+                case 'Moto':
+                  icone = Icons.two_wheeler;
+                  break;
+                case 'Vélo':
+                  icone = Icons.directions_bike;
+                  break;
+                case 'Voiture':
+                  icone = Icons.directions_car;
+                  break;
+                default:
+                  icone = Icons.electric_rickshaw;
               }
               return GestureDetector(
                 onTap: () => setState(() => _typeVehicule = v),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 200),
                   padding: const EdgeInsets.symmetric(
-                      horizontal: 16, vertical: 12),
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
                   decoration: BoxDecoration(
                     color: selectionne
-                        ? _primary.withOpacity(0.1)
+                        ? _primary.withValues(alpha: 0.1)
                         : Colors.white,
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(
@@ -604,17 +661,21 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(icone,
-                          color: selectionne ? _primary : Colors.grey,
-                          size: 20),
+                      Icon(
+                        icone,
+                        color: selectionne ? _primary : Colors.grey,
+                        size: 20,
+                      ),
                       const SizedBox(width: 8),
-                      Text(v,
-                          style: TextStyle(
-                            color: selectionne ? _primary : Colors.grey,
-                            fontWeight: selectionne
-                                ? FontWeight.bold
-                                : FontWeight.normal,
-                          )),
+                      Text(
+                        v,
+                        style: TextStyle(
+                          color: selectionne ? _primary : Colors.grey,
+                          fontWeight: selectionne
+                              ? FontWeight.bold
+                              : FontWeight.normal,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -640,7 +701,8 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
             label: 'Prendre photo véhicule',
             icone: Icons.camera_alt_outlined,
             file: _photoVehiculeFile,
-            onTap: () => _prendrePhoto((f) => setState(() => _photoVehiculeFile = f)),
+            onTap: () =>
+                _prendrePhoto((f) => setState(() => _photoVehiculeFile = f)),
           ),
         ],
       ),
@@ -654,8 +716,10 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _titreEtape('Confirmation',
-            'Vérifiez vos informations avant de soumettre'),
+        _titreEtape(
+          'Confirmation',
+          'Vérifiez vos informations avant de soumettre',
+        ),
         const SizedBox(height: 20),
 
         // Récapitulatif
@@ -672,15 +736,24 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
         _carteRecap('Documents', [
           _ligneRecap('Type', _typeDocument),
           _ligneRecap('Numéro', _numDocCtrl.text),
-          _ligneRecap('$_typeDocument', _cnibFile != null ? '✅ Ajouté' : '❌ Manquant'),
-          _ligneRecap('Permis', _permisFile != null ? '✅ Ajouté' : '❌ Manquant'),
+          _ligneRecap(
+            '$_typeDocument',
+            _cnibFile != null ? '✅ Ajouté' : '❌ Manquant',
+          ),
+          _ligneRecap(
+            'Permis',
+            _permisFile != null ? '✅ Ajouté' : '❌ Manquant',
+          ),
         ]),
         const SizedBox(height: 12),
 
         _carteRecap('Véhicule', [
           _ligneRecap('Type', _typeVehicule),
           _ligneRecap('Immatriculation', _immaCtrl.text),
-          _ligneRecap('Photo', _photoVehiculeFile != null ? '✅ Ajoutée' : '❌ Manquante'),
+          _ligneRecap(
+            'Photo',
+            _photoVehiculeFile != null ? '✅ Ajoutée' : '❌ Manquante',
+          ),
         ]),
         const SizedBox(height: 16),
 
@@ -700,14 +773,16 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Validation sous 24-48h',
-                        style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF2E7D32))),
+                    Text(
+                      'Validation sous 24-48h',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF2E7D32),
+                      ),
+                    ),
                     Text(
                       'L\'administrateur Ibrahim KOURAOGO examinera votre dossier.',
-                      style: TextStyle(
-                          fontSize: 11, color: Color(0xFF388E3C)),
+                      style: TextStyle(fontSize: 11, color: Color(0xFF388E3C)),
                     ),
                   ],
                 ),
@@ -736,10 +811,10 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   side: const BorderSide(color: _primary),
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10)),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                 ),
-                child: const Text('Retour',
-                    style: TextStyle(color: _primary)),
+                child: const Text('Retour', style: TextStyle(color: _primary)),
               ),
             ),
           if (_etapeActuelle > 0) const SizedBox(width: 12),
@@ -759,15 +834,17 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
                   shadowColor: Colors.transparent,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10)),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                 ),
                 child: Text(
                   _etapeActuelle == _totalEtapes - 1
                       ? 'Soumettre le dossier'
                       : 'Continuer',
                   style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold),
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
             ),
@@ -784,22 +861,29 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(titre,
-            style: const TextStyle(
-                fontSize: 18, fontWeight: FontWeight.bold, color: _dark)),
+        Text(
+          titre,
+          style: const TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+            color: _dark,
+          ),
+        ),
         const SizedBox(height: 4),
-        Text(sous,
-            style: const TextStyle(fontSize: 13, color: _grey)),
+        Text(sous, style: const TextStyle(fontSize: 13, color: _grey)),
       ],
     );
   }
 
   Widget _buildLabel(String text) {
-    return Text(text,
-        style: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w500,
-            color: _dark));
+    return Text(
+      text,
+      style: const TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w500,
+        color: _dark,
+      ),
+    );
   }
 
   Widget _champTexte({
@@ -834,8 +918,7 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
       hintText: hint,
       hintStyle: const TextStyle(color: Color(0xFFD1D5DB), fontSize: 13),
       prefixIcon: Icon(icon, size: 18, color: Colors.grey),
-      contentPadding:
-          const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       filled: true,
       fillColor: Colors.white,
       enabledBorder: OutlineInputBorder(
@@ -877,16 +960,14 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 300),
         width: double.infinity,
-        padding: uploaded ? EdgeInsets.zero : const EdgeInsets.symmetric(vertical: 20),
+        padding: uploaded
+            ? EdgeInsets.zero
+            : const EdgeInsets.symmetric(vertical: 20),
         decoration: BoxDecoration(
-          color: uploaded
-              ? const Color(0xFFE8F5E9)
-              : Colors.white,
+          color: uploaded ? const Color(0xFFE8F5E9) : Colors.white,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
-            color: uploaded
-                ? const Color(0xFF81C784)
-                : Colors.grey.shade300,
+            color: uploaded ? const Color(0xFF81C784) : Colors.grey.shade300,
             width: uploaded ? 2 : 1,
             style: BorderStyle.solid,
           ),
@@ -910,11 +991,7 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
               )
             : Column(
                 children: [
-                  Icon(
-                    icone,
-                    color: Colors.grey,
-                    size: 32,
-                  ),
+                  Icon(icone, color: Colors.grey, size: 32),
                   const SizedBox(height: 8),
                   Text(
                     label,
@@ -946,11 +1023,14 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(titre,
-              style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.bold,
-                  color: _primary)),
+          Text(
+            titre,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.bold,
+              color: _primary,
+            ),
+          ),
           const Divider(height: 16),
           ...lignes,
         ],
@@ -966,17 +1046,19 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
         children: [
           SizedBox(
             width: 110,
-            child: Text(label,
-                style: const TextStyle(
-                    fontSize: 12, color: _grey)),
+            child: Text(
+              label,
+              style: const TextStyle(fontSize: 12, color: _grey),
+            ),
           ),
           Expanded(
             child: Text(
               valeur.isEmpty ? '—' : valeur,
               style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: _dark),
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: _dark,
+              ),
             ),
           ),
         ],

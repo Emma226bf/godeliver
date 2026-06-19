@@ -41,10 +41,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: color,
-      ),
+      decoration: BoxDecoration(shape: BoxShape.circle, color: color),
     );
   }
 
@@ -75,19 +72,25 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                 top: -60,
                 left: -80,
                 child: _decorCircle(
-                    220, const Color(0xFFB2E8D5).withOpacity(0.35)),
+                  220,
+                  const Color(0xFFB2E8D5).withValues(alpha: 0.35),
+                ),
               ),
               Positioned(
                 bottom: -40,
                 right: -60,
                 child: _decorCircle(
-                    180, const Color(0xFFB3D9F5).withOpacity(0.3)),
+                  180,
+                  const Color(0xFFB3D9F5).withValues(alpha: 0.3),
+                ),
               ),
               Positioned(
                 top: 100,
                 right: -50,
                 child: _decorCircle(
-                    130, const Color(0xFFC8F0E0).withOpacity(0.25)),
+                  130,
+                  const Color(0xFFC8F0E0).withValues(alpha: 0.25),
+                ),
               ),
 
               // Contenu principal
@@ -113,7 +116,9 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: const Color(0xFF00BFA5).withOpacity(0.35),
+                              color: const Color(
+                                0xFF00BFA5,
+                              ).withValues(alpha: 0.35),
                               blurRadius: 18,
                               offset: const Offset(0, 7),
                             ),
@@ -155,18 +160,19 @@ class _WelcomeScreenState extends State<WelcomeScreen>
 
                       // Carte des boutons
                       Padding(
-                        padding:
-                            const EdgeInsets.symmetric(horizontal: 24.0),
+                        padding: const EdgeInsets.symmetric(horizontal: 24.0),
                         child: Container(
                           width: double.infinity,
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 24, vertical: 28),
+                            horizontal: 24,
+                            vertical: 28,
+                          ),
                           decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.92),
+                            color: Colors.white.withValues(alpha: 0.92),
                             borderRadius: BorderRadius.circular(18),
                             boxShadow: [
                               BoxShadow(
-                                color: Colors.blue.withOpacity(0.07),
+                                color: Colors.blue.withValues(alpha: 0.07),
                                 blurRadius: 30,
                                 offset: const Offset(0, 10),
                               ),
@@ -174,7 +180,6 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                           ),
                           child: Column(
                             children: [
-
                               // ── Bouton principal : Commencer ──
                               SizedBox(
                                 width: double.infinity,
@@ -184,14 +189,15 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                                     gradient: const LinearGradient(
                                       colors: [
                                         Color(0xFF2196F3),
-                                        Color(0xFF00C48C)
+                                        Color(0xFF00C48C),
                                       ],
                                     ),
                                     borderRadius: BorderRadius.circular(30),
                                     boxShadow: [
                                       BoxShadow(
-                                        color: const Color(0xFF00C48C)
-                                            .withOpacity(0.3),
+                                        color: const Color(
+                                          0xFF00C48C,
+                                        ).withValues(alpha: 0.3),
                                         blurRadius: 12,
                                         offset: const Offset(0, 4),
                                       ),
@@ -212,8 +218,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                                       backgroundColor: Colors.transparent,
                                       shadowColor: Colors.transparent,
                                       shape: RoundedRectangleBorder(
-                                        borderRadius:
-                                            BorderRadius.circular(30),
+                                        borderRadius: BorderRadius.circular(30),
                                       ),
                                     ),
                                     child: const Text(
@@ -246,13 +251,12 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                                   },
                                   style: OutlinedButton.styleFrom(
                                     side: const BorderSide(
-                                        color: Color(0xFF2196F3),
-                                        width: 1.6),
-                                    foregroundColor:
-                                        const Color(0xFF2196F3),
+                                      color: Color(0xFF2196F3),
+                                      width: 1.6,
+                                    ),
+                                    foregroundColor: const Color(0xFF2196F3),
                                     shape: RoundedRectangleBorder(
-                                      borderRadius:
-                                          BorderRadius.circular(30),
+                                      borderRadius: BorderRadius.circular(30),
                                     ),
                                   ),
                                   child: const Text(
@@ -274,8 +278,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                                   Navigator.push(
                                     context,
                                     MaterialPageRoute(
-                                      builder: (_) =>
-                                          const RegisterScreen(),
+                                      builder: (_) => const RegisterScreen(),
                                     ),
                                   );
                                 },

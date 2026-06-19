@@ -11,9 +11,9 @@ class _AlerteScreenState extends State<AlerteScreen>
     with TickerProviderStateMixin {
   late TabController _tabController;
 
-  static const Color _primary  = Color(0xFF2196F3);
-  static const Color _teal     = Color(0xFF00BFA5);
-  static const Color _surface  = Color(0xFFF4F7FB);
+  static const Color _primary = Color(0xFF2196F3);
+  static const Color _teal = Color(0xFF00BFA5);
+  static const Color _surface = Color(0xFFF4F7FB);
   static const Color _textDark = Color(0xFF1A1A2E);
   static const Color _textGrey = Color(0xFF6B7280);
 
@@ -42,15 +42,21 @@ class _AlerteScreenState extends State<AlerteScreen>
         backgroundColor: Colors.white,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded,
-              color: _textDark, size: 20),
+          icon: const Icon(
+            Icons.arrow_back_ios_new_rounded,
+            color: _textDark,
+            size: 20,
+          ),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text('Alertes',
-            style: TextStyle(
-                color: _textDark,
-                fontWeight: FontWeight.bold,
-                fontSize: 18)),
+        title: const Text(
+          'Alertes',
+          style: TextStyle(
+            color: _textDark,
+            fontWeight: FontWeight.bold,
+            fontSize: 18,
+          ),
+        ),
         actions: [
           IconButton(
             icon: const Icon(Icons.done_all_rounded, color: _primary),
@@ -77,9 +83,13 @@ class _AlerteScreenState extends State<AlerteScreen>
               indicatorWeight: 3,
               indicatorSize: TabBarIndicatorSize.tab,
               labelStyle: const TextStyle(
-                  fontWeight: FontWeight.bold, fontSize: 13),
+                fontWeight: FontWeight.bold,
+                fontSize: 13,
+              ),
               unselectedLabelStyle: const TextStyle(
-                  fontWeight: FontWeight.w400, fontSize: 13),
+                fontWeight: FontWeight.w400,
+                fontSize: 13,
+              ),
               tabs: [
                 _buildTab('Tout', Icons.notifications_none_rounded, 0),
                 _buildTab('Promos', Icons.local_offer_outlined, 1),
@@ -115,16 +125,21 @@ class _AlerteScreenState extends State<AlerteScreen>
           if (_unread[index] > 0) ...[
             const SizedBox(width: 5),
             Container(
-              width: 18, height: 18,
+              width: 18,
+              height: 18,
               decoration: const BoxDecoration(
-                  color: Colors.redAccent,
-                  shape: BoxShape.circle),
+                color: Colors.redAccent,
+                shape: BoxShape.circle,
+              ),
               child: Center(
-                child: Text('${_unread[index]}',
-                    style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold)),
+                child: Text(
+                  '${_unread[index]}',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
               ),
             ),
           ],
@@ -300,66 +315,105 @@ class _AlerteScreenState extends State<AlerteScreen>
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             gradient: const LinearGradient(
-                colors: [Color(0xFF1565C0), Color(0xFF00BFA5)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight),
+              colors: [Color(0xFF1565C0), Color(0xFF00BFA5)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
             borderRadius: BorderRadius.circular(16),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Row(children: [
-                Icon(Icons.delivery_dining_rounded,
-                    color: Colors.white, size: 20),
-                SizedBox(width: 8),
-                Text('Livraison en cours',
-                    style: TextStyle(color: Colors.white,
-                        fontWeight: FontWeight.bold, fontSize: 14)),
-                Spacer(),
-                Text('EN DIRECT',
-                    style: TextStyle(color: Colors.white70, fontSize: 11)),
-              ]),
+              const Row(
+                children: [
+                  Icon(
+                    Icons.delivery_dining_rounded,
+                    color: Colors.white,
+                    size: 20,
+                  ),
+                  SizedBox(width: 8),
+                  Text(
+                    'Livraison en cours',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                    ),
+                  ),
+                  Spacer(),
+                  Text(
+                    'EN DIRECT',
+                    style: TextStyle(color: Colors.white70, fontSize: 11),
+                  ),
+                ],
+              ),
               const SizedBox(height: 12),
               // Barre de progression
-              Row(children: [
-                _progressDot(true, Icons.store_rounded),
-                _progressLine(true),
-                _progressDot(true, Icons.delivery_dining_rounded),
-                _progressLine(false),
-                _progressDot(false, Icons.home_rounded),
-              ]),
+              Row(
+                children: [
+                  _progressDot(true, Icons.store_rounded),
+                  _progressLine(true),
+                  _progressDot(true, Icons.delivery_dining_rounded),
+                  _progressLine(false),
+                  _progressDot(false, Icons.home_rounded),
+                ],
+              ),
               const SizedBox(height: 8),
               const Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('Boutique', style: TextStyle(
-                      color: Colors.white70, fontSize: 10)),
-                  Text('Livreur', style: TextStyle(
-                      color: Colors.white, fontSize: 10,
-                      fontWeight: FontWeight.bold)),
-                  Text('Chez vous', style: TextStyle(
-                      color: Colors.white70, fontSize: 10)),
+                  Text(
+                    'Boutique',
+                    style: TextStyle(color: Colors.white70, fontSize: 10),
+                  ),
+                  Text(
+                    'Livreur',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  Text(
+                    'Chez vous',
+                    style: TextStyle(color: Colors.white70, fontSize: 10),
+                  ),
                 ],
               ),
               const SizedBox(height: 12),
-              Row(children: [
-                const Icon(Icons.person_rounded,
-                    color: Colors.white70, size: 14),
-                const SizedBox(width: 4),
-                const Text('Issouf Compaoré  ·  Moto',
-                    style: TextStyle(color: Colors.white, fontSize: 12)),
-                const Spacer(),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.2),
-                      borderRadius: BorderRadius.circular(8)),
-                  child: const Text('~8 min',
-                      style: TextStyle(color: Colors.white,
-                          fontWeight: FontWeight.bold, fontSize: 12)),
-                ),
-              ]),
+              Row(
+                children: [
+                  const Icon(
+                    Icons.person_rounded,
+                    color: Colors.white70,
+                    size: 14,
+                  ),
+                  const SizedBox(width: 4),
+                  const Text(
+                    'Issouf Compaoré  ·  Moto',
+                    style: TextStyle(color: Colors.white, fontSize: 12),
+                  ),
+                  const Spacer(),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Text(
+                      '~8 min',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ],
           ),
         ),
@@ -397,11 +451,14 @@ class _AlerteScreenState extends State<AlerteScreen>
   Widget _sectionLabel(String text) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: Text(text,
-          style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.bold,
-              color: _textGrey)),
+      child: Text(
+        text,
+        style: const TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.bold,
+          color: _textGrey,
+        ),
+      ),
     );
   }
 
@@ -417,15 +474,17 @@ class _AlerteScreenState extends State<AlerteScreen>
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: isNew ? Colors.white : Colors.white.withOpacity(0.7),
+        color: isNew ? Colors.white : Colors.white.withValues(alpha: 0.7),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-            color: isNew ? color.withOpacity(0.2) : Colors.grey.shade200),
+          color: isNew ? color.withValues(alpha: 0.2) : Colors.grey.shade200,
+        ),
         boxShadow: [
           BoxShadow(
-              color: Colors.black.withOpacity(0.03),
-              blurRadius: 8,
-              offset: const Offset(0, 3)),
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
+          ),
         ],
       ),
       child: Row(
@@ -434,8 +493,9 @@ class _AlerteScreenState extends State<AlerteScreen>
           Container(
             padding: const EdgeInsets.all(9),
             decoration: BoxDecoration(
-                color: color.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(10)),
+              color: color.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(10),
+            ),
             child: Icon(icon, color: color, size: 20),
           ),
           const SizedBox(width: 12),
@@ -443,37 +503,56 @@ class _AlerteScreenState extends State<AlerteScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(children: [
-                  Expanded(
-                    child: Text(title,
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        title,
                         style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold,
-                            color: _textDark)),
-                  ),
-                  if (isNew)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                          color: _primary,
-                          borderRadius: BorderRadius.circular(8)),
-                      child: const Text('Nouveau',
-                          style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 9,
-                              fontWeight: FontWeight.bold)),
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: _textDark,
+                        ),
+                      ),
                     ),
-                ]),
+                    if (isNew)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _primary,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Text(
+                          'Nouveau',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 9,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
                 const SizedBox(height: 4),
-                Text(body,
-                    style: const TextStyle(
-                        fontSize: 12, color: _textGrey, height: 1.4)),
+                Text(
+                  body,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: _textGrey,
+                    height: 1.4,
+                  ),
+                ),
                 const SizedBox(height: 6),
-                Text(time,
-                    style: TextStyle(
-                        fontSize: 10,
-                        color: _textGrey.withOpacity(0.6))),
+                Text(
+                  time,
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: _textGrey.withValues(alpha: 0.6),
+                  ),
+                ),
               ],
             ),
           ),
@@ -494,58 +573,80 @@ class _AlerteScreenState extends State<AlerteScreen>
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         gradient: LinearGradient(
-            colors: gradient,
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight),
+          colors: gradient,
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
         borderRadius: BorderRadius.circular(18),
         boxShadow: [
           BoxShadow(
-              color: gradient[0].withOpacity(0.3),
-              blurRadius: 12,
-              offset: const Offset(0, 6)),
+            color: gradient[0].withValues(alpha: 0.3),
+            blurRadius: 12,
+            offset: const Offset(0, 6),
+          ),
         ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.auto_awesome_rounded,
-              color: Colors.white, size: 22),
+          const Icon(Icons.auto_awesome_rounded, color: Colors.white, size: 22),
           const SizedBox(height: 10),
-          Text(title,
-              style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 17,
-                  fontWeight: FontWeight.bold)),
+          Text(
+            title,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 17,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
           const SizedBox(height: 5),
-          Text(desc,
-              style: TextStyle(
-                  color: Colors.white.withOpacity(0.9), fontSize: 13)),
+          Text(
+            desc,
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.9),
+              fontSize: 13,
+            ),
+          ),
           const SizedBox(height: 14),
-          Row(children: [
-            Container(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: 12, vertical: 7),
-              decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.2),
-                  borderRadius: BorderRadius.circular(8)),
-              child: Row(children: [
-                const Text('CODE : ',
-                    style: TextStyle(
-                        color: Colors.white70, fontSize: 11)),
-                Text(code,
-                    style: const TextStyle(
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  children: [
+                    const Text(
+                      'CODE : ',
+                      style: TextStyle(color: Colors.white70, fontSize: 11),
+                    ),
+                    Text(
+                      code,
+                      style: const TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.bold,
                         fontSize: 13,
-                        letterSpacing: 1)),
-              ]),
-            ),
-            const Spacer(),
-            Text(expiration,
+                        letterSpacing: 1,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Spacer(),
+              Text(
+                expiration,
                 style: TextStyle(
-                    color: Colors.white.withOpacity(0.75),
-                    fontSize: 11)),
-          ]),
+                  color: Colors.white.withValues(alpha: 0.75),
+                  fontSize: 11,
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );
@@ -570,78 +671,110 @@ class _AlerteScreenState extends State<AlerteScreen>
         border: Border.all(color: Colors.grey.shade200),
         boxShadow: [
           BoxShadow(
-              color: Colors.black.withOpacity(0.03),
-              blurRadius: 8,
-              offset: const Offset(0, 3)),
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
+          ),
         ],
       ),
-      child: Row(children: [
-        Container(
-          width: 44, height: 44,
-          decoration: BoxDecoration(
-              color: statutBg, borderRadius: BorderRadius.circular(12)),
-          child: Icon(icon, color: statutColor, size: 22),
-        ),
-        const SizedBox(width: 12),
-        Expanded(child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(children: [
-              Text(numero,
-                  style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                      color: _textDark)),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 7, vertical: 2),
-                decoration: BoxDecoration(
-                    color: statutBg,
-                    borderRadius: BorderRadius.circular(8)),
-                child: Text(statut,
-                    style: TextStyle(
-                        fontSize: 10,
-                        color: statutColor,
-                        fontWeight: FontWeight.bold)),
-              ),
-              if (isNew) ...[
-                const SizedBox(width: 6),
-                Container(
-                  width: 8, height: 8,
-                  decoration: const BoxDecoration(
-                      color: Colors.redAccent,
-                      shape: BoxShape.circle),
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: statutBg,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(icon, color: statutColor, size: 22),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      numero,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                        color: _textDark,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: statutBg,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        statut,
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: statutColor,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    if (isNew) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration: const BoxDecoration(
+                          color: Colors.redAccent,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  produit,
+                  style: const TextStyle(fontSize: 12, color: _textGrey),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  time,
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: _textGrey.withValues(alpha: 0.6),
+                  ),
                 ),
               ],
-            ]),
-            const SizedBox(height: 3),
-            Text(produit,
-                style: const TextStyle(
-                    fontSize: 12, color: _textGrey)),
-            const SizedBox(height: 2),
-            Text(time,
-                style: TextStyle(
-                    fontSize: 10,
-                    color: _textGrey.withOpacity(0.6))),
-          ],
-        )),
-        const Icon(Icons.arrow_forward_ios_rounded,
-            size: 14, color: _textGrey),
-      ]),
+            ),
+          ),
+          const Icon(
+            Icons.arrow_forward_ios_rounded,
+            size: 14,
+            color: _textGrey,
+          ),
+        ],
+      ),
     );
   }
 
   // Progression livraison
   Widget _progressDot(bool done, IconData icon) {
     return Container(
-      width: 28, height: 28,
+      width: 28,
+      height: 28,
       decoration: BoxDecoration(
-          color: done ? Colors.white : Colors.white.withOpacity(0.3),
-          shape: BoxShape.circle),
-      child: Icon(icon,
-          size: 15,
-          color: done ? _primary : Colors.white.withOpacity(0.5)),
+        color: done ? Colors.white : Colors.white.withValues(alpha: 0.3),
+        shape: BoxShape.circle,
+      ),
+      child: Icon(
+        icon,
+        size: 15,
+        color: done ? _primary : Colors.white.withValues(alpha: 0.5),
+      ),
     );
   }
 
@@ -649,9 +782,7 @@ class _AlerteScreenState extends State<AlerteScreen>
     return Expanded(
       child: Container(
         height: 2,
-        color: done
-            ? Colors.white
-            : Colors.white.withOpacity(0.3),
+        color: done ? Colors.white : Colors.white.withValues(alpha: 0.3),
       ),
     );
   }

@@ -121,8 +121,10 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
           children: [
             Icon(Icons.check_circle_outline, color: _vert),
             SizedBox(width: 8),
-            Text('Accepter la commande ?',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+            Text(
+              'Accepter la commande ?',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+            ),
           ],
         ),
         content: Text(
@@ -138,23 +140,38 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
             style: ElevatedButton.styleFrom(
               backgroundColor: _vert,
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
             ),
             onPressed: () {
               Navigator.pop(context);
               setState(() => cmd.statut = 'acceptee');
-              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                content: Row(children: [
-                  const Icon(Icons.check_circle, color: Colors.white, size: 18),
-                  const SizedBox(width: 10),
-                  Text('Commande ${cmd.id} acceptée ! 🎉'),
-                ]),
-                backgroundColor: _vert,
-                behavior: SnackBarBehavior.floating,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ));
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Row(
+                    children: [
+                      const Icon(
+                        Icons.check_circle,
+                        color: Colors.white,
+                        size: 18,
+                      ),
+                      const SizedBox(width: 10),
+                      Text('Commande ${cmd.id} acceptée ! 🎉'),
+                    ],
+                  ),
+                  backgroundColor: _vert,
+                  behavior: SnackBarBehavior.floating,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              );
             },
-            child: const Text('Accepter', style: TextStyle(fontWeight: FontWeight.bold)),
+            child: const Text(
+              'Accepter',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
           ),
         ],
       ),
@@ -171,8 +188,10 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
           children: [
             Icon(Icons.cancel_outlined, color: Colors.red),
             SizedBox(width: 8),
-            Text('Refuser la commande ?',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+            Text(
+              'Refuser la commande ?',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+            ),
           ],
         ),
         content: Column(
@@ -209,23 +228,34 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.red,
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
             ),
             onPressed: () {
               Navigator.pop(context);
               setState(() => cmd.statut = 'refusee');
-              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                content: Row(children: [
-                  const Icon(Icons.cancel, color: Colors.white, size: 18),
-                  const SizedBox(width: 10),
-                  Text('Commande ${cmd.id} refusée.'),
-                ]),
-                backgroundColor: Colors.red,
-                behavior: SnackBarBehavior.floating,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ));
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Row(
+                    children: [
+                      const Icon(Icons.cancel, color: Colors.white, size: 18),
+                      const SizedBox(width: 10),
+                      Text('Commande ${cmd.id} refusée.'),
+                    ],
+                  ),
+                  backgroundColor: Colors.red,
+                  behavior: SnackBarBehavior.floating,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              );
             },
-            child: const Text('Refuser', style: TextStyle(fontWeight: FontWeight.bold)),
+            child: const Text(
+              'Refuser',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
           ),
         ],
       ),
@@ -240,12 +270,20 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
         backgroundColor: _blue,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 20),
+          icon: const Icon(
+            Icons.arrow_back_ios_new_rounded,
+            color: Colors.white,
+            size: 20,
+          ),
           onPressed: () => Navigator.pop(context),
         ),
         title: const Text(
           'Mes Commandes',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
+          style: TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+            fontSize: 18,
+          ),
         ),
         actions: [
           if (_enAttente.isNotEmpty)
@@ -258,7 +296,11 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
               ),
               child: Text(
                 '${_enAttente.length} en attente',
-                style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
         ],
@@ -267,7 +309,10 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
           indicatorColor: Colors.white,
           labelColor: Colors.white,
           unselectedLabelColor: Colors.white60,
-          labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+          labelStyle: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
           tabs: [
             Tab(
               child: Row(
@@ -278,10 +323,17 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
                   if (_enAttente.isNotEmpty)
                     Container(
                       padding: const EdgeInsets.all(3),
-                      decoration: const BoxDecoration(color: Colors.orange, shape: BoxShape.circle),
+                      decoration: const BoxDecoration(
+                        color: Colors.orange,
+                        shape: BoxShape.circle,
+                      ),
                       child: Text(
                         '${_enAttente.length}',
-                        style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 9,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
                 ],
@@ -317,9 +369,24 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       child: Row(
         children: [
-          _buildStat('${_enAttente.length}', 'En attente', Icons.hourglass_top_rounded, Colors.orange),
-          _buildStat('${_acceptees.length}', 'Acceptées', Icons.check_circle_outline, Colors.greenAccent),
-          _buildStat('${totalRevenu ~/ 1000}K F', 'Revenus', Icons.payments_outlined, Colors.white),
+          _buildStat(
+            '${_enAttente.length}',
+            'En attente',
+            Icons.hourglass_top_rounded,
+            Colors.orange,
+          ),
+          _buildStat(
+            '${_acceptees.length}',
+            'Acceptées',
+            Icons.check_circle_outline,
+            Colors.greenAccent,
+          ),
+          _buildStat(
+            '${totalRevenu ~/ 1000}K F',
+            'Revenus',
+            Icons.payments_outlined,
+            Colors.white,
+          ),
         ],
       ),
     );
@@ -331,22 +398,35 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
         margin: const EdgeInsets.symmetric(horizontal: 4),
         padding: const EdgeInsets.symmetric(vertical: 10),
         decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.15),
+          color: Colors.white.withValues(alpha: 0.15),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Column(
           children: [
             Icon(icon, color: couleur, size: 20),
             const SizedBox(height: 4),
-            Text(valeur, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
-            Text(label, style: const TextStyle(color: Colors.white70, fontSize: 10)),
+            Text(
+              valeur,
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+                fontSize: 14,
+              ),
+            ),
+            Text(
+              label,
+              style: const TextStyle(color: Colors.white70, fontSize: 10),
+            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildListeCommandes(List<CommandeVendeur> liste, {bool afficherActions = false}) {
+  Widget _buildListeCommandes(
+    List<CommandeVendeur> liste, {
+    bool afficherActions = false,
+  }) {
     if (liste.isEmpty) {
       return Center(
         child: Column(
@@ -356,7 +436,11 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
             const SizedBox(height: 12),
             Text(
               'Aucune commande ici',
-              style: TextStyle(fontSize: 15, color: Colors.grey.shade400, fontWeight: FontWeight.w500),
+              style: TextStyle(
+                fontSize: 15,
+                color: Colors.grey.shade400,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ],
         ),
@@ -365,20 +449,32 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
     return ListView.builder(
       padding: const EdgeInsets.all(16),
       itemCount: liste.length,
-      itemBuilder: (_, i) => _buildCarteCommande(liste[i], afficherActions: afficherActions),
+      itemBuilder: (_, i) =>
+          _buildCarteCommande(liste[i], afficherActions: afficherActions),
     );
   }
 
-  Widget _buildCarteCommande(CommandeVendeur cmd, {bool afficherActions = false}) {
+  Widget _buildCarteCommande(
+    CommandeVendeur cmd, {
+    bool afficherActions = false,
+  }) {
     final isAcceptee = cmd.statut == 'acceptee';
     final isRefusee = cmd.statut == 'refusee';
-    final couleurStatut = isAcceptee ? _vert : isRefusee ? Colors.red : Colors.orange;
-    final libelleStatut = isAcceptee ? 'Acceptée' : isRefusee ? 'Refusée' : 'En attente';
+    final couleurStatut = isAcceptee
+        ? _vert
+        : isRefusee
+        ? Colors.red
+        : Colors.orange;
+    final libelleStatut = isAcceptee
+        ? 'Acceptée'
+        : isRefusee
+        ? 'Refusée'
+        : 'En attente';
     final iconeStatut = isAcceptee
         ? Icons.check_circle
         : isRefusee
-            ? Icons.cancel
-            : Icons.hourglass_top_rounded;
+        ? Icons.cancel
+        : Icons.hourglass_top_rounded;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
@@ -386,9 +482,16 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
-          BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, 3))
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
         ],
-        border: Border.all(color: couleurStatut.withOpacity(0.2), width: 1),
+        border: Border.all(
+          color: couleurStatut.withValues(alpha: 0.2),
+          width: 1,
+        ),
       ),
       child: Column(
         children: [
@@ -396,18 +499,32 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
-              color: couleurStatut.withOpacity(0.07),
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+              color: couleurStatut.withValues(alpha: 0.07),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(16),
+              ),
             ),
             child: Row(
               children: [
-                Text(cmd.id,
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: _textDark)),
+                Text(
+                  cmd.id,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                    color: _textDark,
+                  ),
+                ),
                 const Spacer(),
                 Icon(iconeStatut, size: 14, color: couleurStatut),
                 const SizedBox(width: 4),
-                Text(libelleStatut,
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: couleurStatut)),
+                Text(
+                  libelleStatut,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: couleurStatut,
+                  ),
+                ),
               ],
             ),
           ),
@@ -425,26 +542,43 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
                       width: 38,
                       height: 38,
                       decoration: BoxDecoration(
-                        color: _blue.withOpacity(0.1),
+                        color: _blue.withValues(alpha: 0.1),
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(Icons.person_rounded, color: _blue, size: 20),
+                      child: const Icon(
+                        Icons.person_rounded,
+                        color: _blue,
+                        size: 20,
+                      ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(cmd.nomAcheteur,
-                              style: const TextStyle(
-                                  fontWeight: FontWeight.bold, fontSize: 14, color: _textDark)),
-                          Text('${cmd.date} à ${cmd.heure}',
-                              style: const TextStyle(fontSize: 12, color: _textGris)),
+                          Text(
+                            cmd.nomAcheteur,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
+                              color: _textDark,
+                            ),
+                          ),
+                          Text(
+                            '${cmd.date} à ${cmd.heure}',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: _textGris,
+                            ),
+                          ),
                         ],
                       ),
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
                       decoration: BoxDecoration(
                         gradient: const LinearGradient(colors: [_blue, _teal]),
                         borderRadius: BorderRadius.circular(20),
@@ -452,7 +586,10 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
                       child: Text(
                         '${cmd.montantTotal} FCFA',
                         style: const TextStyle(
-                            color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                        ),
                       ),
                     ),
                   ],
@@ -467,33 +604,52 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: _teal.withOpacity(0.1),
+                        color: _teal.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: const Icon(Icons.inventory_2_outlined, color: _teal, size: 16),
+                      child: const Icon(
+                        Icons.inventory_2_outlined,
+                        color: _teal,
+                        size: 16,
+                      ),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Produit commandé',
-                              style: TextStyle(fontSize: 11, color: _textGris)),
-                          Text(cmd.produit,
-                              style: const TextStyle(
-                                  fontSize: 13, fontWeight: FontWeight.w600, color: _textDark)),
+                          const Text(
+                            'Produit commandé',
+                            style: TextStyle(fontSize: 11, color: _textGris),
+                          ),
+                          Text(
+                            cmd.produit,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: _textDark,
+                            ),
+                          ),
                         ],
                       ),
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: _bgLight,
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: Text('Qté : ${cmd.quantite}',
-                          style: const TextStyle(
-                              fontSize: 12, fontWeight: FontWeight.bold, color: _textDark)),
+                      child: Text(
+                        'Qté : ${cmd.quantite}',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: _textDark,
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -506,12 +662,23 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
                       Expanded(
                         child: OutlinedButton.icon(
                           onPressed: () => _refuserCommande(cmd),
-                          icon: const Icon(Icons.close_rounded, size: 16, color: Colors.red),
-                          label: const Text('Refuser',
-                              style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+                          icon: const Icon(
+                            Icons.close_rounded,
+                            size: 16,
+                            color: Colors.red,
+                          ),
+                          label: const Text(
+                            'Refuser',
+                            style: TextStyle(
+                              color: Colors.red,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                           style: OutlinedButton.styleFrom(
                             side: const BorderSide(color: Colors.red),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
                             padding: const EdgeInsets.symmetric(vertical: 11),
                           ),
                         ),
@@ -520,12 +687,23 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
                       Expanded(
                         child: ElevatedButton.icon(
                           onPressed: () => _accepterCommande(cmd),
-                          icon: const Icon(Icons.check_rounded, size: 16, color: Colors.white),
-                          label: const Text('Accepter',
-                              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                          icon: const Icon(
+                            Icons.check_rounded,
+                            size: 16,
+                            color: Colors.white,
+                          ),
+                          label: const Text(
+                            'Accepter',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: _vert,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
                             padding: const EdgeInsets.symmetric(vertical: 11),
                             elevation: 0,
                           ),

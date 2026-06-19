@@ -16,7 +16,8 @@ class DetailSuiviLivraisonScreen extends StatefulWidget {
   });
 
   @override
-  State<DetailSuiviLivraisonScreen> createState() => _DetailSuiviLivraisonScreenState();
+  State<DetailSuiviLivraisonScreen> createState() =>
+      _DetailSuiviLivraisonScreenState();
 }
 
 class _DetailSuiviLivraisonScreenState extends State<DetailSuiviLivraisonScreen>
@@ -48,16 +49,8 @@ class _DetailSuiviLivraisonScreenState extends State<DetailSuiviLivraisonScreen>
   }
 
   final List<Map<String, dynamic>> _etapes = [
-    {
-      'label': 'Demande envoyée',
-      'icon': Icons.send_rounded,
-      'heure': '10:30',
-    },
-    {
-      'label': 'Livreur assigné',
-      'icon': Icons.person_pin,
-      'heure': '10:35',
-    },
+    {'label': 'Demande envoyée', 'icon': Icons.send_rounded, 'heure': '10:30'},
+    {'label': 'Livreur assigné', 'icon': Icons.person_pin, 'heure': '10:35'},
     {
       'label': 'En cours de livraison',
       'icon': Icons.delivery_dining,
@@ -117,7 +110,8 @@ class _DetailSuiviLivraisonScreenState extends State<DetailSuiviLivraisonScreen>
                   foregroundColor: Colors.grey,
                   side: const BorderSide(color: Colors.grey),
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10)),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                 ),
               ),
             if (_etapeActuelle == 3) ...[
@@ -148,14 +142,14 @@ class _DetailSuiviLivraisonScreenState extends State<DetailSuiviLivraisonScreen>
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [couleur, couleur.withOpacity(0.7)],
+          colors: [couleur, couleur.withValues(alpha: 0.7)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: couleur.withOpacity(0.3),
+            color: couleur.withValues(alpha: 0.3),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -172,7 +166,7 @@ class _DetailSuiviLivraisonScreenState extends State<DetailSuiviLivraisonScreen>
               height: 70,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: Colors.white.withOpacity(0.2),
+                color: Colors.white.withValues(alpha: 0.2),
               ),
               child: Icon(
                 _etapes[_etapeActuelle]['icon'] as IconData,
@@ -215,8 +209,13 @@ class _DetailSuiviLivraisonScreenState extends State<DetailSuiviLivraisonScreen>
               ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 10,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
             ),
           ],
@@ -233,7 +232,7 @@ class _DetailSuiviLivraisonScreenState extends State<DetailSuiviLivraisonScreen>
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: Colors.black.withValues(alpha: 0.04),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -260,8 +259,9 @@ class _DetailSuiviLivraisonScreenState extends State<DetailSuiviLivraisonScreen>
           ...List.generate(_etapes.length, (i) {
             final bool fait = i <= _etapeActuelle;
             final bool actuel = i == _etapeActuelle;
-            final Color couleur =
-                fait ? const Color(0xFF2979FF) : Colors.grey.shade300;
+            final Color couleur = fait
+                ? const Color(0xFF2979FF)
+                : Colors.grey.shade300;
 
             return Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -304,22 +304,22 @@ class _DetailSuiviLivraisonScreenState extends State<DetailSuiviLivraisonScreen>
                         Text(
                           (_etapes[i]['label'] as String).split('\n')[0],
                           style: TextStyle(
-                            fontWeight:
-                                actuel ? FontWeight.bold : FontWeight.w500,
+                            fontWeight: actuel
+                                ? FontWeight.bold
+                                : FontWeight.w500,
                             fontSize: 13,
-                            color: fait
-                                ? const Color(0xFF1A1A2E)
-                                : Colors.grey,
+                            color: fait ? const Color(0xFF1A1A2E) : Colors.grey,
                           ),
                         ),
                         Text(
                           (_etapes[i]['label'] as String).split('\n')[1],
                           style: const TextStyle(
-                              fontSize: 11, color: Colors.grey),
+                            fontSize: 11,
+                            color: Colors.grey,
+                          ),
                         ),
                         const SizedBox(height: 8),
-                        if (i < _etapes.length - 1)
-                          const SizedBox(height: 20),
+                        if (i < _etapes.length - 1) const SizedBox(height: 20),
                       ],
                     ),
                   ),
@@ -331,8 +331,7 @@ class _DetailSuiviLivraisonScreenState extends State<DetailSuiviLivraisonScreen>
                     style: TextStyle(
                       fontSize: 11,
                       color: fait ? const Color(0xFF2979FF) : Colors.grey,
-                      fontWeight:
-                          fait ? FontWeight.w600 : FontWeight.normal,
+                      fontWeight: fait ? FontWeight.w600 : FontWeight.normal,
                     ),
                   ),
                 ),
@@ -352,7 +351,7 @@ class _DetailSuiviLivraisonScreenState extends State<DetailSuiviLivraisonScreen>
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: Colors.black.withValues(alpha: 0.04),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -363,8 +362,7 @@ class _DetailSuiviLivraisonScreenState extends State<DetailSuiviLivraisonScreen>
         children: [
           const Row(
             children: [
-              Icon(Icons.person_outline,
-                  color: Color(0xFF2979FF), size: 18),
+              Icon(Icons.person_outline, color: Color(0xFF2979FF), size: 18),
               SizedBox(width: 8),
               Text(
                 'Votre livreur',
@@ -384,38 +382,43 @@ class _DetailSuiviLivraisonScreenState extends State<DetailSuiviLivraisonScreen>
                 height: 52,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: const Color(0xFF2979FF).withOpacity(0.1),
-                  border: Border.all(
-                      color: const Color(0xFF2979FF), width: 2),
+                  color: const Color(0xFF2979FF).withValues(alpha: 0.1),
+                  border: Border.all(color: const Color(0xFF2979FF), width: 2),
                 ),
-                child: const Icon(Icons.person,
-                    color: Color(0xFF2979FF), size: 28),
+                child: const Icon(
+                  Icons.person,
+                  color: Color(0xFF2979FF),
+                  size: 28,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Madi Konaté',
-                        style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 15,
-                            color: Color(0xFF1A1A2E))),
+                    const Text(
+                      'Madi Konaté',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                        color: Color(0xFF1A1A2E),
+                      ),
+                    ),
                     const SizedBox(height: 3),
                     Row(
                       children: List.generate(
-                          5,
-                          (i) => Icon(
-                                i < 4
-                                    ? Icons.star_rounded
-                                    : Icons.star_half_rounded,
-                                color: Colors.amber,
-                                size: 14,
-                              )),
+                        5,
+                        (i) => Icon(
+                          i < 4 ? Icons.star_rounded : Icons.star_half_rounded,
+                          color: Colors.amber,
+                          size: 14,
+                        ),
+                      ),
                     ),
-                    const Text('4.8 • 47 livraisons',
-                        style:
-                            TextStyle(fontSize: 11, color: Colors.grey)),
+                    const Text(
+                      '4.8 • 47 livraisons',
+                      style: TextStyle(fontSize: 11, color: Colors.grey),
+                    ),
                   ],
                 ),
               ),
@@ -430,10 +433,13 @@ class _DetailSuiviLivraisonScreenState extends State<DetailSuiviLivraisonScreen>
                       height: 40,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: const Color(0xFF43A047).withOpacity(0.1),
+                        color: const Color(0xFF43A047).withValues(alpha: 0.1),
                       ),
-                      child: const Icon(Icons.phone,
-                          color: Color(0xFF43A047), size: 20),
+                      child: const Icon(
+                        Icons.phone,
+                        color: Color(0xFF43A047),
+                        size: 20,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -453,10 +459,13 @@ class _DetailSuiviLivraisonScreenState extends State<DetailSuiviLivraisonScreen>
                       height: 40,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: const Color(0xFF2979FF).withOpacity(0.1),
+                        color: const Color(0xFF2979FF).withValues(alpha: 0.1),
                       ),
-                      child: const Icon(Icons.chat_bubble_outline,
-                          color: Color(0xFF2979FF), size: 20),
+                      child: const Icon(
+                        Icons.chat_bubble_outline,
+                        color: Color(0xFF2979FF),
+                        size: 20,
+                      ),
                     ),
                   ),
                 ],
@@ -476,7 +485,7 @@ class _DetailSuiviLivraisonScreenState extends State<DetailSuiviLivraisonScreen>
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: Colors.black.withValues(alpha: 0.04),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -487,8 +496,11 @@ class _DetailSuiviLivraisonScreenState extends State<DetailSuiviLivraisonScreen>
         children: [
           const Row(
             children: [
-              Icon(Icons.receipt_long_outlined,
-                  color: Color(0xFF2979FF), size: 18),
+              Icon(
+                Icons.receipt_long_outlined,
+                color: Color(0xFF2979FF),
+                size: 18,
+              ),
               SizedBox(width: 8),
               Text(
                 'Détails commande',
@@ -501,39 +513,65 @@ class _DetailSuiviLivraisonScreenState extends State<DetailSuiviLivraisonScreen>
             ],
           ),
           const SizedBox(height: 14),
-          _buildInfoRow(Icons.circle, 'Départ',
-              'Secteur 15, Ouagadougou', const Color(0xFF43A047)),
-          const Divider(height: 16),
-          _buildInfoRow(Icons.location_on, 'Arrivée',
-              'SIAO, Ouagadougou', const Color(0xFFE53935)),
-          const Divider(height: 16),
-          _buildInfoRow(Icons.inventory_2_outlined, 'Colis',
-              'Documents administratifs', const Color(0xFF2979FF)),
+          _buildInfoRow(
+            Icons.circle,
+            'Départ',
+            'Secteur 15, Ouagadougou',
+            const Color(0xFF43A047),
+          ),
           const Divider(height: 16),
           _buildInfoRow(
-              Icons.flash_on_outlined, 'Urgence', 'Urgent', Colors.red),
+            Icons.location_on,
+            'Arrivée',
+            'SIAO, Ouagadougou',
+            const Color(0xFFE53935),
+          ),
           const Divider(height: 16),
-          _buildInfoRow(Icons.payments_outlined, 'Montant',
-              '2500 FCFA', const Color(0xFF2979FF)),
+          _buildInfoRow(
+            Icons.inventory_2_outlined,
+            'Colis',
+            'Documents administratifs',
+            const Color(0xFF2979FF),
+          ),
+          const Divider(height: 16),
+          _buildInfoRow(
+            Icons.flash_on_outlined,
+            'Urgence',
+            'Urgent',
+            Colors.red,
+          ),
+          const Divider(height: 16),
+          _buildInfoRow(
+            Icons.payments_outlined,
+            'Montant',
+            '2500 FCFA',
+            const Color(0xFF2979FF),
+          ),
         ],
       ),
     );
   }
 
   Widget _buildInfoRow(
-      IconData icon, String label, String value, Color couleur) {
+    IconData icon,
+    String label,
+    String value,
+    Color couleur,
+  ) {
     return Row(
       children: [
         Icon(icon, size: 16, color: couleur),
         const SizedBox(width: 10),
-        Text(label,
-            style: const TextStyle(fontSize: 13, color: Colors.grey)),
+        Text(label, style: const TextStyle(fontSize: 13, color: Colors.grey)),
         const Spacer(),
-        Text(value,
-            style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF1A1A2E))),
+        Text(
+          value,
+          style: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: Color(0xFF1A1A2E),
+          ),
+        ),
       ],
     );
   }
@@ -549,7 +587,7 @@ class _DetailSuiviLivraisonScreenState extends State<DetailSuiviLivraisonScreen>
             borderRadius: BorderRadius.circular(16),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.04),
+                color: Colors.black.withValues(alpha: 0.04),
                 blurRadius: 8,
                 offset: const Offset(0, 2),
               ),
@@ -560,9 +598,10 @@ class _DetailSuiviLivraisonScreenState extends State<DetailSuiviLivraisonScreen>
               const Text(
                 'Livraison terminée !',
                 style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                    color: Color(0xFF43A047)),
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                  color: Color(0xFF43A047),
+                ),
               ),
               const SizedBox(height: 8),
               const Text(
@@ -601,9 +640,12 @@ class _DetailSuiviLivraisonScreenState extends State<DetailSuiviLivraisonScreen>
                     backgroundColor: const Color(0xFF2979FF),
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10)),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 30, vertical: 12),
+                      horizontal: 30,
+                      vertical: 12,
+                    ),
                   ),
                   child: const Text('Envoyer la note'),
                 ),

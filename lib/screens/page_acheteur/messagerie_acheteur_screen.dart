@@ -96,12 +96,13 @@ class _MessagerieAcheteurScreenState extends State<MessagerieAcheteurScreen>
         Interlocuteur(id: '01', nom: 'Mamadou Koné', role: 'Livreur'),
         Interlocuteur(id: '02', nom: 'Boutique Sahel', role: 'Vendeur'),
       ],
-    }
+    },
   ];
 
-  int get _totalNonLu =>
-      [..._livreurs, ..._vendeurs]
-          .fold<int>(0, (sum, c) => sum + (c['unreadCount'] as int));
+  int get _totalNonLu => [
+    ..._livreurs,
+    ..._vendeurs,
+  ].fold<int>(0, (sum, c) => sum + (c['unreadCount'] as int));
 
   @override
   void initState() {
@@ -124,8 +125,11 @@ class _MessagerieAcheteurScreenState extends State<MessagerieAcheteurScreen>
         backgroundColor: _blue,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded,
-              color: Colors.white, size: 20),
+          icon: const Icon(
+            Icons.arrow_back_ios_new_rounded,
+            color: Colors.white,
+            size: 20,
+          ),
           onPressed: () => Navigator.pop(context),
         ),
         title: Column(
@@ -134,15 +138,15 @@ class _MessagerieAcheteurScreenState extends State<MessagerieAcheteurScreen>
             const Text(
               'Messagerie',
               style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 18),
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+                fontSize: 18,
+              ),
             ),
             if (_totalNonLu > 0)
               Text(
                 '$_totalNonLu message${_totalNonLu > 1 ? 's' : ''} non lu${_totalNonLu > 1 ? 's' : ''}',
-                style:
-                    const TextStyle(color: Colors.white70, fontSize: 11),
+                style: const TextStyle(color: Colors.white70, fontSize: 11),
               ),
           ],
         ),
@@ -152,8 +156,10 @@ class _MessagerieAcheteurScreenState extends State<MessagerieAcheteurScreen>
           indicatorWeight: 3,
           labelColor: Colors.white,
           unselectedLabelColor: Colors.white54,
-          labelStyle:
-              const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+          labelStyle: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+          ),
           tabs: [
             Tab(
               child: Row(
@@ -167,13 +173,16 @@ class _MessagerieAcheteurScreenState extends State<MessagerieAcheteurScreen>
                     Container(
                       padding: const EdgeInsets.all(3),
                       decoration: const BoxDecoration(
-                          color: Colors.red, shape: BoxShape.circle),
+                        color: Colors.red,
+                        shape: BoxShape.circle,
+                      ),
                       child: Text(
                         '${_livreurs.fold<int>(0, (s, c) => s + (c['unreadCount'] as int))}',
                         style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 9,
-                            fontWeight: FontWeight.bold),
+                          color: Colors.white,
+                          fontSize: 9,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
                 ],
@@ -191,13 +200,16 @@ class _MessagerieAcheteurScreenState extends State<MessagerieAcheteurScreen>
                     Container(
                       padding: const EdgeInsets.all(3),
                       decoration: const BoxDecoration(
-                          color: Colors.orange, shape: BoxShape.circle),
+                        color: Colors.orange,
+                        shape: BoxShape.circle,
+                      ),
                       child: Text(
                         '${_vendeurs.fold<int>(0, (s, c) => s + (c['unreadCount'] as int))}',
                         style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 9,
-                            fontWeight: FontWeight.bold),
+                          color: Colors.white,
+                          fontSize: 9,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
                 ],
@@ -233,11 +245,16 @@ class _MessagerieAcheteurScreenState extends State<MessagerieAcheteurScreen>
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.chat_bubble_outline_rounded,
-                size: 64, color: Colors.grey.shade300),
+            Icon(
+              Icons.chat_bubble_outline_rounded,
+              size: 64,
+              color: Colors.grey.shade300,
+            ),
             const SizedBox(height: 12),
-            Text('Aucune conversation',
-                style: TextStyle(fontSize: 15, color: Colors.grey.shade400)),
+            Text(
+              'Aucune conversation',
+              style: TextStyle(fontSize: 15, color: Colors.grey.shade400),
+            ),
           ],
         ),
       );
@@ -262,12 +279,14 @@ class _MessagerieAcheteurScreenState extends State<MessagerieAcheteurScreen>
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-              color: Colors.black.withOpacity(0.04),
-              blurRadius: 10,
-              offset: const Offset(0, 3))
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
         ],
-        border:
-            hasUnread ? Border.all(color: roleColor.withOpacity(0.3)) : null,
+        border: hasUnread
+            ? Border.all(color: roleColor.withValues(alpha: 0.3))
+            : null,
       ),
       child: InkWell(
         onTap: () {
@@ -277,7 +296,8 @@ class _MessagerieAcheteurScreenState extends State<MessagerieAcheteurScreen>
               builder: (context) => ChatScreen(
                 nomInterlocuteur: contact['name'],
                 interlocuteurDisponible: contact['isOnline'],
-                groupeInterlocuteurs: contact['interlocuteurs'], // Utilisé si c'est un groupe
+                groupeInterlocuteurs:
+                    contact['interlocuteurs'], // Utilisé si c'est un groupe
               ),
             ),
           );
@@ -297,15 +317,20 @@ class _MessagerieAcheteurScreenState extends State<MessagerieAcheteurScreen>
                       shape: BoxShape.circle,
                       gradient: LinearGradient(
                         colors: [
-                          roleColor.withOpacity(0.15),
-                          roleColor.withOpacity(0.05)
+                          roleColor.withValues(alpha: 0.15),
+                          roleColor.withValues(alpha: 0.05),
                         ],
                       ),
                       border: Border.all(
-                          color: roleColor.withOpacity(0.3), width: 1.5),
+                        color: roleColor.withValues(alpha: 0.3),
+                        width: 1.5,
+                      ),
                     ),
-                    child: Icon(contact['icon'] as IconData,
-                        color: roleColor, size: 26),
+                    child: Icon(
+                      contact['icon'] as IconData,
+                      color: roleColor,
+                      size: 26,
+                    ),
                   ),
                   if (contact['isOnline'])
                     Positioned(
@@ -346,7 +371,9 @@ class _MessagerieAcheteurScreenState extends State<MessagerieAcheteurScreen>
                         Text(
                           contact['time'],
                           style: TextStyle(
-                              fontSize: 11, color: Colors.grey.shade400),
+                            fontSize: 11,
+                            color: Colors.grey.shade400,
+                          ),
                         ),
                       ],
                     ),
@@ -356,17 +383,20 @@ class _MessagerieAcheteurScreenState extends State<MessagerieAcheteurScreen>
                       children: [
                         Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 2),
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
-                            color: roleColor.withOpacity(0.1),
+                            color: roleColor.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
                             contact['role'],
                             style: TextStyle(
-                                fontSize: 9,
-                                fontWeight: FontWeight.bold,
-                                color: roleColor),
+                              fontSize: 9,
+                              fontWeight: FontWeight.bold,
+                              color: roleColor,
+                            ),
                           ),
                         ),
                         const SizedBox(width: 6),
@@ -374,7 +404,9 @@ class _MessagerieAcheteurScreenState extends State<MessagerieAcheteurScreen>
                           Text(
                             '• ${contact['commande']}',
                             style: TextStyle(
-                                fontSize: 10, color: Colors.grey.shade500),
+                              fontSize: 10,
+                              color: Colors.grey.shade500,
+                            ),
                           ),
                       ],
                     ),
@@ -401,13 +433,16 @@ class _MessagerieAcheteurScreenState extends State<MessagerieAcheteurScreen>
                           Container(
                             padding: const EdgeInsets.all(5),
                             decoration: BoxDecoration(
-                                color: roleColor, shape: BoxShape.circle),
+                              color: roleColor,
+                              shape: BoxShape.circle,
+                            ),
                             child: Text(
                               '${contact['unreadCount']}',
                               style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.bold),
+                                color: Colors.white,
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ),
                       ],

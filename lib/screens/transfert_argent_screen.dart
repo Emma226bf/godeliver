@@ -13,8 +13,16 @@ class _TransfertArgentScreenState extends State<TransfertArgentScreen> {
   String _selectedMethod = 'Orange Money';
 
   final List<Map<String, dynamic>> _methods = [
-    {'name': 'Orange Money', 'icon': Icons.phone_android, 'color': Colors.orange},
-    {'name': 'Moov Money', 'icon': Icons.account_balance_wallet, 'color': Colors.blue.shade700},
+    {
+      'name': 'Orange Money',
+      'icon': Icons.phone_android,
+      'color': Colors.orange,
+    },
+    {
+      'name': 'Moov Money',
+      'icon': Icons.account_balance_wallet,
+      'color': Colors.blue.shade700,
+    },
     {'name': 'Télécel Money', 'icon': Icons.phone_iphone, 'color': Colors.red},
   ];
 
@@ -29,7 +37,11 @@ class _TransfertArgentScreenState extends State<TransfertArgentScreen> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, color: _darkBlue, size: 20),
+          icon: const Icon(
+            Icons.arrow_back_ios_new,
+            color: _darkBlue,
+            size: 20,
+          ),
           onPressed: () => Navigator.pop(context),
         ),
         title: const Text(
@@ -61,7 +73,7 @@ class _TransfertArgentScreenState extends State<TransfertArgentScreen> {
                   borderRadius: BorderRadius.circular(24),
                   boxShadow: [
                     BoxShadow(
-                      color: _blue.withOpacity(0.3),
+                      color: _blue.withValues(alpha: 0.3),
                       blurRadius: 15,
                       offset: const Offset(0, 8),
                     ),
@@ -107,7 +119,8 @@ class _TransfertArgentScreenState extends State<TransfertArgentScreen> {
                     final method = _methods[index];
                     final isSelected = _selectedMethod == method['name'];
                     return GestureDetector(
-                      onTap: () => setState(() => _selectedMethod = method['name']),
+                      onTap: () =>
+                          setState(() => _selectedMethod = method['name']),
                       child: Container(
                         width: 90,
                         margin: const EdgeInsets.only(right: 12),
@@ -118,7 +131,12 @@ class _TransfertArgentScreenState extends State<TransfertArgentScreen> {
                             color: isSelected ? _blue : Colors.grey.shade200,
                           ),
                           boxShadow: isSelected
-                              ? [BoxShadow(color: _blue.withOpacity(0.2), blurRadius: 8)]
+                              ? [
+                                  BoxShadow(
+                                    color: _blue.withValues(alpha: 0.2),
+                                    blurRadius: 8,
+                                  ),
+                                ]
                               : [],
                         ),
                         child: Column(
@@ -126,7 +144,9 @@ class _TransfertArgentScreenState extends State<TransfertArgentScreen> {
                           children: [
                             Icon(
                               method['icon'],
-                              color: isSelected ? Colors.white : method['color'],
+                              color: isSelected
+                                  ? Colors.white
+                                  : method['color'],
                               size: 28,
                             ),
                             const SizedBox(height: 8),
@@ -135,7 +155,9 @@ class _TransfertArgentScreenState extends State<TransfertArgentScreen> {
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.bold,
-                                color: isSelected ? Colors.white : Colors.grey.shade600,
+                                color: isSelected
+                                    ? Colors.white
+                                    : Colors.grey.shade600,
                               ),
                               textAlign: TextAlign.center,
                             ),
@@ -182,7 +204,7 @@ class _TransfertArgentScreenState extends State<TransfertArgentScreen> {
                       borderRadius: BorderRadius.circular(16),
                     ),
                     elevation: 5,
-                    shadowColor: _blue.withOpacity(0.4),
+                    shadowColor: _blue.withValues(alpha: 0.4),
                   ),
                   child: const Text(
                     'Confirmer le transfert',
@@ -230,9 +252,14 @@ class _TransfertArgentScreenState extends State<TransfertArgentScreen> {
             decoration: InputDecoration(
               hintText: hint,
               hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),
-              prefixIcon: icon != null ? Icon(icon, color: _blue, size: 20) : null,
+              prefixIcon: icon != null
+                  ? Icon(icon, color: _blue, size: 20)
+                  : null,
               suffixText: suffix,
-              suffixStyle: const TextStyle(color: _darkBlue, fontWeight: FontWeight.bold),
+              suffixStyle: const TextStyle(
+                color: _darkBlue,
+                fontWeight: FontWeight.bold,
+              ),
               border: InputBorder.none,
               contentPadding: const EdgeInsets.all(18),
             ),
@@ -254,15 +281,23 @@ class _TransfertArgentScreenState extends State<TransfertArgentScreen> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.green.withOpacity(0.1),
+                color: Colors.green.withValues(alpha: 0.1),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.check_circle, color: Colors.green, size: 60),
+              child: const Icon(
+                Icons.check_circle,
+                color: Colors.green,
+                size: 60,
+              ),
             ),
             const SizedBox(height: 20),
             const Text(
               'Transfert réussi !',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: _darkBlue),
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: _darkBlue,
+              ),
             ),
             const SizedBox(height: 10),
             Text(
@@ -278,7 +313,9 @@ class _TransfertArgentScreenState extends State<TransfertArgentScreen> {
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: _blue,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
               child: const Text('Retour'),
             ),

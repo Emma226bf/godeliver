@@ -32,12 +32,12 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
   String _searchQuery = '';
   TextEditingController _searchController = TextEditingController();
 
-  static const Color _primaryColor    = Color(0xFF2196F3);
-  static const Color _accentColor     = Color(0xFF00BFA5);
+  static const Color _primaryColor = Color(0xFF2196F3);
+  static const Color _accentColor = Color(0xFF00BFA5);
   static const Color _backgroundColor = Color(0xFFF4F7FB);
-  static const Color _cardColor       = Colors.white;
-  static const Color _textDark        = Color(0xFF1A1A2E);
-  static const Color _textGrey        = Color(0xFF6B7280);
+  static const Color _cardColor = Colors.white;
+  static const Color _textDark = Color(0xFF1A1A2E);
+  static const Color _textGrey = Color(0xFF6B7280);
 
   Map<String, dynamic>? _profileData;
   String? _email;
@@ -145,7 +145,9 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
           _isLoadingProfile = false;
 
           // Initialiser les contrôleurs avec les données
-          _nomController.text = '${profile?['first_name'] ?? ''} ${profile?['last_name'] ?? ''}'.trim();
+          _nomController.text =
+              '${profile?['first_name'] ?? ''} ${profile?['last_name'] ?? ''}'
+                  .trim();
           _telephoneController.text = profile?['phone'] ?? '';
           _emailController.text = _email ?? '';
           _adresseController.text = profile?['address'] ?? '';
@@ -165,7 +167,7 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
   void _scheduleAutoSave() {
     // Annuler le debounce précédent
     _autoSaveDebounce?.cancel();
-    
+
     // Planifier une nouvelle sauvegarde
     _autoSaveDebounce = Timer(_autoSaveDuration, _autoSaveProfile);
   }
@@ -226,13 +228,13 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
   Future<void> _pickAndUploadAvatar() async {
     final picker = ImagePicker();
     final pickedFile = await picker.pickImage(source: ImageSource.gallery);
-    
+
     if (pickedFile != null) {
       setState(() => _isUploadingAvatar = true);
       try {
         final bytes = await pickedFile.readAsBytes();
         final base64String = base64Encode(bytes);
-        
+
         await goDeliverState.saveProfileToPrefs(avatarBase64: base64String);
         setState(() {});
 
@@ -243,9 +245,9 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Erreur: $e')),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text('Erreur: $e')));
         }
       } finally {
         if (mounted) setState(() => _isUploadingAvatar = false);
@@ -282,13 +284,19 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                             fit: BoxFit.cover,
                           )
                         : (goDeliverState.currentUserAvatarBase64 != null
-                            ? DecorationImage(
-                                image: MemoryImage(base64Decode(goDeliverState.currentUserAvatarBase64!)),
-                                fit: BoxFit.cover,
-                              )
-                            : null),
+                              ? DecorationImage(
+                                  image: MemoryImage(
+                                    base64Decode(
+                                      goDeliverState.currentUserAvatarBase64!,
+                                    ),
+                                  ),
+                                  fit: BoxFit.cover,
+                                )
+                              : null),
                   ),
-                  child: (_profileData?['avatar_url'] == null && goDeliverState.currentUserAvatarBase64 == null)
+                  child:
+                      (_profileData?['avatar_url'] == null &&
+                          goDeliverState.currentUserAvatarBase64 == null)
                       ? const Icon(Icons.store, color: Colors.white, size: 35)
                       : null,
                 ),
@@ -303,10 +311,7 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                 ),
                 Text(
                   _email ?? 'sahel.store@godeliver.com',
-                  style: const TextStyle(
-                    color: Colors.white70,
-                    fontSize: 12,
-                  ),
+                  style: const TextStyle(color: Colors.white70, fontSize: 12),
                 ),
               ],
             ),
@@ -464,9 +469,7 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
           decoration: InputDecoration(
             hintText: 'Rechercher une section...',
             prefixIcon: const Icon(Icons.search),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
           ),
           onChanged: (value) {
             setState(() => _searchQuery = value.toLowerCase());
@@ -483,7 +486,10 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
               _handleSearch();
             },
             style: ElevatedButton.styleFrom(backgroundColor: _primaryColor),
-            child: const Text('Rechercher', style: TextStyle(color: Colors.white)),
+            child: const Text(
+              'Rechercher',
+              style: TextStyle(color: Colors.white),
+            ),
           ),
         ],
       ),
@@ -492,7 +498,7 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
 
   void _handleSearch() {
     final query = _searchQuery.toLowerCase();
-    
+
     final searchItems = {
       'boutique': () => Navigator.push(
         context,
@@ -565,14 +571,19 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                 ),
               ),
               const SizedBox(height: 20),
-              const Text('Changer de compte',
-                  style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: _textDark)),
+              const Text(
+                'Changer de compte',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: _textDark,
+                ),
+              ),
               const SizedBox(height: 6),
-              const Text('Sélectionnez le type de compte',
-                  style: TextStyle(fontSize: 13, color: _textGrey)),
+              const Text(
+                'Sélectionnez le type de compte',
+                style: TextStyle(fontSize: 13, color: _textGrey),
+              ),
               const SizedBox(height: 20),
 
               // ── Acheteur ──
@@ -586,7 +597,8 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                   Navigator.pushReplacement(
                     context,
                     MaterialPageRoute(
-                        builder: (_) => const HomeAcheteurScreen()),
+                      builder: (_) => const HomeAcheteurScreen(),
+                    ),
                   );
                 },
               ),
@@ -603,7 +615,8 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                   Navigator.pushReplacement(
                     context,
                     MaterialPageRoute(
-                        builder: (_) => const HomeLivreurScreen()),
+                      builder: (_) => const HomeLivreurScreen(),
+                    ),
                   );
                 },
               ),
@@ -638,7 +651,7 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
           color: actif
-              ? _primaryColor.withOpacity(0.08)
+              ? _primaryColor.withValues(alpha: 0.08)
               : Colors.grey.shade50,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
@@ -653,47 +666,58 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
               height: 42,
               decoration: BoxDecoration(
                 color: actif
-                    ? _primaryColor.withOpacity(0.15)
+                    ? _primaryColor.withValues(alpha: 0.15)
                     : Colors.grey.shade100,
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: Icon(icone,
-                  color: actif ? _primaryColor : Colors.grey,
-                  size: 22),
+              child: Icon(
+                icone,
+                color: actif ? _primaryColor : Colors.grey,
+                size: 22,
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(label,
-                      style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: actif ? _primaryColor : _textDark)),
-                  Text(description,
-                      style: const TextStyle(
-                          fontSize: 12, color: _textGrey)),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: actif ? _primaryColor : _textDark,
+                    ),
+                  ),
+                  Text(
+                    description,
+                    style: const TextStyle(fontSize: 12, color: _textGrey),
+                  ),
                 ],
               ),
             ),
             if (actif)
               Container(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 8, vertical: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
                   color: _primaryColor,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Text('Actif',
-                    style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold)),
+                child: const Text(
+                  'Actif',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
               )
             else
-              const Icon(Icons.arrow_forward_ios_rounded,
-                  size: 14, color: _textGrey),
+              const Icon(
+                Icons.arrow_forward_ios_rounded,
+                size: 14,
+                color: _textGrey,
+              ),
           ],
         ),
       ),
@@ -724,7 +748,9 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                   onTap: () {
                     Navigator.push(
                       context,
-                      MaterialPageRoute(builder: (_) => const ParametresBoutiqueScreen()),
+                      MaterialPageRoute(
+                        builder: (_) => const ParametresBoutiqueScreen(),
+                      ),
                     );
                   },
                 ),
@@ -735,8 +761,8 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                          builder: (_) =>
-                              const InterfaceVendeurScreen()),
+                        builder: (_) => const InterfaceVendeurScreen(),
+                      ),
                     );
                   },
                 ),
@@ -746,7 +772,9 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                   onTap: () {
                     Navigator.push(
                       context,
-                      MaterialPageRoute(builder: (_) => const CommandesVendeurScreen()),
+                      MaterialPageRoute(
+                        builder: (_) => const CommandesVendeurScreen(),
+                      ),
                     );
                   },
                 ),
@@ -760,14 +788,19 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                 _buildMenuItem(
                   icon: Icons.account_balance_wallet_outlined,
                   label: 'Portefeuille',
-                  trailing: const Text('45 000 FCFA',
-                      style: TextStyle(
-                          color: _primaryColor,
-                          fontWeight: FontWeight.bold)),
+                  trailing: const Text(
+                    '45 000 FCFA',
+                    style: TextStyle(
+                      color: _primaryColor,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                   onTap: () {
                     Navigator.push(
                       context,
-                      MaterialPageRoute(builder: (_) => const TransfertArgentScreen()),
+                      MaterialPageRoute(
+                        builder: (_) => const TransfertArgentScreen(),
+                      ),
                     );
                   },
                 ),
@@ -777,7 +810,9 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                   onTap: () {
                     Navigator.push(
                       context,
-                      MaterialPageRoute(builder: (_) => const HistoriquePaiementsScreen()),
+                      MaterialPageRoute(
+                        builder: (_) => const HistoriquePaiementsScreen(),
+                      ),
                     );
                   },
                 ),
@@ -787,7 +822,9 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                   onTap: () {
                     Navigator.push(
                       context,
-                      MaterialPageRoute(builder: (_) => const MethodesRetraitScreen()),
+                      MaterialPageRoute(
+                        builder: (_) => const MethodesRetraitScreen(),
+                      ),
                     );
                   },
                 ),
@@ -815,11 +852,15 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                     value: _selectedLanguage,
                     underline: const SizedBox(),
                     items: ['Français', 'English']
-                        .map((e) => DropdownMenuItem(
+                        .map(
+                          (e) => DropdownMenuItem(
                             value: e,
-                            child: Text(e,
-                                style:
-                                    const TextStyle(fontSize: 13))))
+                            child: Text(
+                              e,
+                              style: const TextStyle(fontSize: 13),
+                            ),
+                          ),
+                        )
                         .toList(),
                     onChanged: (val) =>
                         setState(() => _selectedLanguage = val!),
@@ -831,7 +872,9 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                   onTap: () {
                     Navigator.push(
                       context,
-                      MaterialPageRoute(builder: (_) => const CentreAideScreen()),
+                      MaterialPageRoute(
+                        builder: (_) => const CentreAideScreen(),
+                      ),
                     );
                   },
                 ),
@@ -847,24 +890,28 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                 child: TextButton.icon(
                   onPressed: () {
                     Navigator.of(context).pushAndRemoveUntil(
-                      MaterialPageRoute(
-                          builder: (_) => const LoginScreen()),
+                      MaterialPageRoute(builder: (_) => const LoginScreen()),
                       (route) => false,
                     );
                   },
-                  icon: const Icon(Icons.logout_rounded,
-                      color: Colors.redAccent),
-                  label: const Text('Se déconnecter',
-                      style: TextStyle(
-                          color: Colors.redAccent,
-                          fontWeight: FontWeight.w600)),
+                  icon: const Icon(
+                    Icons.logout_rounded,
+                    color: Colors.redAccent,
+                  ),
+                  label: const Text(
+                    'Se déconnecter',
+                    style: TextStyle(
+                      color: Colors.redAccent,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                   style: TextButton.styleFrom(
-                    padding:
-                        const EdgeInsets.symmetric(vertical: 14),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                       side: BorderSide(
-                          color: Colors.redAccent.withOpacity(0.2)),
+                        color: Colors.redAccent.withValues(alpha: 0.2),
+                      ),
                     ),
                   ),
                 ),
@@ -887,7 +934,10 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
       nom = 'Boutique de ${goDeliverState.currentUserFullName}';
     }
     String avatarUrl = _profileData?['avatar_url'] ?? '';
-    String email = _email ?? goDeliverState.currentUserEmail ?? 'sahel.store@godeliver.com';
+    String email =
+        _email ??
+        goDeliverState.currentUserEmail ??
+        'sahel.store@godeliver.com';
 
     return Column(
       children: [
@@ -908,40 +958,54 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
               child: Stack(
                 children: [
                   Positioned(
-                    top: -20, right: -20,
+                    top: -20,
+                    right: -20,
                     child: Container(
-                      width: 120, height: 120,
+                      width: 120,
+                      height: 120,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: Colors.white.withOpacity(0.1),
+                        color: Colors.white.withValues(alpha: 0.1),
                       ),
                     ),
                   ),
                   Positioned(
-                    bottom: -10, left: 20,
+                    bottom: -10,
+                    left: 20,
                     child: Container(
-                      width: 80, height: 80,
+                      width: 80,
+                      height: 80,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: Colors.white.withOpacity(0.08),
+                        color: Colors.white.withValues(alpha: 0.08),
                       ),
                     ),
                   ),
                   // ── Bouton Retour ──
                   Positioned(
-                    top: 48, left: 8,
+                    top: 48,
+                    left: 8,
                     child: IconButton(
-                      icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 22),
+                      icon: const Icon(
+                        Icons.arrow_back_ios_new_rounded,
+                        color: Colors.white,
+                        size: 22,
+                      ),
                       onPressed: () => Navigator.pop(context),
                       tooltip: 'Retour',
                     ),
                   ),
                   // ── Bouton menu ──
                   Positioned(
-                    top: 48, left: 54,
+                    top: 48,
+                    left: 54,
                     child: Builder(
                       builder: (context) => IconButton(
-                        icon: const Icon(Icons.menu_rounded, color: Colors.white, size: 24),
+                        icon: const Icon(
+                          Icons.menu_rounded,
+                          color: Colors.white,
+                          size: 24,
+                        ),
                         onPressed: () => Scaffold.of(context).openDrawer(),
                         tooltip: 'Menu',
                       ),
@@ -949,36 +1013,51 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                   ),
                   // ── Bouton Recherche (à côté du menu) ──
                   Positioned(
-                    top: 48, left: 100,
+                    top: 48,
+                    left: 100,
                     child: IconButton(
-                      icon: const Icon(Icons.search_rounded, color: Colors.white, size: 22),
+                      icon: const Icon(
+                        Icons.search_rounded,
+                        color: Colors.white,
+                        size: 22,
+                      ),
                       onPressed: _showSearchDialog,
                     ),
                   ),
                   // ── Bouton Changer de compte ──
                   Positioned(
-                    top: 60, right: 20,
+                    top: 60,
+                    right: 20,
                     child: GestureDetector(
                       onTap: _ouvrirChangerCompte,
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 6),
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
                         decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.2),
+                          color: Colors.white.withValues(alpha: 0.2),
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(
-                              color: Colors.white.withOpacity(0.4)),
+                            color: Colors.white.withValues(alpha: 0.4),
+                          ),
                         ),
                         child: const Row(
                           children: [
-                            Icon(Icons.swap_horiz_rounded,
-                                color: Colors.white, size: 14),
+                            Icon(
+                              Icons.swap_horiz_rounded,
+                              color: Colors.white,
+                              size: 14,
+                            ),
                             SizedBox(width: 4),
-                            Text('Changer',
-                                style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600)),
+                            Text(
+                              'Changer',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -994,7 +1073,8 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                 child: Stack(
                   children: [
                     Container(
-                      width: 90, height: 90,
+                      width: 90,
+                      height: 90,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         border: Border.all(color: Colors.white, width: 3),
@@ -1003,29 +1083,48 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                       child: CircleAvatar(
                         backgroundColor: const Color(0xFFE0E0E0),
                         backgroundImage: avatarUrl.isNotEmpty
-                          ? NetworkImage(avatarUrl) as ImageProvider
-                          : (goDeliverState.currentUserAvatarBase64 != null
-                              ? MemoryImage(base64Decode(goDeliverState.currentUserAvatarBase64!))
-                              : null),
-                        child: (avatarUrl.isEmpty && goDeliverState.currentUserAvatarBase64 == null)
-                          ? const Icon(Icons.store, size: 45, color: Colors.grey)
-                          : null,
+                            ? NetworkImage(avatarUrl) as ImageProvider
+                            : (goDeliverState.currentUserAvatarBase64 != null
+                                  ? MemoryImage(
+                                      base64Decode(
+                                        goDeliverState.currentUserAvatarBase64!,
+                                      ),
+                                    )
+                                  : null),
+                        child:
+                            (avatarUrl.isEmpty &&
+                                goDeliverState.currentUserAvatarBase64 == null)
+                            ? const Icon(
+                                Icons.store,
+                                size: 45,
+                                color: Colors.grey,
+                              )
+                            : null,
                       ),
                     ),
                     Positioned(
-                      bottom: 0, right: 0,
+                      bottom: 0,
+                      right: 0,
                       child: Container(
-                        width: 28, height: 28,
+                        width: 28,
+                        height: 28,
                         decoration: const BoxDecoration(
                           shape: BoxShape.circle,
                           color: Color(0xFF2979FF),
                         ),
-                        child: _isUploadingAvatar 
+                        child: _isUploadingAvatar
                             ? const Padding(
                                 padding: EdgeInsets.all(6.0),
-                                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
                               )
-                            : const Icon(Icons.camera_alt, color: Colors.white, size: 16),
+                            : const Icon(
+                                Icons.camera_alt,
+                                color: Colors.white,
+                                size: 16,
+                              ),
                       ),
                     ),
                   ],
@@ -1040,14 +1139,19 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
         else
           Column(
             children: [
-              Text(nom,
-                  style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      color: _textDark)),
+              Text(
+                nom,
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                  color: _textDark,
+                ),
+              ),
               const SizedBox(height: 4),
-              Text(email,
-                  style: const TextStyle(fontSize: 14, color: _textGrey)),
+              Text(
+                email,
+                style: const TextStyle(fontSize: 14, color: _textGrey),
+              ),
             ],
           ),
       ],
@@ -1064,7 +1168,7 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
           borderRadius: BorderRadius.circular(20),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.04),
+              color: Colors.black.withValues(alpha: 0.04),
               blurRadius: 15,
               offset: const Offset(0, 5),
             ),
@@ -1087,26 +1191,31 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
       children: [
         Icon(icon, color: _accentColor, size: 20),
         const SizedBox(height: 8),
-        Text(value,
-            style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: _textDark)),
-        Text(label,
-            style: const TextStyle(fontSize: 12, color: _textGrey)),
+        Text(
+          value,
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+            color: _textDark,
+          ),
+        ),
+        Text(label, style: const TextStyle(fontSize: 12, color: _textGrey)),
       ],
     );
   }
 
   Widget _buildVerticalDivider() {
     return Container(
-        height: 30,
-        width: 1,
-        color: Colors.grey.withOpacity(0.2));
+      height: 30,
+      width: 1,
+      color: Colors.grey.withValues(alpha: 0.2),
+    );
   }
 
-  Widget _buildMenuSection(
-      {required String title, required List<Widget> items}) {
+  Widget _buildMenuSection({
+    required String title,
+    required List<Widget> items,
+  }) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Column(
@@ -1114,11 +1223,14 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
         children: [
           Padding(
             padding: const EdgeInsets.only(left: 4, bottom: 12),
-            child: Text(title,
-                style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                    color: _textDark)),
+            child: Text(
+              title,
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.bold,
+                color: _textDark,
+              ),
+            ),
           ),
           Container(
             decoration: BoxDecoration(
@@ -1126,7 +1238,7 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
               borderRadius: BorderRadius.circular(16),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.03),
+                  color: Colors.black.withValues(alpha: 0.03),
                   blurRadius: 10,
                   offset: const Offset(0, 4),
                 ),
@@ -1155,16 +1267,22 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
         ),
         child: Icon(icon, size: 20, color: _primaryColor),
       ),
-      title: Text(label,
-          style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w500,
-              color: _textDark)),
-      trailing: trailing ??
-          const Icon(Icons.arrow_forward_ios_rounded,
-              size: 14, color: _textGrey),
-      contentPadding:
-          const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      title: Text(
+        label,
+        style: const TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w500,
+          color: _textDark,
+        ),
+      ),
+      trailing:
+          trailing ??
+          const Icon(
+            Icons.arrow_forward_ios_rounded,
+            size: 14,
+            color: _textGrey,
+          ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
     );
   }
 }
