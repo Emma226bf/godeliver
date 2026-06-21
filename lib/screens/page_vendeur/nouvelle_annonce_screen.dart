@@ -45,6 +45,12 @@ class _NouvelleAnnonceScreenState extends State<NouvelleAnnonceScreen> {
     if (images.isNotEmpty) {
       setState(() {
         _selectedImages.addAll(images);
+        if (_selectedImages.length > 4) {
+          _selectedImages.removeRange(4, _selectedImages.length);
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Vous ne pouvez ajouter que 4 photos maximum.')),
+          );
+        }
       });
     }
   }
@@ -55,7 +61,7 @@ class _NouvelleAnnonceScreenState extends State<NouvelleAnnonceScreen> {
     });
   }
 
-  Future<void> _publierAnnonce() async {
+  void _showRecapitulatif() {
     if (_titreController.text.isEmpty || _prixController.text.isEmpty || _selectedCategory == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Veuillez remplir les champs obligatoires (Titre, Prix, Catégorie)')),
@@ -63,25 +69,103 @@ class _NouvelleAnnonceScreenState extends State<NouvelleAnnonceScreen> {
       return;
     }
 
+    showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text('Récapitulatif de l\'annonce', style: TextStyle(fontWeight: FontWeight.bold)),
+          content: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (_selectedImages.isNotEmpty)
+                  SizedBox(
+                    height: 80,
+                    width: double.maxFinite,
+                    child: ListView.builder(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: _selectedImages.length,
+                      itemBuilder: (context, index) {
+                        return Container(
+                          width: 80,
+                          margin: const EdgeInsets.only(right: 8),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(8),
+                            image: DecorationImage(
+                              image: kIsWeb
+                                  ? NetworkImage(_selectedImages[index].path) as ImageProvider
+                                  : FileImage(File(_selectedImages[index].path)),
+                              fit: BoxFit.cover,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                const SizedBox(height: 16),
+                Text('Titre : ${_titreController.text}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                const SizedBox(height: 8),
+                Text('Prix : ${_prixController.text} FCFA'),
+                const SizedBox(height: 8),
+                Text('Stock : ${_stockController.text}'),
+                const SizedBox(height: 8),
+                Text('Catégorie : ${_selectedCategory ?? ""}'),
+                const SizedBox(height: 8),
+                Text('État : ${_selectedState ?? ""}'),
+                const SizedBox(height: 8),
+                const Text('Description :'),
+                Text(_descController.text.isEmpty ? "Aucune description" : _descController.text),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Modifier', style: TextStyle(color: Colors.grey)),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                Navigator.pop(context);
+                _publierAnnonce();
+              },
+              style: ElevatedButton.styleFrom(backgroundColor: _blue),
+              child: const Text('Confirmer', style: TextStyle(color: Colors.white)),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> _publierAnnonce() async {
+
     setState(() => _isPublishing = true);
 
     try {
       // 1. Récupérer ou créer la boutique du vendeur
       final shopId = await SupabaseService.getOrCreateSellerShop();
 
-      // 1.5. Upload de l'image (on prend la première si disponible)
+      // 1.5. Upload des images
       String? imageUrl;
-      if (_selectedImages.isNotEmpty) {
+      List<String> additionalImages = [];
+
+      for (int i = 0; i < _selectedImages.length; i++) {
         try {
-          final fileName = 'produit_${DateTime.now().millisecondsSinceEpoch}.jpg';
-          imageUrl = await SupabaseService.uploadImage(
-            _selectedImages.first,
+          final fileName = 'produit_${DateTime.now().millisecondsSinceEpoch}_$i.jpg';
+          final url = await SupabaseService.uploadImage(
+            _selectedImages[i],
             'documents',
             fileName,
             subfolder: 'produits',
           );
+          if (i == 0) {
+            imageUrl = url;
+          } else {
+            additionalImages.add(url);
+          }
         } catch (e) {
-          print('Erreur upload image produit: $e');
+          print('Erreur upload image produit $i: $e');
         }
       }
 
@@ -95,6 +179,7 @@ class _NouvelleAnnonceScreenState extends State<NouvelleAnnonceScreen> {
         'description': _descController.text,
         'shop_id': shopId,
         if (imageUrl != null) 'image_url': imageUrl,
+        if (additionalImages.isNotEmpty) 'images_supplementaires': additionalImages.join(','),
       });
 
       if (mounted) {
@@ -127,7 +212,7 @@ class _NouvelleAnnonceScreenState extends State<NouvelleAnnonceScreen> {
           _isPublishing 
             ? const Center(child: Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))))
             : TextButton(
-                onPressed: _publierAnnonce,
+                onPressed: _showRecapitulatif,
                 child: const Text('Publier', style: TextStyle(color: _blue, fontSize: 16, fontWeight: FontWeight.bold)),
               ),
         ],

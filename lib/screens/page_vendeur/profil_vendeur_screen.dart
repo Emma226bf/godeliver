@@ -43,6 +43,8 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
   String? _email;
   bool _isLoadingProfile = true;
   bool _isUploadingAvatar = false;
+  bool _isUploadingCover = false;
+  String? _coverImageBase64;
 
   // Realtime subscription
   RealtimeChannel? _profileChannel;
@@ -251,6 +253,85 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
         }
       } finally {
         if (mounted) setState(() => _isUploadingAvatar = false);
+      }
+    }
+  }
+
+  Future<void> _pickAndUploadCover() async {
+    final picker = ImagePicker();
+    final pickedFile = await picker.pickImage(source: ImageSource.gallery);
+
+    if (pickedFile != null) {
+      setState(() => _isUploadingCover = true);
+      try {
+        final bytes = await pickedFile.readAsBytes();
+        final base64String = base64Encode(bytes);
+
+        setState(() {
+           _coverImageBase64 = base64String;
+        });
+
+        await SupabaseService.updateProfile({'cover_url': base64String});
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Photo de couverture mise à jour !')),
+          );
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erreur: $e')));
+        }
+      } finally {
+        if (mounted) setState(() => _isUploadingCover = false);
+      }
+    }
+  }
+
+  Future<void> _editSlogan() async {
+    final TextEditingController sloganController = TextEditingController(text: _profileData?['slogan'] ?? '');
+    final newSlogan = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Modifier le slogan'),
+        content: TextField(
+          controller: sloganController,
+          decoration: const InputDecoration(hintText: 'Votre nouveau slogan'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Annuler'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, sloganController.text),
+            child: const Text('Enregistrer'),
+          ),
+        ],
+      ),
+    );
+
+    if (newSlogan != null) {
+      try {
+        await SupabaseService.updateProfile({'slogan': newSlogan.trim()});
+        setState(() {
+          if (_profileData != null) {
+            _profileData!['slogan'] = newSlogan.trim();
+          } else {
+            _profileData = {'slogan': newSlogan.trim()};
+          }
+        });
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Slogan mis à jour avec succès')),
+          );
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Erreur: $e')),
+          );
+        }
       }
     }
   }
@@ -929,15 +1010,13 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
     if (_profileData != null) {
       final prenom = _profileData!['first_name'] ?? '';
       final nomFamille = _profileData!['last_name'] ?? '';
-      nom = 'Boutique de $prenom $nomFamille'.trim();
+      nom = '$prenom $nomFamille'.trim();
     } else if (goDeliverState.currentUserFullName != null) {
-      nom = 'Boutique de ${goDeliverState.currentUserFullName}';
+      nom = ' ${goDeliverState.currentUserFullName}';
     }
     String avatarUrl = _profileData?['avatar_url'] ?? '';
-    String email =
-        _email ??
-        goDeliverState.currentUserEmail ??
-        'sahel.store@godeliver.com';
+    String coverUrl = _profileData?['cover_url'] ?? _coverImageBase64 ?? '';
+    String slogan = _profileData?['slogan'] ?? 'Votre slogan ici';
 
     return Column(
       children: [
@@ -945,42 +1024,79 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
           clipBehavior: Clip.none,
           alignment: Alignment.bottomCenter,
           children: [
-            Container(
-              height: 180,
-              width: double.infinity,
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [Color(0xFF2979FF), Color(0xFF1565C0)],
+            GestureDetector(
+              onTap: _pickAndUploadCover,
+              child: Container(
+                height: 180,
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  gradient: coverUrl.isEmpty ? const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xFF2979FF), Color(0xFF1565C0)],
+                  ) : null,
+                  image: coverUrl.isNotEmpty
+                      ? DecorationImage(
+                          image: coverUrl.startsWith('http')
+                              ? NetworkImage(coverUrl) as ImageProvider
+                              : MemoryImage(base64Decode(coverUrl)),
+                          fit: BoxFit.cover,
+                        )
+                      : null,
                 ),
-              ),
-              child: Stack(
-                children: [
-                  Positioned(
-                    top: -20,
-                    right: -20,
-                    child: Container(
-                      width: 120,
-                      height: 120,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Colors.white.withValues(alpha: 0.1),
+                child: Stack(
+                  children: [
+                    if (coverUrl.isEmpty) ...[
+                      Positioned(
+                        top: -20,
+                        right: -20,
+                        child: Container(
+                          width: 120,
+                          height: 120,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Colors.white.withValues(alpha: 0.1),
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        bottom: -10,
+                        left: 20,
+                        child: Container(
+                          width: 80,
+                          height: 80,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Colors.white.withValues(alpha: 0.08),
+                          ),
+                        ),
+                      ),
+                    ],
+                    Positioned(
+                      top: 20,
+                      right: 20,
+                      child: Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.5),
+                          shape: BoxShape.circle,
+                        ),
+                        child: _isUploadingCover
+                            ? const SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Icon(
+                                Icons.camera_alt,
+                                color: Colors.white,
+                                size: 14,
+                              ),
                       ),
                     ),
-                  ),
-                  Positioned(
-                    bottom: -10,
-                    left: 20,
-                    child: Container(
-                      width: 80,
-                      height: 80,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Colors.white.withValues(alpha: 0.08),
-                      ),
-                    ),
-                  ),
                   // ── Bouton Retour ──
                   Positioned(
                     top: 48,
@@ -1063,7 +1179,8 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                       ),
                     ),
                   ),
-                ],
+                  ],
+                ),
               ),
             ),
             Positioned(
@@ -1148,9 +1265,22 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                 ),
               ),
               const SizedBox(height: 4),
-              Text(
-                email,
-                style: const TextStyle(fontSize: 14, color: _textGrey),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    slogan,
+                    style: const TextStyle(fontSize: 14, color: _textGrey),
+                  ),
+                  const SizedBox(width: 4),
+                  GestureDetector(
+                    onTap: _editSlogan,
+                    child: const Padding(
+                      padding: EdgeInsets.all(4.0),
+                      child: Icon(Icons.edit, size: 14, color: _textGrey),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

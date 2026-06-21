@@ -11,6 +11,7 @@ class Product {
   final int? discountPercent;
   final double? rating;
   final String boutique;
+  final String? imagesSupplementaires;
 
   const Product({
     required this.name,
@@ -22,5 +23,6 @@ class Product {
     this.discountPercent,
     this.rating,
     this.boutique = 'Boutique GoDeliver',
+    this.imagesSupplementaires,
   });
 }
