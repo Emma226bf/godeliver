@@ -9,6 +9,7 @@ class DetailProduitScreen extends StatefulWidget {
   final String category;
   final IconData icon;
   final String? imageUrl;
+  final String? imagesSupplementaires;
 
   const DetailProduitScreen({
     super.key,
@@ -17,6 +18,7 @@ class DetailProduitScreen extends StatefulWidget {
     required this.category,
     required this.icon,
     this.imageUrl,
+    this.imagesSupplementaires,
   });
 
   @override
@@ -36,13 +38,24 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
   int _vues = 20;
   int _interets = 0;
 
-  // Images simulées (avec la vraie imageUrl en premier)
-  List<String> get _images => [
-    widget.imageUrl ??
+  // Images du produit
+  List<String> get _images {
+    List<String> list = [];
+    if (widget.imageUrl != null && widget.imageUrl!.isNotEmpty) {
+      list.add(widget.imageUrl!);
+    }
+    if (widget.imagesSupplementaires != null && widget.imagesSupplementaires!.isNotEmpty) {
+      list.addAll(widget.imagesSupplementaires!.split(','));
+    }
+    if (list.isEmpty) {
+      list = [
         'https://picsum.photos/seed/${widget.productName}/800/600',
-    'https://picsum.photos/seed/${widget.productName}2/800/600',
-    'https://picsum.photos/seed/${widget.productName}3/800/600',
-  ];
+        'https://picsum.photos/seed/${widget.productName}2/800/600',
+        'https://picsum.photos/seed/${widget.productName}3/800/600',
+      ];
+    }
+    return list;
+  }
 
   int _imageIndex = 0;
 

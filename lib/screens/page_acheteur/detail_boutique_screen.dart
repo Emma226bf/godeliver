@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../services/supabase_service.dart';
+import 'detail_produit_screen.dart';
 
 class DetailBoutiqueScreen extends StatefulWidget {
   final String boutiqueId;
@@ -202,8 +203,25 @@ class _DetailBoutiqueScreenState extends State<DetailBoutiqueScreen> {
                       final image =
                           product['image_url'] ??
                           'https://picsum.photos/seed/${widget.boutiqueId}$index/200/200';
+                      final imagesSupplementaires = product['images_supplementaires'];
 
-                      return Container(
+                      return GestureDetector(
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => DetailProduitScreen(
+                                productName: name,
+                                productPrice: '$price FCFA',
+                                category: product['category'] ?? 'Divers',
+                                icon: Icons.shopping_bag_outlined,
+                                imageUrl: image,
+                                imagesSupplementaires: imagesSupplementaires,
+                              ),
+                            ),
+                          );
+                        },
+                        child: Container(
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(12),
@@ -257,7 +275,7 @@ class _DetailBoutiqueScreenState extends State<DetailBoutiqueScreen> {
                             ),
                           ],
                         ),
-                      );
+                      ));
                     },
                   ),
                 );

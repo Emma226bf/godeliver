@@ -267,6 +267,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
                 ? (p['shops']['name'] ?? 'Boutique')
                 : 'Boutique GoDeliver',
             rating: 4.5,
+            imagesSupplementaires: p['images_supplementaires'],
           );
         }).toList();
 
@@ -1073,6 +1074,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
             category: p.category,
             icon: p.icon,
             imageUrl: p.imageUrl,
+            imagesSupplementaires: p.imagesSupplementaires,
           ),
         ),
       ),

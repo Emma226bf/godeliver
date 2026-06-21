@@ -248,6 +248,7 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
         child: SafeArea(
           child: Column(
             children: [
+              _buildTopBar(),
               // Contenu scrollable
               Expanded(
                 child: SingleChildScrollView(
@@ -256,19 +257,12 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _buildTopBar(),
                       const SizedBox(height: 16),
                       _buildBannerCarousel(),
                       const SizedBox(height: 20),
                       _buildCarteRechercherLivreur(),
                       const SizedBox(height: 24),
-                      _buildSectionTitle('Catégories'),
-                      const SizedBox(height: 12),
-                      _buildCategoryChips(),
-                      const SizedBox(height: 24),
-                      _buildSectionTitle('Populaires'),
-                      const SizedBox(height: 12),
-                      _buildProductsGrid(),
+                      _buildMaBoutiqueSection(),
                     ],
                   ),
                 ),
@@ -379,48 +373,7 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
                             ),
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        GestureDetector(
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => const InterfaceVendeurScreen(),
-                              ),
-                            );
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 7,
-                            ),
-                            decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                colors: [Color(0xFF1A56DB), Color(0xFF00BFA5)],
-                              ),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.storefront_rounded,
-                                  color: Colors.white,
-                                  size: 16,
-                                ),
-                                SizedBox(width: 5),
-                                Text(
-                                  'Ma boutique',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
+
                       ],
                     ),
                   ),
@@ -701,297 +654,81 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
     );
   }
 
-  // ─── Titre de section ─────────────────────────────────────────────────────
-  Widget _buildSectionTitle(String title) {
+  // ─── Section Ma Boutique ────────────────────────────────────────────────
+  Widget _buildMaBoutiqueSection() {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: Text(
-        title,
-        style: const TextStyle(
-          fontSize: 18,
-          fontWeight: FontWeight.bold,
-          color: _textDark,
-        ),
-      ),
-    );
-  }
-
-  // ─── Chips catégories ─────────────────────────────────────────────────────
-  Widget _buildCategoryChips() {
-    return SizedBox(
-      height: 36,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        physics: const BouncingScrollPhysics(),
-        itemCount: _categories.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 10),
-        itemBuilder: (_, i) {
-          final selected = i == _selectedCategoryIndex;
-          return GestureDetector(
-            onTap: () => setState(() => _selectedCategoryIndex = i),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeInOut,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
-              decoration: BoxDecoration(
-                gradient: selected
-                    ? const LinearGradient(colors: [_blue, Color(0xFF42A5F5)])
-                    : null,
-                color: selected ? null : Colors.white,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: selected ? Colors.transparent : _border,
-                  width: 1,
-                ),
-                boxShadow: selected
-                    ? [
-                        BoxShadow(
-                          color: _blue.withValues(alpha: 0.25),
-                          blurRadius: 8,
-                          offset: const Offset(0, 3),
-                        ),
-                      ]
-                    : [],
-              ),
-              child: Text(
-                _categories[i],
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                  color: selected ? Colors.white : _textGrey,
-                ),
-              ),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: GestureDetector(
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => const InterfaceVendeurScreen(),
             ),
           );
         },
-      ),
-    );
-  }
-
-  // ─── Grille produits ──────────────────────────────────────────────────────
-  Widget _buildProductsGrid() {
-    final displayedProducts = _filteredProducts;
-    if (displayedProducts == null) {
-      return const Padding(
-        padding: EdgeInsets.all(40.0),
-        child: Center(child: CircularProgressIndicator()),
-      );
-    }
-
-    if (displayedProducts.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.all(40.0),
-        child: Center(
-          child: Text(
-            'Aucun produit trouvé',
-            style: TextStyle(color: _textGrey, fontSize: 16),
-          ),
-        ),
-      );
-    }
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final cols = constraints.maxWidth > 900
-              ? 4
-              : constraints.maxWidth > 600
-              ? 3
-              : 2;
-          return GridView.builder(
-            physics: const NeverScrollableScrollPhysics(),
-            shrinkWrap: true,
-            itemCount: displayedProducts.length,
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: cols,
-              crossAxisSpacing: 14,
-              mainAxisSpacing: 14,
-              childAspectRatio: 1.1,
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [_blue, _teal],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
             ),
-            itemBuilder: (_, i) => _buildProductCard(displayedProducts[i]),
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _buildProductCard(Product p) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF1A56DB).withValues(alpha: 0.07),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Zone image
-          SizedBox(
-            height: 100,
-            child: ClipRRect(
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(16),
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: [
+              BoxShadow(
+                color: _blue.withValues(alpha: 0.3),
+                blurRadius: 10,
+                offset: const Offset(0, 5),
               ),
-              child: p.imageUrl.isNotEmpty
-                  ? Image.network(
-                      p.imageUrl,
-                      fit: BoxFit.cover,
-                      width: double.infinity,
-                      errorBuilder: (_, __, ___) => Container(
-                        color: const Color(0xFFF0F6FF),
-                        child: Center(
-                          child: Icon(
-                            p.icon,
-                            size: 40,
-                            color: const Color(0xFF1A56DB),
-                          ),
-                        ),
-                      ),
-                    )
-                  : Container(
-                      color: const Color(0xFFF0F6FF),
-                      child: Center(
-                        child: Icon(
-                          p.icon,
-                          size: 40,
-                          color: const Color(0xFF1A56DB),
-                        ),
-                      ),
-                    ),
-            ),
+            ],
           ),
-
-          // Infos
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      p.category,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: _textGrey,
-                        fontWeight: FontWeight.w400,
-                      ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Icon(Icons.storefront_rounded, color: Colors.white, size: 36),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(20),
                     ),
-                    GestureDetector(
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => DetailProduitScreen(
-                              productName: p.name,
-                              productPrice: p.price,
-                              category: p.category,
-                              icon: p.icon,
-                            ),
-                          ),
-                        );
-                      },
-                      child: const Icon(
-                        Icons.more_horiz,
-                        size: 18,
-                        color: _textGrey,
-                      ),
+                    child: const Text(
+                      'Gérer',
+                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  p.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.bold,
-                    color: _textDark,
                   ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              const Text(
+                'Ma Boutique',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
                 ),
-                const SizedBox(height: 6),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        p.price,
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color: _textDark,
-                        ),
-                      ),
-                    ),
-                    // Bouton panier
-                    GestureDetector(
-                      onTap: () {
-                        int parsedPrice =
-                            int.tryParse(
-                              p.price.replaceAll(RegExp(r'[^0-9]'), ''),
-                            ) ??
-                            0;
-                        globalCartItems.add(
-                          CartItem(
-                            name: p.name,
-                            brand: p.category,
-                            detail: '1 unité',
-                            price: parsedPrice,
-                            quantity: 1,
-                            icon: p.icon,
-                          ),
-                        );
-                        setState(() {});
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text('${p.name} ajouté au panier'),
-                            backgroundColor: _teal,
-                            duration: const Duration(seconds: 2),
-                          ),
-                        );
-                      },
-                      child: Container(
-                        width: 30,
-                        height: 30,
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [_blue, _teal],
-                          ),
-                          borderRadius: BorderRadius.circular(10),
-                          boxShadow: [
-                            BoxShadow(
-                              color: _blue.withValues(alpha: 0.3),
-                              blurRadius: 6,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: const Icon(
-                          Icons.add,
-                          color: Colors.white,
-                          size: 15,
-                        ),
-                      ),
-                    ),
-                  ],
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Gérez vos produits, commandes et statistiques en un seul endroit.',
+                style: TextStyle(
+                  color: Colors.white70,
+                  fontSize: 14,
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
+
 
   // ─── FAB panier ───────────────────────────────────────────────────────────
   Widget _buildFabCart() {
