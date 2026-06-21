@@ -223,7 +223,7 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                       '${data['first_name'] ?? ''} ${data['last_name'] ?? ''}'
                           .trim();
                   _telephoneController.text = data['phone'] ?? '';
-                  _adresseController.text = data['address'] ?? '';
+                  _adresseController.text = data['city'] ?? '';
                   _methodePaiement = data['payment_method'] ?? 'Orange Money';
                 });
               }
@@ -265,7 +265,7 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                   .trim();
           _telephoneController.text = profile?['phone'] ?? '';
           _emailController.text = _email ?? '';
-          _adresseController.text = profile?['address'] ?? '';
+          _adresseController.text = profile?['city'] ?? '';
           _methodePaiement = profile?['payment_method'] ?? 'Orange Money';
         });
       }
@@ -299,7 +299,7 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
         'first_name': firstName,
         'last_name': lastName,
         'phone': _telephoneController.text,
-        'address': _adresseController.text,
+        'city': _adresseController.text,
         'payment_method': _methodePaiement,
       };
 
@@ -534,7 +534,7 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                               'first_name': firstName,
                               'last_name': lastName,
                               'phone': _telephoneController.text,
-                              'address': _adresseController.text,
+                              'city': _adresseController.text,
                               'payment_method': sheetMethodePaiement,
                             };
 
@@ -829,106 +829,177 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
       body: SingleChildScrollView(
         child: Column(
           children: [
-            // ── Photo de couverture + profil ──
+            // ── Photo de couverture + profil (design courbe) ──
             Stack(
               clipBehavior: Clip.none,
               alignment: Alignment.bottomCenter,
               children: [
-                // Icône retour
-                Container(
-                  height: 180,
-                  width: double.infinity,
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [Color(0xFF2979FF), Color(0xFF1565C0)],
+                // ── Header courbé avec dégradé ──
+                ClipPath(
+                  clipper: _HeaderCurveClipper(),
+                  child: Container(
+                    height: 240,
+                    width: double.infinity,
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          Color(0xFF42A5F5), // Bleu clair
+                          Color(0xFF2979FF), // Bleu moyen
+                          Color(0xFF1565C0), // Bleu foncé
+                        ],
+                        stops: [0.0, 0.5, 1.0],
+                      ),
                     ),
-                  ),
-                  child: Stack(
-                    children: [
-                      Positioned(
-                        top: -20,
-                        right: -20,
-                        child: Container(
-                          width: 120,
-                          height: 120,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Colors.white.withValues(alpha: 0.1),
-                          ),
-                        ),
-                      ),
-                      Positioned(
-                        bottom: -10,
-                        left: 20,
-                        child: Container(
-                          width: 80,
-                          height: 80,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Colors.white.withValues(alpha: 0.08),
-                          ),
-                        ),
-                      ),
-                      // ── Bouton Changer de compte ──
-                      Positioned(
-                        top: 60,
-                        right: 20,
-                        child: GestureDetector(
-                          onTap: _ouvrirChangerCompte,
+                    child: Stack(
+                      children: [
+                        // ── Cercle décoratif haut-droite ──
+                        Positioned(
+                          top: -30,
+                          right: -30,
                           child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 6,
-                            ),
+                            width: 160,
+                            height: 160,
                             decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.2),
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.4),
+                              shape: BoxShape.circle,
+                              color: Colors.white.withValues(alpha: 0.1),
+                            ),
+                          ),
+                        ),
+                        // ── Cercle décoratif bas-gauche ──
+                        Positioned(
+                          bottom: 20,
+                          left: -20,
+                          child: Container(
+                            width: 100,
+                            height: 100,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Colors.white.withValues(alpha: 0.08),
+                            ),
+                          ),
+                        ),
+                        // ── Petit cercle décoratif milieu ──
+                        Positioned(
+                          top: 40,
+                          left: 80,
+                          child: Container(
+                            width: 50,
+                            height: 50,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Colors.white.withValues(alpha: 0.06),
+                            ),
+                          ),
+                        ),
+                        // ── Bouton retour ──
+                        Positioned(
+                          top: 50,
+                          left: 16,
+                          child: GestureDetector(
+                            onTap: () => Navigator.pop(context),
+                            child: Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: Colors.white.withValues(alpha: 0.15),
+                              ),
+                              child: const Icon(
+                                Icons.chevron_left_rounded,
+                                color: Colors.white,
+                                size: 28,
                               ),
                             ),
-                            child: const Row(
-                              children: [
-                                Icon(
-                                  Icons.swap_horiz_rounded,
-                                  color: Colors.white,
-                                  size: 14,
-                                ),
-                                SizedBox(width: 4),
-                                Text(
-                                  'Changer',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
+                          ),
+                        ),
+                        // ── Titre "Mon Profil" centré ──
+                        Positioned(
+                          top: 56,
+                          left: 0,
+                          right: 0,
+                          child: const Center(
+                            child: Text(
+                              'Mon Profil',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 20,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 0.5,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ],
+                        // ── Bouton Changer de compte ──
+                        Positioned(
+                          top: 52,
+                          right: 16,
+                          child: GestureDetector(
+                            onTap: _ouvrirChangerCompte,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.2),
+                                borderRadius: BorderRadius.circular(24),
+                                border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.35),
+                                ),
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.swap_horiz_rounded,
+                                    color: Colors.white,
+                                    size: 16,
+                                  ),
+                                  SizedBox(width: 6),
+                                  Text(
+                                    'Changer',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
+                // ── Avatar de profil ──
                 Positioned(
-                  bottom: -45,
+                  bottom: -55,
                   child: GestureDetector(
                     onTap: _pickAndUploadAvatar,
                     child: Stack(
                       children: [
+                        // ── Bordure blanche extérieure ──
                         Container(
-                          width: 90,
-                          height: 90,
+                          width: 120,
+                          height: 120,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white, width: 3),
-                            color: const Color(0xFFE0E0E0),
+                            border: Border.all(color: Colors.white, width: 4),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.08),
+                                blurRadius: 12,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
                           ),
                           child: CircleAvatar(
-                            backgroundColor: const Color(0xFFE0E0E0),
+                            radius: 56,
+                            backgroundColor: const Color(0xFFD6ECFF),
                             backgroundImage: _profileData?['avatar_url'] != null
                                 ? NetworkImage(_profileData!['avatar_url'])
                                 : (goDeliverState.currentUserAvatarBase64 !=
@@ -947,25 +1018,34 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                                         null)
                                 ? const Icon(
                                     Icons.person,
-                                    size: 50,
-                                    color: Colors.grey,
+                                    size: 60,
+                                    color: Color(0xFF90CAF9),
                                   )
                                 : null,
                           ),
                         ),
+                        // ── Icône caméra ──
                         Positioned(
-                          bottom: 0,
-                          right: 0,
+                          bottom: 4,
+                          right: 4,
                           child: Container(
-                            width: 28,
-                            height: 28,
-                            decoration: const BoxDecoration(
+                            width: 34,
+                            height: 34,
+                            decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              color: Color(0xFF2979FF),
+                              color: const Color(0xFF2979FF),
+                              border: Border.all(color: Colors.white, width: 2),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: const Color(0xFF2979FF).withValues(alpha: 0.3),
+                                  blurRadius: 6,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
                             ),
                             child: _isUploadingAvatar
                                 ? const Padding(
-                                    padding: EdgeInsets.all(6.0),
+                                    padding: EdgeInsets.all(7.0),
                                     child: CircularProgressIndicator(
                                       strokeWidth: 2,
                                       color: Colors.white,
@@ -974,7 +1054,7 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                                 : const Icon(
                                     Icons.camera_alt,
                                     color: Colors.white,
-                                    size: 16,
+                                    size: 17,
                                   ),
                           ),
                         ),
@@ -985,7 +1065,7 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
               ],
             ),
 
-            const SizedBox(height: 55),
+            const SizedBox(height: 65),
 
             // ── Nom + email ──
             if (_isLoadingProfile)
@@ -1144,414 +1224,7 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                 ),
               ),
             ),
-
-            const SizedBox(height: 16),
-
-            // ── Informations personnelles ──
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF5F7FA),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'INFORMATIONS PERSONNELLES',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.grey,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    _buildInformationRow(
-                      icon: Icons.person_outline,
-                      label: 'Nom complet',
-                      value: _nomController.text.isNotEmpty
-                          ? _nomController.text
-                          : 'Non défini',
-                    ),
-                    const SizedBox(height: 14),
-                    _buildInformationRow(
-                      icon: Icons.phone_outlined,
-                      label: 'Téléphone',
-                      value: _telephoneController.text.isNotEmpty
-                          ? _telephoneController.text
-                          : 'Non défini',
-                    ),
-                    const SizedBox(height: 14),
-                    _buildInformationRow(
-                      icon: Icons.email_outlined,
-                      label: 'Email',
-                      value: _emailController.text.isNotEmpty
-                          ? _emailController.text
-                          : 'Non défini',
-                    ),
-                    const SizedBox(height: 14),
-                    _buildInformationRow(
-                      icon: Icons.location_on_outlined,
-                      label: 'Adresse',
-                      value: _adresseController.text.isNotEmpty
-                          ? _adresseController.text
-                          : 'Non défini',
-                    ),
-                    const SizedBox(height: 14),
-                    _buildInformationRow(
-                      icon: Icons.payment_outlined,
-                      label: 'Paiement',
-                      value: _methodePaiement,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 16),
-
-            // ── Mes statistiques ──
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF5F7FA),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Mes statistiques',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                        color: Color(0xFF1A1A2E),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: ['Jour', 'Semaine', 'Mois', 'Année']
-                            .map(
-                              (periode) => GestureDetector(
-                                onTap: () =>
-                                    setState(() => _periodeStats = periode),
-                                child: Container(
-                                  margin: const EdgeInsets.only(right: 8),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 8,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: _periodeStats == periode
-                                        ? _blue
-                                        : Colors.white,
-                                    borderRadius: BorderRadius.circular(20),
-                                    border: Border.all(
-                                      color: _periodeStats == periode
-                                          ? _blue
-                                          : Colors.grey.shade300,
-                                    ),
-                                  ),
-                                  child: Text(
-                                    periode,
-                                    style: TextStyle(
-                                      color: _periodeStats == periode
-                                          ? Colors.white
-                                          : Colors.grey.shade700,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            )
-                            .toList(),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _buildStatCard(
-                            title: 'Taux de livraison',
-                            value: '${_donneesStats[_periodeStats]['taux']}%',
-                            subtitle:
-                                '${_donneesStats[_periodeStats]['label']}',
-                            icon: Icons.trending_up,
-                            progress:
-                                (_donneesStats[_periodeStats]['taux'] as int) /
-                                100,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: _buildStatCard(
-                            title: 'Kilomètres parcourus',
-                            value:
-                                '${_donneesStats[_periodeStats]['distance']} km',
-                            subtitle: _periodeStats == 'Année'
-                                ? 'Année en cours'
-                                : _donneesStats[_periodeStats]['label']
-                                      as String,
-                            icon: Icons.map_outlined,
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (_periodeStats == 'Mois' ||
-                        _periodeStats == 'Année') ...[
-                      const SizedBox(height: 16),
-                      const Text(
-                        'Détail mensuel',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w600,
-                          fontSize: 13,
-                          color: Color(0xFF1A1A2E),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      SizedBox(
-                        height: 110,
-                        child: ListView.builder(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: _mois.length,
-                          itemBuilder: (context, index) {
-                            return Container(
-                              width: 88,
-                              margin: EdgeInsets.only(
-                                right: index == _mois.length - 1 ? 0 : 10,
-                              ),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 12,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(color: Colors.grey.shade200),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.03),
-                                    blurRadius: 6,
-                                    offset: const Offset(0, 2),
-                                  ),
-                                ],
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    _mois[index],
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: Color(0xFF1A1A2E),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 10),
-                                  Text(
-                                    '${_tauxLivraisonParMois[index]}% de livraisons',
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      color: Colors.grey,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    '${_distanceParMois[index]} km',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.bold,
-                                      color: Color(0xFF2979FF),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                    ],
-                    _buildStat('47', 'Livraisons', Icons.delivery_dining),
-                    _buildDivider(),
-                    _buildStat('320 km', 'Distance', Icons.route),
-                  ],
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 16),
-
-            // ── Graphique gains ──
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF5F7FA),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Header avec titre et total
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
-                          children: [
-                            const Icon(Icons.bar_chart, color: _blue, size: 24),
-                            const SizedBox(width: 10),
-                            const Text(
-                              'Gains',
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
-                                color: Color(0xFF1A1A2E),
-                              ),
-                            ),
-                          ],
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: _blue.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            'Total: ${(totalGains / 1000).toStringAsFixed(1)}K F',
-                            style: const TextStyle(
-                              color: _blue,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Sélecteur de période
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: ['Semaine', 'Mois', 'Année']
-                            .map(
-                              (p) => GestureDetector(
-                                onTap: () => setState(() => _periodeGains = p),
-                                child: Container(
-                                  margin: const EdgeInsets.only(right: 10),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                    vertical: 6,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: _periodeGains == p
-                                        ? _blue
-                                        : Colors.white,
-                                    borderRadius: BorderRadius.circular(20),
-                                    border: Border.all(
-                                      color: _periodeGains == p
-                                          ? _blue
-                                          : Colors.grey.shade300,
-                                      width: 1,
-                                    ),
-                                  ),
-                                  child: Text(
-                                    p,
-                                    style: TextStyle(
-                                      color: _periodeGains == p
-                                          ? Colors.white
-                                          : Colors.grey.shade600,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            )
-                            .toList(),
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-
-                    // Graphique en barres
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: SizedBox(
-                        height: 140,
-                        width: donnees.length > 4
-                            ? (donnees.length * 50).toDouble()
-                            : double.maxFinite,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: donnees.map((d) {
-                            final hauteur = (d['valeur'] as int) / maxVal * 100;
-                            return Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 4,
-                              ),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.end,
-                                children: [
-                                  Text(
-                                    '${((d['valeur'] as int) / 1000).toStringAsFixed(1)}K',
-                                    style: const TextStyle(
-                                      fontSize: 10,
-                                      color: _blue,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Container(
-                                    width: 30,
-                                    height: hauteur,
-                                    decoration: BoxDecoration(
-                                      gradient: const LinearGradient(
-                                        begin: Alignment.topCenter,
-                                        end: Alignment.bottomCenter,
-                                        colors: [
-                                          Color(0xFF2979FF),
-                                          Color(0xFF90CAF9),
-                                        ],
-                                      ),
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    d['label'] as String,
-                                    style: const TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w600,
-                                      color: Colors.grey,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            );
-                          }).toList(),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 16),
-
+            
             // ── Disponibilité ──
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -1991,4 +1664,39 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
       ],
     );
   }
+}
+
+/// Clipper personnalisé pour créer le bord inférieur courbé du header
+class _HeaderCurveClipper extends CustomClipper<Path> {
+  @override
+  Path getClip(Size size) {
+    final path = Path();
+    path.lineTo(0, size.height - 50);
+
+    // Courbe en S douce
+    final firstControlPoint = Offset(size.width * 0.25, size.height);
+    final firstEndPoint = Offset(size.width * 0.5, size.height - 30);
+    path.quadraticBezierTo(
+      firstControlPoint.dx,
+      firstControlPoint.dy,
+      firstEndPoint.dx,
+      firstEndPoint.dy,
+    );
+
+    final secondControlPoint = Offset(size.width * 0.75, size.height - 60);
+    final secondEndPoint = Offset(size.width, size.height - 40);
+    path.quadraticBezierTo(
+      secondControlPoint.dx,
+      secondControlPoint.dy,
+      secondEndPoint.dx,
+      secondEndPoint.dy,
+    );
+
+    path.lineTo(size.width, 0);
+    path.close();
+    return path;
+  }
+
+  @override
+  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
 }

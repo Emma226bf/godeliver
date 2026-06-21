@@ -264,8 +264,8 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
                 p['image_url'] ??
                 'https://picsum.photos/seed/${p['id']}/400/300',
             boutique: p['shops'] != null
-                ? (p['shops']['name'] ?? 'Boutique')
-                : 'Boutique GoDeliver',
+                ? (p['shops']['name'] ?? '')
+                : 'GoDeliver',
             rating: 4.5,
             imagesSupplementaires: p['images_supplementaires'],
           );
@@ -637,11 +637,14 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
       slivers: [
         // Bannière promo
         SliverToBoxAdapter(child: _buildBanner(w)),
-
-        SliverToBoxAdapter(child: _buildDemandeBtn()),
-        SliverToBoxAdapter(child: _buildCategoriesBody()),
         // Services rapides
         SliverToBoxAdapter(child: _buildServices(w)),
+        const SliverToBoxAdapter(child: SizedBox(height: 12)),
+        // Bouton Demande
+        SliverToBoxAdapter(child: _buildDemandeBtn()),
+        const SliverToBoxAdapter(child: SizedBox(height: 12)),
+        // Catégories
+        SliverToBoxAdapter(child: _buildCategoriesBody()),
 
         // Section produits
         SliverToBoxAdapter(
@@ -1001,7 +1004,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
         'action': () => Navigator.push(
           context,
           MaterialPageRoute(builder: (_) => const FavorisScreen()),
-        ),
+        ).then((_) => setState(() {})),
       },
     ];
 
@@ -1077,7 +1080,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
             imagesSupplementaires: p.imagesSupplementaires,
           ),
         ),
-      ),
+      ).then((_) => setState(() {})),
       child: Container(
         decoration: BoxDecoration(
           color: _white,
@@ -1161,23 +1164,53 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
                     Positioned(
                       top: 8,
                       right: 8,
-                      child: Container(
-                        width: 28,
-                        height: 28,
-                        decoration: BoxDecoration(
-                          color: _white,
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.1),
-                              blurRadius: 4,
-                            ),
-                          ],
-                        ),
-                        child: const Icon(
-                          Icons.favorite_border_rounded,
-                          size: 14,
-                          color: Colors.grey,
+                      child: GestureDetector(
+                        onTap: () {
+                          final isFav = globalFavorisItems.any((item) => item.name == p.name);
+                          setState(() {
+                            if (isFav) {
+                              globalFavorisItems.removeWhere((item) => item.name == p.name);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text('${p.name} retiré des favoris'),
+                                  duration: const Duration(seconds: 1),
+                                  behavior: SnackBarBehavior.floating,
+                                ),
+                              );
+                            } else {
+                              globalFavorisItems.add(p);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text('${p.name} ajouté aux favoris'),
+                                  duration: const Duration(seconds: 1),
+                                  behavior: SnackBarBehavior.floating,
+                                ),
+                              );
+                            }
+                          });
+                        },
+                        child: Container(
+                          width: 28,
+                          height: 28,
+                          decoration: BoxDecoration(
+                            color: _white,
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.1),
+                                blurRadius: 4,
+                              ),
+                            ],
+                          ),
+                          child: Icon(
+                            globalFavorisItems.any((item) => item.name == p.name)
+                                ? Icons.favorite_rounded
+                                : Icons.favorite_border_rounded,
+                            size: 14,
+                            color: globalFavorisItems.any((item) => item.name == p.name)
+                                ? Colors.red
+                                : Colors.grey,
+                          ),
                         ),
                       ),
                     ),
@@ -1441,6 +1474,19 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
               return Expanded(
                 child: GestureDetector(
                   onTap: () {
+                    if (i == 0) {
+                      _searchCtrl.clear();
+                      _search = '';
+                      _categorie = 'Tout';
+                      _loadCatalogue();
+                      if (_scrollCtrl.hasClients) {
+                        _scrollCtrl.animateTo(
+                          0.0,
+                          duration: const Duration(milliseconds: 500),
+                          curve: Curves.easeInOut,
+                        );
+                      }
+                    }
                     if (i == 1) {
                       Navigator.push(
                         context,
