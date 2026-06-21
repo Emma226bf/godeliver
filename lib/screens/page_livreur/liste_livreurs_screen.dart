@@ -81,15 +81,24 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
   Livreur? _livreurSelectionne;
   final TextEditingController _preoccupationsController =
       TextEditingController();
+  final TextEditingController _rechercheController = TextEditingController();
 
   String _recherche = '';
   List<Livreur> _livreurs = [];
+  bool _isSearchExpanded = false;
 
   @override
   void initState() {
     super.initState();
     _livreurs = [];
     _chargerLivreursReal();
+  }
+
+  @override
+  void dispose() {
+    _rechercheController.dispose();
+    _preoccupationsController.dispose();
+    super.dispose();
   }
 
   Future<void> _chargerLivreursReal() async {
@@ -446,28 +455,84 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
             ),
           ),
         ),
-        title: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.1),
-                blurRadius: 10,
+        title: _isSearchExpanded
+            ? Container(
+                height: 40,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.1),
+                      blurRadius: 10,
+                    ),
+                  ],
+                ),
+                child: TextField(
+                  controller: _rechercheController,
+                  autofocus: true,
+                  onChanged: (val) => setState(() => _recherche = val),
+                  style: const TextStyle(color: Colors.black, fontSize: 13),
+                  decoration: InputDecoration(
+                    hintText: 'Rechercher un quartier, un livreur...',
+                    hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 12),
+                    prefixIcon: const Icon(Icons.search, color: Colors.grey, size: 16),
+                    border: InputBorder.none,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                  ),
+                ),
+              )
+            : Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.1),
+                      blurRadius: 10,
+                    ),
+                  ],
+                ),
+                child: const Text(
+                  'Livreurs à proximité',
+                  style: TextStyle(
+                    color: Colors.black,
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
               ),
-            ],
-          ),
-          child: const Text(
-            'Livreurs à proximité',
-            style: TextStyle(
-              color: Colors.black,
-              fontSize: 14,
-              fontWeight: FontWeight.bold,
+        centerTitle: true,
+        actions: [
+          Padding(
+            padding: const EdgeInsets.all(8.0),
+            child: Container(
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                shape: BoxShape.circle,
+              ),
+              child: IconButton(
+                icon: Icon(
+                  _isSearchExpanded ? Icons.close : Icons.search,
+                  color: Colors.black,
+                  size: 20,
+                ),
+                onPressed: () {
+                  setState(() {
+                    if (_isSearchExpanded) {
+                      _isSearchExpanded = false;
+                      _recherche = '';
+                      _rechercheController.clear();
+                    } else {
+                      _isSearchExpanded = true;
+                    }
+                  });
+                },
+              ),
             ),
           ),
-        ),
-        centerTitle: true,
+        ],
       ),
       body: Stack(
         children: [
@@ -519,37 +584,6 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
                 }).toList(),
               ),
             ],
-          ),
-          Positioned(
-            top: 110,
-            left: 20,
-            right: 20,
-            child: Container(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(15),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.1),
-                    blurRadius: 10,
-                    offset: const Offset(0, 5),
-                  ),
-                ],
-              ),
-              child: TextField(
-                onChanged: (val) => setState(() => _recherche = val),
-                decoration: const InputDecoration(
-                  hintText: 'Rechercher un quartier, une ville, un livreur...',
-                  hintStyle: TextStyle(color: Colors.grey, fontSize: 14),
-                  prefixIcon: Icon(Icons.search, color: Colors.grey),
-                  border: InputBorder.none,
-                  contentPadding: EdgeInsets.symmetric(
-                    horizontal: 15,
-                    vertical: 15,
-                  ),
-                ),
-              ),
-            ),
           ),
         ],
       ),

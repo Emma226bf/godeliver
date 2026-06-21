@@ -98,13 +98,29 @@ class _RegisterScreenState extends State<RegisterScreen>
 
         if (!mounted) return;
 
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-            builder: (_) =>
-                EmailConfirmationScreen(email: _emailController.text.trim()),
-          ),
-        );
+        if (_selectedRole == UserRole.livreur) {
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder: (_) => const InscriptionLivreurScreen(),
+            ),
+          );
+        } else if (_selectedRole == UserRole.clientVendeur) {
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder: (_) => const InscriptionVendeurScreen(),
+            ),
+          );
+        } else {
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder: (_) =>
+                  EmailConfirmationScreen(email: _emailController.text.trim()),
+            ),
+          );
+        }
       } catch (e) {
         if (!mounted) return;
 

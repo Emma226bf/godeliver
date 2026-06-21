@@ -37,6 +37,9 @@ class _ListeBoutiquesScreenState extends State<ListeBoutiquesScreen> {
 
   String _searchQuery = '';
   String _selectedCategory = 'Tout';
+  bool _searchExpanded = false;
+  final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocusNode = FocusNode();
 
   List<Boutique> _boutiques = [];
   List<String> _categories = ['Tout'];
@@ -46,6 +49,28 @@ class _ListeBoutiquesScreenState extends State<ListeBoutiquesScreen> {
   void initState() {
     super.initState();
     _loadBoutiques();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    _searchFocusNode.dispose();
+    super.dispose();
+  }
+
+  void _toggleSearch() {
+    setState(() {
+      _searchExpanded = !_searchExpanded;
+      if (_searchExpanded) {
+        Future.delayed(const Duration(milliseconds: 150), () {
+          _searchFocusNode.requestFocus();
+        });
+      } else {
+        _searchFocusNode.unfocus();
+        _searchController.clear();
+        _searchQuery = '';
+      }
+    });
   }
 
   Future<void> _loadBoutiques() async {
@@ -114,15 +139,32 @@ class _ListeBoutiquesScreenState extends State<ListeBoutiquesScreen> {
         backgroundColor: Colors.white,
         elevation: 0,
         iconTheme: const IconThemeData(color: _textDark),
-        title: const Text(
-          'Boutiques partenaires',
-          style: TextStyle(
-            color: _textDark,
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
+        centerTitle: false,
+        title: _searchExpanded
+            ? TextField(
+                controller: _searchController,
+                focusNode: _searchFocusNode,
+                autofocus: true,
+                onChanged: (v) => setState(() => _searchQuery = v),
+                style: const TextStyle(fontSize: 15, color: _textDark),
+                decoration: const InputDecoration(
+                  hintText: 'Rechercher une boutique...',
+                  hintStyle: TextStyle(fontSize: 15, color: _textGrey),
+                  border: InputBorder.none,
+                  isDense: true,
+                ),
+              )
+            : null,
+        actions: [
+          IconButton(
+            onPressed: _toggleSearch,
+            icon: Icon(
+              _searchExpanded ? Icons.close_rounded : Icons.search_rounded,
+              color: _textDark,
+              size: 24,
+            ),
           ),
-        ),
-        centerTitle: true,
+        ],
       ),
       body: Column(
         children: [
@@ -156,95 +198,41 @@ class _ListeBoutiquesScreenState extends State<ListeBoutiquesScreen> {
     return Container(
       color: Colors.white,
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Barre de recherche
-          Container(
-            height: 44,
-            decoration: BoxDecoration(
-              color: _bgLight,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.grey.shade300),
-            ),
-            child: Row(
-              children: [
-                const SizedBox(width: 12),
-                const Icon(Icons.search_rounded, size: 20, color: _textGrey),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: TextField(
-                    onChanged: (value) => setState(() => _searchQuery = value),
-                    style: const TextStyle(fontSize: 14, color: _textDark),
-                    decoration: const InputDecoration(
-                      hintText: 'Rechercher une boutique...',
-                      hintStyle: TextStyle(fontSize: 14, color: _textGrey),
-                      border: InputBorder.none,
-                      isDense: true,
-                      contentPadding: EdgeInsets.zero,
-                    ),
+      child: SizedBox(
+        height: 36,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          physics: const BouncingScrollPhysics(),
+          itemCount: _categories.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 10),
+          itemBuilder: (context, index) {
+            final cat = _categories[index];
+            final isSelected = cat == _selectedCategory;
+            return GestureDetector(
+              onTap: () => setState(() => _selectedCategory = cat),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: isSelected ? _blue : Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: isSelected ? _blue : Colors.grey.shade300,
                   ),
                 ),
-                if (_searchQuery.isNotEmpty)
-                  GestureDetector(
-                    onTap: () {
-                      // On efface la recherche manuellement si besoin, mais ici le setState suffit avec le TextField (nécessiterait un controller pour clear).
-                      // On va juste rebuild avec _searchQuery vide.
-                      setState(() => _searchQuery = '');
-                    },
-                    child: const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 12),
-                      child: Icon(
-                        Icons.close_rounded,
-                        size: 18,
-                        color: _textGrey,
-                      ),
-                    ),
+                child: Text(
+                  cat,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                    color: isSelected ? Colors.white : _textDark,
                   ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          // Liste des catégories
-          SizedBox(
-            height: 36,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              physics: const BouncingScrollPhysics(),
-              itemCount: _categories.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 10),
-              itemBuilder: (context, index) {
-                final cat = _categories[index];
-                final isSelected = cat == _selectedCategory;
-                return GestureDetector(
-                  onTap: () => setState(() => _selectedCategory = cat),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: isSelected ? _blue : Colors.white,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: isSelected ? _blue : Colors.grey.shade300,
-                      ),
-                    ),
-                    child: Text(
-                      cat,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: isSelected
-                            ? FontWeight.bold
-                            : FontWeight.w500,
-                        color: isSelected ? Colors.white : _textDark,
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
+                ),
+              ),
+            );
+          },
+        ),
       ),
     );
   }

@@ -83,7 +83,7 @@ class _ProfilAdminScreenState extends State<ProfilAdminScreen> {
                       '${data['first_name'] ?? ''} ${data['last_name'] ?? ''}'
                           .trim();
                   _telephoneController.text = data['phone'] ?? '';
-                  _adresseController.text = data['address'] ?? '';
+                  _adresseController.text = data['city'] ?? '';
                   _descriptionController.text = data['description'] ?? '';
                 });
               }
@@ -121,7 +121,7 @@ class _ProfilAdminScreenState extends State<ProfilAdminScreen> {
                   .trim();
           _telephoneController.text = profile?['phone'] ?? '';
           _emailController.text = _email ?? '';
-          _adresseController.text = profile?['address'] ?? '';
+          _adresseController.text = profile?['city'] ?? '';
           _descriptionController.text = profile?['description'] ?? '';
         });
       }
@@ -155,7 +155,7 @@ class _ProfilAdminScreenState extends State<ProfilAdminScreen> {
         'first_name': firstName,
         'last_name': lastName,
         'phone': _telephoneController.text,
-        'address': _adresseController.text,
+        'city': _adresseController.text,
         'description': _descriptionController.text,
       };
 
@@ -390,7 +390,7 @@ class _ProfilAdminScreenState extends State<ProfilAdminScreen> {
                             'first_name': firstName,
                             'last_name': lastName,
                             'phone': _telephoneController.text,
-                            'address': _adresseController.text,
+                            'city': _adresseController.text,
                             'description': _descriptionController.text,
                           };
 
@@ -594,7 +594,7 @@ class _ProfilAdminScreenState extends State<ProfilAdminScreen> {
                   const SizedBox(height: 12),
                   _buildInfoRow(
                     '📍 Adresse',
-                    _profileData?['address'] ?? 'Non fourni',
+                    _profileData?['city'] ?? 'Non fourni',
                   ),
                   const SizedBox(height: 12),
                   _buildInfoRow('📧 Email', _email ?? 'Non fourni'),
