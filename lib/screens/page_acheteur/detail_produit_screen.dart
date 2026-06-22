@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'panier_screen.dart';
+import '../../models/product.dart';
+import 'favoris_screen.dart';
 
 class DetailProduitScreen extends StatefulWidget {
   final String productName;
@@ -39,6 +41,12 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
   bool _isFavori = false;
   int _vues = 20;
   int _interets = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _isFavori = globalFavorisItems.any((p) => p.name == widget.productName);
+  }
 
   // Images du produit
   List<String> get _images {
@@ -114,13 +122,39 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
                             _isFavori
                                 ? Icons.favorite_rounded
                                 : Icons.favorite_border_rounded,
-                            () => setState(() {
-                              _isFavori = !_isFavori;
-                              if (_isFavori)
-                                _interets++;
-                              else
-                                _interets = (_interets - 1).clamp(0, 999);
-                            }),
+                            () {
+                              setState(() {
+                                _isFavori = !_isFavori;
+                                if (_isFavori) {
+                                  _interets++;
+                                  globalFavorisItems.add(Product(
+                                    name: widget.productName,
+                                    category: widget.category,
+                                    price: widget.productPrice,
+                                    icon: widget.icon,
+                                    imageUrl: widget.imageUrl ?? '',
+                                    imagesSupplementaires: widget.imagesSupplementaires,
+                                  ));
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text('${widget.productName} ajouté aux favoris'),
+                                      duration: const Duration(seconds: 1),
+                                      behavior: SnackBarBehavior.floating,
+                                    ),
+                                  );
+                                } else {
+                                  _interets = (_interets - 1).clamp(0, 999);
+                                  globalFavorisItems.removeWhere((p) => p.name == widget.productName);
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text('${widget.productName} retiré des favoris'),
+                                      duration: const Duration(seconds: 1),
+                                      behavior: SnackBarBehavior.floating,
+                                    ),
+                                  );
+                                }
+                              });
+                            },
                             color: _isFavori ? Colors.red : null,
                           ),
                         ],

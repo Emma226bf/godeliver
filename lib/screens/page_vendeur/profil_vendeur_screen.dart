@@ -152,7 +152,7 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                   .trim();
           _telephoneController.text = profile?['phone'] ?? '';
           _emailController.text = _email ?? '';
-          _adresseController.text = profile?['address'] ?? '';
+          _adresseController.text = profile?['city'] ?? '';
           _nomBoutiqueController.text = profile?['shop_name'] ?? '';
         });
       }
@@ -186,7 +186,7 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
         'first_name': firstName,
         'last_name': lastName,
         'phone': _telephoneController.text,
-        'address': _adresseController.text,
+        'city': _adresseController.text,
         'shop_name': _nomBoutiqueController.text,
       };
 
@@ -1016,7 +1016,7 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
     }
     String avatarUrl = _profileData?['avatar_url'] ?? '';
     String coverUrl = _profileData?['cover_url'] ?? _coverImageBase64 ?? '';
-    String slogan = _profileData?['slogan'] ?? 'Votre slogan ici';
+    String slogan = _profileData?['slogan'] ?? 'Slogan';
 
     return Column(
       children: [
@@ -1024,17 +1024,25 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
           clipBehavior: Clip.none,
           alignment: Alignment.bottomCenter,
           children: [
-            GestureDetector(
-              onTap: _pickAndUploadCover,
+            // ── Header courbé avec dégradé ──
+            ClipPath(
+              clipper: _VendeurHeaderCurveClipper(),
               child: Container(
-                height: 180,
+                height: 240,
                 width: double.infinity,
                 decoration: BoxDecoration(
-                  gradient: coverUrl.isEmpty ? const LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [Color(0xFF2979FF), Color(0xFF1565C0)],
-                  ) : null,
+                  gradient: coverUrl.isEmpty
+                      ? const LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            Color(0xFF42A5F5), // Bleu clair
+                            Color(0xFF2979FF), // Bleu moyen
+                            Color(0xFF1565C0), // Bleu foncé
+                          ],
+                          stops: [0.0, 0.5, 1.0],
+                        )
+                      : null,
                   image: coverUrl.isNotEmpty
                       ? DecorationImage(
                           image: coverUrl.startsWith('http')
@@ -1046,13 +1054,14 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                 ),
                 child: Stack(
                   children: [
+                    // ── Cercles décoratifs (visibles seulement sans cover) ──
                     if (coverUrl.isEmpty) ...[
                       Positioned(
-                        top: -20,
-                        right: -20,
+                        top: -30,
+                        right: -30,
                         child: Container(
-                          width: 120,
-                          height: 120,
+                          width: 160,
+                          height: 160,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: Colors.white.withValues(alpha: 0.1),
@@ -1060,145 +1069,189 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                         ),
                       ),
                       Positioned(
-                        bottom: -10,
-                        left: 20,
+                        bottom: 20,
+                        left: -20,
                         child: Container(
-                          width: 80,
-                          height: 80,
+                          width: 100,
+                          height: 100,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: Colors.white.withValues(alpha: 0.08),
                           ),
                         ),
                       ),
+                      Positioned(
+                        top: 40,
+                        left: 80,
+                        child: Container(
+                          width: 50,
+                          height: 50,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Colors.white.withValues(alpha: 0.06),
+                          ),
+                        ),
+                      ),
                     ],
+                    // ── Bouton modifier cover ──
                     Positioned(
                       top: 20,
                       right: 20,
-                      child: Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.5),
-                          shape: BoxShape.circle,
-                        ),
-                        child: _isUploadingCover
-                            ? const SizedBox(
-                                width: 14,
-                                height: 14,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
+                      child: GestureDetector(
+                        onTap: _pickAndUploadCover,
+                        child: Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.4),
+                            shape: BoxShape.circle,
+                          ),
+                          child: _isUploadingCover
+                              ? const SizedBox(
+                                  width: 14,
+                                  height: 14,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Icon(
+                                  Icons.camera_alt,
                                   color: Colors.white,
+                                  size: 14,
                                 ),
-                              )
-                            : const Icon(
-                                Icons.camera_alt,
-                                color: Colors.white,
-                                size: 14,
-                              ),
-                      ),
-                    ),
-                  // ── Bouton Retour ──
-                  Positioned(
-                    top: 48,
-                    left: 8,
-                    child: IconButton(
-                      icon: const Icon(
-                        Icons.arrow_back_ios_new_rounded,
-                        color: Colors.white,
-                        size: 22,
-                      ),
-                      onPressed: () => Navigator.pop(context),
-                      tooltip: 'Retour',
-                    ),
-                  ),
-                  // ── Bouton menu ──
-                  Positioned(
-                    top: 48,
-                    left: 54,
-                    child: Builder(
-                      builder: (context) => IconButton(
-                        icon: const Icon(
-                          Icons.menu_rounded,
-                          color: Colors.white,
-                          size: 24,
                         ),
-                        onPressed: () => Scaffold.of(context).openDrawer(),
-                        tooltip: 'Menu',
                       ),
                     ),
-                  ),
-                  // ── Bouton Recherche (à côté du menu) ──
-                  Positioned(
-                    top: 48,
-                    left: 100,
-                    child: IconButton(
-                      icon: const Icon(
-                        Icons.search_rounded,
-                        color: Colors.white,
-                        size: 22,
-                      ),
-                      onPressed: _showSearchDialog,
-                    ),
-                  ),
-                  // ── Bouton Changer de compte ──
-                  Positioned(
-                    top: 60,
-                    right: 20,
-                    child: GestureDetector(
-                      onTap: _ouvrirChangerCompte,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.2),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.4),
+                    // ── Bouton retour ──
+                    Positioned(
+                      top: 50,
+                      left: 16,
+                      child: GestureDetector(
+                        onTap: () => Navigator.pop(context),
+                        child: Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Colors.white.withValues(alpha: 0.15),
+                          ),
+                          child: const Icon(
+                            Icons.chevron_left_rounded,
+                            color: Colors.white,
+                            size: 28,
                           ),
                         ),
-                        child: const Row(
-                          children: [
-                            Icon(
-                              Icons.swap_horiz_rounded,
+                      ),
+                    ),
+                    // ── Bouton menu ──
+                    Positioned(
+                      top: 50,
+                      left: 66,
+                      child: Builder(
+                        builder: (context) => GestureDetector(
+                          onTap: () => Scaffold.of(context).openDrawer(),
+                          child: Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Colors.white.withValues(alpha: 0.15),
+                            ),
+                            child: const Icon(
+                              Icons.menu_rounded,
                               color: Colors.white,
-                              size: 14,
+                              size: 22,
                             ),
-                            SizedBox(width: 4),
-                            Text(
-                              'Changer',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
+                          ),
                         ),
                       ),
                     ),
-                  ),
+                    // ── Titre "Mon Profil" centré ──
+                    Positioned(
+                      top: 56,
+                      left: 0,
+                      right: 0,
+                      child: const Center(
+                        child: Text(
+                          'Mon Profil',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                      ),
+                    ),
+                    // ── Bouton Changer de compte ──
+                    Positioned(
+                      top: 52,
+                      right: 16,
+                      child: GestureDetector(
+                        onTap: _ouvrirChangerCompte,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.2),
+                            borderRadius: BorderRadius.circular(24),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.35),
+                            ),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.swap_horiz_rounded,
+                                color: Colors.white,
+                                size: 16,
+                              ),
+                              SizedBox(width: 6),
+                              Text(
+                                'Changer',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
             ),
+            // ── Avatar de profil ──
             Positioned(
-              bottom: -45,
+              bottom: -55,
               child: GestureDetector(
                 onTap: _pickAndUploadAvatar,
                 child: Stack(
                   children: [
+                    // ── Bordure blanche extérieure ──
                     Container(
-                      width: 90,
-                      height: 90,
+                      width: 120,
+                      height: 120,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 3),
-                        color: const Color(0xFFE0E0E0),
+                        border: Border.all(color: Colors.white, width: 4),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.08),
+                            blurRadius: 12,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
                       ),
                       child: CircleAvatar(
-                        backgroundColor: const Color(0xFFE0E0E0),
+                        radius: 56,
+                        backgroundColor: const Color(0xFFD6ECFF),
                         backgroundImage: avatarUrl.isNotEmpty
                             ? NetworkImage(avatarUrl) as ImageProvider
                             : (goDeliverState.currentUserAvatarBase64 != null
@@ -1213,25 +1266,34 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                                 goDeliverState.currentUserAvatarBase64 == null)
                             ? const Icon(
                                 Icons.store,
-                                size: 45,
-                                color: Colors.grey,
+                                size: 60,
+                                color: Color(0xFF90CAF9),
                               )
                             : null,
                       ),
                     ),
+                    // ── Icône caméra ──
                     Positioned(
-                      bottom: 0,
-                      right: 0,
+                      bottom: 4,
+                      right: 4,
                       child: Container(
-                        width: 28,
-                        height: 28,
-                        decoration: const BoxDecoration(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: Color(0xFF2979FF),
+                          color: const Color(0xFF2979FF),
+                          border: Border.all(color: Colors.white, width: 2),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFF2979FF).withValues(alpha: 0.3),
+                              blurRadius: 6,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
                         ),
                         child: _isUploadingAvatar
                             ? const Padding(
-                                padding: EdgeInsets.all(6.0),
+                                padding: EdgeInsets.all(7.0),
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
                                   color: Colors.white,
@@ -1240,7 +1302,7 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                             : const Icon(
                                 Icons.camera_alt,
                                 color: Colors.white,
-                                size: 16,
+                                size: 17,
                               ),
                       ),
                     ),
@@ -1250,7 +1312,7 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
             ),
           ],
         ),
-        const SizedBox(height: 55),
+        const SizedBox(height: 65),
         if (_isLoadingProfile)
           const CircularProgressIndicator()
         else
@@ -1415,4 +1477,39 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
     );
   }
+}
+
+/// Clipper personnalisé pour créer le bord inférieur courbé du header
+class _VendeurHeaderCurveClipper extends CustomClipper<Path> {
+  @override
+  Path getClip(Size size) {
+    final path = Path();
+    path.lineTo(0, size.height - 50);
+
+    // Courbe en S douce
+    final firstControlPoint = Offset(size.width * 0.25, size.height);
+    final firstEndPoint = Offset(size.width * 0.5, size.height - 30);
+    path.quadraticBezierTo(
+      firstControlPoint.dx,
+      firstControlPoint.dy,
+      firstEndPoint.dx,
+      firstEndPoint.dy,
+    );
+
+    final secondControlPoint = Offset(size.width * 0.75, size.height - 60);
+    final secondEndPoint = Offset(size.width, size.height - 40);
+    path.quadraticBezierTo(
+      secondControlPoint.dx,
+      secondControlPoint.dy,
+      secondEndPoint.dx,
+      secondEndPoint.dy,
+    );
+
+    path.lineTo(size.width, 0);
+    path.close();
+    return path;
+  }
+
+  @override
+  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
 }

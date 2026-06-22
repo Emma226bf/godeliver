@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../services/supabase_service.dart';
 import '../page_connexion/login_screen.dart';
+import '../page_connexion/register_screen.dart';
 import 'home_acheteur_screen.dart';
 import '../page_livreur/home_livreur_screen.dart';
 import '../page_vendeur/home_vendeur_screen.dart';
@@ -95,7 +96,7 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
                       '${data['first_name'] ?? ''} ${data['last_name'] ?? ''}'
                           .trim();
                   _telephoneController.text = data['phone'] ?? '';
-                  _adresseController.text = data['address'] ?? '';
+                  _adresseController.text = data['city'] ?? '';
                 });
               }
             },
@@ -131,7 +132,7 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
                   .trim();
           _telephoneController.text = profile?['phone'] ?? '';
           _emailController.text = _email ?? '';
-          _adresseController.text = profile?['address'] ?? '';
+          _adresseController.text = profile?['city'] ?? '';
         });
       }
     } catch (e) {
@@ -164,7 +165,7 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
         'first_name': firstName,
         'last_name': lastName,
         'phone': _telephoneController.text,
-        'address': _adresseController.text,
+        'city': _adresseController.text,
       };
 
       // Vérifier si les données ont vraiment changé
@@ -763,145 +764,193 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
   }
 
   Widget _buildProfileHeader() {
+    final name =
+        '${_profileData?['first_name'] ?? ''} ${_profileData?['last_name'] ?? ''}'
+            .trim();
+
     return Column(
       children: [
+        // ── Zone gradient + vague ──
         Stack(
           clipBehavior: Clip.none,
           alignment: Alignment.bottomCenter,
           children: [
-            Container(
-              height: 180,
-              width: double.infinity,
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [Color(0xFF2979FF), Color(0xFF1565C0)],
+            // Fond dégradé avec vague en bas
+            ClipPath(
+              clipper: _ProfileWaveClipper(),
+              child: Container(
+                height: 220,
+                width: double.infinity,
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Color(0xFF2196F3),
+                      Color(0xFF1565C0),
+                      Color(0xFF0D47A1),
+                    ],
+                    stops: [0.0, 0.55, 1.0],
+                  ),
                 ),
-              ),
-              child: Stack(
-                children: [
-                  Positioned(
-                    top: -20,
-                    right: -20,
-                    child: Container(
-                      width: 120,
-                      height: 120,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Colors.white.withValues(alpha: 0.1),
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    bottom: -10,
-                    left: 20,
-                    child: Container(
-                      width: 80,
-                      height: 80,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Colors.white.withValues(alpha: 0.08),
-                      ),
-                    ),
-                  ),
-                  // ── Bouton retour ──
-                  Positioned(
-                    top: 48,
-                    left: 4,
-                    child: IconButton(
-                      icon: const Icon(
-                        Icons.arrow_back_ios_new_rounded,
-                        color: Colors.white,
-                        size: 20,
-                      ),
-                      onPressed: () => Navigator.pushReplacement(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const HomeAcheteurScreen(),
-                        ),
-                      ),
-                    ),
-                  ),
-                  // ── Bouton Changer de compte ──
-                  Positioned(
-                    top: 60,
-                    right: 20,
-                    child: GestureDetector(
-                      onTap: _ouvrirChangerCompte,
+                child: Stack(
+                  children: [
+                    // Cercles décoratifs subtils
+                    Positioned(
+                      top: -30,
+                      right: -30,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
-                        ),
+                        width: 140,
+                        height: 140,
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.2),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.4),
+                          shape: BoxShape.circle,
+                          color: Colors.white.withValues(alpha: 0.07),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      top: 30,
+                      left: -20,
+                      child: Container(
+                        width: 90,
+                        height: 90,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Colors.white.withValues(alpha: 0.05),
+                        ),
+                      ),
+                    ),
+                    // Titre centré
+                    Positioned(
+                      top: 52,
+                      left: 0,
+                      right: 0,
+                      child: Center(
+                        child: Text(
+                          'Mon Profil',
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.9),
+                            fontSize: 17,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.5,
                           ),
                         ),
-                        child: const Row(
-                          children: [
-                            Icon(
-                              Icons.swap_horiz_rounded,
-                              color: Colors.white,
-                              size: 14,
-                            ),
-                            SizedBox(width: 4),
-                            Text(
-                              'Changer',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
+                      ),
+                    ),
+                    // Bouton retour
+                    Positioned(
+                      top: 44,
+                      left: 4,
+                      child: IconButton(
+                        icon: const Icon(
+                          Icons.arrow_back_ios_new_rounded,
+                          color: Colors.white,
+                          size: 20,
+                        ),
+                        onPressed: () => Navigator.pushReplacement(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const HomeAcheteurScreen(),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                    // Bouton Changer de compte
+                    Positioned(
+                      top: 54,
+                      right: 16,
+                      child: GestureDetector(
+                        onTap: _ouvrirChangerCompte,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.18),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.35),
+                            ),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.swap_horiz_rounded,
+                                color: Colors.white,
+                                size: 14,
+                              ),
+                              SizedBox(width: 4),
+                              Text(
+                                'Changer',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
+
+            // Avatar centré sur la vague
             Positioned(
-              bottom: -45,
+              bottom: -55,
               child: GestureDetector(
                 onTap: _pickAndUploadAvatar,
                 child: Stack(
                   children: [
                     Container(
-                      width: 90,
-                      height: 90,
+                      width: 110,
+                      height: 110,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 3),
-                        color: const Color(0xFFE0E0E0),
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF2196F3), Color(0xFF0D47A1)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        border: Border.all(color: Colors.white, width: 4),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFF1565C0).withValues(alpha: 0.3),
+                            blurRadius: 16,
+                            offset: const Offset(0, 6),
+                          ),
+                        ],
                       ),
                       child: CircleAvatar(
-                        backgroundColor: const Color(0xFFE0E0E0),
+                        backgroundColor: const Color(0xFFBBDEFB),
                         backgroundImage: _profileData?['avatar_url'] != null
                             ? NetworkImage(_profileData!['avatar_url'])
                             : null,
                         child: _profileData?['avatar_url'] == null
                             ? const Icon(
                                 Icons.person_rounded,
-                                size: 50,
-                                color: Colors.grey,
+                                size: 55,
+                                color: Colors.white,
                               )
                             : null,
                       ),
                     ),
+                    // Icône caméra
                     Positioned(
-                      bottom: 0,
-                      right: 0,
+                      bottom: 2,
+                      right: 2,
                       child: Container(
-                        width: 28,
-                        height: 28,
-                        decoration: const BoxDecoration(
+                        width: 30,
+                        height: 30,
+                        decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: Color(0xFF2979FF),
+                          color: const Color(0xFF2196F3),
+                          border: Border.all(color: Colors.white, width: 2),
                         ),
                         child: _isUploadingAvatar
                             ? const Padding(
@@ -915,7 +964,7 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
                               )
                             : const Icon(
                                 Icons.camera_alt_rounded,
-                                size: 16,
+                                size: 15,
                                 color: Colors.white,
                               ),
                       ),
@@ -926,21 +975,85 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
             ),
           ],
         ),
-        const SizedBox(height: 55),
+
+        const SizedBox(height: 68),
+
+        // Nom
         Text(
-          '${_profileData?['first_name'] ?? ''} ${_profileData?['last_name'] ?? ''}'
-              .trim(),
+          name.isEmpty ? 'Invité' : name,
           style: const TextStyle(
             fontSize: 22,
             fontWeight: FontWeight.bold,
             color: _textDark,
           ),
         ),
-        const SizedBox(height: 4),
-        Text(
-          _email ?? 'Email non disponible',
-          style: const TextStyle(fontSize: 14, color: _textGrey),
-        ),
+        const SizedBox(height: 6),
+        // Email ou bouton S'inscrire
+        _email != null
+            ? Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Color(0xFF00BFA5),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    _email!,
+                    style: const TextStyle(fontSize: 14, color: _textGrey),
+                  ),
+                ],
+              )
+            : GestureDetector(
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const RegisterScreen()),
+                ),
+                child: Container(
+                  margin: const EdgeInsets.only(top: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF2979FF), Color(0xFF00BFA5)],
+                    ),
+                    borderRadius: BorderRadius.circular(24),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF2979FF).withValues(alpha: 0.35),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.person_add_rounded,
+                        color: Colors.white,
+                        size: 16,
+                      ),
+                      SizedBox(width: 8),
+                      Text(
+                        'S\'inscrire',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 0.5,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
       ],
     );
   }
@@ -1349,4 +1462,25 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
       ),
     );
   }
+}
+
+/// Clipper qui crée une vague convexe (dôme vers le bas) en bas du header profil
+class _ProfileWaveClipper extends CustomClipper<Path> {
+  @override
+  Path getClip(Size size) {
+    final path = Path();
+    path.lineTo(0, size.height - 55);
+    path.quadraticBezierTo(
+      size.width / 2,
+      size.height + 25,
+      size.width,
+      size.height - 55,
+    );
+    path.lineTo(size.width, 0);
+    path.close();
+    return path;
+  }
+
+  @override
+  bool shouldReclip(CustomClipper<Path> oldClipper) => false;
 }

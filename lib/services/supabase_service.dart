@@ -398,7 +398,7 @@ class SupabaseService {
     }
 
     // Créer une boutique par défaut si aucune n'existe
-    String shopName = 'Boutique de Vendeur';
+    String shopName = 'Vendeur';
     String shopCity = 'Non spécifiée';
 
     try {
@@ -408,7 +408,7 @@ class SupabaseService {
           .eq('id', userId)
           .maybeSingle();
       if (profile != null && profile['first_name'] != null) {
-        shopName = 'Boutique de ${profile['first_name']}';
+        shopName = '${profile['first_name']}';
       }
     } catch (e) {
       print('Erreur lecture profile pour boutique: $e');
