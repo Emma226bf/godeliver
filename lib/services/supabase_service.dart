@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -363,65 +364,19 @@ class SupabaseService {
   }
 
   /// Récupère les produits d'une boutique spécifique par shopId
-  static Future<List<Map<String, dynamic>>> fetchProductsByShopId(
-    String shopId,
-  ) async {
+  static Future<List<Map<String, dynamic>>> fetchProductsByShopId(String shopId) async {
     try {
-      print('═══════════════════════════════════════════════════');
-      print('DEBUG fetchProductsByShopId: DÉBUT');
-      print('  Recherche pour shop_id = "$shopId"');
-      print('─────────────────────────────────────────────────');
-
-      // D'abord récupérer TOUS les produits
-      print('DEBUG: Récupération de TOUS les produits...');
-      final allProducts = await client
+      final response = await client
           .from('products')
-          .select('id, name, shop_id, price')
+          .select()
+          .eq('shop_id', shopId)
           .order('created_at', ascending: false);
-
-      print('DEBUG: ✓ ${allProducts.length} TOTAL produits trouvés en base');
-      print('─────────────────────────────────────────────────');
-      print('DEBUG: Liste des produits et leurs shop_id:');
-      for (var i = 0; i < allProducts.length; i++) {
-        final p = allProducts[i];
-        final pShopId = p['shop_id']?.toString() ?? 'NULL';
-        final match = pShopId == shopId ? ' ✓ CORRESPOND' : '';
-        print('  [$i] "${p['name']}" | shop_id=$pShopId$match');
-      }
-      print('─────────────────────────────────────────────────');
-
-      // Filtrer les produits qui correspondent
-      final matchingProducts = allProducts.where((p) {
-        return p['shop_id']?.toString() == shopId;
-      }).toList();
-
-      print(
-        'DEBUG: ✓ ${matchingProducts.length} produits correspondent à shop_id=$shopId',
-      );
-
-      // Si des produits correspondent, récupérer leurs détails complets
-      if (matchingProducts.isNotEmpty) {
-        print('DEBUG: Récupération des détails complets...');
-        final fullProducts = await client
-            .from('products')
-            .select()
-            .eq('shop_id', shopId)
-            .order('created_at', ascending: false);
-        print('DEBUG: ✓ ${fullProducts.length} détails récupérés');
-        print('═══════════════════════════════════════════════════');
-        return fullProducts;
-      } else {
-        print('⚠️  AUCUN produit ne correspond à ce shop_id!');
-        print('═══════════════════════════════════════════════════');
-        return [];
-      }
+      return response;
     } catch (e) {
-      print('❌ ERROR fetchProductsByShopId: $e');
-      print('═══════════════════════════════════════════════════');
-      rethrow;
+      print('Erreur fetchProductsByShopId: ');
+      return [];
     }
   }
-
   /// Récupère l'ID de la boutique du vendeur actuel (ou en crée une par défaut)
   static Future<String> getOrCreateSellerShop() async {
     final userId = client.auth.currentUser?.id;
@@ -433,7 +388,8 @@ class SupabaseService {
       final shops = await client
           .from('shops')
           .select('id')
-          .eq('owner_id', userId);
+          .eq('owner_id', userId)
+          .order('created_at', ascending: true);
       if (shops.isNotEmpty) {
         return shops[0]['id'];
       }
@@ -473,13 +429,22 @@ class SupabaseService {
 
   /// Récupère les détails complets de la boutique du vendeur actuel
   static Future<Map<String, dynamic>?> getSellerShopDetails() async {
-    final userId = client.auth.currentUser?.id;
-    if (userId == null) return null;
-    return await client
-        .from('shops')
-        .select()
-        .eq('owner_id', userId)
-        .maybeSingle();
+    try {
+      final userId = client.auth.currentUser?.id;
+      if (userId == null) return null;
+      final shops = await client
+          .from('shops')
+          .select()
+          .eq('owner_id', userId)
+          .order('created_at', ascending: true);
+      if (shops.isNotEmpty) {
+        return shops[0];
+      }
+      return null;
+    } catch (e) {
+      print('Erreur getSellerShopDetails: ');
+      return null;
+    }
   }
 
   /// Met à jour les informations d'une boutique
@@ -796,5 +761,91 @@ class SupabaseService {
         .from('annonces')
         .select('*')
         .order('created_at', ascending: false);
+  }
+
+  // --- VENDEUR : GESTION PRODUITS ---
+
+  static Future<void> updateProduct(String productId, Map<String, dynamic> data) async {
+    await client.from('products').update(data).eq('id', productId);
+  }
+
+  static Future<void> deleteProduct(String productId) async {
+    await client.from('products').delete().eq('id', productId);
+  }
+
+  // --- VENDEUR : GESTION COMMANDES ---
+
+  static Future<List<Map<String, dynamic>>> fetchOrdersByShopId(String shopId) async {
+    try {
+      return await client
+          .from('orders')
+          .select('*')
+          .eq('shop_id', shopId)
+          .order('created_at', ascending: false);
+    } catch (e) {
+      print('Erreur fetchOrdersByShopId: $e');
+      return [];
+    }
+  }
+
+  // --- VENDEUR : GESTION PROMOTIONS ---
+
+  static Future<List<Map<String, dynamic>>> fetchPromosByShopId(String shopId) async {
+    try {
+      return await client
+          .from('promos')
+          .select('*')
+          .eq('shop_id', shopId)
+          .order('created_at', ascending: false);
+    } catch (e) {
+      print('Erreur fetchPromosByShopId: $e');
+      return [];
+    }
+  }
+
+  static Future<void> addPromo(Map<String, dynamic> data) async {
+    await client.from('promos').insert(data);
+  }
+
+  static Future<void> updatePromo(String promoId, Map<String, dynamic> data) async {
+    await client.from('promos').update(data).eq('id', promoId);
+  }
+
+  static Future<void> deletePromo(String promoId) async {
+    await client.from('promos').delete().eq('id', promoId);
+  }
+
+  /// Décrémente le stock d'un produit via RPC Supabase (SECURITY DEFINER)
+  static Future<void> decrementStock(String productId, int quantity) async {
+    debugPrint('🔧 decrementStock appelé: productId=$productId qty=$quantity');
+    // Tentative 1 : via RPC (contourne la RLS)
+    try {
+      await client.rpc('decrement_product_stock', params: {
+        'p_product_id': productId,
+        'p_quantity': quantity,
+      });
+      debugPrint('✅ RPC decrement_product_stock réussi');
+      return;
+    } catch (e) {
+      debugPrint('⚠️ RPC échoué: $e — tentative update direct...');
+    }
+    // Tentative 2 : update direct (fonctionne si RLS le permet)
+    try {
+      final row = await client
+          .from('products')
+          .select('stock')
+          .eq('id', productId)
+          .single();
+      final currentStock = (row['stock'] as num?)?.toInt() ?? 0;
+      final newStock = (currentStock - quantity).clamp(0, currentStock);
+      debugPrint('📊 stock actuel=$currentStock → nouveau=$newStock');
+      await client
+          .from('products')
+          .update({'stock': newStock})
+          .eq('id', productId);
+      debugPrint('✅ Update direct réussi');
+    } catch (e2) {
+      debugPrint('❌ Update direct échoué aussi: $e2');
+    }
   }
 }

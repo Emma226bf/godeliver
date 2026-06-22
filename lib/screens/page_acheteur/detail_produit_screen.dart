@@ -10,6 +10,7 @@ class DetailProduitScreen extends StatefulWidget {
   final IconData icon;
   final String? imageUrl;
   final String? imagesSupplementaires;
+  final String? shopId;
 
   const DetailProduitScreen({
     super.key,
@@ -19,6 +20,7 @@ class DetailProduitScreen extends StatefulWidget {
     required this.icon,
     this.imageUrl,
     this.imagesSupplementaires,
+    this.shopId,
   });
 
   @override
@@ -865,8 +867,10 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
                       quantity: 1,
                       icon: widget.icon,
                       imageUrl: widget.imageUrl,
+                      shopId: widget.shopId,
                     ),
                   );
+                  if (widget.shopId != null) globalCurrentShopId = widget.shopId;
                 });
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
@@ -942,8 +946,10 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
                       quantity: 1,
                       icon: widget.icon,
                       imageUrl: widget.imageUrl,
+                      shopId: widget.shopId,
                     ),
                   );
+                  if (widget.shopId != null) globalCurrentShopId = widget.shopId;
                 });
                 Navigator.push(
                   context,
