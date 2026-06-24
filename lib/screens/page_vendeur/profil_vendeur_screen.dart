@@ -1093,35 +1093,7 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                         ),
                       ),
                     ],
-                    // ── Bouton modifier cover ──
-                    Positioned(
-                      top: 20,
-                      right: 20,
-                      child: GestureDetector(
-                        onTap: _pickAndUploadCover,
-                        child: Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.4),
-                            shape: BoxShape.circle,
-                          ),
-                          child: _isUploadingCover
-                              ? const SizedBox(
-                                  width: 14,
-                                  height: 14,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.white,
-                                  ),
-                                )
-                              : const Icon(
-                                  Icons.camera_alt,
-                                  color: Colors.white,
-                                  size: 14,
-                                ),
-                        ),
-                      ),
-                    ),
+
                     // ── Bouton retour ──
                     Positioned(
                       top: 50,
@@ -1307,6 +1279,42 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                       ),
                     ),
                   ],
+                ),
+              ),
+            ),
+            // ── Bouton modifier cover (au niveau du cercle rouge) ──
+            Positioned(
+              top: 160,
+              right: 20,
+              child: GestureDetector(
+                onTap: _pickAndUploadCover,
+                child: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.4),
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.1),
+                        blurRadius: 4,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: _isUploadingCover
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Icon(
+                          Icons.camera_alt,
+                          color: Colors.white,
+                          size: 14,
+                        ),
                 ),
               ),
             ),

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../main.dart' show routeObserver;
 import '../../models/product.dart';
 import '../../models/banner_data.dart';
 import '../../services/supabase_service.dart';
@@ -169,7 +170,8 @@ class HomeAcheteurScreen extends StatefulWidget {
   State<HomeAcheteurScreen> createState() => _HomeAcheteurScreenState();
 }
 
-class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
+class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
+    with RouteAware {
   // ── Couleurs GoDeliver ──
   static const _blue = Color(0xFF1A56DB);
   static const _teal = Color(0xFF00BFA5);
@@ -246,6 +248,21 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
     });
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route != null) {
+      routeObserver.subscribe(this, route);
+    }
+  }
+
+  @override
+  void didPopNext() {
+    // L'écran redevient visible après qu'une page au-dessus a été fermée
+    _loadCatalogue();
+  }
+
   /// Charge le catalogue depuis Supabase
   Future<void> _loadCatalogue() async {
     try {
@@ -268,6 +285,10 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
                 : 'GoDeliver',
             rating: 4.5,
             imagesSupplementaires: p['images_supplementaires'],
+            shopId: p['shop_id']?.toString(),
+            stock: (p['stock'] as num?)?.toInt() ?? 0,
+            description: p['description'] as String?,
+            productId: p['id']?.toString(),
           );
         }).toList();
 
@@ -288,6 +309,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
 
   @override
   void dispose() {
+    routeObserver.unsubscribe(this);
     _searchCtrl.dispose();
     _scrollCtrl.dispose();
     _bannerCtrl.dispose();
@@ -353,47 +375,32 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
           constraints: BoxConstraints(maxWidth: maxW),
           child: Row(
             children: [
-              // Logo
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [_blue, _teal],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
+              // Logo GoDeliver
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Image.asset(
+                    'assets/logo_scooter.png',
+                    height: 50,
+                    fit: BoxFit.contain,
                   ),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(
-                  Icons.delivery_dining_rounded,
-                  color: _white,
-                  size: 20,
-                ),
-              ),
-              const SizedBox(width: 8),
-              RichText(
-                text: const TextSpan(
-                  style: TextStyle(fontFamily: 'sans-serif'),
-                  children: [
-                    TextSpan(
-                      text: 'Go',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w900,
-                        color: _blue,
+                  Padding(
+                    padding: const EdgeInsets.only(top: 14),
+                    child: ShaderMask(
+                      shaderCallback: (bounds) => const LinearGradient(
+                        colors: [Color(0xFF2196F3), Color(0xFF00BFA5)],
+                      ).createShader(bounds),
+                      child: const Text(
+                        'GoDeliver',
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
-                    TextSpan(
-                      text: 'Deliver',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w900,
-                        color: _teal,
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
               const Spacer(),
               // Localisation
@@ -458,7 +465,9 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(builder: (_) => const PanierScreen()),
-                ),
+                ).then((_) {
+                  if (mounted) _loadCatalogue();
+                }),
                 child: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
@@ -1134,32 +1143,66 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
                         ),
                       ),
                     ),
-                    // Badge
-                    if (p.isNew || p.discountPercent != null)
-                      Positioned(
-                        top: 8,
-                        left: 8,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: p.isNew
-                                ? const Color(0xFF16A34A)
-                                : const Color(0xFFDC2626),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            p.isNew ? 'Nouveau' : '-${p.discountPercent}%',
-                            style: const TextStyle(
-                              fontSize: 9,
-                              color: _white,
-                              fontWeight: FontWeight.w700,
+                    // Badges (Nouveau/Promo + Stock)
+                    Positioned(
+                      top: 8,
+                      left: 8,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (p.isNew || p.discountPercent != null)
+                            Container(
+                              margin: const EdgeInsets.only(bottom: 4),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: p.isNew
+                                    ? const Color(0xFF16A34A)
+                                    : const Color(0xFFDC2626),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                p.isNew
+                                    ? 'Nouveau'
+                                    : '-${p.discountPercent}%',
+                                style: const TextStyle(
+                                  fontSize: 9,
+                                  color: _white,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: p.stock > 10
+                                  ? const Color(0xFF16A34A)
+                                  : p.stock > 0
+                                      ? const Color(0xFFF59E0B)
+                                      : const Color(0xFFDC2626),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              p.stock > 10
+                                  ? 'En stock : ${p.stock}'
+                                  : p.stock > 0
+                                      ? 'Stock faible : ${p.stock}'
+                                      : 'Rupture de stock',
+                              style: const TextStyle(
+                                fontSize: 9,
+                                color: _white,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
-                        ),
+                        ],
                       ),
+                    ),
                     // Favori
                     Positioned(
                       top: 8,
@@ -1307,91 +1350,116 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen> {
                       ),
                       // Bouton Panier avec texte
                       GestureDetector(
-                        onTap: () {
-                          final price =
-                              int.tryParse(
-                                p.price.replaceAll(RegExp(r'[^0-9]'), ''),
-                              ) ??
-                              0;
-                          globalCartItems.add(
-                            CartItem(
-                              name: p.name,
-                              brand: p.boutique,
-                              detail: '${p.category} • 1 unité',
-                              price: price,
-                              quantity: 1,
-                              icon: p.icon,
-                              imageUrl: p.imageUrl,
-                            ),
-                          );
-                          setState(() {});
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Row(
-                                children: [
-                                  const Icon(
-                                    Icons.check_circle_rounded,
-                                    color: Colors.white,
-                                    size: 16,
+                        onTap: p.stock > 0
+                            ? () {
+                                final price =
+                                    int.tryParse(
+                                      p.price.replaceAll(
+                                        RegExp(r'[^0-9]'),
+                                        '',
+                                      ),
+                                    ) ??
+                                    0;
+                                globalCartItems.add(
+                                  CartItem(
+                                    name: p.name,
+                                    brand: p.boutique,
+                                    detail: '${p.category} • 1 unité',
+                                    price: price,
+                                    quantity: 1,
+                                    icon: p.icon,
+                                    imageUrl: p.imageUrl,
+                                    shopId: p.shopId,
+                                    productId: p.productId,
+                                    maxStock: p.stock,
                                   ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      '${p.name} ajouté au panier',
-                                      style: const TextStyle(fontSize: 12),
+                                );
+                                // Mettre à jour le shopId global si disponible
+                                if (p.shopId != null) {
+                                  globalCurrentShopId = p.shopId;
+                                }
+                                setState(() {});
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Row(
+                                      children: [
+                                        const Icon(
+                                          Icons.check_circle_rounded,
+                                          color: Colors.white,
+                                          size: 16,
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            '${p.name} ajouté au panier',
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    backgroundColor: _green,
+                                    duration: const Duration(seconds: 2),
+                                    behavior: SnackBarBehavior.floating,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    action: SnackBarAction(
+                                      label: 'Voir',
+                                      textColor: Colors.white,
+                                      onPressed: () => Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (_) => const PanierScreen(),
+                                        ),
+                                      ).then((_) {
+                                        if (mounted) _loadCatalogue();
+                                      }),
                                     ),
                                   ),
-                                ],
-                              ),
-                              backgroundColor: _green,
-                              duration: const Duration(seconds: 2),
-                              behavior: SnackBarBehavior.floating,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              action: SnackBarAction(
-                                label: 'Voir',
-                                textColor: Colors.white,
-                                onPressed: () => Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => const PanierScreen(),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          );
-                        },
+                                );
+                              }
+                            : null,
                         child: Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 10,
                             vertical: 6,
                           ),
                           decoration: BoxDecoration(
-                            gradient: const LinearGradient(
-                              colors: [_blue, _teal],
-                            ),
+                            gradient: p.stock > 0
+                                ? const LinearGradient(
+                                    colors: [_blue, _teal],
+                                  )
+                                : null,
+                            color: p.stock > 0
+                                ? null
+                                : Colors.grey.shade400,
                             borderRadius: BorderRadius.circular(10),
-                            boxShadow: [
-                              BoxShadow(
-                                color: _blue.withValues(alpha: 0.25),
-                                blurRadius: 6,
-                                offset: const Offset(0, 2),
-                              ),
-                            ],
+                            boxShadow: p.stock > 0
+                                ? [
+                                    BoxShadow(
+                                      color: _blue.withValues(alpha: 0.25),
+                                      blurRadius: 6,
+                                      offset: const Offset(0, 2),
+                                    ),
+                                  ]
+                                : [],
                           ),
-                          child: const Row(
+                          child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(
-                                Icons.add_shopping_cart_rounded,
+                                p.stock > 0
+                                    ? Icons.add_shopping_cart_rounded
+                                    : Icons.remove_shopping_cart_rounded,
                                 color: _white,
                                 size: 13,
                               ),
-                              SizedBox(width: 4),
+                              const SizedBox(width: 4),
                               Text(
-                                'Panier',
-                                style: TextStyle(
+                                p.stock > 0 ? 'Panier' : 'Indisponible',
+                                style: const TextStyle(
                                   color: _white,
                                   fontSize: 11,
                                   fontWeight: FontWeight.bold,
