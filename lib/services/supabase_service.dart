@@ -848,4 +848,164 @@ class SupabaseService {
       debugPrint('❌ Update direct échoué aussi: $e2');
     }
   }
+
+  // ─────────────────────────────────────────────────────────
+  // --- SUPER ADMIN : GESTION DES NIVEAUX ADMIN ---
+  // ─────────────────────────────────────────────────────────
+
+  /// Retourne le niveau admin de l'utilisateur connecté
+  /// Valeurs possibles: 'admin1', 'admin2', 'admin3', 'super_admin' ou null
+  static Future<String?> getAdminLevel() async {
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) return null;
+    try {
+      final adminRow = await client
+          .from('admins')
+          .select('admin_level')
+          .eq('id', userId)
+          .maybeSingle();
+      return adminRow?['admin_level'] as String?;
+    } catch (e) {
+      debugPrint('getAdminLevel error: $e');
+      return null;
+    }
+  }
+
+  /// Crée un nouvel administrateur isolé
+  static Future<void> createAdminUser(String email, String password, String firstName, String lastName, String level) async {
+    // Utiliser un client temporaire pour ne pas déconnecter le super admin actuel
+    final tempClient = SupabaseClient(
+      'https://heggnetpnzlwsujxijnj.supabase.co',
+      'sb_publishable_94sc-gcVJYctrhp_JRqL1A_RFmoQSv2',
+      authOptions: const AuthClientOptions(autoRefreshToken: false),
+    );
+
+    try {
+      final response = await tempClient.auth.signUp(
+        email: email,
+        password: password,
+      );
+
+      final newUserId = response.user?.id;
+      if (newUserId == null) throw Exception("Échec de la création de l'utilisateur (UID null). Si l'email existe déjà, une erreur peut survenir.");
+
+      // Insérer dans la table admins (avec le client principal qui a les droits super_admin)
+      await client.from('admins').insert({
+        'id': newUserId,
+        'email': email,
+        'first_name': firstName,
+        'last_name': lastName,
+        'admin_level': level,
+      });
+    } finally {
+      tempClient.dispose();
+    }
+  }
+
+  /// Récupère tous les profils de la table 'admins'
+  static Future<List<Map<String, dynamic>>> fetchAdminUsers() async {
+    try {
+      final data = await client
+          .from('admins')
+          .select('id, email, first_name, last_name, admin_level, last_seen, created_at')
+          .order('created_at', ascending: false);
+      
+      return List<Map<String, dynamic>>.from(data);
+    } catch (e) {
+      debugPrint('fetchAdminUsers error: $e');
+      return [];
+    }
+  }
+
+  /// Modifie le niveau admin d'un utilisateur existant (ou le supprime)
+  static Future<void> updateAdminLevel(String userId, String? level) async {
+    if (level == null) {
+      // Révocation de l'accès
+      await client.from('admins').delete().eq('id', userId);
+    } else {
+      // Mise à jour
+      await client.from('admins').update({'admin_level': level}).eq('id', userId);
+    }
+  }
+
+  /// Met à jour le last_seen de l'utilisateur courant
+  static Future<void> updateLastSeen() async {
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) return;
+    try {
+      final now = DateTime.now().toIso8601String();
+      // On met à jour admins (si présent)
+      await client.from('admins').update({'last_seen': now}).eq('id', userId);
+      // On met à jour profiles (si présent)
+      await client.from('profiles').update({'last_seen': now}).eq('id', userId);
+    } catch (e) {
+      debugPrint('updateLastSeen error: $e');
+    }
+  }
+
+  /// Récupère les utilisateurs récemment connectés (trafic)
+  /// [hours] : fenêtre de temps en heures (défaut: 24h)
+  static Future<List<Map<String, dynamic>>> fetchRecentlyConnectedUsers({
+    int hours = 24,
+  }) async {
+    try {
+      final since = DateTime.now().subtract(Duration(hours: hours)).toIso8601String();
+      final profilesData = await client
+          .from('profiles')
+          .select('id, first_name, last_name, email, role, avatar_url, last_seen, is_active')
+          .not('last_seen', 'is', null)
+          .gte('last_seen', since)
+          .order('last_seen', ascending: false);
+          
+      final adminsData = await client
+          .from('admins')
+          .select('id, first_name, last_name, email, admin_level, last_seen')
+          .not('last_seen', 'is', null)
+          .gte('last_seen', since)
+          .order('last_seen', ascending: false);
+      
+      final List<Map<String, dynamic>> allUsers = [];
+      
+      for (var admin in adminsData) {
+        allUsers.add({
+          'id': admin['id'],
+          'first_name': admin['first_name'],
+          'last_name': admin['last_name'],
+          'email': admin['email'],
+          'role': 'admin',
+          'admin_level': admin['admin_level'],
+          'last_seen': admin['last_seen'],
+          'is_active': true,
+        });
+      }
+      
+      for (var profile in profilesData) {
+        allUsers.add({
+          ...profile,
+          'admin_level': null,
+        });
+      }
+      
+      allUsers.sort((a, b) => (b['last_seen'] as String).compareTo(a['last_seen'] as String));
+      return allUsers;
+    } catch (e) {
+      debugPrint('fetchRecentlyConnectedUsers error: $e');
+      return [];
+    }
+  }
+
+  /// Récupère tous les profils pour la gestion admin (assignation) -> N'EST PLUS UTILISÉ POUR LES ADMINS
+  static Future<List<Map<String, dynamic>>> fetchAllProfilesForAdmin() async {
+    try {
+      final profilesData = await client
+          .from('profiles')
+          .select('id, first_name, last_name, email, phone, role, is_active, last_seen, created_at, avatar_url')
+          .order('created_at', ascending: false);
+          
+      return List<Map<String, dynamic>>.from(profilesData);
+    } catch (e) {
+      debugPrint('fetchAllProfilesForAdmin error: $e');
+      return [];
+    }
+  }
 }
