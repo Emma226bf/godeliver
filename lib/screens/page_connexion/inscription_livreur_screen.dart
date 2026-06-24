@@ -64,7 +64,6 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
   ];
   final List<String> _vehicules = ['Moto', 'Vélo', 'Voiture', 'Tricycle'];
   final List<String> _documents = ['CNIB', 'Passeport', 'Carte de résident'];
-
   late AnimationController _animController;
   late Animation<double> _fadeAnim;
 

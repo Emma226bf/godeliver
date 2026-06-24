@@ -25,7 +25,13 @@ const Color _darkText = Color(0xFF1A1A2E);
 const Color _greyText = Color(0xFF6B7280);
 
 class AdminDashboardScreen extends StatefulWidget {
-  const AdminDashboardScreen({super.key});
+  /// Niveau d'accès : 'admin1', 'admin2', 'admin3', 'super_admin'
+  final String adminLevel;
+
+  const AdminDashboardScreen({
+    super.key,
+    this.adminLevel = 'admin1',
+  });
 
   @override
   State<AdminDashboardScreen> createState() => _AdminDashboardScreenState();
@@ -49,20 +55,54 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   void _mutate(VoidCallback fn) => setState(fn);
 
-  final List<Map<String, dynamic>> _menuItems = [
+  // ─── Items communs à TOUS les niveaux d'admin ───
+  // Affichés pour admin1, admin2, admin3 et super_admin
+  static const List<Map<String, dynamic>> _commonMenuItems = [
     {'title': 'Tableau de bord', 'icon': Icons.dashboard_customize_outlined},
-    {'title': 'Inventaire', 'icon': Icons.inventory_2_outlined},
-    {'title': 'Commandes', 'icon': Icons.layers_outlined},
-    {'title': 'Utilisateurs', 'icon': Icons.person_outline},
-    {'title': 'Messages', 'icon': Icons.message_outlined},
-    {'title': 'Transactions', 'icon': Icons.payment_outlined},
-    {'title': 'Support', 'icon': Icons.build_outlined},
-    {'title': 'Paramètres', 'icon': Icons.settings_outlined},
-    {'title': 'Galerie Articles', 'icon': Icons.image_outlined},
-    {'title': 'Documents', 'icon': Icons.folder_shared_outlined},
-    {'title': 'Boutiques', 'icon': Icons.storefront_outlined},
-    {'title': 'Annonces Promo', 'icon': Icons.campaign_outlined},
+    {'title': 'Support',         'icon': Icons.build_outlined},
+    {'title': 'Paramètres',      'icon': Icons.settings_outlined},
   ];
+
+  // ─── Items EXCLUSIFS par niveau (non cumulatifs) ───
+  // Chaque niveau ne voit QUE ses propres items exclusifs, pas ceux des autres.
+  static const Map<String, List<Map<String, dynamic>>> _exclusiveMenuItems = {
+    'admin1': [
+      {'title': 'Boutiques',        'icon': Icons.storefront_outlined},
+      {'title': 'Inventaire',       'icon': Icons.inventory_2_outlined},
+      {'title': 'Galerie Articles', 'icon': Icons.image_outlined},
+      {'title': 'Commandes',        'icon': Icons.layers_outlined},
+    ],
+    'admin2': [
+      {'title': 'Utilisateurs', 'icon': Icons.person_outline},
+      {'title': 'Documents',    'icon': Icons.folder_shared_outlined},
+      {'title': 'Transactions', 'icon': Icons.payment_outlined},
+    ],
+    'admin3': [
+      {'title': 'Annonces Promo', 'icon': Icons.campaign_outlined},
+      {'title': 'Messages',       'icon': Icons.message_outlined},
+    ],
+    'super_admin': [
+      {'title': 'Gestion des admins', 'icon': Icons.admin_panel_settings_outlined},
+      {'title': 'Suivi du trafic',    'icon': Icons.insights_outlined},
+    ],
+  };
+
+  /// Retourne les items visibles pour le niveau courant :
+  /// items communs + items exclusifs du rôle de l'utilisateur (pas de cumul entre niveaux).
+  List<Map<String, dynamic>> get _menuItems {
+    final exclusive = _exclusiveMenuItems[widget.adminLevel] ?? const [];
+    return [..._commonMenuItems, ...exclusive];
+  }
+
+  /// Badge du niveau affiché dans la sidebar
+  String get _levelBadge {
+    switch (widget.adminLevel) {
+      case 'super_admin': return 'Super Admin';
+      case 'admin3':      return 'Admin 3';
+      case 'admin2':      return 'Admin 2';
+      default:            return 'Admin 1';
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -162,6 +202,22 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     style: TextStyle(
                       color: Colors.white.withValues(alpha: 0.6),
                       fontSize: 11,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.20),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      _levelBadge,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
                 ],
@@ -270,6 +326,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   // ─── Le reste du fichier est identique à l'original ───
 
   Widget _buildMainContent(bool isDesktop) {
+    final items = _menuItems;
+    final title = _selectedIndex < items.length
+        ? items[_selectedIndex]['title'] as String
+        : 'Tableau de bord';
+
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
       child: Column(
@@ -277,28 +338,32 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         children: [
           _buildTopBar(isDesktop),
           const SizedBox(height: 30),
-          if (_selectedIndex == 1)
+          if (title == 'Inventaire')
             _buildInventaireView()
-          else if (_selectedIndex == 2)
+          else if (title == 'Commandes')
             _buildCommandesView()
-          else if (_selectedIndex == 3)
+          else if (title == 'Utilisateurs')
             _buildUtilisateursView()
-          else if (_selectedIndex == 4)
+          else if (title == 'Messages')
             _buildMessagesView()
-          else if (_selectedIndex == 5)
+          else if (title == 'Transactions')
             _buildTransactionsView()
-          else if (_selectedIndex == 6)
+          else if (title == 'Support')
             _buildSupportView(isDesktop)
-          else if (_selectedIndex == 7)
+          else if (title == 'Paramètres')
             _buildParametresView(isDesktop)
-          else if (_selectedIndex == 8)
+          else if (title == 'Galerie Articles')
             _buildGalerieArticlesView(isDesktop)
-          else if (_selectedIndex == 9)
+          else if (title == 'Documents')
             _buildDocumentsView(isDesktop)
-          else if (_selectedIndex == 10)
+          else if (title == 'Boutiques')
             _buildBoutiquesView(isDesktop)
-          else if (_selectedIndex == 11)
+          else if (title == 'Annonces Promo')
             _buildAnnoncesPromoView(isDesktop)
+          else if (title == 'Gestion des admins')
+            _buildGestionAdminsView(isDesktop)
+          else if (title == 'Suivi du trafic')
+            _buildSuiviTraficView(isDesktop)
           else
             _buildDashboardView(isDesktop),
         ],
@@ -609,6 +674,27 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           ],
         ],
       ),
+    );
+  }
+
+  // ─── Placeholders Super Admin ───
+  // À remplacer par les vraies vues (idéalement dans leurs propres fichiers `part`,
+  // ex: page_admin/admin_gestion_admins_tab.dart et admin_suivi_trafic_tab.dart)
+  Widget _buildGestionAdminsView(bool isDesktop) {
+    return _adminEmptyState(
+      icon: Icons.admin_panel_settings_outlined,
+      title: 'Gestion des admins',
+      subtitle:
+          'Cette section permettra de créer, modifier et révoquer les comptes administrateurs.',
+    );
+  }
+
+  Widget _buildSuiviTraficView(bool isDesktop) {
+    return _adminEmptyState(
+      icon: Icons.insights_outlined,
+      title: 'Suivi du trafic',
+      subtitle:
+          'Cette section affichera les utilisateurs et administrateurs actuellement connectés.',
     );
   }
 
