@@ -112,7 +112,10 @@ class SupabaseService {
             .select('*')
             .order('created_at', ascending: false);
 
-        final userIds = profiles.map((p) => p['id']).whereType<String>().toList();
+        final userIds = profiles
+            .map((p) => p['id'])
+            .whereType<String>()
+            .toList();
         final vehiclesByDriver = <String, List<Map<String, dynamic>>>{};
         final shopsByOwner = <String, List<Map<String, dynamic>>>{};
 
@@ -182,7 +185,10 @@ class SupabaseService {
             )
             .order('created_at', ascending: false);
 
-        final ownerIds = profiles.map((p) => p['id']).whereType<String>().toList();
+        final ownerIds = profiles
+            .map((p) => p['id'])
+            .whereType<String>()
+            .toList();
         final vehiclesByDriver = <String, List<Map<String, dynamic>>>{};
         final shopsByOwner = <String, List<Map<String, dynamic>>>{};
 
@@ -257,7 +263,9 @@ class SupabaseService {
       try {
         return await client
             .from('products')
-            .select('*, shops(name, city, photo_url, logo_url, address, category)')
+            .select(
+              '*, shops(name, city, photo_url, logo_url, address, category)',
+            )
             .order('created_at', ascending: false);
       } catch (e2) {
         print('fetchProducts fallback intermédiaire: $e2');
@@ -275,7 +283,9 @@ class SupabaseService {
 
           final shops = await client
               .from('shops')
-              .select('*, profiles!owner_id(city, first_name, last_name, phone, email, is_active)')
+              .select(
+                '*, profiles!owner_id(city, first_name, last_name, phone, email, is_active)',
+              )
               .inFilter('id', shopIds);
           final shopsMap = {
             for (final s in shops) s['id']?.toString() ?? '': s,
@@ -364,7 +374,9 @@ class SupabaseService {
   }
 
   /// Récupère les produits d'une boutique spécifique par shopId
-  static Future<List<Map<String, dynamic>>> fetchProductsByShopId(String shopId) async {
+  static Future<List<Map<String, dynamic>>> fetchProductsByShopId(
+    String shopId,
+  ) async {
     try {
       final response = await client
           .from('products')
@@ -377,6 +389,7 @@ class SupabaseService {
       return [];
     }
   }
+
   /// Récupère l'ID de la boutique du vendeur actuel (ou en crée une par défaut)
   static Future<String> getOrCreateSellerShop() async {
     final userId = client.auth.currentUser?.id;
@@ -765,7 +778,10 @@ class SupabaseService {
 
   // --- VENDEUR : GESTION PRODUITS ---
 
-  static Future<void> updateProduct(String productId, Map<String, dynamic> data) async {
+  static Future<void> updateProduct(
+    String productId,
+    Map<String, dynamic> data,
+  ) async {
     await client.from('products').update(data).eq('id', productId);
   }
 
@@ -775,7 +791,9 @@ class SupabaseService {
 
   // --- VENDEUR : GESTION COMMANDES ---
 
-  static Future<List<Map<String, dynamic>>> fetchOrdersByShopId(String shopId) async {
+  static Future<List<Map<String, dynamic>>> fetchOrdersByShopId(
+    String shopId,
+  ) async {
     try {
       return await client
           .from('orders')
@@ -790,7 +808,9 @@ class SupabaseService {
 
   // --- VENDEUR : GESTION PROMOTIONS ---
 
-  static Future<List<Map<String, dynamic>>> fetchPromosByShopId(String shopId) async {
+  static Future<List<Map<String, dynamic>>> fetchPromosByShopId(
+    String shopId,
+  ) async {
     try {
       return await client
           .from('promos')
@@ -807,7 +827,10 @@ class SupabaseService {
     await client.from('promos').insert(data);
   }
 
-  static Future<void> updatePromo(String promoId, Map<String, dynamic> data) async {
+  static Future<void> updatePromo(
+    String promoId,
+    Map<String, dynamic> data,
+  ) async {
     await client.from('promos').update(data).eq('id', promoId);
   }
 
@@ -820,10 +843,10 @@ class SupabaseService {
     debugPrint('🔧 decrementStock appelé: productId=$productId qty=$quantity');
     // Tentative 1 : via RPC (contourne la RLS)
     try {
-      await client.rpc('decrement_product_stock', params: {
-        'p_product_id': productId,
-        'p_quantity': quantity,
-      });
+      await client.rpc(
+        'decrement_product_stock',
+        params: {'p_product_id': productId, 'p_quantity': quantity},
+      );
       debugPrint('✅ RPC decrement_product_stock réussi');
       return;
     } catch (e) {
@@ -872,7 +895,13 @@ class SupabaseService {
   }
 
   /// Crée un nouvel administrateur isolé
-  static Future<void> createAdminUser(String email, String password, String firstName, String lastName, String level) async {
+  static Future<void> createAdminUser(
+    String email,
+    String password,
+    String firstName,
+    String lastName,
+    String level,
+  ) async {
     // Utiliser un client temporaire pour ne pas déconnecter le super admin actuel
     final tempClient = SupabaseClient(
       'https://heggnetpnzlwsujxijnj.supabase.co',
@@ -887,7 +916,10 @@ class SupabaseService {
       );
 
       final newUserId = response.user?.id;
-      if (newUserId == null) throw Exception("Échec de la création de l'utilisateur (UID null). Si l'email existe déjà, une erreur peut survenir.");
+      if (newUserId == null)
+        throw Exception(
+          "Échec de la création de l'utilisateur (UID null). Si l'email existe déjà, une erreur peut survenir.",
+        );
 
       // Insérer dans la table admins (avec le client principal qui a les droits super_admin)
       await client.from('admins').insert({
@@ -907,9 +939,11 @@ class SupabaseService {
     try {
       final data = await client
           .from('admins')
-          .select('id, email, first_name, last_name, admin_level, last_seen, created_at')
+          .select(
+            'id, email, first_name, last_name, admin_level, last_seen, created_at',
+          )
           .order('created_at', ascending: false);
-      
+
       return List<Map<String, dynamic>>.from(data);
     } catch (e) {
       debugPrint('fetchAdminUsers error: $e');
@@ -924,7 +958,10 @@ class SupabaseService {
       await client.from('admins').delete().eq('id', userId);
     } else {
       // Mise à jour
-      await client.from('admins').update({'admin_level': level}).eq('id', userId);
+      await client
+          .from('admins')
+          .update({'admin_level': level})
+          .eq('id', userId);
     }
   }
 
@@ -949,23 +986,27 @@ class SupabaseService {
     int hours = 24,
   }) async {
     try {
-      final since = DateTime.now().subtract(Duration(hours: hours)).toIso8601String();
+      final since = DateTime.now()
+          .subtract(Duration(hours: hours))
+          .toIso8601String();
       final profilesData = await client
           .from('profiles')
-          .select('id, first_name, last_name, email, role, avatar_url, last_seen, is_active')
+          .select(
+            'id, first_name, last_name, email, role, avatar_url, last_seen, is_active',
+          )
           .not('last_seen', 'is', null)
           .gte('last_seen', since)
           .order('last_seen', ascending: false);
-          
+
       final adminsData = await client
           .from('admins')
           .select('id, first_name, last_name, email, admin_level, last_seen')
           .not('last_seen', 'is', null)
           .gte('last_seen', since)
           .order('last_seen', ascending: false);
-      
+
       final List<Map<String, dynamic>> allUsers = [];
-      
+
       for (var admin in adminsData) {
         allUsers.add({
           'id': admin['id'],
@@ -978,15 +1019,15 @@ class SupabaseService {
           'is_active': true,
         });
       }
-      
+
       for (var profile in profilesData) {
-        allUsers.add({
-          ...profile,
-          'admin_level': null,
-        });
+        allUsers.add({...profile, 'admin_level': null});
       }
-      
-      allUsers.sort((a, b) => (b['last_seen'] as String).compareTo(a['last_seen'] as String));
+
+      allUsers.sort(
+        (a, b) =>
+            (b['last_seen'] as String).compareTo(a['last_seen'] as String),
+      );
       return allUsers;
     } catch (e) {
       debugPrint('fetchRecentlyConnectedUsers error: $e');
@@ -999,9 +1040,11 @@ class SupabaseService {
     try {
       final profilesData = await client
           .from('profiles')
-          .select('id, first_name, last_name, email, phone, role, is_active, last_seen, created_at, avatar_url')
+          .select(
+            'id, first_name, last_name, email, phone, role, is_active, last_seen, created_at, avatar_url',
+          )
           .order('created_at', ascending: false);
-          
+
       return List<Map<String, dynamic>>.from(profilesData);
     } catch (e) {
       debugPrint('fetchAllProfilesForAdmin error: $e');
