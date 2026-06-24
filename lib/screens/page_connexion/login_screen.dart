@@ -5,10 +5,6 @@ import '../page_livreur/home_livreur_screen.dart';
 import '../page_vendeur/home_vendeur_screen.dart';
 import '../page_acheteur/home_acheteur_screen.dart';
 import '../admin_dashboard_screen.dart';
-import '../admin1_dashboard_screen.dart';
-import '../admin2_dashboard_screen.dart';
-import '../admin3_dashboard_screen.dart';
-import '../super_admin_dashboard_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -52,7 +48,7 @@ class _LoginScreenState extends State<LoginScreen>
     super.dispose();
   }
 
-  // ─── Connexion avec Supabase ────────
+  // ─── Connexion ────────────────────────────────────────────────
   void _handleLogin() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _isLoading = true);
@@ -63,64 +59,61 @@ class _LoginScreenState extends State<LoginScreen>
         _passwordController.text.trim(),
       );
 
-      // Mettre à jour le timestamp de dernière connexion
       await SupabaseService.updateLastSeen();
 
+      // ── ÉTAPE 1 : Vérifier si c'est un admin ─────────────────
+      final email = _emailController.text.trim().toLowerCase();
+      String? adminLevel;
+
+      try {
+        final adminRow = await SupabaseService.client
+            .from('admins')
+            .select('admin_level')
+            .eq('email', email)
+            .maybeSingle();
+        adminLevel = adminRow?['admin_level'] as String?;
+      } catch (e) {
+        debugPrint('Vérification admin échouée: $e');
+      }
+
+      if (!mounted) return;
+
+      if (adminLevel != null) {
+        // ─── Admin → un seul écran, le niveau filtre le menu ───
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (_) => AdminDashboardScreen(adminLevel: adminLevel!),
+          ),
+        );
+        return;
+      }
+
+      // ── ÉTAPE 2 : Utilisateur normal → vérifier role ─────────
       final profile = await SupabaseService.getProfile();
       if (!mounted) return;
 
       final role = profile?['role'] as String? ?? '';
-      String? adminLevel;
-      if (role == 'admin') {
-        adminLevel = await SupabaseService.getAdminLevel();
-        if (!mounted) return;
-      }
 
-      if (role == 'livreur') {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (_) => const HomeLivreurScreen()),
-        );
-      } else if (role == 'client_vendeur') {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (_) => const HomeVendeurScreen()),
-        );
-      } else if (role == 'acheteur') {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (_) => const HomeAcheteurScreen()),
-        );
-      } else if (role == 'admin') {
-        // Routage selon le niveau admin
-        Widget adminScreen;
-        switch (adminLevel) {
-          case 'admin1':
-            adminScreen = const Admin1DashboardScreen();
-            break;
-          case 'admin2':
-            adminScreen = const Admin2DashboardScreen();
-            break;
-          case 'admin3':
-            adminScreen = const Admin3DashboardScreen();
-            break;
-          case 'super_admin':
-            adminScreen = const SuperAdminDashboardScreen();
-            break;
-          default:
-            // Pas de niveau défini → dashboard admin complet
-            adminScreen = const AdminDashboardScreen();
-        }
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (_) => adminScreen),
-        );
-      } else {
-        // Fallback : acheteur par défaut
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (_) => const HomeAcheteurScreen()),
-        );
+      switch (role) {
+        case 'livreur':
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(builder: (_) => const HomeLivreurScreen()),
+          );
+          break;
+        case 'client_vendeur':
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(builder: (_) => const HomeVendeurScreen()),
+          );
+          break;
+        default:
+          // acheteur ou rôle inconnu
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(builder: (_) => const HomeAcheteurScreen()),
+          );
       }
     } catch (e) {
       if (!mounted) return;
@@ -232,8 +225,6 @@ class _LoginScreenState extends State<LoginScreen>
     );
   }
 
-
-
   Widget _buildFormCard() {
     return Container(
       constraints: const BoxConstraints(maxWidth: 480),
@@ -273,11 +264,8 @@ class _LoginScreenState extends State<LoginScreen>
               controller: _emailController,
               hint: 'Entrer votre email',
               keyboardType: TextInputType.emailAddress,
-              validator: (v) {
-                if (v == null || v.isEmpty)
-                  return 'Veuillez saisir votre email';
-                return null;
-              },
+              validator: (v) =>
+                  (v == null || v.isEmpty) ? 'Veuillez saisir votre email' : null,
             ),
             const SizedBox(height: 18),
 
@@ -297,15 +285,12 @@ class _LoginScreenState extends State<LoginScreen>
                 onPressed: () =>
                     setState(() => _obscurePassword = !_obscurePassword),
               ),
-              validator: (v) {
-                if (v == null || v.isEmpty)
-                  return 'Veuillez saisir votre mot de passe';
-                return null;
-              },
+              validator: (v) =>
+                  (v == null || v.isEmpty) ? 'Veuillez saisir votre mot de passe' : null,
             ),
             const SizedBox(height: 28),
 
-            // ── Bouton Se connecter → HomeAcheteur ─────────────
+            // ── Bouton Se connecter ────────────────────────────
             SizedBox(
               width: double.infinity,
               height: 46,
@@ -380,7 +365,7 @@ class _LoginScreenState extends State<LoginScreen>
     );
   }
 
-  // ─── Accès rapide autres interfaces (mode démo) ───────────────
+  // ─── Accès rapide (mode démo) ─────────────────────────────────
   Widget _buildAccesRapide() {
     return Container(
       constraints: const BoxConstraints(maxWidth: 480),
@@ -431,11 +416,13 @@ class _LoginScreenState extends State<LoginScreen>
                 );
               }),
               const SizedBox(width: 8),
+              // Démo admin → utilise super_admin pour tout voir
               _boutonAcces('Admin', Icons.admin_panel_settings_outlined, () {
                 Navigator.pushReplacement(
                   context,
                   MaterialPageRoute(
-                    builder: (_) => const AdminDashboardScreen(),
+                    builder: (_) =>
+                        const AdminDashboardScreen(adminLevel: 'super_admin'),
                   ),
                 );
               }),
