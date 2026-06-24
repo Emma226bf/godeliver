@@ -12,6 +12,10 @@ class Product {
   final double? rating;
   final String boutique;
   final String? imagesSupplementaires;
+  final String? shopId;
+  final int stock;
+  final String? description;
+  final String? productId;  // ID Supabase du produit
 
   const Product({
     required this.name,
@@ -24,5 +28,9 @@ class Product {
     this.rating,
     this.boutique = 'Boutique GoDeliver',
     this.imagesSupplementaires,
+    this.shopId,
+    this.stock = 0,
+    this.description,
+    this.productId,
   });
 }

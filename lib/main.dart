@@ -4,6 +4,10 @@ import 'screens/page_connexion/welcome_screen.dart';
 import 'services/godeliver_state.dart';
 import 'theme/app_theme.dart';
 
+/// RouteObserver global — utilisé par HomeAcheteurScreen pour détecter le retour
+final RouteObserver<ModalRoute<void>> routeObserver =
+    RouteObserver<ModalRoute<void>>();
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -25,6 +29,7 @@ class MyApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: 'GoDeliver',
       theme: AppTheme.lightTheme,
+      navigatorObservers: [routeObserver],
       home: const WelcomeScreen(),
     );
   }

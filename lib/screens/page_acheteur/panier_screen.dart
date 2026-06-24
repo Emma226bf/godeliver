@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -25,6 +26,9 @@ class CartItem {
   final int quantity;
   final IconData icon;
   final String? imageUrl;
+  final String? shopId;
+  final String? productId;  // ID Supabase du produit
+  final int maxStock;       // Stock max disponible
 
   const CartItem({
     required this.name,
@@ -34,6 +38,9 @@ class CartItem {
     required this.quantity,
     required this.icon,
     this.imageUrl,
+    this.shopId,
+    this.productId,
+    this.maxStock = 9999,
   });
 
   CartItem copyWith({
@@ -44,6 +51,9 @@ class CartItem {
     int? quantity,
     IconData? icon,
     String? imageUrl,
+    String? shopId,
+    String? productId,
+    int? maxStock,
   }) => CartItem(
     name: name ?? this.name,
     brand: brand ?? this.brand,
@@ -52,10 +62,16 @@ class CartItem {
     quantity: quantity ?? this.quantity,
     icon: icon ?? this.icon,
     imageUrl: imageUrl ?? this.imageUrl,
+    shopId: shopId ?? this.shopId,
+    productId: productId ?? this.productId,
+    maxStock: maxStock ?? this.maxStock,
   );
 }
 
 List<CartItem> globalCartItems = [];
+
+/// Shop ID courant du panier (boutique dont les articles sont achetés)
+String? globalCurrentShopId;
 
 class LivreurProche {
   final String id, nom, vehicule, zone;
@@ -230,11 +246,30 @@ class _PanierScreenState extends State<PanierScreen> {
   int get _frais => _livreur?.prixLivraison ?? 0;
   int get _total => _sub - _disc + _frais;
 
-  void _inc(int i) => setState(
-    () => globalCartItems[i] = globalCartItems[i].copyWith(
-      quantity: globalCartItems[i].quantity + 1,
-    ),
-  );
+  void _inc(int i) {
+    final item = globalCartItems[i];
+    if (item.quantity >= item.maxStock) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Stock maximum atteint (${item.maxStock} unité${item.maxStock > 1 ? 's' : ''})'
+          ),
+          backgroundColor: const Color(0xFFF59E0B),
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 2),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+        ),
+      );
+      return;
+    }
+    setState(
+      () => globalCartItems[i] = globalCartItems[i].copyWith(
+        quantity: globalCartItems[i].quantity + 1,
+      ),
+    );
+  }
 
   void _dec(int i) {
     if (globalCartItems[i].quantity > 1) {
@@ -335,6 +370,7 @@ class _PanierScreenState extends State<PanierScreen> {
                   price: i.price,
                   quantity: i.quantity,
                   icon: i.icon,
+                  productId: i.productId,
                 ),
               )
               .toList(),
@@ -348,6 +384,7 @@ class _PanierScreenState extends State<PanierScreen> {
           telRecepteur: infos['tel'],
           acheteurNom: infos['acheteurNom'],
           acheteurTel: infos['acheteurTel'],
+          shopId: globalCurrentShopId ?? _items.firstWhereOrNull((i) => i.shopId != null)?.shopId,
         ),
       ),
     );
