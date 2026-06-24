@@ -5,7 +5,10 @@ import '../page_livreur/home_livreur_screen.dart';
 import '../page_vendeur/home_vendeur_screen.dart';
 import '../page_acheteur/home_acheteur_screen.dart';
 import '../admin_dashboard_screen.dart';
-import '../page_acheteur/categories_acheteur_screen.dart';
+import '../admin1_dashboard_screen.dart';
+import '../admin2_dashboard_screen.dart';
+import '../admin3_dashboard_screen.dart';
+import '../super_admin_dashboard_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -60,28 +63,57 @@ class _LoginScreenState extends State<LoginScreen>
         _passwordController.text.trim(),
       );
 
+      // Mettre à jour le timestamp de dernière connexion
+      await SupabaseService.updateLastSeen();
+
       final profile = await SupabaseService.getProfile();
       if (!mounted) return;
 
-      if (profile != null && profile['role'] == 'livreur') {
+      final role = profile?['role'] as String? ?? '';
+      String? adminLevel;
+      if (role == 'admin') {
+        adminLevel = await SupabaseService.getAdminLevel();
+        if (!mounted) return;
+      }
+
+      if (role == 'livreur') {
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(builder: (_) => const HomeLivreurScreen()),
         );
-      } else if (profile != null && profile['role'] == 'client_vendeur') {
+      } else if (role == 'client_vendeur') {
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(builder: (_) => const HomeVendeurScreen()),
         );
-      } else if (profile != null && profile['role'] == 'acheteur') {
+      } else if (role == 'acheteur') {
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(builder: (_) => const HomeAcheteurScreen()),
         );
-      } else if (profile != null && profile['role'] == 'admin') {
+      } else if (role == 'admin') {
+        // Routage selon le niveau admin
+        Widget adminScreen;
+        switch (adminLevel) {
+          case 'admin1':
+            adminScreen = const Admin1DashboardScreen();
+            break;
+          case 'admin2':
+            adminScreen = const Admin2DashboardScreen();
+            break;
+          case 'admin3':
+            adminScreen = const Admin3DashboardScreen();
+            break;
+          case 'super_admin':
+            adminScreen = const SuperAdminDashboardScreen();
+            break;
+          default:
+            // Pas de niveau défini → dashboard admin complet
+            adminScreen = const AdminDashboardScreen();
+        }
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(builder: (_) => const AdminDashboardScreen()),
+          MaterialPageRoute(builder: (_) => adminScreen),
         );
       } else {
         // Fallback : acheteur par défaut

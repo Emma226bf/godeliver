@@ -217,6 +217,7 @@ class _DetailBoutiqueScreenState extends State<DetailBoutiqueScreen> {
                                 icon: Icons.shopping_bag_outlined,
                                 imageUrl: image,
                                 imagesSupplementaires: imagesSupplementaires,
+                                shopId: product['shop_id']?.toString() ?? widget.boutiqueId,
                               ),
                             ),
                           );

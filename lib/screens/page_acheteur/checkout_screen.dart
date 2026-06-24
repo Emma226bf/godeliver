@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../Backend/notification_triggers.dart';
 import '../../services/supabase_service.dart';
+import 'panier_screen.dart' show globalCartItems;
 import 'receipt_screen.dart';
 import 'package:flutter/services.dart';
 import '../page_livreur/profil_public_livreur_screen.dart';
@@ -14,6 +15,7 @@ class CheckoutItem {
   final int price;
   final int quantity;
   final IconData icon;
+  final String? productId;  // ID Supabase pour décrémenter le stock
 
   const CheckoutItem({
     required this.name,
@@ -21,6 +23,7 @@ class CheckoutItem {
     required this.price,
     required this.quantity,
     required this.icon,
+    this.productId,
   });
 }
 
@@ -72,6 +75,7 @@ class CheckoutScreen extends StatefulWidget {
   final String? telRecepteur;
   final String? acheteurNom;
   final String? acheteurTel;
+  final String? shopId;
 
   const CheckoutScreen({
     super.key,
@@ -86,6 +90,7 @@ class CheckoutScreen extends StatefulWidget {
     this.telRecepteur,
     this.acheteurNom,
     this.acheteurTel,
+    this.shopId,
   });
 
   @override
@@ -329,6 +334,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     setState(() => _isPlacingOrder = true);
     try {
       final userId = Supabase.instance.client.auth.currentUser?.id;
+      debugPrint('🛒 _placeOrder → userId=$userId');
+      debugPrint('🛒 items count=${widget.items.length}');
+      for (final item in widget.items) {
+        debugPrint('  • ${item.name} x${item.quantity} productId=${item.productId}');
+      }
+
       if (userId != null) {
         // Insertion dans la table 'orders' (schéma correct)
         final result = await Supabase.instance.client
@@ -342,10 +353,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               'frais_livraison': _deliveryFee,
               'adresse_livraison': widget.adresseLivraison ?? 'Ouagadougou',
               'statut': 'enAttente',
+              if (widget.shopId != null) 'shop_id': widget.shopId,
             })
             .select('id')
             .single();
         final orderId = result['id'] as String;
+        debugPrint('✅ Commande créée: $orderId');
+
         // Notifier les livreurs de la nouvelle demande
         await NotificationTriggers.nouvelleDemande(
           orderId: orderId,
@@ -353,8 +367,22 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           montant: _grandTotal.toStringAsFixed(0),
         );
       }
+
+      // Décrémenter le stock — exécuté même si l'insertion a échoué partiellement
+      for (final item in widget.items) {
+        if (item.productId != null) {
+          debugPrint('📦 Décrément stock: ${item.productId} -${item.quantity}');
+          await SupabaseService.decrementStock(item.productId!, item.quantity);
+          debugPrint('✅ Stock décrémenté pour ${item.name}');
+        } else {
+          debugPrint('⚠️ productId NULL pour ${item.name} — décrément ignoré');
+        }
+      }
+
+      // Vider le panier après la commande
+      globalCartItems.clear();
     } catch (e) {
-      debugPrint('Erreur insertion order: $e');
+      debugPrint('❌ Erreur _placeOrder: $e');
     }
     setState(() => _isPlacingOrder = false);
     if (mounted) {

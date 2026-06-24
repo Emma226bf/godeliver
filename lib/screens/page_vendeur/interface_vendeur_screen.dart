@@ -1,53 +1,7 @@
 import 'package:flutter/material.dart';
+import '../../services/supabase_service.dart';
+import 'nouvelle_annonce_screen.dart';
 
-// ─── Modèles ───────────────────────────────────────────────────────────────
-class ProduitVendeur {
-  final String id;
-  String nom;
-  final String categorie;
-  String prix;
-  final String emoji;
-  int stock;
-
-  ProduitVendeur({
-    required this.id,
-    required this.nom,
-    required this.categorie,
-    required this.prix,
-    required this.emoji,
-    required this.stock,
-  });
-}
-
-class CommandeVendeur {
-  final String id;
-  final String produit;
-  final String client;
-  String prix;
-  String statut;
-
-  CommandeVendeur({
-    required this.id,
-    required this.produit,
-    required this.client,
-    required this.prix,
-    required this.statut,
-  });
-}
-
-class PromoVendeur {
-  final String titre;
-  final String description;
-  bool active;
-
-  PromoVendeur({
-    required this.titre,
-    required this.description,
-    required this.active,
-  });
-}
-
-// ─── Écran principal ───────────────────────────────────────────────────────
 class InterfaceVendeurScreen extends StatefulWidget {
   const InterfaceVendeurScreen({super.key});
 
@@ -57,16 +11,17 @@ class InterfaceVendeurScreen extends StatefulWidget {
 
 class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
     with SingleTickerProviderStateMixin {
-  // ─── Couleurs ─────────────────────────────────────────────────
-  static const Color _primary   = Color(0xFF185FA5);
-  static const Color _blue50    = Color(0xFFE6F1FB);
+  // ─── Couleurs (Design bleu-vert dégradé) ──────────────────────
+  static const Color _teal      = Color(0xFF00BFA5);
+  static const Color _blue      = Color(0xFF1A56DB);
+  static const Color _surface   = Color(0xFFF0F4FF);
+  
   static const Color _green     = Color(0xFF3B6D11);
   static const Color _green50   = Color(0xFFEAF3DE);
   static const Color _amber     = Color(0xFF854F0B);
   static const Color _amber50   = Color(0xFFFAEEDA);
   static const Color _red       = Color(0xFFA32D2D);
   static const Color _red50     = Color(0xFFFCEBEB);
-  static const Color _surface   = Color(0xFFF4F7FB);
 
   // ─── Navigation ───────────────────────────────────────────────
   int _ongletActif = 0;
@@ -75,29 +30,13 @@ class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
   late AnimationController _animController;
   late Animation<double> _fadeAnim;
 
-  // ─── Données produits ─────────────────────────────────────────
-  final List<ProduitVendeur> _produits = [
-    ProduitVendeur(id: 'P1', nom: 'Faso Danfani',     categorie: 'Textile',    prix: '4 500 F/m',  emoji: '🧵', stock: 24),
-    ProduitVendeur(id: 'P2', nom: 'Robe en laine',    categorie: 'Vêtements',  prix: '3 000 F',    emoji: '👗', stock: 3),
-    ProduitVendeur(id: 'P3', nom: 'Foutou banane',    categorie: 'Aliments',   prix: '2 000 F',    emoji: '🍌', stock: 15),
-    ProduitVendeur(id: 'P4', nom: 'Fauteuil 3 places',categorie: 'Habitation', prix: '90 000 F',   emoji: '🛋', stock: 0),
-  ];
-
-  // ─── Données commandes ────────────────────────────────────────
-  final List<CommandeVendeur> _commandes = [
-    CommandeVendeur(id: '#312', produit: 'Faso Danfani x2',    client: 'Konaté I.',  prix: '9 000 F',  statut: 'Nouvelle'),
-    CommandeVendeur(id: '#311', produit: 'Robe en laine x1',   client: 'Traoré F.',  prix: '3 000 F',  statut: 'En prépa'),
-    CommandeVendeur(id: '#310', produit: 'Foutou banane x3',   client: 'Diallo H.',  prix: '6 000 F',  statut: 'Livré'),
-    CommandeVendeur(id: '#309', produit: 'Faso Danfani x1',    client: 'Kaboré A.',  prix: '4 500 F',  statut: 'Livré'),
-    CommandeVendeur(id: '#308', produit: 'Fauteuil 3pl x1',    client: 'Zerbo M.',   prix: '90 000 F', statut: 'Annulé'),
-  ];
-
-  // ─── Données promos ───────────────────────────────────────────
-  final List<PromoVendeur> _promos = [
-    PromoVendeur(titre: '-20% Textile',      description: 'Sur tout le Faso Danfani — expire 30 avr.', active: true),
-    PromoVendeur(titre: 'Livraison offerte', description: 'Commandes > 10 000 F — expire 25 avr.',     active: true),
-    PromoVendeur(titre: '-10% Aliments',     description: 'Sur le Foutou banane — expiré',             active: false),
-  ];
+  // ─── Données depuis Supabase ──────────────────────────────────
+  bool _isLoading = true;
+  String _shopId = '';
+  Map<String, dynamic>? _shopDetails;
+  List<Map<String, dynamic>> _produits = [];
+  List<Map<String, dynamic>> _commandes = [];
+  List<Map<String, dynamic>> _promos = [];
 
   // ─── Stats catégories ─────────────────────────────────────────
   final List<Map<String, dynamic>> _statsCategories = [
@@ -114,9 +53,103 @@ class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
       vsync: this,
       duration: const Duration(milliseconds: 600),
     );
-    _fadeAnim =
-        CurvedAnimation(parent: _animController, curve: Curves.easeOut);
+    _fadeAnim = CurvedAnimation(parent: _animController, curve: Curves.easeOut);
     _animController.forward();
+    
+    _loadData();
+  }
+  
+  Future<void> _loadData() async {
+    setState(() => _isLoading = true);
+
+    // 1. Récupérer l'utilisateur connecté
+    final userId = SupabaseService.client.auth.currentUser?.id;
+    print('═══════════════════════════════════════════');
+    print('INTERFACE VENDEUR — _loadData');
+    print('  userId courant = $userId');
+
+    if (userId == null) {
+      print('  ⚠️ Pas de user connecté !');
+      if (mounted) setState(() => _isLoading = false);
+      return;
+    }
+
+    String tempShopId = '';
+    Map<String, dynamic>? tempShopDetails;
+    List<Map<String, dynamic>> tempProduits = [];
+    List<Map<String, dynamic>> tempCommandes = [];
+    List<Map<String, dynamic>> tempPromos = [];
+
+    // 2. Chercher LA boutique dont owner_id = userId
+    try {
+      final shops = await SupabaseService.client
+          .from('shops')
+          .select()
+          .eq('owner_id', userId)
+          .order('created_at', ascending: true);
+      print('  Boutiques trouvées pour ce user: ${shops.length}');
+      for (final s in shops) {
+        print('    - id=${s['id']} name=${s['name']}');
+      }
+      if (shops.isNotEmpty) {
+        tempShopDetails = shops[0];
+        tempShopId = shops[0]['id'];
+        print('  ✓ Boutique retenue: id=$tempShopId name=${shops[0]['name']}');
+      } else {
+        print('  ⚠️ Aucune boutique pour ce vendeur');
+      }
+    } catch (e) {
+      print('  ❌ Erreur recherche boutique: $e');
+    }
+
+    // 3. Récupérer produits, commandes, promos liés à CETTE boutique
+    if (tempShopId.isNotEmpty) {
+      try {
+        tempProduits = await SupabaseService.client
+            .from('products')
+            .select()
+            .eq('shop_id', tempShopId)
+            .order('created_at', ascending: false);
+        print('  ✓ ${tempProduits.length} produit(s) pour shop=$tempShopId');
+      } catch (e) {
+        print('  ❌ Erreur produits: $e');
+      }
+
+      try {
+        tempCommandes = await SupabaseService.client
+            .from('orders')
+            .select()
+            .eq('shop_id', tempShopId)
+            .order('created_at', ascending: false);
+        print('  ✓ ${tempCommandes.length} commande(s)');
+      } catch (e) {
+        print('  ❌ Erreur commandes (table orders manquante ou shop_id absent?): $e');
+      }
+
+      try {
+        tempPromos = await SupabaseService.client
+            .from('promos')
+            .select()
+            .eq('shop_id', tempShopId)
+            .order('created_at', ascending: false);
+        print('  ✓ ${tempPromos.length} promo(s)');
+      } catch (e) {
+        print('  ❌ Erreur promos (table promos manquante?): $e');
+      }
+    }
+
+    print('═══════════════════════════════════════════');
+
+    if (mounted) {
+      setState(() {
+        _shopId = tempShopId;
+        _shopDetails = tempShopDetails;
+        _produits = tempProduits;
+        _commandes = tempCommandes;
+        _promos = tempPromos;
+        _isLoading = false;
+      });
+    }
   }
 
   @override
@@ -130,36 +163,44 @@ class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: _surface,
-      body: FadeTransition(
-        opacity: _fadeAnim,
-        child: SafeArea(
-          child: Column(
-            children: [
-              _buildTopBar(),
-              _buildOnglets(),
-              Expanded(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(16),
-                  physics: const BouncingScrollPhysics(),
-                  child: _buildContenu(),
-                ),
+      body: _isLoading 
+        ? const Center(child: CircularProgressIndicator(color: _teal))
+        : FadeTransition(
+            opacity: _fadeAnim,
+            child: SafeArea(
+              child: Column(
+                children: [
+                  _buildTopBar(),
+                  _buildOnglets(),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(16),
+                      physics: const BouncingScrollPhysics(),
+                      child: _buildContenu(),
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
-        ),
-      ),
     );
   }
 
   // ─── TOP BAR ──────────────────────────────────────────────────
   Widget _buildTopBar() {
     return Container(
-      color: Colors.white,
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [_teal, _blue],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
         children: [
           IconButton(
-            icon: const Icon(Icons.arrow_back, size: 20),
+            icon: const Icon(Icons.arrow_back, size: 20, color: Colors.white),
             onPressed: () => Navigator.pop(context),
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(),
@@ -173,21 +214,17 @@ class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
                     style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.bold,
-                        color: _primary)),
-                Text('Bienvenue, Moussa Sawadogo',
-                    style: TextStyle(
-                        fontSize: 11, color: Colors.grey[600])),
+                        color: Colors.white)),
+                Text(_shopDetails?['name'] ?? 'Boutique sans nom',
+                    style: const TextStyle(
+                        fontSize: 11, color: Colors.white70)),
               ],
             ),
           ),
-          CircleAvatar(
+          const CircleAvatar(
             radius: 16,
-            backgroundColor: _blue50,
-            child: const Text('MS',
-                style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                    color: _primary)),
+            backgroundColor: Colors.white24,
+            child: Icon(Icons.storefront, color: Colors.white, size: 16),
           ),
         ],
       ),
@@ -198,7 +235,7 @@ class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
   Widget _buildOnglets() {
     return Container(
       color: Colors.white,
-      padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
       child: Container(
         padding: const EdgeInsets.all(4),
         decoration: BoxDecoration(
@@ -215,21 +252,21 @@ class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
                   duration: const Duration(milliseconds: 200),
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   decoration: BoxDecoration(
-                    color: actif ? Colors.white : Colors.transparent,
+                    gradient: actif ? const LinearGradient(
+                      colors: [_teal, _blue],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ) : null,
+                    color: actif ? null : Colors.transparent,
                     borderRadius: BorderRadius.circular(7),
-                    border: actif
-                        ? Border.all(color: Colors.grey.shade200)
-                        : null,
                   ),
                   child: Text(
                     _onglets[i],
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 12,
-                      fontWeight: actif
-                          ? FontWeight.bold
-                          : FontWeight.normal,
-                      color: actif ? _primary : Colors.grey,
+                      fontWeight: actif ? FontWeight.bold : FontWeight.normal,
+                      color: actif ? Colors.white : Colors.grey,
                     ),
                   ),
                 ),
@@ -256,9 +293,11 @@ class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
   // ONGLET 1 — TABLEAU DE BORD
   // ══════════════════════════════════════════════════════════════
   Widget _buildTableau() {
+    // Calcul simple pour la démo
+    int ca = _commandes.fold(0, (sum, c) => sum + ((c['montant_total'] as int?) ?? 0));
+    
     return Column(
       children: [
-        // KPIs
         GridView.count(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
@@ -267,14 +306,13 @@ class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
           mainAxisSpacing: 10,
           childAspectRatio: 1.8,
           children: [
-            _kpiCard('Ventes du jour', '18 500 F', '+12% vs hier', true),
-            _kpiCard('Commandes',      '7',        '3 nouvelles',  true),
-            _kpiCard('Produits actifs','12',        '2 en rupture', false),
-            _kpiCard('Note boutique',  '4.7 ⭐',   'sur 5',        true),
+            _kpiCard('Ventes globales', '${ca} F', '', true),
+            _kpiCard('Commandes', '${_commandes.length}', '', true),
+            _kpiCard('Produits actifs','${_produits.length}', '', false),
+            _kpiCard('Note boutique',  '4.7 ⭐',   'sur 5', true),
           ],
         ),
         const SizedBox(height: 14),
-        // Stats catégories
         _card(
           titre: 'Ventes par catégorie',
           child: Column(
@@ -286,8 +324,7 @@ class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
                     SizedBox(
                       width: 72,
                       child: Text(s['label'] as String,
-                          style: TextStyle(
-                              fontSize: 12, color: Colors.grey[600])),
+                          style: TextStyle(fontSize: 12, color: Colors.grey[600])),
                     ),
                     Expanded(
                       child: ClipRRect(
@@ -296,29 +333,19 @@ class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
                           value: s['pct'] as double,
                           minHeight: 8,
                           backgroundColor: Colors.grey.shade200,
-                          valueColor:
-                              const AlwaysStoppedAnimation<Color>(_primary),
+                          valueColor: const AlwaysStoppedAnimation<Color>(_teal),
                         ),
                       ),
                     ),
                     const SizedBox(width: 8),
                     Text(
                       '${((s['pct'] as double) * 100).toInt()}%',
-                      style: const TextStyle(
-                          fontSize: 11, color: _primary),
+                      style: const TextStyle(fontSize: 11, color: _blue, fontWeight: FontWeight.bold),
                     ),
                   ],
                 ),
               );
             }).toList(),
-          ),
-        ),
-        const SizedBox(height: 14),
-        // Dernières commandes
-        _card(
-          titre: 'Dernières commandes',
-          child: Column(
-            children: _commandes.take(3).map((c) => _ligneCommandeSimple(c)).toList(),
           ),
         ),
       ],
@@ -329,21 +356,17 @@ class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.grey.shade100,
+        color: Colors.white,
         borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: Colors.grey.shade200),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label,
-              style:
-                  TextStyle(fontSize: 11, color: Colors.grey[600])),
-          Text(valeur,
-              style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: _primary)),
+          Text(label, style: TextStyle(fontSize: 11, color: Colors.grey[600])),
+          Text(valeur, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: _blue)),
+          if(sub.isNotEmpty)
           Row(
             children: [
               Icon(
@@ -352,10 +375,7 @@ class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
                 color: hausse ? _green : _red,
               ),
               const SizedBox(width: 2),
-              Text(sub,
-                  style: TextStyle(
-                      fontSize: 11,
-                      color: hausse ? _green : _red)),
+              Text(sub, style: TextStyle(fontSize: 11, color: hausse ? _green : _red)),
             ],
           ),
         ],
@@ -369,94 +389,85 @@ class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
   Widget _buildProduits() {
     return _card(
       titre: 'Mes produits (${_produits.length})',
-      action: _boutonAjouter('Ajouter', () => _dialogAjouterProduit()),
+      action: _boutonAjouter('Ajouter', () async {
+        await Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const NouvelleAnnonceScreen()),
+        );
+        _loadData();
+      }),
       child: Column(
         children: _produits.map((p) => _ligneProduit(p)).toList(),
       ),
     );
   }
 
-  Widget _ligneProduit(ProduitVendeur p) {
+  Widget _ligneProduit(Map<String, dynamic> p) {
+    int stock = (p['stock'] as num?)?.toInt() ?? 0;
+    String nom = p['name'] ?? 'Sans nom';
+    String categorie = p['category'] ?? 'Divers';
+    String prix = '${p['price'] ?? 0} F';
+    String id = p['id'].toString();
+    String imageUrl = p['image_url'] ?? p['photo_url'] ?? '';
+
     String stockLabel;
     Color stockColor;
     Color stockBg;
 
-    if (p.stock == 0) {
+    if (stock == 0) {
       stockLabel = 'Rupture';
       stockColor = _red;
       stockBg = _red50;
-    } else if (p.stock <= 5) {
-      stockLabel = 'Stock: ${p.stock}';
+    } else if (stock <= 5) {
+      stockLabel = 'Stock: ';
       stockColor = _amber;
       stockBg = _amber50;
     } else {
-      stockLabel = 'Stock: ${p.stock}';
+      stockLabel = 'Stock: ';
       stockColor = _green;
       stockBg = _green50;
     }
 
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 10),
-      decoration: BoxDecoration(
-        border: Border(
-            bottom: BorderSide(color: Colors.grey.shade100)),
-      ),
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Colors.grey.shade100))),
       child: Row(
         children: [
-          // Emoji icône
           Container(
-            width: 38,
-            height: 38,
+            width: 45,
+            height: 45,
             decoration: BoxDecoration(
-              color: _blue50,
+              color: _surface, 
               borderRadius: BorderRadius.circular(8),
+              image: imageUrl.isNotEmpty 
+                ? DecorationImage(image: NetworkImage(imageUrl), fit: BoxFit.cover)
+                : null,
             ),
-            child: Center(
-              child: Text(p.emoji, style: const TextStyle(fontSize: 18)),
-            ),
+            child: imageUrl.isEmpty ? const Center(child: Icon(Icons.inventory_2, color: _blue, size: 20)) : null,
           ),
           const SizedBox(width: 10),
-          // Infos
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(p.nom,
-                    style: const TextStyle(
-                        fontSize: 13, fontWeight: FontWeight.bold),
-                    overflow: TextOverflow.ellipsis),
-                Text(p.categorie,
-                    style: TextStyle(
-                        fontSize: 11, color: Colors.grey[600])),
+                Text(nom, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold), overflow: TextOverflow.ellipsis),
+                Text(categorie, style: TextStyle(fontSize: 11, color: Colors.grey[600])),
               ],
             ),
           ),
-          // Stock badge
           Container(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-            decoration: BoxDecoration(
-              color: stockBg,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Text(stockLabel,
-                style: TextStyle(
-                    fontSize: 10,
-                    color: stockColor,
-                    fontWeight: FontWeight.bold)),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+            decoration: BoxDecoration(color: stockBg, borderRadius: BorderRadius.circular(10)),
+            child: Text(stockLabel, style: TextStyle(fontSize: 10, color: stockColor, fontWeight: FontWeight.bold)),
           ),
           const SizedBox(width: 6),
-          // Prix
-          Text(p.prix,
-              style: const TextStyle(
-                  fontSize: 12, fontWeight: FontWeight.bold)),
+          Text(prix, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: _blue)),
           const SizedBox(width: 6),
-          // Actions
           PopupMenuButton<String>(
             icon: const Icon(Icons.more_vert, size: 18, color: Colors.grey),
             onSelected: (val) {
               if (val == 'modifier') _dialogModifierProduit(p);
-              if (val == 'supprimer') _confirmerSuppression(p);
+              if (val == 'supprimer') _confirmerSuppression(id, nom, 'produits');
             },
             itemBuilder: (_) => [
               const PopupMenuItem(value: 'modifier', child: Text('Modifier', style: TextStyle(fontSize: 13))),
@@ -480,74 +491,31 @@ class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
     );
   }
 
-  Widget _ligneCommandeSimple(CommandeVendeur c) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: Colors.grey.shade100)),
-      ),
-      child: Row(
-        children: [
-          Text(c.id,
-              style: const TextStyle(
-                  fontSize: 12, fontWeight: FontWeight.bold, color: _primary)),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(c.produit,
-                style: TextStyle(fontSize: 12, color: Colors.grey[600]),
-                overflow: TextOverflow.ellipsis),
-          ),
-          _badgeStatut(c.statut),
-          const SizedBox(width: 8),
-          Text(c.prix,
-              style: const TextStyle(
-                  fontSize: 12, fontWeight: FontWeight.bold)),
-        ],
-      ),
-    );
-  }
+  Widget _ligneCommandeComplete(Map<String, dynamic> c) {
+    String id = c['id']?.toString() ?? 'N/A';
+    if (id.length > 8) id = id.substring(0, 8);
+    String acheteur = c['acheteur_nom'] ?? 'Inconnu';
+    String statut = c['statut'] ?? 'enAttente';
+    String prix = '${c['montant_total'] ?? 0} F';
 
-  Widget _ligneCommandeComplete(CommandeVendeur c) {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 10),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: Colors.grey.shade100)),
-      ),
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Colors.grey.shade100))),
       child: Row(
         children: [
-          Text(c.id,
-              style: const TextStyle(
-                  fontSize: 12, fontWeight: FontWeight.bold, color: _primary)),
+          Text('#$id', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: _teal)),
           const SizedBox(width: 8),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(c.produit,
-                    style: const TextStyle(
-                        fontSize: 12, fontWeight: FontWeight.bold),
-                    overflow: TextOverflow.ellipsis),
-                Text(c.client,
-                    style: TextStyle(
-                        fontSize: 11, color: Colors.grey[600])),
+                Text(acheteur, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold), overflow: TextOverflow.ellipsis),
               ],
             ),
           ),
-          // Changer statut
-          PopupMenuButton<String>(
-            child: _badgeStatut(c.statut),
-            onSelected: (val) => setState(() => c.statut = val),
-            itemBuilder: (_) => [
-              'Nouvelle',
-              'En prépa',
-              'Livré',
-              'Annulé',
-            ].map((s) => PopupMenuItem(value: s, child: Text(s, style: const TextStyle(fontSize: 13)))).toList(),
-          ),
+          _badgeStatut(statut),
           const SizedBox(width: 8),
-          Text(c.prix,
-              style: const TextStyle(
-                  fontSize: 12, fontWeight: FontWeight.bold)),
+          Text(prix, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
         ],
       ),
     );
@@ -557,21 +525,19 @@ class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
     Color color;
     Color bg;
     switch (statut) {
-      case 'Nouvelle':  color = _primary; bg = _blue50;  break;
-      case 'En prépa':  color = _amber;   bg = _amber50; break;
-      case 'Livré':     color = _green;   bg = _green50; break;
-      case 'Annulé':    color = _red;     bg = _red50;   break;
+      case 'enAttente': color = _amber; bg = _amber50; break;
+      case 'acceptee':  color = _blue; bg = _surface; break;
+      case 'enCours':   color = _blue; bg = _surface; break;
+      case 'terminee':  color = _green; bg = _green50; break;
+      case 'livre':     color = _green; bg = _green50; break;
+      case 'refusee':   color = _red; bg = _red50; break;
+      case 'annulee':   color = _red; bg = _red50; break;
       default:          color = Colors.grey; bg = Colors.grey.shade100;
     }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Text(statut,
-          style: TextStyle(
-              fontSize: 10, color: color, fontWeight: FontWeight.bold)),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(10)),
+      child: Text(statut, style: TextStyle(fontSize: 10, color: color, fontWeight: FontWeight.bold)),
     );
   }
 
@@ -588,33 +554,39 @@ class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
     );
   }
 
-  Widget _lignePromo(PromoVendeur p) {
+  Widget _lignePromo(Map<String, dynamic> p) {
+    String id = p['id'].toString();
+    String titre = p['titre'] ?? '';
+    String description = p['description'] ?? '';
+    bool active = p['active'] ?? true;
+
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 12),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: Colors.grey.shade100)),
-      ),
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Colors.grey.shade100))),
       child: Row(
         children: [
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(p.titre,
-                    style: const TextStyle(
-                        fontSize: 13, fontWeight: FontWeight.bold)),
+                Text(titre, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 2),
-                Text(p.description,
-                    style: TextStyle(
-                        fontSize: 11, color: Colors.grey[600])),
+                Text(description, style: TextStyle(fontSize: 11, color: Colors.grey[600])),
               ],
             ),
           ),
           Switch(
-            value: p.active,
-            activeColor: _primary,
-            onChanged: (val) => setState(() => p.active = val),
+            value: active,
+            activeColor: _teal,
+            onChanged: (val) async {
+              await SupabaseService.updatePromo(id, {'active': val});
+              _loadData();
+            },
           ),
+          IconButton(
+            icon: const Icon(Icons.delete, color: Colors.red, size: 18),
+            onPressed: () => _confirmerSuppression(id, titre, 'promos'),
+          )
         ],
       ),
     );
@@ -624,7 +596,6 @@ class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
   // DIALOGS
   // ══════════════════════════════════════════════════════════════
 
-  // ─── Dialog ajouter produit ───────────────────────────────────
   void _dialogAjouterProduit() {
     final nomCtrl   = TextEditingController();
     final prixCtrl  = TextEditingController();
@@ -634,19 +605,17 @@ class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
     showDialog(
       context: context,
       builder: (_) => AlertDialog(
-        title: const Text('Nouveau produit',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        title: const Text('Nouveau produit', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
         content: StatefulBuilder(
           builder: (ctx, setStateDialog) => SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                _dialogField(nomCtrl,   'Nom du produit'),
+                _dialogField(nomCtrl, 'Nom du produit'),
                 const SizedBox(height: 10),
-                _dialogField(prixCtrl,  'Prix (ex: 4 500 F/m)'),
+                _dialogField(prixCtrl, 'Prix (ex: 4500)', type: TextInputType.number),
                 const SizedBox(height: 10),
-                _dialogField(stockCtrl, 'Stock initial',
-                    type: TextInputType.number),
+                _dialogField(stockCtrl, 'Stock initial', type: TextInputType.number),
                 const SizedBox(height: 10),
                 DropdownButtonFormField<String>(
                   value: categorie,
@@ -654,121 +623,109 @@ class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
                   items: ['Textile', 'Vêtements', 'Aliments', 'Habitation']
                       .map((c) => DropdownMenuItem(value: c, child: Text(c)))
                       .toList(),
-                  onChanged: (val) =>
-                      setStateDialog(() => categorie = val!),
+                  onChanged: (val) => setStateDialog(() => categorie = val!),
                 ),
               ],
             ),
           ),
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Annuler'),
-          ),
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: _primary),
-            onPressed: () {
+            style: ElevatedButton.styleFrom(backgroundColor: _teal),
+            onPressed: () async {
               if (nomCtrl.text.isNotEmpty && prixCtrl.text.isNotEmpty) {
-                setState(() {
-                  _produits.add(ProduitVendeur(
-                    id: 'P${_produits.length + 1}',
-                    nom: nomCtrl.text,
-                    categorie: categorie,
-                    prix: prixCtrl.text,
-                    emoji: '📦',
-                    stock: int.tryParse(stockCtrl.text) ?? 0,
-                  ));
-                });
                 Navigator.pop(context);
-                _snack('Produit ajouté avec succès !', _green);
+                setState(() => _isLoading = true);
+                await SupabaseService.addProduct({
+                  'shop_id': _shopId,
+                  'name': nomCtrl.text,
+                  'price': int.tryParse(prixCtrl.text) ?? 0,
+                  'stock': int.tryParse(stockCtrl.text) ?? 0,
+                  'category': categorie,
+                });
+                _snack('Produit ajouté !', _green);
+                _loadData();
               }
             },
-            child: const Text('Ajouter',
-                style: TextStyle(color: Colors.white)),
+            child: const Text('Ajouter', style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
     );
   }
 
-  // ─── Dialog modifier produit ──────────────────────────────────
-  void _dialogModifierProduit(ProduitVendeur p) {
-    final nomCtrl   = TextEditingController(text: p.nom);
-    final prixCtrl  = TextEditingController(text: p.prix);
-    final stockCtrl = TextEditingController(text: p.stock.toString());
+  void _dialogModifierProduit(Map<String, dynamic> p) {
+    final nomCtrl   = TextEditingController(text: p['name']);
+    final prixCtrl  = TextEditingController(text: p['price']?.toString() ?? '');
+    final stockCtrl = TextEditingController(text: p['stock']?.toString() ?? '');
 
     showDialog(
       context: context,
       builder: (_) => AlertDialog(
-        title: const Text('Modifier produit',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        title: const Text('Modifier produit', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              _dialogField(nomCtrl,   'Nom du produit'),
+              _dialogField(nomCtrl, 'Nom du produit'),
               const SizedBox(height: 10),
-              _dialogField(prixCtrl,  'Prix'),
+              _dialogField(prixCtrl, 'Prix', type: TextInputType.number),
               const SizedBox(height: 10),
-              _dialogField(stockCtrl, 'Stock',
-                  type: TextInputType.number),
+              _dialogField(stockCtrl, 'Stock', type: TextInputType.number),
             ],
           ),
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Annuler'),
-          ),
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: _primary),
-            onPressed: () {
-              setState(() {
-                p.nom   = nomCtrl.text;
-                p.prix  = prixCtrl.text; // ignore: invalid_use_of_protected_member
-                p.stock = int.tryParse(stockCtrl.text) ?? p.stock;
-              });
+            style: ElevatedButton.styleFrom(backgroundColor: _blue),
+            onPressed: () async {
               Navigator.pop(context);
-              _snack('Produit modifié !', _primary);
+              setState(() => _isLoading = true);
+              await SupabaseService.updateProduct(p['id'].toString(), {
+                'name': nomCtrl.text,
+                'price': int.tryParse(prixCtrl.text) ?? p['price'],
+                'stock': int.tryParse(stockCtrl.text) ?? p['stock'],
+              });
+              _snack('Produit modifié !', _blue);
+              _loadData();
             },
-            child: const Text('Sauvegarder',
-                style: TextStyle(color: Colors.white)),
+            child: const Text('Sauvegarder', style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
     );
   }
 
-  // ─── Dialog supprimer produit ─────────────────────────────────
-  void _confirmerSuppression(ProduitVendeur p) {
+  void _confirmerSuppression(String id, String nom, String type) {
     showDialog(
       context: context,
       builder: (_) => AlertDialog(
-        title: const Text('Supprimer le produit',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-        content: Text('Voulez-vous supprimer "${p.nom}" ?'),
+        title: const Text('Supprimer', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        content: Text('Voulez-vous supprimer "$nom" ?'),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Annuler'),
-          ),
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: _red),
-            onPressed: () {
-              setState(() => _produits.remove(p));
+            onPressed: () async {
               Navigator.pop(context);
-              _snack('Produit supprimé.', _red);
+              setState(() => _isLoading = true);
+              if (type == 'produits') {
+                await SupabaseService.deleteProduct(id);
+              } else {
+                await SupabaseService.deletePromo(id);
+              }
+              _snack('$nom supprimé.', _red);
+              _loadData();
             },
-            child: const Text('Supprimer',
-                style: TextStyle(color: Colors.white)),
+            child: const Text('Supprimer', style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
     );
   }
 
-  // ─── Dialog créer promo ───────────────────────────────────────
   void _dialogCreerPromo() {
     final titreCtrl = TextEditingController();
     final descCtrl  = TextEditingController();
@@ -776,38 +733,34 @@ class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
     showDialog(
       context: context,
       builder: (_) => AlertDialog(
-        title: const Text('Nouvelle promotion',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        title: const Text('Nouvelle promotion', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             _dialogField(titreCtrl, 'Titre (ex: -20% Textile)'),
             const SizedBox(height: 10),
-            _dialogField(descCtrl,  'Description'),
+            _dialogField(descCtrl, 'Description'),
           ],
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Annuler'),
-          ),
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: _primary),
-            onPressed: () {
+            style: ElevatedButton.styleFrom(backgroundColor: _teal),
+            onPressed: () async {
               if (titreCtrl.text.isNotEmpty) {
-                setState(() {
-                  _promos.add(PromoVendeur(
-                    titre: titreCtrl.text,
-                    description: descCtrl.text,
-                    active: true,
-                  ));
-                });
                 Navigator.pop(context);
+                setState(() => _isLoading = true);
+                await SupabaseService.addPromo({
+                  'shop_id': _shopId,
+                  'titre': titreCtrl.text,
+                  'description': descCtrl.text,
+                  'active': true,
+                });
                 _snack('Promotion créée !', _green);
+                _loadData();
               }
             },
-            child: const Text('Créer',
-                style: TextStyle(color: Colors.white)),
+            child: const Text('Créer', style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -817,11 +770,7 @@ class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
   // ══════════════════════════════════════════════════════════════
   // HELPERS
   // ══════════════════════════════════════════════════════════════
-  Widget _card({
-    required String titre,
-    required Widget child,
-    Widget? action,
-  }) {
+  Widget _card({required String titre, required Widget child, Widget? action}) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(14),
@@ -836,11 +785,7 @@ class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(titre,
-                  style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: _primary)),
+              Text(titre, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: _blue)),
               if (action != null) action,
             ],
           ),
@@ -857,23 +802,15 @@ class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: _primary,
+          gradient: const LinearGradient(colors: [_teal, _blue]),
           borderRadius: BorderRadius.circular(8),
         ),
-        child: Text('+ $label',
-            style: const TextStyle(
-                color: Colors.white,
-                fontSize: 12,
-                fontWeight: FontWeight.bold)),
+        child: Text('+ $label', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
       ),
     );
   }
 
-  TextField _dialogField(
-    TextEditingController ctrl,
-    String hint, {
-    TextInputType type = TextInputType.text,
-  }) {
+  TextField _dialogField(TextEditingController ctrl, String hint, {TextInputType type = TextInputType.text}) {
     return TextField(
       controller: ctrl,
       keyboardType: type,
@@ -886,27 +823,20 @@ class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
     return InputDecoration(
       hintText: hint,
       hintStyle: TextStyle(fontSize: 13, color: Colors.grey[400]),
-      contentPadding:
-          const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
-        borderSide: const BorderSide(color: Colors.grey),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
-        borderSide: const BorderSide(color: _primary, width: 1.5),
-      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Colors.grey)),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: _blue, width: 1.5)),
     );
   }
 
   void _snack(String msg, Color color) {
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(msg),
         backgroundColor: color,
         behavior: SnackBarBehavior.floating,
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         duration: const Duration(seconds: 2),
       ),
     );
