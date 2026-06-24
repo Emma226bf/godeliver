@@ -104,43 +104,11 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                       const Spacer(flex: 3),
 
                       // Logo
-                      Container(
-                        width: 72,
-                        height: 72,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(18),
-                          gradient: const LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [Colors.blue, Color(0xFF00BFA5)],
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(
-                                0xFF00BFA5,
-                              ).withValues(alpha: 0.35),
-                              blurRadius: 18,
-                              offset: const Offset(0, 7),
-                            ),
-                          ],
-                        ),
-                        child: const Icon(
-                          Icons.delivery_dining,
-                          color: Colors.white,
-                          size: 38,
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-
-                      // Titre
-                      const Text(
-                        'GoDeliver',
-                        style: TextStyle(
-                          fontSize: 32,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.blue,
-                          letterSpacing: 0.5,
-                        ),
+                      Image.asset(
+                        'assets/logo_transparent.png',
+                        width: 220,
+                        height: 220,
+                        fit: BoxFit.contain,
                       ),
                       const SizedBox(height: 10),
 
