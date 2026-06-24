@@ -160,16 +160,11 @@ class _LoginScreenState extends State<LoginScreen>
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          _buildLogo(),
-                          const SizedBox(height: 12),
-                          const Text(
-                            'GoDeliver',
-                            style: TextStyle(
-                              fontSize: 26,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.blue,
-                              letterSpacing: 0.3,
-                            ),
+                          Image.asset(
+                            'assets/logo_transparent.png',
+                            width: 160,
+                            height: 160,
+                            fit: BoxFit.contain,
                           ),
                           const SizedBox(height: 4),
                           const Text(
@@ -205,28 +200,7 @@ class _LoginScreenState extends State<LoginScreen>
     );
   }
 
-  Widget _buildLogo() {
-    return Container(
-      width: 64,
-      height: 64,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Colors.blue, Color(0xFF00BFA5)],
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF00BFA5).withValues(alpha: 0.35),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: const Icon(Icons.delivery_dining, color: Colors.white, size: 34),
-    );
-  }
+
 
   Widget _buildFormCard() {
     return Container(
