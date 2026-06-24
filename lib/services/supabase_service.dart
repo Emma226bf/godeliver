@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -29,7 +30,10 @@ class SupabaseService {
 
   /// Connexion d'un utilisateur
   static Future<AuthResponse> signIn(String email, String password) async {
-    return await client.auth.signInWithPassword(email: email, password: password);
+    return await client.auth.signInWithPassword(
+      email: email,
+      password: password,
+    );
   }
 
   /// Déconnexion
@@ -44,37 +48,32 @@ class SupabaseService {
   static Future<void> updateProfile(Map<String, dynamic> data) async {
     final userId = client.auth.currentUser?.id;
     if (userId == null) throw Exception("Non authentifié");
-    await client.from('profiles').upsert({
-      'id': userId,
-      ...data,
-    });
+    await client.from('profiles').upsert({'id': userId, ...data});
   }
 
   /// Créer une boutique
   static Future<void> createShop(Map<String, dynamic> data) async {
     final userId = client.auth.currentUser?.id;
     if (userId == null) throw Exception("Non authentifié");
-    await client.from('shops').insert({
-      ...data,
-      'owner_id': userId,
-    });
+    await client.from('shops').insert({...data, 'owner_id': userId});
   }
 
   /// Créer un véhicule
   static Future<void> createVehicle(Map<String, dynamic> data) async {
     final userId = client.auth.currentUser?.id;
     if (userId == null) throw Exception("Non authentifié");
-    await client.from('vehicles').insert({
-      ...data,
-      'driver_id': userId,
-    });
+    await client.from('vehicles').insert({...data, 'driver_id': userId});
   }
 
   /// Récupérer le profil de l'utilisateur connecté
   static Future<Map<String, dynamic>?> getProfile() async {
     final userId = client.auth.currentUser?.id;
     if (userId == null) return null;
-    return await client.from('profiles').select().eq('id', userId).maybeSingle();
+    return await client
+        .from('profiles')
+        .select()
+        .eq('id', userId)
+        .maybeSingle();
   }
 
   // --- DATABASE HELPERS ---
@@ -83,7 +82,10 @@ class SupabaseService {
     return await client.from(tableName).select();
   }
 
-  static Future<void> insertData(String tableName, Map<String, dynamic> data) async {
+  static Future<void> insertData(
+    String tableName,
+    Map<String, dynamic> data,
+  ) async {
     await client.from(tableName).insert(data);
   }
 
@@ -94,39 +96,135 @@ class SupabaseService {
     try {
       final response = await client
           .from('profiles')
-          .select('*, vehicles(*)')
+          .select(
+            '*, vehicles(*), shops!owner_id(id, name, photo_url, logo_url, category, city, address, description)',
+          )
           .order('created_at', ascending: false);
-      print('SUPABASE_DEBUG: ${response.length} utilisateurs récupérés avec véhicules.');
+      print(
+        'SUPABASE_DEBUG: ${response.length} utilisateurs récupérés avec véhicules et boutiques.',
+      );
       return response;
     } catch (e) {
-      print('SUPABASE_DEBUG: fetchUsersWithRoles error with vehicles: $e');
-      final response = await client
-          .from('profiles')
-          .select('*')
-          .order('created_at', ascending: false);
-      print('SUPABASE_DEBUG: ${response.length} utilisateurs récupérés sans véhicules (fallback).');
-      return response;
+      print('SUPABASE_DEBUG: fetchUsersWithRoles error with relations: $e');
+      try {
+        final profiles = await client
+            .from('profiles')
+            .select('*')
+            .order('created_at', ascending: false);
+
+        final userIds = profiles.map((p) => p['id']).whereType<String>().toList();
+        final vehiclesByDriver = <String, List<Map<String, dynamic>>>{};
+        final shopsByOwner = <String, List<Map<String, dynamic>>>{};
+
+        if (userIds.isNotEmpty) {
+          try {
+            final vehicles = await client
+                .from('vehicles')
+                .select('*')
+                .inFilter('driver_id', userIds);
+            for (final v in vehicles) {
+              final driverId = v['driver_id']?.toString() ?? '';
+              vehiclesByDriver.putIfAbsent(driverId, () => []).add(v);
+            }
+          } catch (_) {}
+
+          try {
+            final shops = await client
+                .from('shops')
+                .select(
+                  'id, name, photo_url, logo_url, category, city, address, description, owner_id',
+                )
+                .inFilter('owner_id', userIds);
+            for (final s in shops) {
+              final ownerId = s['owner_id']?.toString() ?? '';
+              shopsByOwner.putIfAbsent(ownerId, () => []).add(s);
+            }
+          } catch (_) {}
+        }
+
+        return profiles
+            .map(
+              (p) => {
+                ...p,
+                'vehicles': vehiclesByDriver[p['id']?.toString() ?? ''] ?? [],
+                'shops': shopsByOwner[p['id']?.toString() ?? ''] ?? [],
+              },
+            )
+            .toList();
+      } catch (e2) {
+        print('fetchUsersWithRoles fallback: $e2');
+        return [];
+      }
     }
   }
 
-  /// Récupère les utilisateurs ayant uploadé des documents, avec infos véhicules si disponibles
+  /// Récupère les utilisateurs ayant uploadé des documents, avec véhicules et boutiques
   static Future<List<Map<String, dynamic>>> fetchUsersWithDocuments() async {
     try {
       final response = await client
           .from('profiles')
-          .select('*, vehicles(*)')
-          .not('document_url', 'is', null)
+          .select(
+            '*, vehicles(*), shops!owner_id(id, name, photo_url, logo_url, category, city, address)',
+          )
+          .or(
+            'document_url.not.is.null,permis_url.not.is.null,role.eq.livreur,role.eq.client_vendeur',
+          )
           .order('created_at', ascending: false);
       return response;
     } catch (e) {
       print('Erreur fetchUsersWithDocuments avec relations: $e');
-      // Fallback sans la relation si la foreign key n'est pas configurée
-      final response = await client
-          .from('profiles')
-          .select('*')
-          .not('document_url', 'is', null)
-          .order('created_at', ascending: false);
-      return response;
+      try {
+        final profiles = await client
+            .from('profiles')
+            .select('*')
+            .or(
+              'document_url.not.is.null,permis_url.not.is.null,role.eq.livreur,role.eq.client_vendeur',
+            )
+            .order('created_at', ascending: false);
+
+        final ownerIds = profiles.map((p) => p['id']).whereType<String>().toList();
+        final vehiclesByDriver = <String, List<Map<String, dynamic>>>{};
+        final shopsByOwner = <String, List<Map<String, dynamic>>>{};
+
+        if (ownerIds.isNotEmpty) {
+          try {
+            final vehicles = await client
+                .from('vehicles')
+                .select('*')
+                .inFilter('driver_id', ownerIds);
+            for (final v in vehicles) {
+              final driverId = v['driver_id']?.toString() ?? '';
+              vehiclesByDriver.putIfAbsent(driverId, () => []).add(v);
+            }
+          } catch (_) {}
+
+          try {
+            final shops = await client
+                .from('shops')
+                .select(
+                  'id, name, photo_url, logo_url, category, city, address, owner_id',
+                )
+                .inFilter('owner_id', ownerIds);
+            for (final s in shops) {
+              final ownerId = s['owner_id']?.toString() ?? '';
+              shopsByOwner.putIfAbsent(ownerId, () => []).add(s);
+            }
+          } catch (_) {}
+        }
+
+        return profiles
+            .map(
+              (p) => {
+                ...p,
+                'vehicles': vehiclesByDriver[p['id']?.toString() ?? ''] ?? [],
+                'shops': shopsByOwner[p['id']?.toString() ?? ''] ?? [],
+              },
+            )
+            .toList();
+      } catch (e2) {
+        print('fetchUsersWithDocuments fallback: $e2');
+        return [];
+      }
     }
   }
 
@@ -137,27 +235,161 @@ class SupabaseService {
 
   /// Active ou désactive un compte utilisateur
   static Future<void> toggleUserActive(String userId, bool isActive) async {
-    await client.from('profiles').update({'is_active': isActive}).eq('id', userId);
+    await client
+        .from('profiles')
+        .update({'is_active': isActive})
+        .eq('id', userId);
   }
 
   // --- ADMIN : GESTION INVENTAIRE ---
 
   /// Récupère tous les produits avec les infos de la boutique associée
   static Future<List<Map<String, dynamic>>> fetchProducts() async {
-    return await client
-        .from('products')
-        .select('*, shops(name, city)')
-        .order('created_at', ascending: false);
+    const shopSelect =
+        'id, name, city, address, description, logo_url, photo_url, category, owner_id, created_at, profiles!owner_id(city, first_name, last_name, phone, email, is_active)';
+    try {
+      return await client
+          .from('products')
+          .select('*, shops($shopSelect)')
+          .order('created_at', ascending: false);
+    } catch (e) {
+      print('fetchProducts avec shops détaillés: $e');
+      try {
+        return await client
+            .from('products')
+            .select('*, shops(name, city, photo_url, logo_url, address, category)')
+            .order('created_at', ascending: false);
+      } catch (e2) {
+        print('fetchProducts fallback intermédiaire: $e2');
+        try {
+          final products = await client
+              .from('products')
+              .select('*')
+              .order('created_at', ascending: false);
+          final shopIds = products
+              .map((p) => p['shop_id'])
+              .whereType<String>()
+              .toSet()
+              .toList();
+          if (shopIds.isEmpty) return products;
+
+          final shops = await client
+              .from('shops')
+              .select('*, profiles!owner_id(city, first_name, last_name, phone, email, is_active)')
+              .inFilter('id', shopIds);
+          final shopsMap = {
+            for (final s in shops) s['id']?.toString() ?? '': s,
+          };
+
+          return products
+              .map(
+                (p) => {
+                  ...p,
+                  'shops': shopsMap[p['shop_id']?.toString() ?? ''],
+                },
+              )
+              .toList();
+        } catch (e3) {
+          print('fetchProducts fallback: $e3');
+          return await client
+              .from('products')
+              .select('*')
+              .order('created_at', ascending: false);
+        }
+      }
+    }
   }
 
+  /// Récupère toutes les boutiques avec vendeur et produits (admin)
+  static Future<List<Map<String, dynamic>>> fetchShopsWithDetails() async {
+    try {
+      return await client
+          .from('shops')
+          .select('''
+            *,
+            profiles!owner_id(first_name, last_name, email, phone, avatar_url, is_active, role),
+            products(id, name, price, stock, category, image_url, description, created_at, is_published)
+          ''')
+          .order('created_at', ascending: false);
+    } catch (e) {
+      print('fetchShopsWithDetails avec relations: $e');
+      try {
+        final shops = await client
+            .from('shops')
+            .select('*')
+            .order('created_at', ascending: false);
+        final products = await client
+            .from('products')
+            .select('*')
+            .order('created_at', ascending: false);
+
+        final productsByShop = <String, List<Map<String, dynamic>>>{};
+        for (final p in products) {
+          final shopId = p['shop_id']?.toString() ?? '';
+          productsByShop.putIfAbsent(shopId, () => []).add(p);
+        }
+
+        final ownerIds = shops
+            .map((s) => s['owner_id'])
+            .whereType<String>()
+            .toSet()
+            .toList();
+        final ownersMap = <String, Map<String, dynamic>>{};
+        if (ownerIds.isNotEmpty) {
+          final owners = await client
+              .from('profiles')
+              .select(
+                'id, first_name, last_name, email, phone, avatar_url, is_active, role',
+              )
+              .inFilter('id', ownerIds);
+          for (final o in owners) {
+            ownersMap[o['id']] = o;
+          }
+        }
+
+        return shops
+            .map(
+              (shop) => {
+                ...shop,
+                'profiles': ownersMap[shop['owner_id']],
+                'products': productsByShop[shop['id']?.toString() ?? ''] ?? [],
+              },
+            )
+            .toList();
+      } catch (e2) {
+        print('fetchShopsWithDetails fallback: $e2');
+        return [];
+      }
+    }
+  }
+
+  /// Récupère les produits d'une boutique spécifique par shopId
+  static Future<List<Map<String, dynamic>>> fetchProductsByShopId(String shopId) async {
+    try {
+      final response = await client
+          .from('products')
+          .select()
+          .eq('shop_id', shopId)
+          .order('created_at', ascending: false);
+      return response;
+    } catch (e) {
+      print('Erreur fetchProductsByShopId: ');
+      return [];
+    }
+  }
   /// Récupère l'ID de la boutique du vendeur actuel (ou en crée une par défaut)
   static Future<String> getOrCreateSellerShop() async {
     final userId = client.auth.currentUser?.id;
-    if (userId == null) throw Exception("Vous devez être connecté (Non authentifié)");
+    if (userId == null)
+      throw Exception("Vous devez être connecté (Non authentifié)");
 
     // Chercher une boutique existante
     try {
-      final shops = await client.from('shops').select('id').eq('owner_id', userId);
+      final shops = await client
+          .from('shops')
+          .select('id')
+          .eq('owner_id', userId)
+          .order('created_at', ascending: true);
       if (shops.isNotEmpty) {
         return shops[0]['id'];
       }
@@ -166,24 +398,28 @@ class SupabaseService {
     }
 
     // Créer une boutique par défaut si aucune n'existe
-    String shopName = 'Boutique de Vendeur';
+    String shopName = 'Vendeur';
     String shopCity = 'Non spécifiée';
 
     try {
-      final profile = await client.from('profiles').select('first_name').eq('id', userId).maybeSingle();
+      final profile = await client
+          .from('profiles')
+          .select('first_name')
+          .eq('id', userId)
+          .maybeSingle();
       if (profile != null && profile['first_name'] != null) {
-        shopName = 'Boutique de ${profile['first_name']}';
+        shopName = '${profile['first_name']}';
       }
     } catch (e) {
       print('Erreur lecture profile pour boutique: $e');
     }
 
     try {
-      final newShop = await client.from('shops').insert({
-        'name': shopName,
-        'city': shopCity,
-        'owner_id': userId,
-      }).select('id').single();
+      final newShop = await client
+          .from('shops')
+          .insert({'name': shopName, 'city': shopCity, 'owner_id': userId})
+          .select('id')
+          .single();
       return newShop['id'];
     } catch (e) {
       print('Erreur création boutique: $e');
@@ -193,13 +429,29 @@ class SupabaseService {
 
   /// Récupère les détails complets de la boutique du vendeur actuel
   static Future<Map<String, dynamic>?> getSellerShopDetails() async {
-    final userId = client.auth.currentUser?.id;
-    if (userId == null) return null;
-    return await client.from('shops').select().eq('owner_id', userId).maybeSingle();
+    try {
+      final userId = client.auth.currentUser?.id;
+      if (userId == null) return null;
+      final shops = await client
+          .from('shops')
+          .select()
+          .eq('owner_id', userId)
+          .order('created_at', ascending: true);
+      if (shops.isNotEmpty) {
+        return shops[0];
+      }
+      return null;
+    } catch (e) {
+      print('Erreur getSellerShopDetails: ');
+      return null;
+    }
   }
 
   /// Met à jour les informations d'une boutique
-  static Future<void> updateShop(String shopId, Map<String, dynamic> data) async {
+  static Future<void> updateShop(
+    String shopId,
+    Map<String, dynamic> data,
+  ) async {
     await client.from('shops').update(data).eq('id', shopId);
   }
 
@@ -246,7 +498,9 @@ class SupabaseService {
   static Future<List<Map<String, dynamic>>> fetchMessages() async {
     return await client
         .from('messages')
-        .select('*, sender:profiles!sender_id(first_name, last_name, email)')
+        .select(
+          '*, sender:profiles!sender_id(first_name, last_name, email, role)',
+        )
         .order('created_at', ascending: false);
   }
 
@@ -263,7 +517,6 @@ class SupabaseService {
       'sender_id': senderId,
       'receiver_id': receiverId,
       'content': content,
-      'subject': subject,
       'is_read': false,
       // 'created_at' est géré automatiquement par la DB Supabase
     });
@@ -275,41 +528,64 @@ class SupabaseService {
   static Future<List<Map<String, dynamic>>> fetchDemandesLivreur() async {
     final userId = client.auth.currentUser?.id;
     if (userId == null) return [];
-    final response = await client.from('livraisons')
+    final response = await client
+        .from('livraisons')
         .select('*, acheteur:profiles!acheteur_id(first_name, last_name)')
-        .or('livreur_id.eq.$userId,and(statut.eq.en_attente,livreur_id.is.null)')
+        .or(
+          'livreur_id.eq.$userId,and(statut.eq.en_attente,livreur_id.is.null)',
+        )
         .order('created_at', ascending: false);
     return response;
+  }
 
-
+  /// Récupère tous les profils d'utilisateurs ayant le rôle 'livreur'
+  static Future<List<Map<String, dynamic>>> fetchLivreurs() async {
+    try {
+      final response = await client
+          .from('profiles')
+          .select('*, vehicles(*)')
+          .eq('role', 'livreur');
+      return response;
+    } catch (e) {
+      print('Erreur fetchLivreurs avec relations: $e');
+      final response = await client
+          .from('profiles')
+          .select('*')
+          .eq('role', 'livreur');
+      return response;
+    }
   }
 
   /// Livreur accepte une demande
   static Future<void> accepterCommande(String orderId) async {
     final userId = client.auth.currentUser?.id;
     if (userId == null) throw Exception("Non authentifié");
-    await client.from('livraisons').update({
-      'statut': 'en_cours',
-      'livreur_id': userId,
-    }).eq('id', orderId);
+    await client
+        .from('livraisons')
+        .update({'statut': 'en_cours', 'livreur_id': userId})
+        .eq('id', orderId);
   }
 
   /// Livreur refuse une demande
   static Future<void> refuserCommande(String orderId, {String? message}) async {
     final userId = client.auth.currentUser?.id;
     if (userId == null) throw Exception("Non authentifié");
-    await client.from('livraisons').update({
-      'statut': 'refuse',
-      'livreur_id': userId,
-      if (message != null) 'note_refus': message,
-    }).eq('id', orderId);
+    await client
+        .from('livraisons')
+        .update({
+          'statut': 'refuse',
+          'livreur_id': userId,
+          if (message != null) 'note_refus': message,
+        })
+        .eq('id', orderId);
   }
 
   /// Livreur marque une commande comme terminée
   static Future<void> terminerCommande(String orderId) async {
-    await client.from('livraisons').update({
-      'statut': 'livre',
-    }).eq('id', orderId);
+    await client
+        .from('livraisons')
+        .update({'statut': 'livre'})
+        .eq('id', orderId);
   }
 
   // --- STORAGE ---
@@ -318,7 +594,7 @@ class SupabaseService {
   /// Supprime accents, caractères spéciaux, remplace espaces par _
   static String _sanitizeName(String name) {
     const accents = 'àáâãäåèéêëìíîïòóôõöùúûüýÿñçÀÁÂÃÄÅÈÉÊËÌÍÎÏÒÓÔÕÖÙÚÛÜÝŸÑÇ';
-    const normal  = 'aaaaaaeeeeiiiioooooouuuuyynçAAAAAAEEEEIIIIOOOOOUUUUYYNC';
+    const normal = 'aaaaaaeeeeiiiioooooouuuuyynçAAAAAAEEEEIIIIOOOOOUUUUYYNC';
     String result = name.toLowerCase().trim();
     for (int i = 0; i < accents.length; i++) {
       result = result.replaceAll(accents[i], normal[i]);
@@ -340,7 +616,8 @@ class SupabaseService {
     // 2. Si pas dispo, chercher dans la table profiles
     if (firstName == null || firstName.isEmpty) {
       try {
-        final profile = await client.from('profiles')
+        final profile = await client
+            .from('profiles')
             .select('first_name, last_name')
             .eq('id', user.id)
             .maybeSingle();
@@ -367,7 +644,12 @@ class SupabaseService {
   /// [bucket] : nom du bucket Supabase ('avatars', 'documents', etc.)
   /// [subfolder] : sous-dossier optionnel pour organiser (ex: 'cnib', 'permis', 'boutiques', 'vehicules')
   /// [fileName] : nom du fichier
-  static Future<String> uploadImage(XFile file, String bucket, String fileName, {String? subfolder}) async {
+  static Future<String> uploadImage(
+    XFile file,
+    String bucket,
+    String fileName, {
+    String? subfolder,
+  }) async {
     final userFolder = await _getUserFolderName();
 
     // Chemin : prenom_nom/subfolder/fileName ou prenom_nom/fileName
@@ -376,11 +658,13 @@ class SupabaseService {
         : '$userFolder/$fileName';
     final bytes = await file.readAsBytes();
 
-    await client.storage.from(bucket).uploadBinary(
-      path,
-      bytes,
-      fileOptions: const FileOptions(upsert: true),
-    );
+    await client.storage
+        .from(bucket)
+        .uploadBinary(
+          path,
+          bytes,
+          fileOptions: const FileOptions(upsert: true),
+        );
 
     return client.storage.from(bucket).getPublicUrl(path);
   }
@@ -392,16 +676,19 @@ class SupabaseService {
     final random = DateTime.now().millisecondsSinceEpoch;
     final code = ((random % 90000) + 10000).toString();
 
-    await client.from('livraisons').update({
-      'code_confirmation': code,
-      'statut': 'en_cours',
-    }).eq('id', livraisonId);
+    await client
+        .from('livraisons')
+        .update({'code_confirmation': code, 'statut': 'en_cours'})
+        .eq('id', livraisonId);
 
     return code;
   }
 
   /// Vérifie le code saisi par le livreur et termine la livraison si correct
-  static Future<bool> verifierCodeConfirmation(String livraisonId, String codeSaisi) async {
+  static Future<bool> verifierCodeConfirmation(
+    String livraisonId,
+    String codeSaisi,
+  ) async {
     final result = await client
         .from('livraisons')
         .select('code_confirmation')
@@ -409,10 +696,13 @@ class SupabaseService {
         .maybeSingle();
 
     if (result != null && result['code_confirmation'] == codeSaisi) {
-      await client.from('livraisons').update({
-        'statut': 'termine',
-        'date_livraison': DateTime.now().toIso8601String(),
-      }).eq('id', livraisonId);
+      await client
+          .from('livraisons')
+          .update({
+            'statut': 'termine',
+            'date_livraison': DateTime.now().toIso8601String(),
+          })
+          .eq('id', livraisonId);
       return true;
     }
     return false;
@@ -427,5 +717,295 @@ class SupabaseService {
         .maybeSingle();
 
     return result?['code_confirmation'];
+  }
+
+  // --- COMMANDES (ORDERS) ---
+
+  /// Insérer une commande
+  static Future<Map<String, dynamic>> createOrder(
+    Map<String, dynamic> data,
+  ) async {
+    final response = await client.from('orders').insert(data).select().single();
+    return response;
+  }
+
+  /// Mettre à jour le statut d'une commande
+  static Future<void> updateOrderStatus(
+    String orderId,
+    String status, {
+    String? messageRefus,
+    String? livreurId,
+    String? livreurNom,
+  }) async {
+    final updateData = <String, dynamic>{'statut': status};
+    if (messageRefus != null) updateData['message_refus'] = messageRefus;
+    if (livreurId != null) updateData['livreur_id'] = livreurId;
+    if (livreurNom != null) updateData['livreur_nom'] = livreurNom;
+
+    await client.from('orders').update(updateData).eq('id', orderId);
+  }
+
+  /// Flux en temps réel des commandes
+  static Stream<List<Map<String, dynamic>>> getOrdersStream() {
+    return client
+        .from('orders')
+        .stream(primaryKey: ['id'])
+        .order('created_at', ascending: false);
+  }
+
+  // --- ADMIN : GESTION ANNONCES ---
+
+  /// Récupère toutes les annonces
+  static Future<List<Map<String, dynamic>>> fetchAnnonces() async {
+    return await client
+        .from('annonces')
+        .select('*')
+        .order('created_at', ascending: false);
+  }
+
+  // --- VENDEUR : GESTION PRODUITS ---
+
+  static Future<void> updateProduct(String productId, Map<String, dynamic> data) async {
+    await client.from('products').update(data).eq('id', productId);
+  }
+
+  static Future<void> deleteProduct(String productId) async {
+    await client.from('products').delete().eq('id', productId);
+  }
+
+  // --- VENDEUR : GESTION COMMANDES ---
+
+  static Future<List<Map<String, dynamic>>> fetchOrdersByShopId(String shopId) async {
+    try {
+      return await client
+          .from('orders')
+          .select('*')
+          .eq('shop_id', shopId)
+          .order('created_at', ascending: false);
+    } catch (e) {
+      print('Erreur fetchOrdersByShopId: $e');
+      return [];
+    }
+  }
+
+  // --- VENDEUR : GESTION PROMOTIONS ---
+
+  static Future<List<Map<String, dynamic>>> fetchPromosByShopId(String shopId) async {
+    try {
+      return await client
+          .from('promos')
+          .select('*')
+          .eq('shop_id', shopId)
+          .order('created_at', ascending: false);
+    } catch (e) {
+      print('Erreur fetchPromosByShopId: $e');
+      return [];
+    }
+  }
+
+  static Future<void> addPromo(Map<String, dynamic> data) async {
+    await client.from('promos').insert(data);
+  }
+
+  static Future<void> updatePromo(String promoId, Map<String, dynamic> data) async {
+    await client.from('promos').update(data).eq('id', promoId);
+  }
+
+  static Future<void> deletePromo(String promoId) async {
+    await client.from('promos').delete().eq('id', promoId);
+  }
+
+  /// Décrémente le stock d'un produit via RPC Supabase (SECURITY DEFINER)
+  static Future<void> decrementStock(String productId, int quantity) async {
+    debugPrint('🔧 decrementStock appelé: productId=$productId qty=$quantity');
+    // Tentative 1 : via RPC (contourne la RLS)
+    try {
+      await client.rpc('decrement_product_stock', params: {
+        'p_product_id': productId,
+        'p_quantity': quantity,
+      });
+      debugPrint('✅ RPC decrement_product_stock réussi');
+      return;
+    } catch (e) {
+      debugPrint('⚠️ RPC échoué: $e — tentative update direct...');
+    }
+    // Tentative 2 : update direct (fonctionne si RLS le permet)
+    try {
+      final row = await client
+          .from('products')
+          .select('stock')
+          .eq('id', productId)
+          .single();
+      final currentStock = (row['stock'] as num?)?.toInt() ?? 0;
+      final newStock = (currentStock - quantity).clamp(0, currentStock);
+      debugPrint('📊 stock actuel=$currentStock → nouveau=$newStock');
+      await client
+          .from('products')
+          .update({'stock': newStock})
+          .eq('id', productId);
+      debugPrint('✅ Update direct réussi');
+    } catch (e2) {
+      debugPrint('❌ Update direct échoué aussi: $e2');
+    }
+  }
+
+  // ─────────────────────────────────────────────────────────
+  // --- SUPER ADMIN : GESTION DES NIVEAUX ADMIN ---
+  // ─────────────────────────────────────────────────────────
+
+  /// Retourne le niveau admin de l'utilisateur connecté
+  /// Valeurs possibles: 'admin1', 'admin2', 'admin3', 'super_admin' ou null
+  static Future<String?> getAdminLevel() async {
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) return null;
+    try {
+      final adminRow = await client
+          .from('admins')
+          .select('admin_level')
+          .eq('id', userId)
+          .maybeSingle();
+      return adminRow?['admin_level'] as String?;
+    } catch (e) {
+      debugPrint('getAdminLevel error: $e');
+      return null;
+    }
+  }
+
+  /// Crée un nouvel administrateur isolé
+  static Future<void> createAdminUser(String email, String password, String firstName, String lastName, String level) async {
+    // Utiliser un client temporaire pour ne pas déconnecter le super admin actuel
+    final tempClient = SupabaseClient(
+      'https://heggnetpnzlwsujxijnj.supabase.co',
+      'sb_publishable_94sc-gcVJYctrhp_JRqL1A_RFmoQSv2',
+      authOptions: const AuthClientOptions(autoRefreshToken: false),
+    );
+
+    try {
+      final response = await tempClient.auth.signUp(
+        email: email,
+        password: password,
+      );
+
+      final newUserId = response.user?.id;
+      if (newUserId == null) throw Exception("Échec de la création de l'utilisateur (UID null). Si l'email existe déjà, une erreur peut survenir.");
+
+      // Insérer dans la table admins (avec le client principal qui a les droits super_admin)
+      await client.from('admins').insert({
+        'id': newUserId,
+        'email': email,
+        'first_name': firstName,
+        'last_name': lastName,
+        'admin_level': level,
+      });
+    } finally {
+      tempClient.dispose();
+    }
+  }
+
+  /// Récupère tous les profils de la table 'admins'
+  static Future<List<Map<String, dynamic>>> fetchAdminUsers() async {
+    try {
+      final data = await client
+          .from('admins')
+          .select('id, email, first_name, last_name, admin_level, last_seen, created_at')
+          .order('created_at', ascending: false);
+      
+      return List<Map<String, dynamic>>.from(data);
+    } catch (e) {
+      debugPrint('fetchAdminUsers error: $e');
+      return [];
+    }
+  }
+
+  /// Modifie le niveau admin d'un utilisateur existant (ou le supprime)
+  static Future<void> updateAdminLevel(String userId, String? level) async {
+    if (level == null) {
+      // Révocation de l'accès
+      await client.from('admins').delete().eq('id', userId);
+    } else {
+      // Mise à jour
+      await client.from('admins').update({'admin_level': level}).eq('id', userId);
+    }
+  }
+
+  /// Met à jour le last_seen de l'utilisateur courant
+  static Future<void> updateLastSeen() async {
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) return;
+    try {
+      final now = DateTime.now().toIso8601String();
+      // On met à jour admins (si présent)
+      await client.from('admins').update({'last_seen': now}).eq('id', userId);
+      // On met à jour profiles (si présent)
+      await client.from('profiles').update({'last_seen': now}).eq('id', userId);
+    } catch (e) {
+      debugPrint('updateLastSeen error: $e');
+    }
+  }
+
+  /// Récupère les utilisateurs récemment connectés (trafic)
+  /// [hours] : fenêtre de temps en heures (défaut: 24h)
+  static Future<List<Map<String, dynamic>>> fetchRecentlyConnectedUsers({
+    int hours = 24,
+  }) async {
+    try {
+      final since = DateTime.now().subtract(Duration(hours: hours)).toIso8601String();
+      final profilesData = await client
+          .from('profiles')
+          .select('id, first_name, last_name, email, role, avatar_url, last_seen, is_active')
+          .not('last_seen', 'is', null)
+          .gte('last_seen', since)
+          .order('last_seen', ascending: false);
+          
+      final adminsData = await client
+          .from('admins')
+          .select('id, first_name, last_name, email, admin_level, last_seen')
+          .not('last_seen', 'is', null)
+          .gte('last_seen', since)
+          .order('last_seen', ascending: false);
+      
+      final List<Map<String, dynamic>> allUsers = [];
+      
+      for (var admin in adminsData) {
+        allUsers.add({
+          'id': admin['id'],
+          'first_name': admin['first_name'],
+          'last_name': admin['last_name'],
+          'email': admin['email'],
+          'role': 'admin',
+          'admin_level': admin['admin_level'],
+          'last_seen': admin['last_seen'],
+          'is_active': true,
+        });
+      }
+      
+      for (var profile in profilesData) {
+        allUsers.add({
+          ...profile,
+          'admin_level': null,
+        });
+      }
+      
+      allUsers.sort((a, b) => (b['last_seen'] as String).compareTo(a['last_seen'] as String));
+      return allUsers;
+    } catch (e) {
+      debugPrint('fetchRecentlyConnectedUsers error: $e');
+      return [];
+    }
+  }
+
+  /// Récupère tous les profils pour la gestion admin (assignation) -> N'EST PLUS UTILISÉ POUR LES ADMINS
+  static Future<List<Map<String, dynamic>>> fetchAllProfilesForAdmin() async {
+    try {
+      final profilesData = await client
+          .from('profiles')
+          .select('id, first_name, last_name, email, phone, role, is_active, last_seen, created_at, avatar_url')
+          .order('created_at', ascending: false);
+          
+      return List<Map<String, dynamic>>.from(profilesData);
+    } catch (e) {
+      debugPrint('fetchAllProfilesForAdmin error: $e');
+      return [];
+    }
   }
 }

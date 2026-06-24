@@ -70,14 +70,16 @@ class _ChatScreenState extends State<ChatScreen> {
     if (texte.isEmpty) return;
 
     setState(() {
-      _messages.add(Message(
-        id: DateTime.now().millisecondsSinceEpoch.toString(),
-        contenu: texte,
-        estMoi: true,
-        heure:
-            '${DateTime.now().hour}:${DateTime.now().minute.toString().padLeft(2, '0')}',
-        lu: false,
-      ));
+      _messages.add(
+        Message(
+          id: DateTime.now().millisecondsSinceEpoch.toString(),
+          contenu: texte,
+          estMoi: true,
+          heure:
+              '${DateTime.now().hour}:${DateTime.now().minute.toString().padLeft(2, '0')}',
+          lu: false,
+        ),
+      );
       _messageController.clear();
     });
 
@@ -94,14 +96,16 @@ class _ChatScreenState extends State<ChatScreen> {
     Future.delayed(const Duration(seconds: 2), () {
       if (mounted) {
         setState(() {
-          _messages.add(Message(
-            id: DateTime.now().millisecondsSinceEpoch.toString(),
-            contenu: 'Message reçu, merci !',
-            estMoi: false,
-            heure:
-                '${DateTime.now().hour}:${DateTime.now().minute.toString().padLeft(2, '0')}',
-            lu: false,
-          ));
+          _messages.add(
+            Message(
+              id: DateTime.now().millisecondsSinceEpoch.toString(),
+              contenu: 'Message reçu, merci !',
+              estMoi: false,
+              heure:
+                  '${DateTime.now().hour}:${DateTime.now().minute.toString().padLeft(2, '0')}',
+              lu: false,
+            ),
+          );
         });
         Future.delayed(const Duration(milliseconds: 100), () {
           _scrollController.animateTo(
@@ -139,7 +143,7 @@ class _ChatScreenState extends State<ChatScreen> {
               height: 38,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: Colors.white.withOpacity(0.2),
+                color: Colors.white.withValues(alpha: 0.2),
                 border: Border.all(color: Colors.white, width: 1.5),
               ),
               child: const Icon(Icons.person, color: Colors.white, size: 22),
@@ -174,7 +178,9 @@ class _ChatScreenState extends State<ChatScreen> {
                           ? 'En ligne'
                           : 'Hors ligne',
                       style: const TextStyle(
-                          color: Colors.white70, fontSize: 11),
+                        color: Colors.white70,
+                        fontSize: 11,
+                      ),
                     ),
                   ],
                 ),
@@ -199,13 +205,12 @@ class _ChatScreenState extends State<ChatScreen> {
           Expanded(
             child: ListView.builder(
               controller: _scrollController,
-              padding: const EdgeInsets.symmetric(
-                  horizontal: 16, vertical: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               itemCount: _messages.length,
               itemBuilder: (context, index) {
                 final message = _messages[index];
-                final bool afficherDate = index == 0 ||
-                    _messages[index - 1].heure != message.heure;
+                final bool afficherDate =
+                    index == 0 || _messages[index - 1].heure != message.heure;
 
                 return Column(
                   children: [
@@ -260,10 +265,13 @@ class _ChatScreenState extends State<ChatScreen> {
               height: 30,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: const Color(0xFF2979FF).withOpacity(0.1),
+                color: const Color(0xFF2979FF).withValues(alpha: 0.1),
               ),
-              child: const Icon(Icons.person,
-                  color: Color(0xFF2979FF), size: 18),
+              child: const Icon(
+                Icons.person,
+                color: Color(0xFF2979FF),
+                size: 18,
+              ),
             ),
             const SizedBox(width: 6),
           ],
@@ -274,12 +282,9 @@ class _ChatScreenState extends State<ChatScreen> {
               constraints: BoxConstraints(
                 maxWidth: MediaQuery.of(context).size.width * 0.72,
               ),
-              padding: const EdgeInsets.symmetric(
-                  horizontal: 14, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
-                color: message.estMoi
-                    ? const Color(0xFF2979FF)
-                    : Colors.white,
+                color: message.estMoi ? const Color(0xFF2979FF) : Colors.white,
                 borderRadius: BorderRadius.only(
                   topLeft: const Radius.circular(16),
                   topRight: const Radius.circular(16),
@@ -292,7 +297,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.05),
+                    color: Colors.black.withValues(alpha: 0.05),
                     blurRadius: 4,
                     offset: const Offset(0, 1),
                   ),
@@ -321,21 +326,15 @@ class _ChatScreenState extends State<ChatScreen> {
                         message.heure,
                         style: TextStyle(
                           fontSize: 10,
-                          color: message.estMoi
-                              ? Colors.white60
-                              : Colors.grey,
+                          color: message.estMoi ? Colors.white60 : Colors.grey,
                         ),
                       ),
                       if (message.estMoi) ...[
                         const SizedBox(width: 4),
                         Icon(
-                          message.lu
-                              ? Icons.done_all
-                              : Icons.done,
+                          message.lu ? Icons.done_all : Icons.done,
                           size: 14,
-                          color: message.lu
-                              ? Colors.white
-                              : Colors.white60,
+                          color: message.lu ? Colors.white : Colors.white60,
                         ),
                       ],
                     ],
@@ -359,7 +358,7 @@ class _ChatScreenState extends State<ChatScreen> {
         color: Colors.white,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.06),
+            color: Colors.black.withValues(alpha: 0.06),
             blurRadius: 8,
             offset: const Offset(0, -2),
           ),
@@ -378,8 +377,11 @@ class _ChatScreenState extends State<ChatScreen> {
                   shape: BoxShape.circle,
                   color: const Color(0xFFF5F7FA),
                 ),
-                child: const Icon(Icons.emoji_emotions_outlined,
-                    color: Colors.grey, size: 22),
+                child: const Icon(
+                  Icons.emoji_emotions_outlined,
+                  color: Colors.grey,
+                  size: 22,
+                ),
               ),
             ),
             const SizedBox(width: 8),
@@ -398,11 +400,12 @@ class _ChatScreenState extends State<ChatScreen> {
                   style: const TextStyle(fontSize: 14),
                   decoration: const InputDecoration(
                     hintText: 'Écrire un message',
-                    hintStyle:
-                        TextStyle(color: Colors.grey, fontSize: 13),
+                    hintStyle: TextStyle(color: Colors.grey, fontSize: 13),
                     border: InputBorder.none,
                     contentPadding: EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 10),
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
                   ),
                   onSubmitted: (_) => _envoyerMessage(),
                 ),
@@ -420,8 +423,11 @@ class _ChatScreenState extends State<ChatScreen> {
                   shape: BoxShape.circle,
                   color: Color(0xFF2979FF),
                 ),
-                child: const Icon(Icons.send_rounded,
-                    color: Colors.white, size: 20),
+                child: const Icon(
+                  Icons.send_rounded,
+                  color: Colors.white,
+                  size: 20,
+                ),
               ),
             ),
           ],

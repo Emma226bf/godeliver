@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../Backend/notification_model.dart';
 import '../Backend/notification_repository.dart';
@@ -27,39 +27,65 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   Future<void> _charger() async {
-    if (_userId == null) { setState(() => _loading = false); return; }
+    if (_userId == null) {
+      setState(() => _loading = false);
+      return;
+    }
     final data = await NotificationRepository.fetchNotifications(_userId!);
-    if (mounted) setState(() { _notifications = data; _loading = false; });
+    if (mounted)
+      setState(() {
+        _notifications = data;
+        _loading = false;
+      });
   }
 
   int get _nonLues => _notifications.where((n) => !n.lue).length;
 
   @override
   Widget build(BuildContext context) {
-    if (_userId == null) return const Scaffold(
-      body: Center(child: Text('Connectez-vous pour voir vos notifications')));
+    if (_userId == null)
+      return const Scaffold(
+        body: Center(child: Text('Connectez-vous pour voir vos notifications')),
+      );
 
     return Scaffold(
       backgroundColor: _surface,
       appBar: AppBar(
-        backgroundColor: Colors.white, elevation: 0,
+        backgroundColor: Colors.white,
+        elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.black87),
-          onPressed: () => Navigator.pop(context)),
-        title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Notifications',
-              style: TextStyle(color: Colors.black87, fontSize: 16, fontWeight: FontWeight.bold)),
-          if (_nonLues > 0)
-            Text('$_nonLues non lue${_nonLues > 1 ? "s" : ""}',
-                style: const TextStyle(color: _primary, fontSize: 12)),
-        ]),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Notifications',
+              style: TextStyle(
+                color: Colors.black87,
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            if (_nonLues > 0)
+              Text(
+                '$_nonLues non lue${_nonLues > 1 ? "s" : ""}',
+                style: const TextStyle(color: _primary, fontSize: 12),
+              ),
+          ],
+        ),
         actions: [
           TextButton(
             onPressed: () async {
               await _service.toutMarquerLu();
               _charger();
             },
-            child: const Text('Tout lire', style: TextStyle(color: _primary, fontSize: 13))),
+            child: const Text(
+              'Tout lire',
+              style: TextStyle(color: _primary, fontSize: 13),
+            ),
+          ),
         ],
       ),
       body: StreamBuilder<List<NotificationModel>>(
@@ -115,8 +141,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         margin: const EdgeInsets.only(bottom: 10),
         decoration: BoxDecoration(
           color: Colors.red.shade400,
-          borderRadius: BorderRadius.circular(12)),
-        child: const Icon(Icons.delete_outline, color: Colors.white, size: 24)),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: const Icon(Icons.delete_outline, color: Colors.white, size: 24),
+      ),
       onDismissed: (_) async {
         await _service.supprimer(n.id);
         setState(() => _notifications.removeWhere((x) => x.id == n.id));
@@ -138,34 +166,72 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             color: n.lue ? Colors.white : const Color(0xFFE8F4FD),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: n.lue ? Colors.grey.shade200 : _primary.withOpacity(0.3))),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Container(
-              width: 42, height: 42,
-              decoration: BoxDecoration(
-                color: couleur.withOpacity(0.12),
-                borderRadius: BorderRadius.circular(10)),
-              child: Icon(icone, color: couleur, size: 22)),
-            const SizedBox(width: 12),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                Expanded(child: Text(n.titre,
-                    style: TextStyle(fontSize: 13,
-                        fontWeight: n.lue ? FontWeight.normal : FontWeight.bold,
-                        color: Colors.black87),
-                    overflow: TextOverflow.ellipsis)),
-                if (!n.lue) Container(width: 8, height: 8,
-                    decoration: const BoxDecoration(color: _primary, shape: BoxShape.circle)),
-              ]),
-              const SizedBox(height: 4),
-              Text(n.corps,
-                  style: TextStyle(fontSize: 12, color: Colors.grey[600]),
-                  maxLines: 2, overflow: TextOverflow.ellipsis),
-              const SizedBox(height: 6),
-              Text(_formatDate(n.createdAt),
-                  style: TextStyle(fontSize: 11, color: Colors.grey[400])),
-            ])),
-          ]),
+              color: n.lue
+                  ? Colors.grey.shade200
+                  : _primary.withValues(alpha: 0.3),
+            ),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: couleur.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(icone, color: couleur, size: 22),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            n.titre,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: n.lue
+                                  ? FontWeight.normal
+                                  : FontWeight.bold,
+                              color: Colors.black87,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (!n.lue)
+                          Container(
+                            width: 8,
+                            height: 8,
+                            decoration: const BoxDecoration(
+                              color: _primary,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      n.corps,
+                      style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      _formatDate(n.createdAt),
+                      style: TextStyle(fontSize: 11, color: Colors.grey[400]),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -180,15 +246,30 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     return 'Il y a ${diff.inDays} jours';
   }
 
-  Widget _buildVide() => Center(child: Column(
-    mainAxisAlignment: MainAxisAlignment.center, children: [
-      Icon(Icons.notifications_none_outlined, size: 64, color: Colors.grey[300]),
-      const SizedBox(height: 16),
-      Text('Aucune notification',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.grey[500])),
-      const SizedBox(height: 8),
-      Text('Vous êtes à jour !',
-          style: TextStyle(fontSize: 13, color: Colors.grey[400])),
-    ],
-  ));
+  Widget _buildVide() => Center(
+    child: Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(
+          Icons.notifications_none_outlined,
+          size: 64,
+          color: Colors.grey[300],
+        ),
+        const SizedBox(height: 16),
+        Text(
+          'Aucune notification',
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+            color: Colors.grey[500],
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Vous êtes à jour !',
+          style: TextStyle(fontSize: 13, color: Colors.grey[400]),
+        ),
+      ],
+    ),
+  );
 }

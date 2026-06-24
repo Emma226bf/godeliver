@@ -37,8 +37,7 @@ class HistoriqueLivraisonScreen extends StatefulWidget {
       _HistoriqueLivraisonScreenState();
 }
 
-class _HistoriqueLivraisonScreenState
-    extends State<HistoriqueLivraisonScreen> {
+class _HistoriqueLivraisonScreenState extends State<HistoriqueLivraisonScreen> {
   String _filtrePeriode = 'Tout';
 
   final List<HistoriqueLivraison> _historique = [
@@ -89,8 +88,7 @@ class _HistoriqueLivraisonScreenState
       nomClient: 'Issouf Traoré',
       adresseDepart: 'Zone du Bois, Ouagadougou',
       adresseArrivee: 'Wemtenga, Ouagadougou',
-      trajetComplet:
-          'Zone du Bois → Boulevard Charles de Gaulle → Wemtenga',
+      trajetComplet: 'Zone du Bois → Boulevard Charles de Gaulle → Wemtenga',
       montant: 4000,
       distanceKm: 15.2,
       statut: 'termine',
@@ -103,8 +101,7 @@ class _HistoriqueLivraisonScreenState
       nomClient: 'Mariam Compaoré',
       adresseDepart: 'Dassasgho, Ouagadougou',
       adresseArrivee: 'Tampouy, Ouagadougou',
-      trajetComplet:
-          'Dassasgho → Avenue Kwame Nkrumah → Tampouy',
+      trajetComplet: 'Dassasgho → Avenue Kwame Nkrumah → Tampouy',
       montant: 2000,
       distanceKm: 9.7,
       statut: 'termine',
@@ -117,8 +114,7 @@ class _HistoriqueLivraisonScreenState
       nomClient: 'Salif Ouédraogo',
       adresseDepart: 'Karpala, Ouagadougou',
       adresseArrivee: 'Secteur 30, Ouagadougou',
-      trajetComplet:
-          'Karpala → Route de Fada → Secteur 30',
+      trajetComplet: 'Karpala → Route de Fada → Secteur 30',
       montant: 3500,
       distanceKm: 18.4,
       statut: 'termine',
@@ -130,9 +126,7 @@ class _HistoriqueLivraisonScreenState
 
   List<HistoriqueLivraison> get _livraisonsFiltrees {
     if (_filtrePeriode == 'Tout') return _historique;
-    return _historique
-        .where((l) => l.date == _filtrePeriode)
-        .toList();
+    return _historique.where((l) => l.date == _filtrePeriode).toList();
   }
 
   double get _totalGains => _livraisonsFiltrees
@@ -182,8 +176,7 @@ class _HistoriqueLivraisonScreenState
                     padding: const EdgeInsets.all(16),
                     itemCount: _livraisonsFiltrees.length,
                     itemBuilder: (context, index) {
-                      return _buildCarteHistorique(
-                          _livraisonsFiltrees[index]);
+                      return _buildCarteHistorique(_livraisonsFiltrees[index]);
                     },
                   ),
           ),
@@ -199,11 +192,20 @@ class _HistoriqueLivraisonScreenState
       child: Row(
         children: [
           _buildStatResume(
-              '$_totalTerminees', 'Terminées', Icons.check_circle_outline),
+            '$_totalTerminees',
+            'Terminées',
+            Icons.check_circle_outline,
+          ),
           _buildStatResume(
-              '${_totalKm.toStringAsFixed(1)} km', 'Distance', Icons.route),
-          _buildStatResume('${_totalGains.toInt()} F', 'Gains',
-              Icons.account_balance_wallet_outlined),
+            '${_totalKm.toStringAsFixed(1)} km',
+            'Distance',
+            Icons.route,
+          ),
+          _buildStatResume(
+            '${_totalGains.toInt()} F',
+            'Gains',
+            Icons.account_balance_wallet_outlined,
+          ),
         ],
       ),
     );
@@ -215,21 +217,25 @@ class _HistoriqueLivraisonScreenState
         margin: const EdgeInsets.symmetric(horizontal: 4),
         padding: const EdgeInsets.symmetric(vertical: 10),
         decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.15),
+          color: Colors.white.withValues(alpha: 0.15),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Column(
           children: [
             Icon(icon, color: Colors.white, size: 20),
             const SizedBox(height: 4),
-            Text(value,
-                style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14)),
-            Text(label,
-                style: const TextStyle(
-                    color: Colors.white70, fontSize: 10)),
+            Text(
+              value,
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+                fontSize: 14,
+              ),
+            ),
+            Text(
+              label,
+              style: const TextStyle(color: Colors.white70, fontSize: 10),
+            ),
           ],
         ),
       ),
@@ -251,31 +257,32 @@ class _HistoriqueLivraisonScreenState
         scrollDirection: Axis.horizontal,
         child: Row(
           children: periodes
-              .map((p) => GestureDetector(
-                    onTap: () =>
-                        setState(() => _filtrePeriode = p),
-                    child: Container(
-                      margin: const EdgeInsets.only(right: 8),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: _filtrePeriode == p
-                            ? const Color(0xFF2979FF)
-                            : const Color(0xFFF0F0F0),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        p,
-                        style: TextStyle(
-                          color: _filtrePeriode == p
-                              ? Colors.white
-                              : Colors.grey,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
+              .map(
+                (p) => GestureDetector(
+                  onTap: () => setState(() => _filtrePeriode = p),
+                  child: Container(
+                    margin: const EdgeInsets.only(right: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _filtrePeriode == p
+                          ? const Color(0xFF2979FF)
+                          : const Color(0xFFF0F0F0),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      p,
+                      style: TextStyle(
+                        color: _filtrePeriode == p ? Colors.white : Colors.grey,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                  ))
+                  ),
+                ),
+              )
               .toList(),
         ),
       ),
@@ -284,10 +291,10 @@ class _HistoriqueLivraisonScreenState
 
   Widget _buildCarteHistorique(HistoriqueLivraison livraison) {
     final bool estTerminee = livraison.statut == 'termine';
-    final Color couleurStatut =
-        estTerminee ? const Color(0xFF43A047) : Colors.red;
-    final String labelStatut =
-        estTerminee ? '✅ Terminé' : '❌ Annulé';
+    final Color couleurStatut = estTerminee
+        ? const Color(0xFF43A047)
+        : Colors.red;
+    final String labelStatut = estTerminee ? '✅ Terminé' : '❌ Annulé';
 
     bool _afficherTrajet = false;
 
@@ -300,7 +307,7 @@ class _HistoriqueLivraisonScreenState
             borderRadius: BorderRadius.circular(16),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.04),
+                color: Colors.black.withValues(alpha: 0.04),
                 blurRadius: 8,
                 offset: const Offset(0, 2),
               ),
@@ -311,38 +318,48 @@ class _HistoriqueLivraisonScreenState
               // En-tête
               Container(
                 padding: const EdgeInsets.symmetric(
-                    horizontal: 16, vertical: 12),
+                  horizontal: 16,
+                  vertical: 12,
+                ),
                 decoration: BoxDecoration(
-                  color: couleurStatut.withOpacity(0.07),
+                  color: couleurStatut.withValues(alpha: 0.07),
                   borderRadius: const BorderRadius.vertical(
-                      top: Radius.circular(16)),
+                    top: Radius.circular(16),
+                  ),
                 ),
                 child: Row(
                   children: [
-                    Text(livraison.id,
-                        style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 13,
-                            color: Color(0xFF1A1A2E))),
+                    Text(
+                      livraison.id,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                        color: Color(0xFF1A1A2E),
+                      ),
+                    ),
                     const Spacer(),
                     Text(
                       '${livraison.date} • ${livraison.heure}',
-                      style: const TextStyle(
-                          fontSize: 11, color: Colors.grey),
+                      style: const TextStyle(fontSize: 11, color: Colors.grey),
                     ),
                     const SizedBox(width: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 3),
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
                       decoration: BoxDecoration(
-                        color: couleurStatut.withOpacity(0.1),
+                        color: couleurStatut.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: Text(labelStatut,
-                          style: TextStyle(
-                              color: couleurStatut,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w600)),
+                      child: Text(
+                        labelStatut,
+                        style: TextStyle(
+                          color: couleurStatut,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -356,25 +373,37 @@ class _HistoriqueLivraisonScreenState
                     // Client
                     Row(
                       children: [
-                        const Icon(Icons.person_outline,
-                            size: 16, color: Color(0xFF2979FF)),
+                        const Icon(
+                          Icons.person_outline,
+                          size: 16,
+                          color: Color(0xFF2979FF),
+                        ),
                         const SizedBox(width: 8),
-                        Text(livraison.nomClient,
-                            style: const TextStyle(
-                                fontWeight: FontWeight.w600,
-                                fontSize: 14,
-                                color: Color(0xFF1A1A2E))),
+                        Text(
+                          livraison.nomClient,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w600,
+                            fontSize: 14,
+                            color: Color(0xFF1A1A2E),
+                          ),
+                        ),
                         const Spacer(),
                         if (estTerminee)
                           Row(
                             children: [
-                              const Icon(Icons.access_time,
-                                  size: 13, color: Colors.grey),
+                              const Icon(
+                                Icons.access_time,
+                                size: 13,
+                                color: Colors.grey,
+                              ),
                               const SizedBox(width: 4),
-                              Text(livraison.duree,
-                                  style: const TextStyle(
-                                      fontSize: 11,
-                                      color: Colors.grey)),
+                              Text(
+                                livraison.duree,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: Colors.grey,
+                                ),
+                              ),
                             ],
                           ),
                       ],
@@ -386,32 +415,44 @@ class _HistoriqueLivraisonScreenState
                       children: [
                         Column(
                           children: [
-                            const Icon(Icons.circle,
-                                size: 10, color: Color(0xFF43A047)),
+                            const Icon(
+                              Icons.circle,
+                              size: 10,
+                              color: Color(0xFF43A047),
+                            ),
                             Container(
-                                width: 1,
-                                height: 18,
-                                color: Colors.grey.shade300),
-                            const Icon(Icons.location_on,
-                                size: 14, color: Color(0xFFE53935)),
+                              width: 1,
+                              height: 18,
+                              color: Colors.grey.shade300,
+                            ),
+                            const Icon(
+                              Icons.location_on,
+                              size: 14,
+                              color: Color(0xFFE53935),
+                            ),
                           ],
                         ),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Column(
-                            crossAxisAlignment:
-                                CrossAxisAlignment.start,
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(livraison.adresseDepart,
-                                  style: const TextStyle(
-                                      fontSize: 12,
-                                      color: Colors.grey)),
+                              Text(
+                                livraison.adresseDepart,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.grey,
+                                ),
+                              ),
                               const SizedBox(height: 6),
-                              Text(livraison.adresseArrivee,
-                                  style: const TextStyle(
-                                      fontSize: 12,
-                                      color: Color(0xFF1A1A2E),
-                                      fontWeight: FontWeight.w500)),
+                              Text(
+                                livraison.adresseArrivee,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: Color(0xFF1A1A2E),
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -431,7 +472,8 @@ class _HistoriqueLivraisonScreenState
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text('Trajet parcouru',
+                            const Text(
+                              'Trajet parcouru',
                               style: TextStyle(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 12,
@@ -439,37 +481,57 @@ class _HistoriqueLivraisonScreenState
                               ),
                             ),
                             const SizedBox(height: 8),
-                            ...livraison.trajetComplet.split('→').asMap().entries.map((entry) {
-                              final index = entry.key;
-                              final etape = entry.value;
-                              final etapes = livraison.trajetComplet.split('→');
-                              final isLast = index == etapes.length - 1;
-                              return Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
+                            ...livraison.trajetComplet
+                                .split('→')
+                                .asMap()
+                                .entries
+                                .map((entry) {
+                                  final index = entry.key;
+                                  final etape = entry.value;
+                                  final etapes = livraison.trajetComplet.split(
+                                    '→',
+                                  );
+                                  final isLast = index == etapes.length - 1;
+                                  return Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
-                                      Icon(
-                                        isLast ? Icons.location_on : Icons.circle,
-                                        size: isLast ? 16 : 10,
-                                        color: isLast ? Colors.red : const Color(0xFF43A047),
+                                      Row(
+                                        children: [
+                                          Icon(
+                                            isLast
+                                                ? Icons.location_on
+                                                : Icons.circle,
+                                            size: isLast ? 16 : 10,
+                                            color: isLast
+                                                ? Colors.red
+                                                : const Color(0xFF43A047),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: Text(
+                                              etape.trim(),
+                                              style: const TextStyle(
+                                                fontSize: 11,
+                                                color: Color(0xFF555555),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                       ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: Text(etape.trim(),
-                                          style: const TextStyle(fontSize: 11, color: Color(0xFF555555)),
+                                      if (!isLast)
+                                        const Padding(
+                                          padding: EdgeInsets.only(left: 7),
+                                          child: Icon(
+                                            Icons.arrow_downward,
+                                            size: 14,
+                                            color: Colors.grey,
+                                          ),
                                         ),
-                                      ),
                                     ],
-                                  ),
-                                  if (!isLast)
-                                    const Padding(
-                                      padding: EdgeInsets.only(left: 7),
-                                      child: Icon(Icons.arrow_downward, size: 14, color: Colors.grey),
-                                    ),
-                                ],
-                              );
-                            }).toList(),
+                                  );
+                                })
+                                .toList(),
                           ],
                         ),
                       ),
@@ -482,20 +544,22 @@ class _HistoriqueLivraisonScreenState
                       children: [
                         // Montant
                         Column(
-                          crossAxisAlignment:
-                              CrossAxisAlignment.start,
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
                               '${livraison.montant.toInt()} FCFA',
                               style: const TextStyle(
-                                  color: Color(0xFF2979FF),
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 16),
+                                color: Color(0xFF2979FF),
+                                fontWeight: FontWeight.bold,
+                                fontSize: 16,
+                              ),
                             ),
                             Text(
                               '${livraison.distanceKm} km',
                               style: const TextStyle(
-                                  fontSize: 11, color: Colors.grey),
+                                fontSize: 11,
+                                color: Colors.grey,
+                              ),
                             ),
                           ],
                         ),
@@ -503,7 +567,8 @@ class _HistoriqueLivraisonScreenState
                         // Bouton voir trajet
                         TextButton.icon(
                           onPressed: () => setLocalState(
-                              () => _afficherTrajet = !_afficherTrajet),
+                            () => _afficherTrajet = !_afficherTrajet,
+                          ),
                           icon: Icon(
                             _afficherTrajet
                                 ? Icons.keyboard_arrow_up
@@ -512,12 +577,11 @@ class _HistoriqueLivraisonScreenState
                             color: const Color(0xFF2979FF),
                           ),
                           label: Text(
-                            _afficherTrajet
-                                ? 'Masquer trajet'
-                                : 'Voir trajet',
+                            _afficherTrajet ? 'Masquer trajet' : 'Voir trajet',
                             style: const TextStyle(
-                                color: Color(0xFF2979FF),
-                                fontSize: 12),
+                              color: Color(0xFF2979FF),
+                              fontSize: 12,
+                            ),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -531,10 +595,17 @@ class _HistoriqueLivraisonScreenState
                               ),
                             ),
                           ),
-                          icon: const Icon(Icons.map, size: 16, color: Color(0xFF43A047)),
+                          icon: const Icon(
+                            Icons.map,
+                            size: 16,
+                            color: Color(0xFF43A047),
+                          ),
                           label: const Text(
                             'Voir carte',
-                            style: TextStyle(color: Color(0xFF43A047), fontSize: 12),
+                            style: TextStyle(
+                              color: Color(0xFF43A047),
+                              fontSize: 12,
+                            ),
                           ),
                         ),
                       ],
@@ -556,8 +627,10 @@ class _HistoriqueLivraisonScreenState
         children: [
           Icon(Icons.history, size: 60, color: Colors.grey),
           SizedBox(height: 12),
-          Text('Aucun historique trouvé',
-              style: TextStyle(color: Colors.grey, fontSize: 15)),
+          Text(
+            'Aucun historique trouvé',
+            style: TextStyle(color: Colors.grey, fontSize: 15),
+          ),
         ],
       ),
     );

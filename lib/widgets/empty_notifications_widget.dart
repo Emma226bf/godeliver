@@ -18,7 +18,7 @@ class EmptyNotificationsWidget extends StatelessWidget {
                 Icon(
                   Icons.chat_bubble_outline_rounded,
                   size: 80,
-                  color: Colors.grey.withOpacity(0.4),
+                  color: Colors.grey.withValues(alpha: 0.4),
                 ),
                 Positioned(
                   top: 0,
@@ -33,7 +33,7 @@ class EmptyNotificationsWidget extends StatelessWidget {
                       width: 20,
                       height: 20,
                       decoration: BoxDecoration(
-                        color: Colors.grey.withOpacity(0.4),
+                        color: Colors.grey.withValues(alpha: 0.4),
                         shape: BoxShape.circle,
                       ),
                       child: const Center(
@@ -66,7 +66,7 @@ class EmptyNotificationsWidget extends StatelessWidget {
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 14,
-                color: Colors.grey.withOpacity(0.7),
+                color: Colors.grey.withValues(alpha: 0.7),
                 height: 1.5,
               ),
             ),

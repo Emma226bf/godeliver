@@ -3,7 +3,7 @@ import '../../Backend/notification_triggers.dart';
 import 'detail_livraison_screen.dart';
 import 'accepter_livraison_screen.dart';
 import 'refuser_livraison_screen.dart';
-import '../confirmation_flow.dart';
+import '../page_livreur/confirmation_flow.dart';
 
 class Livraison {
   final String id;
@@ -41,7 +41,10 @@ class Livraison {
   });
 
   static String genererCode() {
-    return (10000 + (DateTime.now().millisecond * 90)).toString().substring(0, 5);
+    return (10000 + (DateTime.now().millisecond * 90)).toString().substring(
+      0,
+      5,
+    );
   }
 }
 
@@ -142,7 +145,10 @@ class _LivraisonScreenState extends State<LivraisonScreen>
   void initState() {
     super.initState();
     _tabController = TabController(
-        length: 4, vsync: this, initialIndex: widget.ongletInitial);
+      length: 4,
+      vsync: this,
+      initialIndex: widget.ongletInitial,
+    );
     _tabController.addListener(() {
       setState(() {});
     });
@@ -201,12 +207,16 @@ class _LivraisonScreenState extends State<LivraisonScreen>
   void _accepterLivraison(Livraison livraison) async {
     final bool? result = await Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => AccepterLivraisonScreen(livraison: livraison)),
+      MaterialPageRoute(
+        builder: (_) => AccepterLivraisonScreen(livraison: livraison),
+      ),
     );
     if (result == true) {
       setState(() => livraison.statut = 'en_cours');
       _tabController.animateTo(2);
-      try { await NotificationTriggers.livreurAccepte(livraison.id); } catch(_) {}
+      try {
+        await NotificationTriggers.livreurAccepte(livraison.id);
+      } catch (_) {}
     }
   }
 
@@ -214,11 +224,18 @@ class _LivraisonScreenState extends State<LivraisonScreen>
   void _refuserLivraison(Livraison livraison) async {
     final bool? result = await Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => RefuserLivraisonScreen(livraison: livraison)),
+      MaterialPageRoute(
+        builder: (_) => RefuserLivraisonScreen(livraison: livraison),
+      ),
     );
     if (result == true) {
       setState(() => livraison.statut = 'annule');
-      try { await NotificationTriggers.livreurRefuse(livraison.id, raison: 'Refusé par le livreur'); } catch(_) {}
+      try {
+        await NotificationTriggers.livreurRefuse(
+          livraison.id,
+          raison: 'Refusé par le livreur',
+        );
+      } catch (_) {}
     }
   }
 
@@ -231,17 +248,29 @@ class _LivraisonScreenState extends State<LivraisonScreen>
           codeAttendu: livraison.codeConfirmation ?? '12345',
           onValidated: () {
             setState(() => livraison.statut = 'termine');
-              try { NotificationTriggers.livraisonTerminee(livraison.id); } catch(_) {}
-            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-              content: Row(children: [
-                const Icon(Icons.check_circle, color: Colors.white, size: 18),
-                const SizedBox(width: 10),
-                Text('🎉 Livraison ${livraison.id} terminée !'),
-              ]),
-              backgroundColor: const Color(0xFF43A047),
-              behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ));
+            try {
+              NotificationTriggers.livraisonTerminee(livraison.id);
+            } catch (_) {}
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Row(
+                  children: [
+                    const Icon(
+                      Icons.check_circle,
+                      color: Colors.white,
+                      size: 18,
+                    ),
+                    const SizedBox(width: 10),
+                    Text('🎉 Livraison ${livraison.id} terminée !'),
+                  ],
+                ),
+                backgroundColor: const Color(0xFF43A047),
+                behavior: SnackBarBehavior.floating,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            );
             _tabController.animateTo(3);
           },
         ),
@@ -255,129 +284,188 @@ class _LivraisonScreenState extends State<LivraisonScreen>
       context: context,
       builder: (_) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Row(children: const [
-          Icon(Icons.location_on_rounded, color: Color(0xFF2979FF), size: 22),
-          SizedBox(width: 8),
-          Text('Confirmer arrivée ?',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-        ]),
+        title: Row(
+          children: const [
+            Icon(Icons.location_on_rounded, color: Color(0xFF2979FF), size: 22),
+            SizedBox(width: 8),
+            Text(
+              'Confirmer arrivée ?',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+            ),
+          ],
+        ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Vous êtes arrivé chez :',
-                style: TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
+            const Text(
+              'Vous êtes arrivé chez :',
+              style: TextStyle(fontSize: 13, color: Color(0xFF6B7280)),
+            ),
             const SizedBox(height: 8),
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                  color: const Color(0xFFF5F7FA),
-                  borderRadius: BorderRadius.circular(10)),
+                color: const Color(0xFFF5F7FA),
+                borderRadius: BorderRadius.circular(10),
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(children: [
-                    const Icon(Icons.person_outline,
-                        size: 14, color: Color(0xFF2979FF)),
-                    const SizedBox(width: 6),
-                    Text(livraison.nomClient,
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.person_outline,
+                        size: 14,
+                        color: Color(0xFF2979FF),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        livraison.nomClient,
                         style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 13,
-                            color: Color(0xFF1A1A2E))),
-                  ]),
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                          color: Color(0xFF1A1A2E),
+                        ),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 4),
-                  Row(children: [
-                    const Icon(Icons.location_on,
-                        size: 14, color: Color(0xFFE53935)),
-                    const SizedBox(width: 6),
-                    Expanded(
-                        child: Text(livraison.adresseArrivee,
-                            style: const TextStyle(
-                                fontSize: 12, color: Color(0xFF6B7280)))),
-                  ]),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.location_on,
+                        size: 14,
+                        color: Color(0xFFE53935),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          livraison.adresseArrivee,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFF6B7280),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 4),
-                  Row(children: [
-                    const Icon(Icons.phone_rounded,
-                        size: 14, color: Color(0xFF43A047)),
-                    const SizedBox(width: 6),
-                    Text(livraison.telephone,
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.phone_rounded,
+                        size: 14,
+                        color: Color(0xFF43A047),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        livraison.telephone,
                         style: const TextStyle(
-                            fontSize: 12, color: Color(0xFF6B7280))),
-                  ]),
+                          fontSize: 12,
+                          color: Color(0xFF6B7280),
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),
             const SizedBox(height: 12),
             Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               decoration: BoxDecoration(
-                color: const Color(0xFF2979FF).withOpacity(0.06),
+                color: const Color(0xFF2979FF).withValues(alpha: 0.06),
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
-                    color: const Color(0xFF2979FF).withOpacity(0.2)),
-              ),
-              child: Row(children: const [
-                Icon(Icons.notifications_active_rounded,
-                    size: 14, color: Color(0xFF2979FF)),
-                SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    'Notification + SMS envoyé automatiquement au client.',
-                    style:
-                        TextStyle(fontSize: 11, color: Color(0xFF2979FF)),
-                  ),
+                  color: const Color(0xFF2979FF).withValues(alpha: 0.2),
                 ),
-              ]),
+              ),
+              child: Row(
+                children: const [
+                  Icon(
+                    Icons.notifications_active_rounded,
+                    size: 14,
+                    color: Color(0xFF2979FF),
+                  ),
+                  SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Notification + SMS envoyé automatiquement au client.',
+                      style: TextStyle(fontSize: 11, color: Color(0xFF2979FF)),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child:
-                const Text('Annuler', style: TextStyle(color: Colors.grey)),
+            child: const Text('Annuler', style: TextStyle(color: Colors.grey)),
           ),
           ElevatedButton.icon(
             onPressed: () {
               Navigator.pop(context);
               setState(() => livraison.arriveeConfirmee = true);
               // TODO: Orange SMS API
-              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                content: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('📍 Arrivée confirmée — ${livraison.nomClient}',
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '📍 Arrivée confirmée — ${livraison.nomClient}',
                         style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                            fontSize: 13)),
-                    const SizedBox(height: 2),
-                    Row(children: [
-                      const Icon(Icons.notifications_active_rounded,
-                          size: 12, color: Colors.white70),
-                      const SizedBox(width: 4),
-                      const Text('Notification ✓',
-                          style: TextStyle(
-                              fontSize: 11, color: Colors.white70)),
-                      const SizedBox(width: 12),
-                      const Icon(Icons.sms_rounded,
-                          size: 12, color: Colors.white70),
-                      const SizedBox(width: 4),
-                      Text('SMS → ${livraison.telephone}',
-                          style: const TextStyle(
-                              fontSize: 11, color: Colors.white70)),
-                    ]),
-                  ],
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                          fontSize: 13,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.notifications_active_rounded,
+                            size: 12,
+                            color: Colors.white70,
+                          ),
+                          const SizedBox(width: 4),
+                          const Text(
+                            'Notification ✓',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Colors.white70,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          const Icon(
+                            Icons.sms_rounded,
+                            size: 12,
+                            color: Colors.white70,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            'SMS → ${livraison.telephone}',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: Colors.white70,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  backgroundColor: const Color(0xFF2979FF),
+                  behavior: SnackBarBehavior.floating,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  duration: const Duration(seconds: 4),
                 ),
-                backgroundColor: const Color(0xFF2979FF),
-                behavior: SnackBarBehavior.floating,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12)),
-                duration: const Duration(seconds: 4),
-              ));
+              );
             },
             icon: const Icon(Icons.location_on_rounded, size: 16),
             label: const Text('Confirmer'),
@@ -385,7 +473,8 @@ class _LivraisonScreenState extends State<LivraisonScreen>
               backgroundColor: const Color(0xFF2979FF),
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10)),
+                borderRadius: BorderRadius.circular(10),
+              ),
             ),
           ),
         ],
@@ -398,93 +487,128 @@ class _LivraisonScreenState extends State<LivraisonScreen>
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
       builder: (_) => Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                    color: Colors.grey.shade300,
-                    borderRadius: BorderRadius.circular(2))),
-            const SizedBox(height: 20),
-            Row(children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                    color: const Color(0xFF2979FF).withOpacity(0.1),
-                    shape: BoxShape.circle),
-                child: const Icon(Icons.person,
-                    color: Color(0xFF2979FF), size: 26),
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Colors.grey.shade300,
+                borderRadius: BorderRadius.circular(2),
               ),
-              const SizedBox(width: 14),
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(livraison.nomClient,
-                    style: const TextStyle(
+            ),
+            const SizedBox(height: 20),
+            Row(
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF2979FF).withValues(alpha: 0.1),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.person,
+                    color: Color(0xFF2979FF),
+                    size: 26,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      livraison.nomClient,
+                      style: const TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 16,
-                        color: Color(0xFF1A1A2E))),
-                Text(livraison.telephone,
-                    style: const TextStyle(
-                        fontSize: 13, color: Color(0xFF6B7280))),
-              ]),
-            ]),
+                        color: Color(0xFF1A1A2E),
+                      ),
+                    ),
+                    Text(
+                      livraison.telephone,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: Color(0xFF6B7280),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
             const SizedBox(height: 24),
-            Row(children: [
-              Expanded(
-                child: GestureDetector(
-                  onTap: () => Navigator.pop(context),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    decoration: BoxDecoration(
+            Row(
+              children: [
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () => Navigator.pop(context),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      decoration: BoxDecoration(
                         color: const Color(0xFF43A047),
-                        borderRadius: BorderRadius.circular(12)),
-                    child: const Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.phone_rounded,
-                            color: Colors.white, size: 20),
-                        SizedBox(width: 8),
-                        Text('Appeler',
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.phone_rounded,
+                            color: Colors.white,
+                            size: 20,
+                          ),
+                          SizedBox(width: 8),
+                          Text(
+                            'Appeler',
                             style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 14)),
-                      ],
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: GestureDetector(
-                  onTap: () => Navigator.pop(context),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    decoration: BoxDecoration(
+                const SizedBox(width: 12),
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () => Navigator.pop(context),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      decoration: BoxDecoration(
                         color: const Color(0xFF2979FF),
-                        borderRadius: BorderRadius.circular(12)),
-                    child: const Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.chat_bubble_rounded,
-                            color: Colors.white, size: 20),
-                        SizedBox(width: 8),
-                        Text('Message',
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.chat_bubble_rounded,
+                            color: Colors.white,
+                            size: 20,
+                          ),
+                          SizedBox(width: 8),
+                          Text(
+                            'Message',
                             style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 14)),
-                      ],
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ]),
+              ],
+            ),
             const SizedBox(height: 8),
           ],
         ),
@@ -500,24 +624,30 @@ class _LivraisonScreenState extends State<LivraisonScreen>
         backgroundColor: const Color(0xFF2979FF),
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded,
-              color: Colors.white, size: 20),
+          icon: const Icon(
+            Icons.arrow_back_ios_new_rounded,
+            color: Colors.white,
+            size: 20,
+          ),
           onPressed: () => Navigator.maybePop(context),
         ),
         title: const Text(
           'Mes Livraisons',
           style: TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
-              fontSize: 17),
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+            fontSize: 17,
+          ),
         ),
         bottom: TabBar(
           controller: _tabController,
           indicatorColor: Colors.white,
           labelColor: Colors.white,
           unselectedLabelColor: Colors.white60,
-          labelStyle:
-              const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+          labelStyle: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
           onTap: (index) => setState(() => _tabController.animateTo(index)),
           tabs: [
             const Tab(text: 'Tous'),
@@ -533,13 +663,16 @@ class _LivraisonScreenState extends State<LivraisonScreen>
                     Container(
                       padding: const EdgeInsets.all(3),
                       decoration: const BoxDecoration(
-                          color: Colors.orange, shape: BoxShape.circle),
+                        color: Colors.orange,
+                        shape: BoxShape.circle,
+                      ),
                       child: Text(
                         '${_livraisons.where((l) => l.statut == 'en_attente').length}',
                         style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 9,
-                            fontWeight: FontWeight.bold),
+                          color: Colors.white,
+                          fontSize: 9,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
                 ],
@@ -557,13 +690,16 @@ class _LivraisonScreenState extends State<LivraisonScreen>
                     Container(
                       padding: const EdgeInsets.all(3),
                       decoration: const BoxDecoration(
-                          color: Colors.white30, shape: BoxShape.circle),
+                        color: Colors.white30,
+                        shape: BoxShape.circle,
+                      ),
                       child: Text(
                         '${_livraisons.where((l) => l.statut == 'en_cours').length}',
                         style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 9,
-                            fontWeight: FontWeight.bold),
+                          color: Colors.white,
+                          fontSize: 9,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
                 ],
@@ -584,8 +720,7 @@ class _LivraisonScreenState extends State<LivraisonScreen>
                     padding: const EdgeInsets.all(16),
                     itemCount: _livraisonsFiltrees.length,
                     itemBuilder: (context, index) {
-                      return _buildCarteLivraison(
-                          _livraisonsFiltrees[index]);
+                      return _buildCarteLivraison(_livraisonsFiltrees[index]);
                     },
                   ),
           ),
@@ -595,10 +730,8 @@ class _LivraisonScreenState extends State<LivraisonScreen>
   }
 
   Widget _buildStatsRapides() {
-    final terminees =
-        _livraisons.where((l) => l.statut == 'termine').length;
-    final enCours =
-        _livraisons.where((l) => l.statut == 'en_cours').length;
+    final terminees = _livraisons.where((l) => l.statut == 'termine').length;
+    final enCours = _livraisons.where((l) => l.statut == 'en_cours').length;
     final gainJour = _livraisons
         .where((l) => l.statut == 'termine' && l.date == 'Aujourd\'hui')
         .fold(0.0, (sum, l) => sum + l.montant);
@@ -610,8 +743,11 @@ class _LivraisonScreenState extends State<LivraisonScreen>
         children: [
           _buildStat('$terminees', 'Terminées', Icons.check_circle_outline),
           _buildStat('$enCours', 'En cours', Icons.delivery_dining),
-          _buildStat('${gainJour.toInt()} F', 'Gains/jour',
-              Icons.account_balance_wallet_outlined),
+          _buildStat(
+            '${gainJour.toInt()} F',
+            'Gains/jour',
+            Icons.account_balance_wallet_outlined,
+          ),
         ],
       ),
     );
@@ -623,21 +759,25 @@ class _LivraisonScreenState extends State<LivraisonScreen>
         margin: const EdgeInsets.symmetric(horizontal: 4),
         padding: const EdgeInsets.symmetric(vertical: 10),
         decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.15),
+          color: Colors.white.withValues(alpha: 0.15),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Column(
           children: [
             Icon(icon, color: Colors.white, size: 20),
             const SizedBox(height: 4),
-            Text(value,
-                style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14)),
-            Text(label,
-                style:
-                    const TextStyle(color: Colors.white70, fontSize: 10)),
+            Text(
+              value,
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+                fontSize: 14,
+              ),
+            ),
+            Text(
+              label,
+              style: const TextStyle(color: Colors.white70, fontSize: 10),
+            ),
           ],
         ),
       ),
@@ -653,40 +793,48 @@ class _LivraisonScreenState extends State<LivraisonScreen>
         children: [
           Row(
             children: [
-              const Text('Urgence:',
-                  style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 12,
-                      color: Color(0xFF1A1A2E))),
+              const Text(
+                'Urgence:',
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 12,
+                  color: Color(0xFF1A1A2E),
+                ),
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(
                     children: ['Tous', 'Urgent', 'Normal', 'Pas pressé']
-                        .map((f) => GestureDetector(
-                              onTap: () =>
-                                  setState(() => _filtreUrgence = f),
-                              child: Container(
-                                margin: const EdgeInsets.only(right: 8),
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 12, vertical: 5),
-                                decoration: BoxDecoration(
-                                  color: _filtreUrgence == f
-                                      ? const Color(0xFF2979FF)
-                                      : const Color(0xFFF0F0F0),
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Text(f,
-                                    style: TextStyle(
-                                      color: _filtreUrgence == f
-                                          ? Colors.white
-                                          : Colors.grey,
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                    )),
+                        .map(
+                          (f) => GestureDetector(
+                            onTap: () => setState(() => _filtreUrgence = f),
+                            child: Container(
+                              margin: const EdgeInsets.only(right: 8),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 5,
                               ),
-                            ))
+                              decoration: BoxDecoration(
+                                color: _filtreUrgence == f
+                                    ? const Color(0xFF2979FF)
+                                    : const Color(0xFFF0F0F0),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text(
+                                f,
+                                style: TextStyle(
+                                  color: _filtreUrgence == f
+                                      ? Colors.white
+                                      : Colors.grey,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ),
+                        )
                         .toList(),
                   ),
                 ),
@@ -698,40 +846,48 @@ class _LivraisonScreenState extends State<LivraisonScreen>
             children: [
               const Icon(Icons.route, size: 15, color: Color(0xFF43A047)),
               const SizedBox(width: 6),
-              const Text('Distance:',
-                  style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 12,
-                      color: Color(0xFF1A1A2E))),
+              const Text(
+                'Distance:',
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 12,
+                  color: Color(0xFF1A1A2E),
+                ),
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(
                     children: ['Tous', '< 5 km', '5-10 km', '> 10 km']
-                        .map((f) => GestureDetector(
-                              onTap: () =>
-                                  setState(() => _filtreDistance = f),
-                              child: Container(
-                                margin: const EdgeInsets.only(right: 8),
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 12, vertical: 5),
-                                decoration: BoxDecoration(
-                                  color: _filtreDistance == f
-                                      ? const Color(0xFF43A047)
-                                      : const Color(0xFFF0F0F0),
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Text(f,
-                                    style: TextStyle(
-                                      color: _filtreDistance == f
-                                          ? Colors.white
-                                          : Colors.grey,
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                    )),
+                        .map(
+                          (f) => GestureDetector(
+                            onTap: () => setState(() => _filtreDistance = f),
+                            child: Container(
+                              margin: const EdgeInsets.only(right: 8),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 5,
                               ),
-                            ))
+                              decoration: BoxDecoration(
+                                color: _filtreDistance == f
+                                    ? const Color(0xFF43A047)
+                                    : const Color(0xFFF0F0F0),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text(
+                                f,
+                                style: TextStyle(
+                                  color: _filtreDistance == f
+                                      ? Colors.white
+                                      : Colors.grey,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ),
+                        )
                         .toList(),
                   ),
                 ),
@@ -751,29 +907,33 @@ class _LivraisonScreenState extends State<LivraisonScreen>
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-              color: Colors.black.withOpacity(0.05),
-              blurRadius: 8,
-              offset: const Offset(0, 2)),
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
         ],
       ),
       child: Column(
         children: [
           // Header
           Container(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
-              color: _couleurStatut(livraison.statut).withOpacity(0.08),
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(16)),
+              color: _couleurStatut(livraison.statut).withValues(alpha: 0.08),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(16),
+              ),
             ),
             child: Row(
               children: [
-                Text(livraison.id,
-                    style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 13,
-                        color: Color(0xFF1A1A2E))),
+                Text(
+                  livraison.id,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                    color: Color(0xFF1A1A2E),
+                  ),
+                ),
                 const SizedBox(width: 8),
                 _buildBadgeUrgence(livraison.urgence),
                 const Spacer(),
@@ -790,18 +950,25 @@ class _LivraisonScreenState extends State<LivraisonScreen>
                 // Client + date
                 Row(
                   children: [
-                    const Icon(Icons.person_outline,
-                        size: 16, color: Color(0xFF2979FF)),
+                    const Icon(
+                      Icons.person_outline,
+                      size: 16,
+                      color: Color(0xFF2979FF),
+                    ),
                     const SizedBox(width: 8),
-                    Text(livraison.nomClient,
-                        style: const TextStyle(
-                            fontWeight: FontWeight.w600,
-                            fontSize: 14,
-                            color: Color(0xFF1A1A2E))),
+                    Text(
+                      livraison.nomClient,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 14,
+                        color: Color(0xFF1A1A2E),
+                      ),
+                    ),
                     const Spacer(),
-                    Text('${livraison.date} ${livraison.heure}',
-                        style: const TextStyle(
-                            fontSize: 11, color: Colors.grey)),
+                    Text(
+                      '${livraison.date} ${livraison.heure}',
+                      style: const TextStyle(fontSize: 11, color: Colors.grey),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -809,30 +976,46 @@ class _LivraisonScreenState extends State<LivraisonScreen>
                 // Adresses
                 Row(
                   children: [
-                    Column(children: [
-                      const Icon(Icons.circle,
-                          size: 10, color: Color(0xFF43A047)),
-                      Container(
+                    Column(
+                      children: [
+                        const Icon(
+                          Icons.circle,
+                          size: 10,
+                          color: Color(0xFF43A047),
+                        ),
+                        Container(
                           width: 1,
                           height: 20,
-                          color: Colors.grey.shade300),
-                      const Icon(Icons.location_on,
-                          size: 14, color: Color(0xFFE53935)),
-                    ]),
+                          color: Colors.grey.shade300,
+                        ),
+                        const Icon(
+                          Icons.location_on,
+                          size: 14,
+                          color: Color(0xFFE53935),
+                        ),
+                      ],
+                    ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(livraison.adresseDepart,
-                              style: const TextStyle(
-                                  fontSize: 12, color: Colors.grey)),
+                          Text(
+                            livraison.adresseDepart,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Colors.grey,
+                            ),
+                          ),
                           const SizedBox(height: 8),
-                          Text(livraison.adresseArrivee,
-                              style: const TextStyle(
-                                  fontSize: 12,
-                                  color: Color(0xFF1A1A2E),
-                                  fontWeight: FontWeight.w500)),
+                          Text(
+                            livraison.adresseArrivee,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF1A1A2E),
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -841,65 +1024,98 @@ class _LivraisonScreenState extends State<LivraisonScreen>
                 const SizedBox(height: 10),
 
                 // Distance + Temps
-                Row(children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF2979FF).withOpacity(0.08),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Row(children: [
-                      const Icon(Icons.route,
-                          size: 13, color: Color(0xFF2979FF)),
-                      const SizedBox(width: 4),
-                      Text('${livraison.distanceKm} km',
-                          style: const TextStyle(
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF2979FF).withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.route,
+                            size: 13,
+                            color: Color(0xFF2979FF),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            '${livraison.distanceKm} km',
+                            style: const TextStyle(
                               fontSize: 11,
                               color: Color(0xFF2979FF),
-                              fontWeight: FontWeight.w600)),
-                    ]),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: Colors.orange.withOpacity(0.08),
-                      borderRadius: BorderRadius.circular(8),
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                    child: Row(children: [
-                      const Icon(Icons.access_time,
-                          size: 13, color: Colors.orange),
-                      const SizedBox(width: 4),
-                      Text('~${livraison.tempsEstimeMin} min',
-                          style: const TextStyle(
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.orange.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.access_time,
+                            size: 13,
+                            color: Colors.orange,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            '~${livraison.tempsEstimeMin} min',
+                            style: const TextStyle(
                               fontSize: 11,
                               color: Colors.orange,
-                              fontWeight: FontWeight.w600)),
-                    ]),
-                  ),
-                ]),
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 10),
 
                 // Colis
                 Container(
                   padding: const EdgeInsets.symmetric(
-                      horizontal: 10, vertical: 6),
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
                   decoration: BoxDecoration(
                     color: const Color(0xFFF5F7FA),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: Row(children: [
-                    const Icon(Icons.inventory_2_outlined,
-                        size: 14, color: Color(0xFF2979FF)),
-                    const SizedBox(width: 6),
-                    Expanded(
-                        child: Text('Colis: ${livraison.natureColis}',
-                            style: const TextStyle(
-                                fontSize: 12,
-                                color: Color(0xFF1A1A2E)))),
-                  ]),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.inventory_2_outlined,
+                        size: 14,
+                        color: Color(0xFF2979FF),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'Colis: ${livraison.natureColis}',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFF1A1A2E),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 12),
 
@@ -907,9 +1123,10 @@ class _LivraisonScreenState extends State<LivraisonScreen>
                 Text(
                   '${livraison.montant.toInt()} FCFA',
                   style: const TextStyle(
-                      color: Color(0xFF2979FF),
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16),
+                    color: Color(0xFF2979FF),
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
                 ),
                 const SizedBox(height: 10),
 
@@ -925,38 +1142,47 @@ class _LivraisonScreenState extends State<LivraisonScreen>
 
   Widget _buildBoutonsAction(Livraison livraison) {
     switch (livraison.statut) {
-
       // ── En attente : Refuser + Accepter ──
       case 'en_attente':
-        return Row(children: [
-          OutlinedButton(
-            onPressed: () => _refuserLivraison(livraison),
-            style: OutlinedButton.styleFrom(
-              side: const BorderSide(color: Colors.red),
-              foregroundColor: Colors.red,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8)),
+        return Row(
+          children: [
+            OutlinedButton(
+              onPressed: () => _refuserLivraison(livraison),
+              style: OutlinedButton.styleFrom(
+                side: const BorderSide(color: Colors.red),
+                foregroundColor: Colors.red,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              child: const Text('Refuser', style: TextStyle(fontSize: 11)),
             ),
-            child: const Text('Refuser', style: TextStyle(fontSize: 11)),
-          ),
-          const SizedBox(width: 6),
-          ElevatedButton(
-            onPressed: () => _accepterLivraison(livraison),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF43A047),
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8)),
+            const SizedBox(width: 6),
+            ElevatedButton(
+              onPressed: () => _accepterLivraison(livraison),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF43A047),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              child: const Text('Accepter', style: TextStyle(fontSize: 11)),
             ),
-            child: const Text('Accepter', style: TextStyle(fontSize: 11)),
-          ),
-        ]);
+          ],
+        );
 
       // ── En cours : Confirmer arrivée + Contacter + Livré ──
       case 'en_cours':
@@ -970,32 +1196,47 @@ class _LivraisonScreenState extends State<LivraisonScreen>
                   ElevatedButton.icon(
                     onPressed: () => _confirmerArrivee(livraison),
                     icon: const Icon(Icons.location_on_rounded, size: 12),
-                    label: const Text('Arrivée',
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                    label: const Text(
+                      'Arrivée',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF7C4DFF),
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 7,
+                      ),
                       minimumSize: Size.zero,
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8)),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 6),
                   OutlinedButton.icon(
                     onPressed: () => _contacterClient(livraison),
                     icon: const Icon(Icons.phone_rounded, size: 12),
-                    label: const Text('Contacter',
-                        style: TextStyle(fontSize: 11)),
+                    label: const Text(
+                      'Contacter',
+                      style: TextStyle(fontSize: 11),
+                    ),
                     style: OutlinedButton.styleFrom(
                       side: const BorderSide(color: Color(0xFF2979FF)),
                       foregroundColor: const Color(0xFF2979FF),
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 7,
+                      ),
                       minimumSize: Size.zero,
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8)),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 6),
@@ -1006,11 +1247,15 @@ class _LivraisonScreenState extends State<LivraisonScreen>
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF43A047),
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 7,
+                      ),
                       minimumSize: Size.zero,
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8)),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
                     ),
                   ),
                 ],
@@ -1020,32 +1265,57 @@ class _LivraisonScreenState extends State<LivraisonScreen>
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF7C4DFF).withOpacity(0.08),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: const Color(0xFF7C4DFF).withOpacity(0.3)),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 5,
                     ),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: const [
-                      Icon(Icons.check_circle_rounded, size: 12, color: Color(0xFF7C4DFF)),
-                      SizedBox(width: 4),
-                      Text('Arrivée confirmée ✓',
-                          style: TextStyle(fontSize: 10, color: Color(0xFF7C4DFF),
-                              fontWeight: FontWeight.w600)),
-                    ]),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF7C4DFF).withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: const Color(0xFF7C4DFF).withValues(alpha: 0.3),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: const [
+                        Icon(
+                          Icons.check_circle_rounded,
+                          size: 12,
+                          color: Color(0xFF7C4DFF),
+                        ),
+                        SizedBox(width: 4),
+                        Text(
+                          'Arrivée confirmée ✓',
+                          style: TextStyle(
+                            fontSize: 10,
+                            color: Color(0xFF7C4DFF),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                   const SizedBox(width: 6),
                   OutlinedButton.icon(
                     onPressed: () => _contacterClient(livraison),
                     icon: const Icon(Icons.phone_rounded, size: 12),
-                    label: const Text('Contacter', style: TextStyle(fontSize: 11)),
+                    label: const Text(
+                      'Contacter',
+                      style: TextStyle(fontSize: 11),
+                    ),
                     style: OutlinedButton.styleFrom(
                       side: const BorderSide(color: Color(0xFF2979FF)),
                       foregroundColor: const Color(0xFF2979FF),
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 7,
+                      ),
                       minimumSize: Size.zero,
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 6),
@@ -1056,10 +1326,15 @@ class _LivraisonScreenState extends State<LivraisonScreen>
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF43A047),
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 7,
+                      ),
                       minimumSize: Size.zero,
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
                     ),
                   ),
                 ],
@@ -1071,20 +1346,20 @@ class _LivraisonScreenState extends State<LivraisonScreen>
       default:
         return OutlinedButton(
           onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                  builder: (_) =>
-                      DetailLivraisonScreen(livraison: livraison))),
+            context,
+            MaterialPageRoute(
+              builder: (_) => DetailLivraisonScreen(livraison: livraison),
+            ),
+          ),
           style: OutlinedButton.styleFrom(
             side: const BorderSide(color: Color(0xFF2979FF)),
             foregroundColor: const Color(0xFF2979FF),
-            padding:
-                const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8)),
+              borderRadius: BorderRadius.circular(8),
+            ),
           ),
-          child:
-              const Text('Voir détails', style: TextStyle(fontSize: 12)),
+          child: const Text('Voir détails', style: TextStyle(fontSize: 12)),
         );
     }
   }
@@ -1108,13 +1383,18 @@ class _LivraisonScreenState extends State<LivraisonScreen>
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
+        color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: color.withOpacity(0.3)),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
-      child: Text(label,
-          style: TextStyle(
-              color: color, fontSize: 10, fontWeight: FontWeight.w600)),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: color,
+          fontSize: 10,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
     );
   }
 
@@ -1137,12 +1417,17 @@ class _LivraisonScreenState extends State<LivraisonScreen>
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
+        color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(10),
       ),
-      child: Text(label,
-          style: TextStyle(
-              color: color, fontSize: 10, fontWeight: FontWeight.w600)),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: color,
+          fontSize: 10,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
     );
   }
 
@@ -1166,8 +1451,10 @@ class _LivraisonScreenState extends State<LivraisonScreen>
         children: [
           Icon(Icons.delivery_dining, size: 60, color: Colors.grey),
           SizedBox(height: 12),
-          Text('Aucune livraison trouvée',
-              style: TextStyle(color: Colors.grey, fontSize: 15)),
+          Text(
+            'Aucune livraison trouvée',
+            style: TextStyle(color: Colors.grey, fontSize: 15),
+          ),
         ],
       ),
     );

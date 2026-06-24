@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'transfert_argent_screen.dart';
 
-
 class HistoriquePaiementsScreen extends StatefulWidget {
   const HistoriquePaiementsScreen({super.key});
 
   @override
-  State<HistoriquePaiementsScreen> createState() => _HistoriquePaiementsScreenState();
+  State<HistoriquePaiementsScreen> createState() =>
+      _HistoriquePaiementsScreenState();
 }
 
 class _HistoriquePaiementsScreenState extends State<HistoriquePaiementsScreen> {
@@ -62,7 +62,11 @@ class _HistoriquePaiementsScreenState extends State<HistoriquePaiementsScreen> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, color: _darkBlue, size: 20),
+          icon: const Icon(
+            Icons.arrow_back_ios_new,
+            color: _darkBlue,
+            size: 20,
+          ),
           onPressed: () => Navigator.pop(context),
         ),
         title: const Text(
@@ -88,7 +92,7 @@ class _HistoriquePaiementsScreenState extends State<HistoriquePaiementsScreen> {
                 borderRadius: BorderRadius.circular(20),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.05),
+                    color: Colors.black.withValues(alpha: 0.05),
                     blurRadius: 15,
                     offset: const Offset(0, 5),
                   ),
@@ -104,11 +108,7 @@ class _HistoriquePaiementsScreenState extends State<HistoriquePaiementsScreen> {
                       isSelected: _selectedTab == 0,
                     ),
                   ),
-                  Container(
-                    width: 1,
-                    height: 50,
-                    color: Colors.grey.shade200,
-                  ),
+                  Container(width: 1, height: 50, color: Colors.grey.shade200),
                   Expanded(
                     child: _buildTabItem(
                       index: 1,
@@ -141,9 +141,12 @@ class _HistoriquePaiementsScreenState extends State<HistoriquePaiementsScreen> {
                 itemBuilder: (context, index) {
                   final tx = _transactions[index];
                   final isNegative = tx['amount'] < 0;
-                  
+
                   return Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 12,
+                    ),
                     child: Row(
                       children: [
                         // Avatar
@@ -151,7 +154,7 @@ class _HistoriquePaiementsScreenState extends State<HistoriquePaiementsScreen> {
                           width: 48,
                           height: 48,
                           decoration: BoxDecoration(
-                            color: _blue.withOpacity(0.1),
+                            color: _blue.withValues(alpha: 0.1),
                             shape: BoxShape.circle,
                           ),
                           child: const Icon(
@@ -202,7 +205,9 @@ class _HistoriquePaiementsScreenState extends State<HistoriquePaiementsScreen> {
                               style: TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.bold,
-                                color: isNegative ? Colors.redAccent : Colors.greenAccent.shade700,
+                                color: isNegative
+                                    ? Colors.redAccent
+                                    : Colors.greenAccent.shade700,
                               ),
                             ),
                           ],
@@ -244,7 +249,9 @@ class _HistoriquePaiementsScreenState extends State<HistoriquePaiementsScreen> {
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: isSelected ? _blue.withOpacity(0.1) : Colors.grey.shade50,
+              color: isSelected
+                  ? _blue.withValues(alpha: 0.1)
+                  : Colors.grey.shade50,
               shape: BoxShape.circle,
             ),
             child: Icon(
