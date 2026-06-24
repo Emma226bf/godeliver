@@ -5,6 +5,7 @@ import 'cadeaux_screen.dart';
 import '../chekete/historique_livraison_screen.dart';
 import '../chekete/livraison_screen.dart';
 import 'demandes_livraison_screen.dart';
+import 'acceptation_livraison_screen.dart';
 import '../../services/godeliver_state.dart';
 import '../../services/supabase_service.dart';
 
@@ -68,8 +69,40 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
     goDeliverState.addListener(_onNouvellesDemandes);
   }
 
+  final Set<String> _shownOrderIds = {};
+  bool _isShowingAcceptSheet = false;
+
   void _onNouvellesDemandes() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+
+    // Déclenchement automatique de la fiche si une nouvelle demande en attente apparaît et qu'on est disponible
+    if (_isAvailable && goDeliverState.demandesEnAttente.isNotEmpty && !_isShowingAcceptSheet) {
+      final nouvelleDemande = goDeliverState.demandesEnAttente.first;
+      
+      if (!_shownOrderIds.contains(nouvelleDemande.id)) {
+        _shownOrderIds.add(nouvelleDemande.id);
+        _isShowingAcceptSheet = true;
+        
+        AcceptationLivraisonScreen.show(
+          context,
+          orderId: nouvelleDemande.id,
+          estGain: nouvelleDemande.fraisLivraison.toDouble(),
+          distanceKm: 4.2, 
+          originName: 'Restaurant KFC',
+          originAddress: 'Avenue de l\'Indépendance',
+          destinationName: nouvelleDemande.acheteurNom,
+          destinationAddress: nouvelleDemande.adresseLivraison,
+        ).then((accepted) {
+          _isShowingAcceptSheet = false;
+          if (accepted == true) {
+            goDeliverState.accepterDemande(nouvelleDemande.id);
+          } else {
+            goDeliverState.refuserDemande(nouvelleDemande.id, message: 'Expiré ou refusé');
+          }
+        });
+      }
+    }
   }
 
   @override
@@ -1478,6 +1511,108 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                                     onChanged: (val) =>
                                         goDeliverState.setAvailable(val),
                                     activeColor: const Color(0xFF43A047),
+                                  ),
+                                ],
+                              ),
+                            ),
+
+                            const SizedBox(height: 16),
+
+                            // ── Section de test : Simulation de réception d'une livraison ──
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(16),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF1E293B), // Fond sombre premium
+                                borderRadius: BorderRadius.circular(16),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withOpacity(0.08),
+                                    blurRadius: 10,
+                                    offset: const Offset(0, 4),
+                                  ),
+                                ],
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.all(6),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFF10B981).withOpacity(0.15),
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: const Icon(
+                                          Icons.notifications_active_rounded,
+                                          color: Color(0xFF10B981),
+                                          size: 18,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      const Text(
+                                        'Simuler une livraison',
+                                        style: TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 15,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 8),
+                                  const Text(
+                                    'Affiche la fiche d\'acceptation avec compte à rebours, vibration et sonnerie.',
+                                    style: TextStyle(
+                                      color: Color(0xFF94A3B8), // Slate 400
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 14),
+                                  SizedBox(
+                                    width: double.infinity,
+                                    child: ElevatedButton(
+                                      onPressed: () {
+                                        AcceptationLivraisonScreen.show(
+                                          context,
+                                          orderId: 'DEMO_123',
+                                          estGain: 2500,
+                                          distanceKm: 4.2,
+                                          originName: 'Restaurant KFC',
+                                          originAddress: 'Avenue de l\'Indépendance',
+                                          destinationName: 'Client',
+                                          destinationAddress: 'Ouaga 2000',
+                                        ).then((accepted) {
+                                          if (!context.mounted) return;
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(
+                                              content: Text(accepted == true
+                                                  ? 'Proposition d\'achat acceptée ! 🎉'
+                                                  : 'Proposition expirée ou déclinée 🛑'),
+                                              backgroundColor: accepted == true
+                                                  ? const Color(0xFF10B981)
+                                                  : const Color(0xFFEF4444),
+                                            ),
+                                          );
+                                        });
+                                      },
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: const Color(0xFF2196F3),
+                                        foregroundColor: Colors.white,
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(12),
+                                        ),
+                                        padding: const EdgeInsets.symmetric(vertical: 12),
+                                      ),
+                                      child: const Text(
+                                        'LANCER LE TEST',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          letterSpacing: 0.5,
+                                        ),
+                                      ),
+                                    ),
                                   ),
                                 ],
                               ),
