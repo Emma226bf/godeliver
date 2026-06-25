@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'screens/page_connexion/welcome_screen.dart';
 import 'services/godeliver_state.dart';
+import 'services/supabase_service.dart'; // <-- ajout
 import 'theme/app_theme.dart';
 
 /// RouteObserver global — utilisé par HomeAcheteurScreen pour détecter le retour
@@ -16,6 +17,9 @@ Future<void> main() async {
     anonKey: 'sb_publishable_94sc-gcVJYctrhp_JRqL1A_RFmoQSv2',
   );
   await goDeliverState.loadProfileFromPrefs();
+
+  // Initialise l'écouteur d'authentification pour recharger le profil à chaque reconnexion
+  SupabaseService.initAuthListener();
 
   runApp(const MyApp());
 }
