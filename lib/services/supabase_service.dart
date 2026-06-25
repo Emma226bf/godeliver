@@ -522,6 +522,196 @@ class SupabaseService {
     });
   }
 
+  /// Stream en temps réel des messages d'une conversation donnée
+  /// Retourne tous les messages entre l'utilisateur actuel et [otherUserId]
+  /// Si [otherUserId] est null, retourne les messages avec l'admin (receiver_id IS NULL)
+  static Stream<List<Map<String, dynamic>>> getMessagesStream({
+    String? otherUserId,
+  }) {
+    // Stream général, on filtre côté Flutter car Supabase stream ne supporte pas OR
+    return client
+        .from('messages')
+        .stream(primaryKey: ['id'])
+        .order('created_at', ascending: true);
+  }
+
+  /// Marque un message comme lu
+  static Future<void> markMessageAsRead(String messageId) async {
+    try {
+      await client
+          .from('messages')
+          .update({'is_read': true})
+          .eq('id', messageId);
+    } catch (e) {
+      debugPrint('markMessageAsRead error: $e');
+    }
+  }
+
+  /// Marque tous les messages d'un expéditeur comme lus
+  static Future<void> markConversationAsRead(String senderId) async {
+    final myId = client.auth.currentUser?.id;
+    if (myId == null) return;
+    try {
+      // Pour les messages normaux (peer-to-peer ou réponses admin)
+      await client
+          .from('messages')
+          .update({'is_read': true})
+          .eq('sender_id', senderId)
+          .eq('receiver_id', myId);
+
+      // Pour les messages de support destinés à l'admin (receiver_id est null/vide)
+      try {
+        final profile = await getProfile();
+        final role = profile?['role']?.toString().toLowerCase() ?? '';
+        if (role.contains('admin')) {
+          await client
+              .from('messages')
+              .update({'is_read': true})
+              .eq('sender_id', senderId)
+              .filter('receiver_id', 'is', null);
+        }
+      } catch (inner) {
+        debugPrint('markConversationAsRead admin check error: $inner');
+      }
+    } catch (e) {
+      debugPrint('markConversationAsRead error: $e');
+    }
+  }
+
+  /// Récupère les utilisateurs par rôle (pour composer une nouvelle conversation)
+  static Future<List<Map<String, dynamic>>> fetchUsersByRole(String role) async {
+    try {
+      final myId = client.auth.currentUser?.id;
+      final results = await client
+          .from('profiles')
+          .select('id, first_name, last_name, email, role, avatar_url, last_seen, is_active')
+          .eq('role', role)
+          .order('first_name', ascending: true);
+      // Exclure l'utilisateur actuel
+      return results.where((u) => u['id'] != myId).toList();
+    } catch (e) {
+      debugPrint('fetchUsersByRole error: $e');
+      return [];
+    }
+  }
+
+  /// Récupère la liste des conversations de l'utilisateur actuel.
+  /// Retourne les profils des interlocuteurs avec le dernier message et
+  /// le nombre de messages non lus.
+  static Future<List<Map<String, dynamic>>> fetchConversations() async {
+    final myId = client.auth.currentUser?.id;
+    if (myId == null) return [];
+
+    try {
+      // Récupérer tous les messages qui impliquent cet utilisateur
+      final msgs = await client
+          .from('messages')
+          .select('id, sender_id, receiver_id, content, is_read, created_at')
+          .or('sender_id.eq.$myId,receiver_id.eq.$myId')
+          .order('created_at', ascending: false);
+
+      // Regrouper par interlocuteur (l'autre côté de la conversation)
+      final Map<String, Map<String, dynamic>> convMap = {};
+
+      for (final msg in msgs) {
+        final senderId = msg['sender_id']?.toString() ?? '';
+        final receiverId = msg['receiver_id']?.toString() ?? '';
+
+        // Déterminer qui est l'interlocuteur
+        String? otherId;
+        if (senderId == myId && receiverId.isNotEmpty) {
+          otherId = receiverId;
+        } else if (receiverId == myId && senderId.isNotEmpty) {
+          otherId = senderId;
+        } else if (senderId == myId && receiverId.isEmpty) {
+          otherId = '__admin__'; // Message vers l'admin
+        } else if (receiverId == myId && senderId.isNotEmpty) {
+          otherId = senderId;
+        }
+
+        if (otherId == null) continue;
+
+        if (!convMap.containsKey(otherId)) {
+          convMap[otherId] = {
+            'otherId': otherId,
+            'lastMessage': msg['content'] ?? '',
+            'lastTime': msg['created_at'] ?? '',
+            'unreadCount': 0,
+          };
+        }
+
+        // Compter les non-lus (messages reçus non lus)
+        if (receiverId == myId && msg['is_read'] != true) {
+          convMap[otherId]!['unreadCount'] =
+              (convMap[otherId]!['unreadCount'] as int) + 1;
+        }
+      }
+
+      if (convMap.isEmpty) return [];
+
+      // Récupérer les profils des interlocuteurs
+      final otherIds = convMap.keys
+          .where((id) => id != '__admin__')
+          .toList();
+
+      Map<String, Map<String, dynamic>> profilesMap = {};
+      if (otherIds.isNotEmpty) {
+        try {
+          final profiles = await client
+              .from('profiles')
+              .select('id, first_name, last_name, email, role, avatar_url, last_seen')
+              .inFilter('id', otherIds);
+          for (final p in profiles) {
+            profilesMap[p['id']] = p;
+          }
+        } catch (e) {
+          debugPrint('fetchConversations profiles error: $e');
+        }
+      }
+
+      // Construire la liste finale
+      final List<Map<String, dynamic>> result = [];
+      for (final entry in convMap.entries) {
+        final otherId = entry.key;
+        final conv = entry.value;
+
+        if (otherId == '__admin__') {
+          result.add({
+            ...conv,
+            'otherName': 'Support GoDeliver',
+            'otherRole': 'Admin',
+            'otherAvatar': null,
+            'isAdmin': true,
+          });
+        } else {
+          final profile = profilesMap[otherId];
+          if (profile != null) {
+            final nom =
+                '${profile['first_name'] ?? ''} ${profile['last_name'] ?? ''}'
+                    .trim();
+            result.add({
+              ...conv,
+              'otherName': nom.isEmpty ? 'Utilisateur' : nom,
+              'otherRole': profile['role'] ?? 'client',
+              'otherAvatar': profile['avatar_url'],
+              'isAdmin': false,
+              'lastSeen': profile['last_seen'],
+            });
+          }
+        }
+      }
+
+      // Trier par dernier message (plus récent en premier)
+      result.sort((a, b) =>
+          (b['lastTime'] as String).compareTo(a['lastTime'] as String));
+
+      return result;
+    } catch (e) {
+      debugPrint('fetchConversations error: $e');
+      return [];
+    }
+  }
+
   // --- LIVRAISONS (côté Livreur) ---
 
   /// Récupère les commandes assignées ou en attente pour le livreur connecté
