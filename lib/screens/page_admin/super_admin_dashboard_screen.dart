@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../services/supabase_service.dart';
 import '../page_connexion/login_screen.dart';
@@ -6,6 +7,7 @@ const Color _bleu = Color(0xFF2196F3);
 const Color _vert = Color(0xFF00BFA5);
 const Color _orange = Color(0xFFFF9800);
 const Color _violet = Color(0xFF7C4DFF);
+const Color _rouge = Color(0xFFEF4444);
 const Color _darkText = Color(0xFF1A1A2E);
 const Color _greyText = Color(0xFF6B7280);
 
@@ -39,6 +41,7 @@ class _SuperAdminDashboardScreenState
   Future<Map<String, dynamic>?>? _profileFuture;
   Future<List<Map<String, dynamic>>>? _adminsFuture;
   Future<List<Map<String, dynamic>>>? _connectedUsersFuture;
+  Timer? _heartbeatTimer;
 
   // ─── Menu fixe du Super Admin (non cumulatif, propre à ce rôle) ───
   static const List<Map<String, dynamic>> _menuItems = [
@@ -55,31 +58,55 @@ class _SuperAdminDashboardScreenState
     _profileFuture = SupabaseService.getProfile();
     _adminsFuture = _fetchAdminsSafely();
     _connectedUsersFuture = _fetchConnectedUsersSafely();
+
+    // Heartbeat : met à jour last_seen immédiatement, puis toutes les 2 minutes,
+    // pour que "Suivi du trafic" reflète une présence en quasi temps réel.
+    SupabaseService.updateLastSeen();
+    _heartbeatTimer = Timer.periodic(const Duration(minutes: 2), (_) {
+      SupabaseService.updateLastSeen();
+    });
   }
 
+  @override
+  void dispose() {
+    _heartbeatTimer?.cancel();
+    super.dispose();
+  }
+
+  /// Les admins vivent dans la table `admins` (champ `admin_level`),
+  /// PAS dans `profiles`. fetchAdminUsers() interroge directement cette table.
   Future<List<Map<String, dynamic>>> _fetchAdminsSafely() async {
     try {
-      // À adapter selon la méthode réelle exposée par SupabaseService,
-      // ex: SupabaseService.fetchUsersWithRoles() filtré sur role admin*.
-      final users = await SupabaseService.fetchUsersWithRoles();
-      return users
-          .where((u) => (u['role'] ?? '').toString().contains('admin'))
-          .toList();
+      return await SupabaseService.fetchAdminUsers();
     } catch (e) {
       debugPrint('Fallback admins: $e');
       return [];
     }
   }
 
+  /// Utilisateurs (profiles + admins) connectés dans les dernières 24h,
+  /// triés par last_seen décroissant.
   Future<List<Map<String, dynamic>>> _fetchConnectedUsersSafely() async {
     try {
-      // Placeholder : à remplacer par un vrai appel
-      // (ex: SupabaseService.fetchConnectedUsers()) quand il existera.
-      return [];
+      return await SupabaseService.fetchRecentlyConnectedUsers();
     } catch (e) {
       debugPrint('Fallback connected users: $e');
       return [];
     }
+  }
+
+  Future<void> _refreshAdmins() async {
+    setState(() {
+      _adminsFuture = _fetchAdminsSafely();
+    });
+    await _adminsFuture;
+  }
+
+  Future<void> _refreshConnectedUsers() async {
+    setState(() {
+      _connectedUsersFuture = _fetchConnectedUsersSafely();
+    });
+    await _connectedUsersFuture;
   }
 
   @override
@@ -528,14 +555,18 @@ class _SuperAdminDashboardScreenState
             final admins = snapshot.hasData ? snapshot.data![0] : [];
             final connected = snapshot.hasData ? snapshot.data![1] : [];
 
-            final admin1Count =
-                admins.where((a) => a['role'] == 'admin1').length;
-            final admin2Count =
-                admins.where((a) => a['role'] == 'admin2').length;
-            final admin3Count =
-                admins.where((a) => a['role'] == 'admin3').length;
-            final superAdminCount =
-                admins.where((a) => a['role'] == 'super_admin').length;
+            final admin1Count = admins
+                .where((a) => a['admin_level'] == 'admin1')
+                .length;
+            final admin2Count = admins
+                .where((a) => a['admin_level'] == 'admin2')
+                .length;
+            final admin3Count = admins
+                .where((a) => a['admin_level'] == 'admin3')
+                .length;
+            final superAdminCount = admins
+                .where((a) => a['admin_level'] == 'super_admin')
+                .length;
 
             return SingleChildScrollView(
               scrollDirection: Axis.horizontal,
@@ -651,9 +682,7 @@ class _SuperAdminDashboardScreenState
             ),
             const SizedBox(width: 12),
             ElevatedButton.icon(
-              onPressed: () {
-                // TODO: ouvrir le formulaire de création d'un nouvel admin
-              },
+              onPressed: () => _showCreateAdminDialog(),
               icon: const Icon(Icons.add, size: 18),
               label: const Text('Nouvel admin'),
               style: ElevatedButton.styleFrom(
@@ -678,6 +707,13 @@ class _SuperAdminDashboardScreenState
                   padding: EdgeInsets.symmetric(vertical: 30),
                   child: CircularProgressIndicator(),
                 ),
+              );
+            }
+            if (snapshot.hasError) {
+              return _emptyState(
+                icon: Icons.error_outline,
+                title: 'Erreur de chargement',
+                subtitle: '${snapshot.error}',
               );
             }
             var admins = snapshot.data ?? [];
@@ -718,7 +754,8 @@ class _SuperAdminDashboardScreenState
                   final nom =
                       '${a['first_name'] ?? ''} ${a['last_name'] ?? ''}'
                           .trim();
-                  final role = (a['role'] ?? '').toString();
+                  final level = (a['admin_level'] ?? '').toString();
+                  final userId = (a['id'] ?? '').toString();
                   return ListTile(
                     leading: CircleAvatar(
                       backgroundColor: _bleu.withValues(alpha: 0.1),
@@ -735,23 +772,68 @@ class _SuperAdminDashboardScreenState
                       style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
                     subtitle: Text(a['email'] ?? ''),
-                    trailing: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: _bleu.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        role,
-                        style: const TextStyle(
-                          color: _bleu,
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: _bleu.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            _levelLabel(level),
+                            style: const TextStyle(
+                              color: _bleu,
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                         ),
-                      ),
+                        PopupMenuButton<String>(
+                          icon: const Icon(
+                            Icons.more_vert,
+                            color: _greyText,
+                            size: 20,
+                          ),
+                          onSelected: (value) {
+                            if (value == 'revoke') {
+                              _confirmRevokeAdmin(userId, nom);
+                            } else {
+                              _changeAdminLevel(userId, value);
+                            }
+                          },
+                          itemBuilder: (context) => [
+                            const PopupMenuItem(
+                              value: 'admin1',
+                              child: Text('Définir Admin 1'),
+                            ),
+                            const PopupMenuItem(
+                              value: 'admin2',
+                              child: Text('Définir Admin 2'),
+                            ),
+                            const PopupMenuItem(
+                              value: 'admin3',
+                              child: Text('Définir Admin 3'),
+                            ),
+                            const PopupMenuItem(
+                              value: 'super_admin',
+                              child: Text('Définir Super Admin'),
+                            ),
+                            const PopupMenuDivider(),
+                            const PopupMenuItem(
+                              value: 'revoke',
+                              child: Text(
+                                'Révoquer l\'accès admin',
+                                style: TextStyle(color: _rouge),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
                   );
                 },
@@ -763,15 +845,280 @@ class _SuperAdminDashboardScreenState
     );
   }
 
+  String _levelLabel(String level) {
+    switch (level) {
+      case 'super_admin':
+        return 'Super Admin';
+      case 'admin3':
+        return 'Admin 3';
+      case 'admin2':
+        return 'Admin 2';
+      case 'admin1':
+        return 'Admin 1';
+      default:
+        return level.isEmpty ? 'Inconnu' : level;
+    }
+  }
+
+  Future<void> _changeAdminLevel(String userId, String newLevel) async {
+    try {
+      await SupabaseService.updateAdminLevel(userId, newLevel);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Niveau mis à jour : ${_levelLabel(newLevel)}')),
+      );
+      await _refreshAdmins();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Erreur: $e'), backgroundColor: _rouge),
+      );
+    }
+  }
+
+  Future<void> _confirmRevokeAdmin(String userId, String nom) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Révoquer l\'accès admin'),
+        content: Text(
+          'Voulez-vous vraiment révoquer l\'accès administrateur de "$nom" ? '
+          'Cette action est irréversible.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Annuler'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Révoquer', style: TextStyle(color: _rouge)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    try {
+      await SupabaseService.updateAdminLevel(userId, null);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Accès admin révoqué.')),
+      );
+      await _refreshAdmins();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Erreur: $e'), backgroundColor: _rouge),
+      );
+    }
+  }
+
+  Future<void> _showCreateAdminDialog() async {
+    final emailCtrl = TextEditingController();
+    final passwordCtrl = TextEditingController();
+    final firstNameCtrl = TextEditingController();
+    final lastNameCtrl = TextEditingController();
+    String selectedLevel = 'admin1';
+    bool isSubmitting = false;
+    final formKey = GlobalKey<FormState>();
+
+    await showDialog(
+      context: context,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              title: const Text('Nouvel administrateur'),
+              content: SingleChildScrollView(
+                child: Form(
+                  key: formKey,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      TextFormField(
+                        controller: firstNameCtrl,
+                        decoration:
+                            const InputDecoration(labelText: 'Prénom'),
+                        validator: (v) => (v == null || v.trim().isEmpty)
+                            ? 'Requis'
+                            : null,
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: lastNameCtrl,
+                        decoration: const InputDecoration(labelText: 'Nom'),
+                        validator: (v) => (v == null || v.trim().isEmpty)
+                            ? 'Requis'
+                            : null,
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: emailCtrl,
+                        keyboardType: TextInputType.emailAddress,
+                        decoration: const InputDecoration(labelText: 'Email'),
+                        validator: (v) => (v == null || v.trim().isEmpty)
+                            ? 'Requis'
+                            : null,
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: passwordCtrl,
+                        obscureText: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Mot de passe',
+                        ),
+                        validator: (v) => (v == null || v.length < 6)
+                            ? 'Au moins 6 caractères'
+                            : null,
+                      ),
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<String>(
+                        initialValue: selectedLevel,
+                        decoration: const InputDecoration(
+                          labelText: 'Niveau admin',
+                        ),
+                        items: const [
+                          DropdownMenuItem(
+                            value: 'admin1',
+                            child: Text('Admin 1'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'admin2',
+                            child: Text('Admin 2'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'admin3',
+                            child: Text('Admin 3'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'super_admin',
+                            child: Text('Super Admin'),
+                          ),
+                        ],
+                        onChanged: (v) {
+                          if (v != null) {
+                            setDialogState(() => selectedLevel = v);
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: isSubmitting
+                      ? null
+                      : () => Navigator.pop(context),
+                  child: const Text('Annuler'),
+                ),
+                ElevatedButton(
+                  onPressed: isSubmitting
+                      ? null
+                      : () async {
+                          if (!formKey.currentState!.validate()) return;
+                          setDialogState(() => isSubmitting = true);
+                          try {
+                            await SupabaseService.createAdminUser(
+                              emailCtrl.text.trim(),
+                              passwordCtrl.text.trim(),
+                              firstNameCtrl.text.trim(),
+                              lastNameCtrl.text.trim(),
+                              selectedLevel,
+                            );
+                            if (context.mounted) Navigator.pop(context);
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Administrateur créé.'),
+                                ),
+                              );
+                              await _refreshAdmins();
+                            }
+                          } catch (e) {
+                            setDialogState(() => isSubmitting = false);
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text('Erreur: $e'),
+                                  backgroundColor: _rouge,
+                                ),
+                              );
+                            }
+                          }
+                        },
+                  child: isSubmitting
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Text('Créer'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
   // ─── SUIVI DU TRAFIC ───
+  int _traficHours = 24;
+
+  String _formatLastSeen(String? iso) {
+    if (iso == null || iso.isEmpty) return 'Inconnu';
+    final dt = DateTime.tryParse(iso);
+    if (dt == null) return 'Inconnu';
+    final diff = DateTime.now().difference(dt);
+    if (diff.inMinutes < 1) return 'À l\'instant';
+    if (diff.inMinutes < 60) return 'Il y a ${diff.inMinutes} min';
+    if (diff.inHours < 24) return 'Il y a ${diff.inHours} h';
+    return 'Il y a ${diff.inDays} j';
+  }
+
   Widget _buildSuiviTraficView(bool isDesktop) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _sectionHeader(
-          'Suivi du trafic',
-          'Utilisateurs et administrateurs actuellement connectés',
-          Icons.insights_outlined,
+        Row(
+          children: [
+            Expanded(
+              child: _sectionHeader(
+                'Suivi du trafic',
+                'Utilisateurs et administrateurs actuellement connectés',
+                Icons.insights_outlined,
+              ),
+            ),
+            DropdownButton<int>(
+              value: _traficHours,
+              underline: const SizedBox.shrink(),
+              items: const [
+                DropdownMenuItem(value: 1, child: Text('1 heure')),
+                DropdownMenuItem(value: 24, child: Text('24 heures')),
+                DropdownMenuItem(value: 168, child: Text('7 jours')),
+              ],
+              onChanged: (v) {
+                if (v == null) return;
+                setState(() {
+                  _traficHours = v;
+                  _connectedUsersFuture =
+                      SupabaseService.fetchRecentlyConnectedUsers(hours: v);
+                });
+              },
+            ),
+            IconButton(
+              icon: const Icon(Icons.refresh, color: _bleu),
+              onPressed: _refreshConnectedUsers,
+              tooltip: 'Rafraîchir',
+            ),
+          ],
         ),
         const SizedBox(height: 20),
         FutureBuilder<List<Map<String, dynamic>>>(
@@ -785,14 +1132,21 @@ class _SuperAdminDashboardScreenState
                 ),
               );
             }
+            if (snapshot.hasError) {
+              return _emptyState(
+                icon: Icons.error_outline,
+                title: 'Erreur de chargement',
+                subtitle: '${snapshot.error}',
+              );
+            }
             final connected = snapshot.data ?? [];
             if (connected.isEmpty) {
               return _emptyState(
                 icon: Icons.sensors_off_rounded,
                 title: 'Aucune session active pour le moment',
                 subtitle:
-                    'Cette section affichera la liste des utilisateurs et '
-                    'administrateurs connectés en temps réel.',
+                    'Aucun utilisateur ni administrateur connecté sur la '
+                    'période sélectionnée.',
               );
             }
             return Container(
@@ -812,15 +1166,27 @@ class _SuperAdminDashboardScreenState
                   final nom =
                       '${u['first_name'] ?? ''} ${u['last_name'] ?? ''}'
                           .trim();
+                  final isAdmin = u['role'] == 'admin';
+                  final subtitleText = isAdmin
+                      ? _levelLabel((u['admin_level'] ?? '').toString())
+                      : (u['role'] ?? '').toString();
                   return ListTile(
-                    leading: const CircleAvatar(
-                      backgroundColor: Color(0xFFE8F8F0),
-                      child: Icon(Icons.circle, color: _vert, size: 12),
+                    leading: CircleAvatar(
+                      backgroundColor: isAdmin
+                          ? _bleu.withValues(alpha: 0.1)
+                          : const Color(0xFFE8F8F0),
+                      child: Icon(
+                        isAdmin
+                            ? Icons.admin_panel_settings_outlined
+                            : Icons.circle,
+                        color: isAdmin ? _bleu : _vert,
+                        size: isAdmin ? 18 : 12,
+                      ),
                     ),
                     title: Text(nom.isEmpty ? 'Utilisateur' : nom),
-                    subtitle: Text(u['role'] ?? ''),
+                    subtitle: Text(subtitleText),
                     trailing: Text(
-                      u['last_seen'] ?? 'En ligne',
+                      _formatLastSeen(u['last_seen']?.toString()),
                       style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
                     ),
                   );
