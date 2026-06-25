@@ -41,7 +41,47 @@ class SupabaseService {
     await client.auth.signOut();
   }
 
-  // --- PROFILES & SHOPS ---
+  static Map<String, dynamic>? currentUser;
+
+  /// Initialise un écouteur d'état d'authentification.
+  /// Appelé au démarrage de l'application.
+  static void initAuthListener() {
+    client.auth.onAuthStateChange.listen((data) async {
+      final event = data.event;
+      // Recharger le profil lors d'une connexion ou d'un rafraîchissement du token.
+      if (event == AuthChangeEvent.signedIn ||
+          event == AuthChangeEvent.tokenRefreshed) {
+        await _loadUserProfile();
+      } else if (event == AuthChangeEvent.signedOut) {
+        currentUser = null;
+      }
+    });
+  }
+
+  /// Charge le profil complet de l'utilisateur connecté et génère
+  /// une URL signée si l'avatar est stocké dans un bucket privé.
+  static Future<void> _loadUserProfile() async {
+    final profile = await getProfile();
+    if (profile == null) {
+      currentUser = null;
+      return;
+    }
+
+    // Si avatar_url existe, générer une URL signée (bucket privé).
+    if (profile['avatar_url'] != null && profile['avatar_url'].toString().isNotEmpty) {
+      try {
+        final signed = await client.storage
+            .from('avatars')
+            .createSignedUrl(profile['avatar_url'], 3600);
+        profile['avatar_url'] = signed;
+      } catch (e) {
+        // En cas d'erreur, conserver le chemin brut.
+        print('Erreur création URL signée avatar: $e');
+      }
+    }
+    currentUser = Map<String, dynamic>.from(profile);
+  }
+
 
   /// Mettre à jour le profil (ex: après inscription complète)
   /// Utilise upsert pour créer la ligne si elle n'existe pas encore
@@ -65,16 +105,32 @@ class SupabaseService {
     await client.from('vehicles').insert({...data, 'driver_id': userId});
   }
 
-  /// Récupérer le profil de l'utilisateur connecté
+  /// Récupère le profil de l'utilisateur connecté
+  /// Retourne le profil avec éventuellement une URL signée pour l'avatar.
   static Future<Map<String, dynamic>?> getProfile() async {
     final userId = client.auth.currentUser?.id;
     if (userId == null) return null;
-    return await client
+    final result = await client
         .from('profiles')
         .select()
         .eq('id', userId)
         .maybeSingle();
+    if (result == null) return null;
+
+    // Générer une URL signée si besoin.
+    if (result['avatar_url'] != null && result['avatar_url'].toString().isNotEmpty) {
+      try {
+        final signed = await client.storage
+            .from('avatars')
+            .createSignedUrl(result['avatar_url'], 3600);
+        result['avatar_url'] = signed;
+      } catch (e) {
+        print('Erreur création URL signée avatar dans getProfile: $e');
+      }
+    }
+    return result;
   }
+
 
   // --- DATABASE HELPERS ---
 
