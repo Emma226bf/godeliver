@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -52,6 +53,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   int _selectedIndex = 0;
   Future<Map<String, dynamic>?>? _profileFuture;
+  Timer? _heartbeatTimer;
 
   void _mutate(VoidCallback fn) => setState(fn);
 
@@ -886,6 +888,19 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     _commandesFuture = _fetchOrdersSafely();
     _transactionsFuture = _fetchTransactionsSafely();
     _messagesFuture = _fetchMessagesSafely();
+
+    // Heartbeat : met à jour last_seen immédiatement puis toutes les 2 minutes,
+    // pour que "Suivi du trafic" (côté Super Admin) reflète une présence à jour.
+    SupabaseService.updateLastSeen();
+    _heartbeatTimer = Timer.periodic(const Duration(minutes: 2), (_) {
+      SupabaseService.updateLastSeen();
+    });
+  }
+
+  @override
+  void dispose() {
+    _heartbeatTimer?.cancel();
+    super.dispose();
   }
 
   Future<void> _openUrl(String url) async {
