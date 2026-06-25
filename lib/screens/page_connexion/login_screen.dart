@@ -5,6 +5,7 @@ import '../page_livreur/home_livreur_screen.dart';
 import '../page_vendeur/home_vendeur_screen.dart';
 import '../page_acheteur/home_acheteur_screen.dart';
 import '../admin_dashboard_screen.dart';
+import '../page_admin/super_admin_dashboard_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -48,6 +49,16 @@ class _LoginScreenState extends State<LoginScreen>
     super.dispose();
   }
 
+  /// Construit l'écran admin approprié selon le niveau :
+  /// 'super_admin' → écran dédié SuperAdminDashboardScreen
+  /// tout autre niveau ('admin1', 'admin2', 'admin3') → AdminDashboardScreen
+  Widget _adminScreenFor(String adminLevel) {
+    if (adminLevel == 'super_admin') {
+      return const SuperAdminDashboardScreen();
+    }
+    return AdminDashboardScreen(adminLevel: adminLevel);
+  }
+
   // ─── Connexion ────────────────────────────────────────────────
   void _handleLogin() async {
     if (!_formKey.currentState!.validate()) return;
@@ -79,12 +90,10 @@ class _LoginScreenState extends State<LoginScreen>
       if (!mounted) return;
 
       if (adminLevel != null) {
-        // ─── Admin → un seul écran, le niveau filtre le menu ───
+        // ─── Admin → écran dédié selon le niveau ───
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(
-            builder: (_) => AdminDashboardScreen(adminLevel: adminLevel!),
-          ),
+          MaterialPageRoute(builder: (_) => _adminScreenFor(adminLevel!)),
         );
         return;
       }
@@ -416,13 +425,12 @@ class _LoginScreenState extends State<LoginScreen>
                 );
               }),
               const SizedBox(width: 8),
-              // Démo admin → utilise super_admin pour tout voir
+              // Démo admin → Super Admin (écran dédié) pour tout voir
               _boutonAcces('Admin', Icons.admin_panel_settings_outlined, () {
                 Navigator.pushReplacement(
                   context,
                   MaterialPageRoute(
-                    builder: (_) =>
-                        const AdminDashboardScreen(adminLevel: 'super_admin'),
+                    builder: (_) => const SuperAdminDashboardScreen(),
                   ),
                 );
               }),

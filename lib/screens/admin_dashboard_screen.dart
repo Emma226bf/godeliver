@@ -81,10 +81,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       {'title': 'Annonces Promo', 'icon': Icons.campaign_outlined},
       {'title': 'Messages',       'icon': Icons.message_outlined},
     ],
-    'super_admin': [
-      {'title': 'Gestion des admins', 'icon': Icons.admin_panel_settings_outlined},
-      {'title': 'Suivi du trafic',    'icon': Icons.insights_outlined},
-    ],
+    // 'super_admin' n'a plus d'entrée ici : il utilise désormais
+    // l'écran dédié SuperAdminDashboardScreen (page_admin/super_admin_dashboard_screen.dart).
   };
 
   /// Retourne les items visibles pour le niveau courant :
@@ -360,10 +358,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             _buildBoutiquesView(isDesktop)
           else if (title == 'Annonces Promo')
             _buildAnnoncesPromoView(isDesktop)
-          else if (title == 'Gestion des admins')
-            _buildGestionAdminsView(isDesktop)
-          else if (title == 'Suivi du trafic')
-            _buildSuiviTraficView(isDesktop)
           else
             _buildDashboardView(isDesktop),
         ],
@@ -674,27 +668,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           ],
         ],
       ),
-    );
-  }
-
-  // ─── Placeholders Super Admin ───
-  // À remplacer par les vraies vues (idéalement dans leurs propres fichiers `part`,
-  // ex: page_admin/admin_gestion_admins_tab.dart et admin_suivi_trafic_tab.dart)
-  Widget _buildGestionAdminsView(bool isDesktop) {
-    return _adminEmptyState(
-      icon: Icons.admin_panel_settings_outlined,
-      title: 'Gestion des admins',
-      subtitle:
-          'Cette section permettra de créer, modifier et révoquer les comptes administrateurs.',
-    );
-  }
-
-  Widget _buildSuiviTraficView(bool isDesktop) {
-    return _adminEmptyState(
-      icon: Icons.insights_outlined,
-      title: 'Suivi du trafic',
-      subtitle:
-          'Cette section affichera les utilisateurs et administrateurs actuellement connectés.',
     );
   }
 
