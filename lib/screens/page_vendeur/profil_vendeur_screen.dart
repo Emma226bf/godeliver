@@ -6,7 +6,6 @@ import 'home_vendeur_screen.dart';
 import '../page_acheteur/home_acheteur_screen.dart';
 import '../page_livreur/home_livreur_screen.dart';
 import 'interface_vendeur_screen.dart';
-import '../page_livreur/liste_livreurs_screen.dart';
 import 'package:image_picker/image_picker.dart';
 import 'dart:convert';
 import '../../services/supabase_service.dart';
@@ -14,10 +13,10 @@ import '../../services/godeliver_state.dart';
 import 'commandes_vendeur_screen.dart';
 import '../transfert_argent_screen.dart';
 import '../historique_paiements_screen.dart';
-import '../en_construction_screen.dart';
 import 'parametres_boutique_screen.dart';
 import 'methodes_retrait_screen.dart';
 import '../centre_aide_screen.dart';
+import '../chat_screen.dart';
 
 class ProfilVendeurScreen extends StatefulWidget {
   const ProfilVendeurScreen({super.key});
@@ -30,7 +29,7 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
   bool _notificationsEnabled = true;
   String _selectedLanguage = 'Français';
   String _searchQuery = '';
-  TextEditingController _searchController = TextEditingController();
+  final TextEditingController _searchController = TextEditingController();
 
   static const Color _primaryColor = Color(0xFF2196F3);
   static const Color _accentColor = Color(0xFF00BFA5);
@@ -921,7 +920,8 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                   label: 'Notifications',
                   trailing: Switch.adaptive(
                     value: _notificationsEnabled,
-                    activeColor: _accentColor,
+                    activeThumbColor: _accentColor,
+                    activeTrackColor: _accentColor.withValues(alpha: 0.5),
                     onChanged: (val) =>
                         setState(() => _notificationsEnabled = val),
                   ),
@@ -955,6 +955,23 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                       context,
                       MaterialPageRoute(
                         builder: (_) => const CentreAideScreen(),
+                      ),
+                    );
+                  },
+                ),
+                _buildMenuItem(
+                  icon: Icons.headset_mic_outlined,
+                  label: 'Contact support',
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const ChatScreen(
+                          nomInterlocuteur: 'Support GoDeliver',
+                          interlocuteurDisponible: true,
+                          isSupportChat: true,
+                          roleInterlocuteur: 'Admin',
+                        ),
                       ),
                     );
                   },

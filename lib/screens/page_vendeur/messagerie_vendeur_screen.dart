@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../chat_screen.dart';
-import 'commandes_vendeur_screen.dart';
+import '../../services/supabase_service.dart';
 
 class MessagerieVendeurScreen extends StatefulWidget {
   const MessagerieVendeurScreen({super.key});
@@ -10,103 +10,47 @@ class MessagerieVendeurScreen extends StatefulWidget {
       _MessagerieVendeurScreenState();
 }
 
-class _MessagerieVendeurScreenState extends State<MessagerieVendeurScreen> {
+class _MessagerieVendeurScreenState extends State<MessagerieVendeurScreen>
+    with SingleTickerProviderStateMixin {
+  late TabController _tabController;
 
   static const _blue = Color(0xFF2196F3);
   static const _teal = Color(0xFF00BFA5);
+  static const _purple = Color(0xFF7C4DFF);
 
-  final List<Map<String, dynamic>> _chats = [
-    {
-      'name': 'Madi Lingani',
-      'lastMessage': 'Bonjour ! Je suis en route pour récupérer votre colis.',
-      'time': '10:32',
-      'isOnline': true,
-      'unreadCount': 2,
-    },
-    {
-      'name': 'Aminata Ouédraogo',
-      'lastMessage': 'Est-ce que le Faso Danfani est disponible ?',
-      'time': 'Hier',
-      'isOnline': false,
-      'unreadCount': 0,
-    },
-    {
-      'name': 'Issouf Traoré',
-      'lastMessage': 'Le paiement a été effectué.',
-      'time': 'il y a 2j',
-      'isOnline': true,
-      'unreadCount': 0,
-    },
-    {
-      'name': 'Fatimata Kaboré',
-      'lastMessage': 'Merci, j\'ai bien reçu ma commande !',
-      'time': 'il y a 3j',
-      'isOnline': false,
-      'unreadCount': 1,
-    },
-  ];
-
-  // Commandes intégrées
-  final List<CommandeVendeur> _commandes = [
-    CommandeVendeur(
-      id: 'CMD-001',
-      nomAcheteur: 'Aminata Ouédraogo',
-      produit: 'Faso Danfani × 2m',
-      quantite: 1,
-      montantTotal: 9000,
-      heure: '10:32',
-      date: "Aujourd'hui",
-    ),
-    CommandeVendeur(
-      id: 'CMD-002',
-      nomAcheteur: 'Boureima Sawadogo',
-      produit: 'Robe en laine',
-      quantite: 2,
-      montantTotal: 6000,
-      heure: '09:15',
-      date: "Aujourd'hui",
-    ),
-    CommandeVendeur(
-      id: 'CMD-003',
-      nomAcheteur: 'Fatimata Kaboré',
-      produit: 'Foutou banane × 3',
-      quantite: 3,
-      montantTotal: 6000,
-      heure: '08:45',
-      date: "Aujourd'hui",
-    ),
-    CommandeVendeur(
-      id: 'CMD-004',
-      nomAcheteur: 'Issouf Traoré',
-      produit: 'Fauteuil 3 places',
-      quantite: 1,
-      montantTotal: 90000,
-      heure: '14:30',
-      date: "Hier",
-      statut: 'acceptee',
-    ),
-  ];
-
-  int get _pendingOrders =>
-      _commandes.where((c) => c.statut == 'en_attente').length;
+  Future<List<Map<String, dynamic>>>? _convFuture;
 
   @override
   void initState() {
     super.initState();
+    _tabController = TabController(length: 3, vsync: this);
+    _tabController.addListener(() => setState(() {}));
+    _loadConversations();
+  }
+
+  void _loadConversations() {
+    setState(() {
+      _convFuture = SupabaseService.fetchConversations();
+    });
   }
 
   @override
   void dispose() {
+    _tabController.dispose();
     super.dispose();
+  }
+
+  String _normalizeRole(String role) {
+    final r = role.toLowerCase().trim();
+    if (r.contains('livreur')) return 'Livreur';
+    if (r.contains('vendeur') || r.contains('client_vendeur')) return 'Vendeur';
+    if (r.contains('acheteur') || r.contains('client')) return 'Acheteur';
+    if (r.contains('admin')) return 'Admin';
+    return 'Utilisateur';
   }
 
   @override
   Widget build(BuildContext context) {
-    final totalUnread = _chats.fold<int>(
-      0,
-      (sum, c) => sum + (c['unreadCount'] as int),
-    );
-
     return Scaffold(
       backgroundColor: const Color(0xFFF4F7FB),
       appBar: AppBar(
@@ -120,55 +64,341 @@ class _MessagerieVendeurScreenState extends State<MessagerieVendeurScreen> {
           ),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text(
-          'Messagerie',
-          style: TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.bold,
-            fontSize: 18,
-          ),
-        ),
-      ),
-      body: _buildMessagesTab(),
-    );
-  }
-
-  // ─── Onglet Messages ──────────────────────────────────────────────────────
-  Widget _buildMessagesTab() {
-    if (_chats.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+        title: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(
-              Icons.chat_bubble_outline_rounded,
-              size: 64,
-              color: Colors.grey.shade300,
-            ),
-            const SizedBox(height: 12),
             Text(
-              'Aucun message',
-              style: TextStyle(fontSize: 15, color: Colors.grey.shade400),
+              'Messagerie',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+                fontSize: 18,
+              ),
+            ),
+            Text(
+              'Vendeur',
+              style: TextStyle(color: Colors.white70, fontSize: 11),
             ),
           ],
         ),
-      );
-    }
-    return ListView.builder(
-      padding: const EdgeInsets.all(16),
-      itemCount: _chats.length,
-      physics: const BouncingScrollPhysics(),
-      itemBuilder: (context, index) => _buildChatTile(_chats[index]),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh, color: Colors.white),
+            onPressed: _loadConversations,
+          ),
+        ],
+        bottom: TabBar(
+          controller: _tabController,
+          indicatorColor: Colors.white,
+          indicatorWeight: 3,
+          labelColor: Colors.white,
+          unselectedLabelColor: Colors.white54,
+          labelStyle: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
+          tabs: const [
+            Tab(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.support_agent, size: 16),
+                  SizedBox(width: 5),
+                  Text('Support'),
+                ],
+              ),
+            ),
+            Tab(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.person, size: 16),
+                  SizedBox(width: 5),
+                  Text('Acheteurs'),
+                ],
+              ),
+            ),
+            Tab(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.delivery_dining, size: 16),
+                  SizedBox(width: 5),
+                  Text('Livreurs'),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      body: FutureBuilder<List<Map<String, dynamic>>>(
+        future: _convFuture,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(
+              child: CircularProgressIndicator(color: _blue),
+            );
+          }
+
+          final allConvs = snapshot.data ?? [];
+
+          final adminConvs = allConvs.where((c) => c['isAdmin'] == true).toList();
+          final acheteurConvs = allConvs.where((c) {
+            final role = _normalizeRole(c['otherRole']?.toString() ?? '');
+            return role == 'Acheteur';
+          }).toList();
+          final livreurConvs = allConvs.where((c) {
+            final role = _normalizeRole(c['otherRole']?.toString() ?? '');
+            return role == 'Livreur';
+          }).toList();
+
+          return TabBarView(
+            controller: _tabController,
+            children: [
+              _buildSupportTab(adminConvs),
+              _buildContactsTab(acheteurConvs, 'Acheteurs', Icons.person, _blue),
+              _buildContactsTab(livreurConvs, 'Livreurs', Icons.delivery_dining, _teal),
+            ],
+          );
+        },
+      ),
+      floatingActionButton: _tabController.index != 0
+          ? FloatingActionButton.extended(
+              onPressed: () => _showNewConversationDialog(),
+              backgroundColor: _tabController.index == 1 ? _blue : _teal,
+              icon: const Icon(Icons.edit, color: Colors.white),
+              label: const Text(
+                'Nouveau',
+                style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+              ),
+            )
+          : null,
     );
   }
 
-  Widget _buildChatTile(Map<String, dynamic> chat) {
-    final hasUnread = (chat['unreadCount'] as int) > 0;
+  // ─── Onglet Support (Admin) ───
+  Widget _buildSupportTab(List<Map<String, dynamic>> adminConvs) {
+    return RefreshIndicator(
+      onRefresh: () async => _loadConversations(),
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          _buildSupportCard(adminConvs),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: _purple.withValues(alpha: 0.07),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: _purple.withValues(alpha: 0.2)),
+            ),
+            child: const Row(
+              children: [
+                Icon(Icons.info_outline, color: _purple, size: 20),
+                SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Le Support GoDeliver répond généralement sous 24h. '
+                    'Pour les urgences, utilisez le numéro d\'assistance.',
+                    style: TextStyle(fontSize: 12, color: Color(0xFF555555), height: 1.4),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSupportCard(List<Map<String, dynamic>> adminConvs) {
+    final hasConv = adminConvs.isNotEmpty;
+    final lastMsg = hasConv ? adminConvs.first['lastMessage'] ?? '' : null;
+    final unread = hasConv ? (adminConvs.first['unreadCount'] as int? ?? 0) : 0;
+
+    return GestureDetector(
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => const ChatScreen(
+              nomInterlocuteur: 'Support GoDeliver',
+              interlocuteurDisponible: true,
+              isSupportChat: true,
+              roleInterlocuteur: 'Admin',
+            ),
+          ),
+        ).then((_) => _loadConversations());
+      },
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [_purple, Color(0xFF9C27B0)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [
+            BoxShadow(
+              color: _purple.withValues(alpha: 0.3),
+              blurRadius: 12,
+              offset: const Offset(0, 5),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.white.withValues(alpha: 0.2),
+              ),
+              child: const Icon(
+                Icons.support_agent,
+                color: Colors.white,
+                size: 28,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Support GoDeliver',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    lastMsg ?? 'Contacter l\'assistance',
+                    style: const TextStyle(
+                      color: Colors.white70,
+                      fontSize: 12,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+            if (unread > 0)
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                ),
+                child: Text(
+                  '$unread',
+                  style: TextStyle(
+                    color: _purple,
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            const SizedBox(width: 8),
+            const Icon(
+              Icons.arrow_forward_ios,
+              color: Colors.white70,
+              size: 16,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ─── Onglet Contacts (Acheteurs / Livreurs) ───
+  Widget _buildContactsTab(
+    List<Map<String, dynamic>> convs,
+    String label,
+    IconData icon,
+    Color color,
+  ) {
+    return RefreshIndicator(
+      onRefresh: () async => _loadConversations(),
+      child: convs.isEmpty
+          ? _buildEmptyState(label, icon, color)
+          : ListView.builder(
+              padding: const EdgeInsets.all(16),
+              physics: const AlwaysScrollableScrollPhysics(),
+              itemCount: convs.length,
+              itemBuilder: (context, index) =>
+                  _buildContactTile(convs[index], color),
+            ),
+    );
+  }
+
+  Widget _buildEmptyState(String label, IconData icon, Color color) {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.08),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, size: 40, color: color.withValues(alpha: 0.5)),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            'Aucune conversation',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: Colors.grey.shade600,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Commencez une conversation avec un $label',
+            style: TextStyle(fontSize: 13, color: Colors.grey.shade400),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildContactTile(Map<String, dynamic> conv, Color color) {
+    final unread = (conv['unreadCount'] as int? ?? 0);
+    final hasUnread = unread > 0;
+    final role = _normalizeRole(conv['otherRole']?.toString() ?? '');
+
+    String timeLabel = '';
+    if (conv['lastTime'] != null && conv['lastTime'].toString().isNotEmpty) {
+      final dt = DateTime.tryParse(conv['lastTime'] ?? '');
+      if (dt != null) {
+        final now = DateTime.now();
+        final diff = now.difference(dt);
+        if (diff.inDays == 0) {
+          timeLabel =
+              '${dt.hour}:${dt.minute.toString().padLeft(2, '0')}';
+        } else if (diff.inDays == 1) {
+          timeLabel = 'Hier';
+        } else {
+          timeLabel = 'il y a ${diff.inDays}j';
+        }
+      }
+    }
+
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
+        border: hasUnread
+            ? Border.all(color: color.withValues(alpha: 0.3), width: 1)
+            : null,
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.04),
@@ -176,107 +406,142 @@ class _MessagerieVendeurScreenState extends State<MessagerieVendeurScreen> {
             offset: const Offset(0, 3),
           ),
         ],
-        border: hasUnread
-            ? Border.all(color: _blue.withValues(alpha: 0.2))
-            : null,
       ),
-      child: ListTile(
+      child: InkWell(
         onTap: () {
           Navigator.push(
             context,
             MaterialPageRoute(
               builder: (context) => ChatScreen(
-                nomInterlocuteur: chat['name'],
-                interlocuteurDisponible: chat['isOnline'],
+                nomInterlocuteur: conv['otherName'] ?? 'Inconnu',
+                interlocuteurDisponible: false,
+                interlocuteurId: conv['otherId'],
+                roleInterlocuteur: conv['otherRole'],
               ),
             ),
-          );
+          ).then((_) => _loadConversations());
         },
-        contentPadding: const EdgeInsets.all(12),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        leading: Stack(
-          children: [
-            Container(
-              width: 50,
-              height: 50,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: LinearGradient(
-                  colors: [
-                    _blue.withValues(alpha: 0.15),
-                    _teal.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              Stack(
+                children: [
+                  Container(
+                    width: 52,
+                    height: 52,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(
+                        colors: [
+                          color.withValues(alpha: 0.15),
+                          color.withValues(alpha: 0.05),
+                        ],
+                      ),
+                      border: Border.all(
+                        color: color.withValues(alpha: 0.3),
+                        width: 1.5,
+                      ),
+                    ),
+                    child: Icon(
+                      role == 'Acheteur'
+                          ? Icons.person
+                          : (role == 'Livreur' ? Icons.delivery_dining : Icons.store_rounded),
+                      color: color,
+                      size: 26,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            conv['otherName'] ?? 'Inconnu',
+                            style: TextStyle(
+                              fontWeight: hasUnread
+                                  ? FontWeight.bold
+                                  : FontWeight.w600,
+                              fontSize: 14,
+                              color: const Color(0xFF1A1A2E),
+                            ),
+                          ),
+                        ),
+                        Text(
+                          timeLabel,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: hasUnread ? color : Colors.grey.shade400,
+                            fontWeight: hasUnread
+                                ? FontWeight.bold
+                                : FontWeight.normal,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: color.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        role,
+                        style: TextStyle(
+                          fontSize: 9,
+                          fontWeight: FontWeight.bold,
+                          color: color,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            conv['lastMessage'] ?? '',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: hasUnread
+                                  ? const Color(0xFF1A1A2E)
+                                  : Colors.grey.shade500,
+                              fontWeight: hasUnread
+                                  ? FontWeight.w600
+                                  : FontWeight.normal,
+                            ),
+                          ),
+                        ),
+                        if (hasUnread)
+                          Container(
+                            padding: const EdgeInsets.all(5),
+                            decoration: BoxDecoration(
+                              color: color,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Text(
+                              '$unread',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
                   ],
                 ),
               ),
-              child: const Icon(Icons.person, color: _blue, size: 28),
-            ),
-            if (chat['isOnline'])
-              Positioned(
-                right: 0,
-                bottom: 0,
-                child: Container(
-                  width: 14,
-                  height: 14,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF43A047),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 2),
-                  ),
-                ),
-              ),
-          ],
-        ),
-        title: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              chat['name'],
-              style: TextStyle(
-                fontWeight: hasUnread ? FontWeight.bold : FontWeight.w600,
-                fontSize: 14,
-                color: const Color(0xFF1A1A2E),
-              ),
-            ),
-            Text(
-              chat['time'],
-              style: TextStyle(fontSize: 11, color: Colors.grey.shade400),
-            ),
-          ],
-        ),
-        subtitle: Padding(
-          padding: const EdgeInsets.only(top: 4),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  chat['lastMessage'],
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: hasUnread
-                        ? const Color(0xFF1A1A2E)
-                        : Colors.grey.shade500,
-                    fontWeight: hasUnread ? FontWeight.w600 : FontWeight.normal,
-                  ),
-                ),
-              ),
-              if (hasUnread)
-                Container(
-                  padding: const EdgeInsets.all(5),
-                  decoration: const BoxDecoration(
-                    color: _blue,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Text(
-                    '${chat['unreadCount']}',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
             ],
           ),
         ),
@@ -284,5 +549,187 @@ class _MessagerieVendeurScreenState extends State<MessagerieVendeurScreen> {
     );
   }
 
+  // ─── Dialog nouvelle conversation ───
+  void _showNewConversationDialog() {
+    final isAcheteur = _tabController.index == 1;
+    final roleToFetch = isAcheteur ? 'acheteur' : 'livreur';
+    final color = isAcheteur ? _blue : _teal;
+    final label = isAcheteur ? 'acheteur' : 'livreur';
 
+    showDialog(
+      context: context,
+      builder: (context) => _NewConversationDialog(
+        color: color,
+        label: label,
+        roleToFetch: roleToFetch,
+        onStartChat: (userId, userName, userRole) {
+          Navigator.pop(context);
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => ChatScreen(
+                nomInterlocuteur: userName,
+                interlocuteurDisponible: false,
+                interlocuteurId: userId,
+                roleInterlocuteur: userRole,
+              ),
+            ),
+          ).then((_) => _loadConversations());
+        },
+      ),
+    );
+  }
+}
+
+// ─── Dialog pour démarrer une nouvelle conversation ───
+class _NewConversationDialog extends StatefulWidget {
+  final Color color;
+  final String label;
+  final String roleToFetch;
+  final void Function(String userId, String userName, String userRole) onStartChat;
+
+  const _NewConversationDialog({
+    required this.color,
+    required this.label,
+    required this.roleToFetch,
+    required this.onStartChat,
+  });
+
+  @override
+  State<_NewConversationDialog> createState() => _NewConversationDialogState();
+}
+
+class _NewConversationDialogState extends State<_NewConversationDialog> {
+  List<Map<String, dynamic>> _users = [];
+  bool _isLoading = true;
+  String _search = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadUsers();
+  }
+
+  void _loadUsers() async {
+    try {
+      final results = await SupabaseService.fetchUsersByRole(widget.roleToFetch);
+      if (mounted) setState(() { _users = results; _isLoading = false; });
+    } catch (e) {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final filtered = _users.where((u) {
+      final nom = '${u['first_name'] ?? ''} ${u['last_name'] ?? ''}'
+          .toLowerCase();
+      return _search.isEmpty || nom.contains(_search.toLowerCase());
+    }).toList();
+
+    return Dialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      child: SizedBox(
+        height: 420,
+        width: 360,
+        child: Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: widget.color,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(20),
+                ),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.person_add, color: Colors.white),
+                  const SizedBox(width: 10),
+                  Text(
+                    'Choisir un ${widget.label}',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
+                  ),
+                  const Spacer(),
+                  IconButton(
+                    icon: const Icon(Icons.close, color: Colors.white),
+                    onPressed: () => Navigator.pop(context),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: TextField(
+                onChanged: (v) => setState(() => _search = v),
+                decoration: InputDecoration(
+                  hintText: 'Rechercher...',
+                  prefixIcon: const Icon(Icons.search, size: 20),
+                  filled: true,
+                  fillColor: Colors.grey.shade100,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide.none,
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 12, vertical: 10,
+                  ),
+                ),
+              ),
+            ),
+            Expanded(
+              child: _isLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : filtered.isEmpty
+                      ? Center(
+                          child: Text(
+                            'Aucun ${widget.label} trouvé',
+                            style: const TextStyle(color: Colors.grey),
+                          ),
+                        )
+                      : ListView.builder(
+                          itemCount: filtered.length,
+                          itemBuilder: (context, index) {
+                            final user = filtered[index];
+                            final nom =
+                                '${user['first_name'] ?? ''} ${user['last_name'] ?? ''}'
+                                    .trim();
+                            return ListTile(
+                              leading: CircleAvatar(
+                                backgroundColor:
+                                    widget.color.withValues(alpha: 0.15),
+                                child: Text(
+                                  nom.isNotEmpty ? nom[0].toUpperCase() : '?',
+                                  style: TextStyle(
+                                    color: widget.color,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                              title: Text(nom.isEmpty ? 'Inconnu' : nom,
+                                  style: const TextStyle(fontSize: 14)),
+                              subtitle: Text(
+                                user['email'] ?? '',
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                              onTap: () => widget.onStartChat(
+                                user['id'],
+                                nom.isEmpty ? 'Inconnu' : nom,
+                                user['role'] ?? widget.label,
+                              ),
+                            );
+                          },
+                        ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

@@ -1,6 +1,75 @@
-﻿part of '../admin_dashboard_screen.dart';
+part of '../admin_dashboard_screen.dart';
 
 extension _AdminMessagesTab on _AdminDashboardScreenState {
+
+  // Group support messages by client user ID
+  List<Map<String, dynamic>> _groupSupportConversations(List<Map<String, dynamic>> rawMessages) {
+    final Map<String, List<Map<String, dynamic>>> groups = {};
+    
+    // Group all messages by client user ID
+    for (final msg in rawMessages) {
+      final senderId = msg['sender_id']?.toString() ?? '';
+      final receiverId = msg['receiver_id']?.toString() ?? '';
+      final role = msg['role']?.toString() ?? '';
+      
+      if (receiverId.isEmpty) {
+        // Message from user to support
+        groups.putIfAbsent(senderId, () => []).add(msg);
+      } else if (role == 'Admin') {
+        // Reply from admin to user
+        groups.putIfAbsent(receiverId, () => []).add(msg);
+      }
+    }
+    
+    final List<Map<String, dynamic>> conversations = [];
+    
+    groups.forEach((userId, msgs) {
+      // msgs is already sorted descending (rawMessages is descending)
+      final lastMsg = msgs.first;
+      
+      // Find client profile details from the messages in this group where the client was the sender
+      String clientName = 'Utilisateur';
+      String clientRole = 'Acheteur';
+      String clientEmail = 'Non renseigné';
+      
+      try {
+        final infoMsg = msgs.firstWhere((m) => m['receiver_id'] == null || m['receiver_id'].toString().isEmpty);
+        clientName = infoMsg['Nom'] ?? 'Utilisateur';
+        clientRole = infoMsg['role'] ?? 'Acheteur';
+        clientEmail = infoMsg['email'] ?? 'Non renseigné';
+      } catch (_) {
+        clientName = lastMsg['Nom'] ?? 'Utilisateur';
+        clientRole = lastMsg['role'] ?? 'Acheteur';
+        clientEmail = lastMsg['email'] ?? 'Non renseigné';
+      }
+      
+      // Count unread messages (received from client that are not read)
+      final unreadCount = msgs.where((m) =>
+        (m['receiver_id'] == null || m['receiver_id'].toString().isEmpty) &&
+        m['isRead'] == false
+      ).length;
+      
+      conversations.add({
+        'userId': userId,
+        'Nom': clientName,
+        'role': clientRole,
+        'email': clientEmail,
+        'lastMessage': lastMsg['Message Complet'] ?? '',
+        'Heure': lastMsg['Heure'] ?? '',
+        'date': lastMsg['date'] ?? '',
+        'avatarColor': lastMsg['avatarColor'] ?? const Color(0xFF1A9CD8),
+        'isRead': unreadCount == 0,
+        'unreadCount': unreadCount,
+        'isInitials': true,
+        'Sujet': lastMsg['Sujet'] ?? 'Message Support',
+        'Extrait': lastMsg['Extrait'] ?? '',
+        'Message Complet': lastMsg['Message Complet'] ?? '',
+      });
+    });
+    
+    return conversations;
+  }
+
   Widget _buildMessagesView() {
     _messagesFuture ??= _fetchMessagesSafely();
     return FutureBuilder<List<Map<String, dynamic>>>(
@@ -14,30 +83,39 @@ extension _AdminMessagesTab on _AdminDashboardScreenState {
             ),
           );
         }
-        final _messages = snapshot.data ?? [];
+        
+        final rawMessages = snapshot.data ?? [];
+        final conversations = _groupSupportConversations(rawMessages);
 
         final filteredBySearch = _messageSearchQuery.isEmpty
-            ? _messages
-            : _messages
+            ? conversations
+            : conversations
                   .where(
-                    (m) =>
-                        m['Nom'].toString().toLowerCase().contains(
+                    (c) =>
+                        c['Nom'].toString().toLowerCase().contains(
                           _messageSearchQuery.toLowerCase(),
                         ) ||
-                        m['Sujet'].toString().toLowerCase().contains(
+                        c['email'].toString().toLowerCase().contains(
                           _messageSearchQuery.toLowerCase(),
                         ),
                   )
                   .toList();
 
-        final filteredMessages = _messageRoleFilter == 'Tous'
+        final filteredConvs = _messageRoleFilter == 'Tous'
             ? filteredBySearch
             : filteredBySearch
-                  .where((m) => m['role'] == _messageRoleFilter)
+                  .where((c) => c['role'] == _messageRoleFilter)
                   .toList();
 
+        // Safe indexing
+        if (_selectedMessageIndex >= filteredConvs.length) {
+          _selectedMessageIndex = 0;
+        }
+
+        final selectedConv = filteredConvs.isNotEmpty ? filteredConvs[_selectedMessageIndex] : null;
+
         return Container(
-          height: 800,
+          height: 750,
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(16),
@@ -47,7 +125,7 @@ extension _AdminMessagesTab on _AdminDashboardScreenState {
           ),
           child: Row(
             children: [
-              // ─── PANE GAUCHE (Liste des messages) ───
+              // ─── PANE GAUCHE (Liste des conversations) ───
               Container(
                 width: 350,
                 decoration: const BoxDecoration(
@@ -96,703 +174,462 @@ extension _AdminMessagesTab on _AdminDashboardScreenState {
                         ),
                       ),
                     ),
-                    // Search bar
+                    // Barre de recherche
                     Padding(
                       padding: const EdgeInsets.all(16),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                              ),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFF3F4F6),
-                                borderRadius: BorderRadius.circular(24),
-                              ),
-                              child: TextField(
-                                onChanged: (v) =>
-                                    _mutate(() => _messageSearchQuery = v),
-                                decoration: const InputDecoration(
-                                  icon: Icon(
-                                    Icons.search,
-                                    color: _greyText,
-                                    size: 20,
-                                  ),
-                                  hintText: 'Search email',
-                                  border: InputBorder.none,
-                                  hintStyle: TextStyle(
-                                    color: _greyText,
-                                    fontSize: 14,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: const Color(
-                                0xFFECFCCB,
-                              ), // Light green tint from image
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: const Icon(
-                              Icons.filter_list,
-                              color: Color(0xFF4D7C0F),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF3F4F6),
+                          borderRadius: BorderRadius.circular(24),
+                        ),
+                        child: TextField(
+                          onChanged: (v) =>
+                              _mutate(() => _messageSearchQuery = v),
+                          decoration: const InputDecoration(
+                            icon: Icon(
+                              Icons.search,
+                              color: _greyText,
                               size: 20,
                             ),
+                            hintText: 'Rechercher un support...',
+                            border: InputBorder.none,
+                            hintStyle: TextStyle(
+                              color: _greyText,
+                              fontSize: 13,
+                            ),
                           ),
-                        ],
+                        ),
                       ),
                     ),
-                    // Message List
+                    // Liste des conversations
                     Expanded(
-                      child: ListView.separated(
-                        itemCount: filteredMessages.length,
-                        separatorBuilder: (context, index) =>
-                            const Divider(height: 1, color: Color(0xFFF3F4F6)),
-                        itemBuilder: (context, index) {
-                          final msg = filteredMessages[index];
-                          final msgIndexInAll = _messages.indexOf(msg);
-                          final isSelected =
-                              _selectedMessageIndex == msgIndexInAll;
-                          // Background logic: Light green if unread or selected, based on the image
-                          final bgColor = isSelected
-                              ? const Color(0xFFF4FBF4)
-                              : (msg['isRead'] == false
-                                    ? const Color(0xFFFAFAFA)
-                                    : Colors.white);
+                      child: filteredConvs.isEmpty
+                          ? Center(
+                              child: Text(
+                                'Aucun ticket de support',
+                                style: TextStyle(color: Colors.grey.shade400, fontSize: 13),
+                              ),
+                            )
+                          : ListView.separated(
+                              itemCount: filteredConvs.length,
+                              separatorBuilder: (context, index) =>
+                                  const Divider(height: 1, color: Color(0xFFF3F4F6)),
+                              itemBuilder: (context, index) {
+                                final conv = filteredConvs[index];
+                                final isSelected = _selectedMessageIndex == index;
+                                final unreadCount = conv['unreadCount'] as int? ?? 0;
+                                final hasUnread = unreadCount > 0;
 
-                          return GestureDetector(
-                            onTap: () {
-                              _mutate(() {
-                                _selectedMessageIndex = _messages.indexOf(msg);
-                                msg['isRead'] = true;
-                              });
-                            },
-                            child: Container(
-                              color: bgColor,
-                              padding: const EdgeInsets.all(16),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  CircleAvatar(
-                                    backgroundColor: msg['avatarColor'],
-                                    radius: 20,
-                                    child: msg['isInitials'] == true
-                                        ? Text(
-                                            msg['Nom'].substring(0, 2),
+                                final bgColor = isSelected
+                                    ? const Color(0xFFF0F4FF)
+                                    : (hasUnread
+                                        ? const Color(0xFFFAFAFA)
+                                        : Colors.white);
+
+                                return GestureDetector(
+                                  onTap: () {
+                                    _mutate(() {
+                                      _selectedMessageIndex = index;
+                                      conv['isRead'] = true;
+                                      conv['unreadCount'] = 0;
+                                    });
+                                    // Marquer les messages comme lus dans Supabase
+                                    SupabaseService.markConversationAsRead(conv['userId']);
+                                  },
+                                  child: Container(
+                                    color: bgColor,
+                                    padding: const EdgeInsets.all(14),
+                                    child: Row(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        CircleAvatar(
+                                          backgroundColor: conv['avatarColor'],
+                                          radius: 20,
+                                          child: Text(
+                                            conv['Nom'].toString().substring(0, 2).toUpperCase(),
                                             style: const TextStyle(
                                               color: Colors.white,
-                                              fontSize: 14,
-                                            ),
-                                          )
-                                        : ClipRRect(
-                                            borderRadius: BorderRadius.circular(
-                                              20,
-                                            ),
-                                            child: Image.network(
-                                              'https://i.pravatar.cc/150?u=${msg['Nom']}',
-                                              fit: BoxFit.cover,
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.bold,
                                             ),
                                           ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Row(
-                                          children: [
-                                            Text(
-                                              msg['Nom'],
-                                              style: TextStyle(
-                                                fontWeight: msg['isRead']
-                                                    ? FontWeight.w500
-                                                    : FontWeight.bold,
-                                                fontSize: 14,
-                                                color: _darkText,
-                                              ),
-                                            ),
-                                            const SizedBox(width: 6),
-                                            Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: 6,
-                                                    vertical: 2,
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Row(
+                                                children: [
+                                                  Expanded(
+                                                    child: Text(
+                                                      conv['Nom'],
+                                                      style: TextStyle(
+                                                        fontWeight: hasUnread
+                                                            ? FontWeight.bold
+                                                            : FontWeight.w600,
+                                                        fontSize: 13.5,
+                                                        color: _darkText,
+                                                      ),
+                                                      maxLines: 1,
+                                                      overflow: TextOverflow.ellipsis,
+                                                    ),
                                                   ),
-                                              decoration: BoxDecoration(
-                                                color: msg['role'] == 'Livreur'
-                                                    ? const Color(0xFFE0F2FE)
-                                                    : msg['role'] == 'Vendeur'
-                                                    ? const Color(0xFFFEF3C7)
-                                                    : const Color(0xFFECFCCB),
-                                                borderRadius:
-                                                    BorderRadius.circular(8),
+                                                  const SizedBox(width: 6),
+                                                  Container(
+                                                    padding:
+                                                        const EdgeInsets.symmetric(
+                                                          horizontal: 6,
+                                                          vertical: 2,
+                                                        ),
+                                                    decoration: BoxDecoration(
+                                                      color: conv['role'] == 'Livreur'
+                                                          ? const Color(0xFFE0F2FE)
+                                                          : conv['role'] == 'Vendeur'
+                                                          ? const Color(0xFFFEF3C7)
+                                                          : const Color(0xFFECFCCB),
+                                                      borderRadius:
+                                                          BorderRadius.circular(8),
+                                                    ),
+                                                    child: Text(
+                                                      conv['role'] ?? '',
+                                                      style: TextStyle(
+                                                        fontSize: 8.5,
+                                                        fontWeight: FontWeight.w600,
+                                                        color:
+                                                            conv['role'] == 'Livreur'
+                                                            ? const Color(0xFF0369A1)
+                                                            : conv['role'] == 'Vendeur'
+                                                            ? const Color(0xFF92400E)
+                                                            : const Color(0xFF4D7C0F),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 8),
+                                                  Text(
+                                                    conv['Heure'],
+                                                    style: TextStyle(
+                                                      fontSize: 10.5,
+                                                      color: hasUnread
+                                                          ? const Color(0xFF2979FF)
+                                                          : _greyText,
+                                                      fontWeight: hasUnread
+                                                          ? FontWeight.bold
+                                                          : FontWeight.normal,
+                                                    ),
+                                                  ),
+                                                ],
                                               ),
-                                              child: Text(
-                                                msg['role'] ?? '',
-                                                style: TextStyle(
-                                                  fontSize: 9,
-                                                  fontWeight: FontWeight.w600,
-                                                  color:
-                                                      msg['role'] == 'Livreur'
-                                                      ? const Color(0xFF0369A1)
-                                                      : msg['role'] == 'Vendeur'
-                                                      ? const Color(0xFF92400E)
-                                                      : const Color(0xFF4D7C0F),
-                                                ),
+                                              const SizedBox(height: 5),
+                                              Row(
+                                                children: [
+                                                  Expanded(
+                                                    child: Text(
+                                                      conv['lastMessage'],
+                                                      maxLines: 1,
+                                                      overflow: TextOverflow.ellipsis,
+                                                      style: TextStyle(
+                                                        fontSize: 11.5,
+                                                        color: hasUnread
+                                                            ? _darkText
+                                                            : Colors.grey.shade500,
+                                                        fontWeight: hasUnread
+                                                            ? FontWeight.w500
+                                                            : FontWeight.normal,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  if (hasUnread)
+                                                    Container(
+                                                      margin: const EdgeInsets.only(left: 6),
+                                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                      decoration: BoxDecoration(
+                                                        color: const Color(0xFF2979FF),
+                                                        borderRadius: BorderRadius.circular(10),
+                                                      ),
+                                                      child: Text(
+                                                        '$unreadCount',
+                                                        style: const TextStyle(
+                                                          color: Colors.white,
+                                                          fontSize: 9,
+                                                          fontWeight: FontWeight.bold,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                ],
                                               ),
-                                            ),
-                                            const SizedBox(width: 6),
-                                            if (msg['tagColor'] != Colors.grey)
-                                              Container(
-                                                width: 12,
-                                                height: 6,
-                                                decoration: BoxDecoration(
-                                                  color: msg['tagColor'],
-                                                  borderRadius:
-                                                      BorderRadius.circular(4),
-                                                ),
-                                              ),
-                                            const Spacer(),
-                                            Text(
-                                              msg['Heure'],
-                                              style: TextStyle(
-                                                fontSize: 11,
-                                                color: msg['isRead']
-                                                    ? _greyText
-                                                    : _darkText,
-                                                fontWeight: msg['isRead']
-                                                    ? FontWeight.normal
-                                                    : FontWeight.w600,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          msg['Sujet'],
-                                          style: TextStyle(
-                                            fontWeight: msg['isRead']
-                                                ? FontWeight.w500
-                                                : FontWeight.bold,
-                                            fontSize: 13,
-                                            color: _darkText,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          msg['Extrait'],
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            fontSize: 12,
-                                            color: _greyText,
+                                            ],
                                           ),
                                         ),
                                       ],
                                     ),
                                   ),
-                                ],
-                              ),
+                                );
+                              },
                             ),
-                          );
-                        },
-                      ),
                     ),
                   ],
                 ),
               ),
 
-              // ─── PANE DROIT (Détail du message) ───
-              if (_messages.isNotEmpty &&
-                  _selectedMessageIndex >= 0 &&
-                  _selectedMessageIndex < _messages.length)
-                Expanded(
-                  child: Column(
-                    children: [
-                      // Toolbar top
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 24,
-                          vertical: 16,
-                        ),
-                        decoration: const BoxDecoration(
-                          border: Border(
-                            bottom: BorderSide(color: Color(0xFFF3F4F6)),
-                          ),
-                        ),
-                        child: Row(
+              // ─── PANE DROIT (Détail de la conversation & Flux réel) ───
+              Expanded(
+                child: selectedConv == null
+                    ? Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            const Icon(
-                              Icons.arrow_back,
-                              color: _greyText,
-                              size: 20,
-                            ),
-                            const SizedBox(width: 24),
-                            const Icon(
-                              Icons.archive_outlined,
-                              color: _greyText,
-                              size: 20,
-                            ),
-                            const SizedBox(width: 16),
-                            const Icon(
-                              Icons.delete_outline,
-                              color: _greyText,
-                              size: 20,
-                            ),
-                            const SizedBox(width: 16),
-                            const Icon(
-                              Icons.mark_email_unread_outlined,
-                              color: _greyText,
-                              size: 20,
-                            ),
-                            const Spacer(),
-                            const Text(
-                              '1 from 38',
-                              style: TextStyle(color: _greyText, fontSize: 13),
-                            ),
-                            const SizedBox(width: 16),
-                            const Icon(
-                              Icons.chevron_left,
-                              color: _greyText,
-                              size: 22,
-                            ),
-                            const SizedBox(width: 8),
-                            const Icon(
-                              Icons.chevron_right,
-                              color: _greyText,
-                              size: 22,
+                            Icon(Icons.chat_bubble_outline_rounded, size: 48, color: Colors.grey.shade300),
+                            const SizedBox(height: 12),
+                            Text(
+                              'Sélectionnez une discussion de support',
+                              style: TextStyle(color: Colors.grey.shade500, fontSize: 13),
                             ),
                           ],
                         ),
-                      ),
-
-                      // Message Content
-                      Expanded(
-                        child: SingleChildScrollView(
-                          padding: const EdgeInsets.all(32),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              // Sender info
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.center,
-                                children: [
-                                  CircleAvatar(
-                                    backgroundColor:
-                                        _messages[_selectedMessageIndex]['avatarColor'],
-                                    radius: 24,
-                                    child:
-                                        _messages[_selectedMessageIndex]['isInitials'] ==
-                                            true
-                                        ? Text(
-                                            _messages[_selectedMessageIndex]['Nom']
-                                                .substring(0, 2),
-                                            style: const TextStyle(
-                                              color: Colors.white,
-                                              fontSize: 16,
-                                            ),
-                                          )
-                                        : ClipRRect(
-                                            borderRadius: BorderRadius.circular(
-                                              24,
-                                            ),
-                                            child: Image.network(
-                                              'https://i.pravatar.cc/150?u=${_messages[_selectedMessageIndex]['Nom']}',
-                                              fit: BoxFit.cover,
-                                            ),
-                                          ),
+                      )
+                    : Column(
+                        children: [
+                          // Header avec les infos de l'interlocuteur
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 24,
+                              vertical: 16,
+                            ),
+                            decoration: const BoxDecoration(
+                              border: Border(
+                                bottom: BorderSide(color: Color(0xFFF3F4F6)),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                CircleAvatar(
+                                  backgroundColor: selectedConv['avatarColor'],
+                                  radius: 20,
+                                  child: Text(
+                                    selectedConv['Nom'].toString().substring(0, 2).toUpperCase(),
+                                    style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold),
                                   ),
-                                  const SizedBox(width: 16),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          _messages[_selectedMessageIndex]['Nom'],
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 16,
-                                            color: _darkText,
-                                          ),
-                                        ),
-                                        Text(
-                                          _messages[_selectedMessageIndex]['email'],
-                                          style: const TextStyle(
-                                            fontSize: 13,
-                                            color: _greyText,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  Column(
-                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                ),
+                                const SizedBox(width: 16),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
+                                      Row(
+                                        children: [
+                                          Text(
+                                            selectedConv['Nom'],
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 15,
+                                              color: _darkText,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                            decoration: BoxDecoration(
+                                              color: selectedConv['role'] == 'Livreur'
+                                                  ? const Color(0xFFE0F2FE)
+                                                  : selectedConv['role'] == 'Vendeur'
+                                                  ? const Color(0xFFFEF3C7)
+                                                  : const Color(0xFFECFCCB),
+                                              borderRadius: BorderRadius.circular(6),
+                                            ),
+                                            child: Text(
+                                              selectedConv['role'] ?? '',
+                                              style: TextStyle(
+                                                fontSize: 8.5,
+                                                fontWeight: FontWeight.bold,
+                                                color: selectedConv['role'] == 'Livreur'
+                                                    ? const Color(0xFF0369A1)
+                                                    : selectedConv['role'] == 'Vendeur'
+                                                    ? const Color(0xFF92400E)
+                                                    : const Color(0xFF4D7C0F),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 2),
                                       Text(
-                                        '${_messages[_selectedMessageIndex]['date']} - ${_messages[_selectedMessageIndex]['Heure']}',
+                                        selectedConv['email'],
                                         style: const TextStyle(
                                           fontSize: 12,
                                           color: _greyText,
                                         ),
                                       ),
-                                      const SizedBox(height: 8),
-                                      Row(
-                                        children: [
-                                          OutlinedButton.icon(
-                                            onPressed: () {},
-                                            icon: const Icon(
-                                              Icons.reply,
-                                              size: 16,
-                                              color: _darkText,
-                                            ),
-                                            label: const Text(
-                                              'Reply',
-                                              style: TextStyle(
-                                                color: _darkText,
-                                              ),
-                                            ),
-                                            style: OutlinedButton.styleFrom(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: 12,
-                                                    vertical: 8,
-                                                  ),
-                                              side: const BorderSide(
-                                                color: Color(0xFFE5E7EB),
-                                              ),
-                                              shape: RoundedRectangleBorder(
-                                                borderRadius:
-                                                    BorderRadius.circular(8),
-                                              ),
-                                            ),
-                                          ),
-                                          const SizedBox(width: 8),
-                                          OutlinedButton.icon(
-                                            onPressed: () {},
-                                            icon: const Icon(
-                                              Icons.forward,
-                                              size: 16,
-                                              color: _darkText,
-                                            ),
-                                            label: const Text(
-                                              'Forward',
-                                              style: TextStyle(
-                                                color: _darkText,
-                                              ),
-                                            ),
-                                            style: OutlinedButton.styleFrom(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: 12,
-                                                    vertical: 8,
-                                                  ),
-                                              side: const BorderSide(
-                                                color: Color(0xFFE5E7EB),
-                                              ),
-                                              shape: RoundedRectangleBorder(
-                                                borderRadius:
-                                                    BorderRadius.circular(8),
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
                                     ],
                                   ),
-                                ],
-                              ),
-                              const SizedBox(height: 32),
-                              // Subject
-                              Text(
-                                _messages[_selectedMessageIndex]['Sujet'],
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 20,
-                                  color: _darkText,
                                 ),
-                              ),
-                              const SizedBox(height: 24),
-                              // Body
-                              Text(
-                                _messages[_selectedMessageIndex]['Message Complet'],
-                                style: const TextStyle(
-                                  fontSize: 15,
-                                  height: 1.6,
-                                  color: _darkText,
-                                ),
-                              ),
-                              const SizedBox(height: 48),
+                              ],
+                            ),
+                          ),
 
-                              // Reply Box
-                              Container(
-                                decoration: BoxDecoration(
-                                  border: Border.all(
-                                    color: const Color(0xFFE5E7EB),
-                                  ),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    // Reply Header
-                                    Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 16,
-                                        vertical: 12,
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          const Text(
-                                            'To: ',
-                                            style: TextStyle(
-                                              color: _greyText,
-                                              fontSize: 14,
-                                            ),
+                          // Flux de messages en temps réel (StreamBuilder)
+                          Expanded(
+                            child: StreamBuilder<List<Map<String, dynamic>>>(
+                              stream: SupabaseService.getMessagesStream(),
+                              builder: (context, streamSnapshot) {
+                                if (streamSnapshot.connectionState == ConnectionState.waiting) {
+                                  return const Center(child: CircularProgressIndicator());
+                                }
+
+                                final rawMsgs = streamSnapshot.data ?? [];
+                                final myId = SupabaseService.client.auth.currentUser?.id;
+                                final clientUserId = selectedConv['userId'];
+
+                                // Filtrer les messages pour cette conversation de support
+                                var chatMessages = rawMsgs.where((m) {
+                                  final sId = m['sender_id']?.toString() ?? '';
+                                  final rId = m['receiver_id']?.toString() ?? '';
+                                  
+                                  final isFromUserToAdmin = (sId == clientUserId && rId.isEmpty);
+                                  final isFromAdminToUser = (sId == myId && rId == clientUserId);
+                                  
+                                  return isFromUserToAdmin || isFromAdminToUser;
+                                }).toList();
+
+                                // Trier chronologiquement pour le reverse listview
+                                chatMessages.sort((a, b) {
+                                  final da = DateTime.tryParse(a['created_at'] ?? '') ?? DateTime(2000);
+                                  final db = DateTime.tryParse(b['created_at'] ?? '') ?? DateTime(2000);
+                                  return db.compareTo(da); // plus récent en premier pour reverse listview
+                                });
+
+                                if (chatMessages.isEmpty) {
+                                  return Center(
+                                    child: Text(
+                                      'Aucun message',
+                                      style: TextStyle(color: Colors.grey.shade400, fontSize: 13),
+                                    ),
+                                  );
+                                }
+
+                                return ListView.builder(
+                                  reverse: true,
+                                  padding: const EdgeInsets.all(24),
+                                  itemCount: chatMessages.length,
+                                  itemBuilder: (context, index) {
+                                    final m = chatMessages[index];
+                                    final bool estMoi = m['sender_id']?.toString() == myId;
+                                    final content = m['content'] ?? '';
+                                    final rawDate = DateTime.tryParse(m['created_at'] ?? '') ?? DateTime.now();
+                                    final heure = '${rawDate.hour}:${rawDate.minute.toString().padLeft(2, '0')}';
+
+                                    return Align(
+                                      alignment: estMoi ? Alignment.centerRight : Alignment.centerLeft,
+                                      child: Container(
+                                        margin: const EdgeInsets.only(bottom: 10),
+                                        constraints: BoxConstraints(
+                                          maxWidth: MediaQuery.of(context).size.width * 0.4,
+                                        ),
+                                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+                                        decoration: BoxDecoration(
+                                          color: estMoi ? const Color(0xFF2979FF) : const Color(0xFFF3F4F6),
+                                          borderRadius: BorderRadius.only(
+                                            topLeft: const Radius.circular(16),
+                                            topRight: const Radius.circular(16),
+                                            bottomLeft: estMoi ? const Radius.circular(16) : const Radius.circular(4),
+                                            bottomRight: estMoi ? const Radius.circular(4) : const Radius.circular(16),
                                           ),
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 8,
-                                              vertical: 4,
+                                        ),
+                                        child: Column(
+                                          crossAxisAlignment: estMoi ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              content,
+                                              style: TextStyle(
+                                                color: estMoi ? Colors.white : const Color(0xFF1A1A2E),
+                                                fontSize: 13.5,
+                                                height: 1.4,
+                                              ),
                                             ),
-                                            decoration: BoxDecoration(
-                                              color: const Color(0xFFF3F4F6),
-                                              borderRadius:
-                                                  BorderRadius.circular(16),
-                                            ),
-                                            child: Row(
+                                            const SizedBox(height: 4),
+                                            Row(
+                                              mainAxisSize: MainAxisSize.min,
                                               children: [
                                                 Text(
-                                                  _messages[_selectedMessageIndex]['Nom'],
-                                                  style: const TextStyle(
-                                                    fontSize: 13,
-                                                    color: _darkText,
-                                                    fontWeight: FontWeight.w500,
+                                                  heure,
+                                                  style: TextStyle(
+                                                    color: estMoi ? Colors.white60 : Colors.grey.shade500,
+                                                    fontSize: 9.5,
                                                   ),
                                                 ),
-                                                const SizedBox(width: 4),
-                                                const Icon(
-                                                  Icons.close,
-                                                  size: 14,
-                                                  color: _greyText,
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                          const Spacer(),
-                                          const Text(
-                                            'Cc',
-                                            style: TextStyle(
-                                              color: _greyText,
-                                              fontSize: 13,
-                                              fontWeight: FontWeight.w500,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 16),
-                                          const Text(
-                                            'Bcc',
-                                            style: TextStyle(
-                                              color: _greyText,
-                                              fontSize: 13,
-                                              fontWeight: FontWeight.w500,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 16),
-                                          const Icon(
-                                            Icons.open_in_full,
-                                            color: _greyText,
-                                            size: 16,
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    const Divider(
-                                      height: 1,
-                                      color: Color(0xFFE5E7EB),
-                                    ),
-                                    // Formatting toolbar
-                                    Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 16,
-                                        vertical: 8,
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          const Icon(
-                                            Icons.undo,
-                                            color: _greyText,
-                                            size: 18,
-                                          ),
-                                          const SizedBox(width: 12),
-                                          const Icon(
-                                            Icons.redo,
-                                            color: _greyText,
-                                            size: 18,
-                                          ),
-                                          const SizedBox(width: 16),
-                                          const Text(
-                                            'Sans Serif',
-                                            style: TextStyle(
-                                              color: _darkText,
-                                              fontSize: 13,
-                                              fontWeight: FontWeight.w500,
-                                            ),
-                                          ),
-                                          const Icon(
-                                            Icons.arrow_drop_down,
-                                            color: _greyText,
-                                            size: 18,
-                                          ),
-                                          const SizedBox(width: 16),
-                                          const Icon(
-                                            Icons.format_bold,
-                                            color: _darkText,
-                                            size: 18,
-                                          ),
-                                          const SizedBox(width: 12),
-                                          const Icon(
-                                            Icons.format_italic,
-                                            color: _darkText,
-                                            size: 18,
-                                          ),
-                                          const SizedBox(width: 12),
-                                          const Icon(
-                                            Icons.format_underlined,
-                                            color: _darkText,
-                                            size: 18,
-                                          ),
-                                          const SizedBox(width: 12),
-                                          const Icon(
-                                            Icons.format_color_text,
-                                            color: _darkText,
-                                            size: 18,
-                                          ),
-                                          const SizedBox(width: 16),
-                                          const Icon(
-                                            Icons.format_list_bulleted,
-                                            color: _darkText,
-                                            size: 18,
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    const Divider(
-                                      height: 1,
-                                      color: Color(0xFFE5E7EB),
-                                    ),
-                                    // Text area
-                                    Padding(
-                                      padding: const EdgeInsets.all(16),
-                                      child: TextField(
-                                        controller: _adminReplyController,
-                                        maxLines: 4,
-                                        decoration: const InputDecoration(
-                                          hintText: 'Type something...',
-                                          hintStyle: TextStyle(
-                                            color: _greyText,
-                                            fontSize: 14,
-                                          ),
-                                          border: InputBorder.none,
-                                        ),
-                                      ),
-                                    ),
-                                    // Bottom actions
-                                    Padding(
-                                      padding: const EdgeInsets.all(16),
-                                      child: Row(
-                                        children: [
-                                          GestureDetector(
-                                            onTap: () {
-                                              final senderId =
-                                                  _messages[_selectedMessageIndex]['sender_id']
-                                                      ?.toString() ??
-                                                  '';
-                                              if (senderId.isNotEmpty) {
-                                                _sendAdminReply(senderId);
-                                              } else {
-                                                ScaffoldMessenger.of(
-                                                  context,
-                                                ).showSnackBar(
-                                                  const SnackBar(
-                                                    content: Text(
-                                                      'Impossible de répondre (sender_id manquant)',
-                                                    ),
-                                                  ),
-                                                );
-                                              }
-                                            },
-                                            child: Container(
-                                              decoration: BoxDecoration(
-                                                color: const Color(
-                                                  0xFF2DD4BF,
-                                                ), // Teal matching image
-                                                borderRadius:
-                                                    BorderRadius.circular(8),
-                                              ),
-                                              child: Row(
-                                                children: [
-                                                  const Padding(
-                                                    padding:
-                                                        EdgeInsets.symmetric(
-                                                          horizontal: 16,
-                                                          vertical: 12,
-                                                        ),
-                                                    child: Text(
-                                                      'Send Message',
-                                                      style: TextStyle(
-                                                        color: Colors.white,
-                                                        fontWeight:
-                                                            FontWeight.bold,
-                                                        fontSize: 14,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                  Container(
-                                                    width: 1,
-                                                    height: 40,
-                                                    color: Colors.white
-                                                        .withValues(alpha: 0.3),
-                                                  ),
-                                                  const Padding(
-                                                    padding:
-                                                        EdgeInsets.symmetric(
-                                                          horizontal: 8,
-                                                        ),
-                                                    child: Icon(
-                                                      Icons.keyboard_arrow_down,
-                                                      color: Colors.white,
-                                                      size: 20,
-                                                    ),
+                                                if (estMoi) ...[
+                                                  const SizedBox(width: 4),
+                                                  Icon(
+                                                    m['is_read'] == true ? Icons.done_all : Icons.done,
+                                                    size: 12,
+                                                    color: m['is_read'] == true ? Colors.white : Colors.white60,
                                                   ),
                                                 ],
-                                              ),
+                                              ],
                                             ),
-                                          ),
-                                          const Spacer(),
-                                          const Icon(
-                                            Icons.delete_outline,
-                                            color: _greyText,
-                                            size: 20,
-                                          ),
-                                        ],
+                                          ],
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                );
+                              },
+                            ),
+                          ),
+
+                          // Zone de saisie pour répondre
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                            decoration: const BoxDecoration(
+                              border: Border(top: BorderSide(color: Color(0xFFF3F4F6))),
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Container(
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFF3F4F6),
+                                      borderRadius: BorderRadius.circular(24),
+                                    ),
+                                    child: TextField(
+                                      controller: _adminReplyController,
+                                      maxLines: null,
+                                      style: const TextStyle(fontSize: 13.5),
+                                      decoration: const InputDecoration(
+                                        hintText: 'Tapez votre réponse...',
+                                        hintStyle: TextStyle(color: Colors.grey, fontSize: 13),
+                                        border: InputBorder.none,
+                                        contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                                       ),
                                     ),
-                                  ],
+                                  ),
                                 ),
-                              ),
-                            ],
+                                const SizedBox(width: 12),
+                                GestureDetector(
+                                  onTap: () => _sendAdminReply(selectedConv['userId']),
+                                  child: Container(
+                                    padding: const EdgeInsets.all(12),
+                                    decoration: const BoxDecoration(
+                                      color: Color(0xFF2979FF),
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: const Icon(
+                                      Icons.send_rounded,
+                                      color: Colors.white,
+                                      size: 18,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
+                        ],
                       ),
-                    ],
-                  ),
-                ),
+              ),
             ],
           ),
         );
@@ -811,6 +648,7 @@ extension _AdminMessagesTab on _AdminDashboardScreenState {
         subject: 'Réponse du Support',
       );
       _adminReplyController.clear();
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
@@ -820,12 +658,13 @@ extension _AdminMessagesTab on _AdminDashboardScreenState {
           backgroundColor: Colors.green,
         ),
       );
-      // Recharger les messages
+      // Recharger les conversations
       _mutate(() {
         _messagesFuture = _fetchMessagesSafely();
       });
     } catch (e) {
       debugPrint('Error sending reply: $e');
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
