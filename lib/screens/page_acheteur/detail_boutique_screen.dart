@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../../services/supabase_service.dart';
 import 'detail_produit_screen.dart';
@@ -20,6 +21,12 @@ class DetailBoutiqueScreen extends StatefulWidget {
 
 class _DetailBoutiqueScreenState extends State<DetailBoutiqueScreen> {
   late Future<List<Map<String, dynamic>>> _productsFuture;
+  bool _isFollowing = false;
+
+  String? _coverUrl;
+  String? _avatarUrl;
+  String? _slogan;
+  bool _isLoadingProfile = true;
 
   static const _blue = Color(0xFF2196F3);
   static const _bgLight = Color(0xFFF4F7FB);
@@ -33,6 +40,43 @@ class _DetailBoutiqueScreenState extends State<DetailBoutiqueScreen> {
       'DEBUG DetailBoutique: Ouverture boutique ${widget.boutiqueName} (ID: ${widget.boutiqueId})',
     );
     _productsFuture = SupabaseService.fetchProductsByShopId(widget.boutiqueId);
+    _loadSellerProfile();
+  }
+
+  Future<void> _loadSellerProfile() async {
+    try {
+      final shopResponse = await SupabaseService.client
+          .from('shops')
+          .select('owner_id')
+          .eq('id', widget.boutiqueId)
+          .maybeSingle();
+
+      if (shopResponse != null && shopResponse['owner_id'] != null) {
+        final ownerId = shopResponse['owner_id'];
+        final profileResponse = await SupabaseService.client
+            .from('profiles')
+            .select('avatar_url, cover_url, slogan')
+            .eq('id', ownerId)
+            .maybeSingle();
+
+        if (profileResponse != null && mounted) {
+          setState(() {
+            _avatarUrl = profileResponse['avatar_url'];
+            _coverUrl = profileResponse['cover_url'];
+            _slogan = profileResponse['slogan'];
+            _isLoadingProfile = false;
+          });
+          return;
+        }
+      }
+    } catch (e) {
+      print('Error loading seller profile: $e');
+    }
+    if (mounted) {
+      setState(() {
+        _isLoadingProfile = false;
+      });
+    }
   }
 
   @override
@@ -59,47 +103,176 @@ class _DetailBoutiqueScreenState extends State<DetailBoutiqueScreen> {
             Container(
               width: double.infinity,
               color: Colors.white,
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.only(bottom: 20),
               child: Column(
                 children: [
-                  CircleAvatar(
-                    radius: 40,
-                    backgroundImage: NetworkImage(widget.logoUrl),
-                    backgroundColor: Colors.grey.shade200,
+                  Stack(
+                    clipBehavior: Clip.none,
+                    alignment: Alignment.center,
+                    children: [
+                      Container(
+                        height: 150,
+                        width: double.infinity,
+                        decoration: BoxDecoration(
+                          color: Colors.grey.shade900,
+                          image: _coverUrl != null && _coverUrl!.isNotEmpty
+                              ? DecorationImage(
+                                  image: _coverUrl!.startsWith('http')
+                                      ? NetworkImage(_coverUrl!) as ImageProvider
+                                      : MemoryImage(base64Decode(_coverUrl!)),
+                                  fit: BoxFit.cover,
+                                )
+                              : const DecorationImage(
+                                  image: NetworkImage('https://images.unsplash.com/photo-1542038784456-1ea8e935640e?q=80&w=1000&auto=format&fit=crop'),
+                                  fit: BoxFit.cover,
+                                ),
+                        ),
+                      ),
+                      Positioned(
+                        bottom: -45,
+                        child: Stack(
+                          children: [
+                            Container(
+                              width: 90,
+                              height: 90,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: Colors.grey.shade200,
+                                border: Border.all(color: Colors.white, width: 4),
+                                image: DecorationImage(
+                                  image: (_avatarUrl != null && _avatarUrl!.isNotEmpty)
+                                      ? (_avatarUrl!.startsWith('http')
+                                          ? NetworkImage(_avatarUrl!) as ImageProvider
+                                          : MemoryImage(base64Decode(_avatarUrl!)))
+                                      : NetworkImage(widget.logoUrl) as ImageProvider,
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+                            ),
+                            Positioned(
+                              bottom: 0,
+                              right: 0,
+                              child: Container(
+                                padding: const EdgeInsets.all(5),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  shape: BoxShape.circle,
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black.withOpacity(0.1),
+                                      blurRadius: 4,
+                                      offset: const Offset(0, 2),
+                                    ),
+                                  ],
+                                ),
+                                child: const Icon(
+                                  Icons.edit_outlined,
+                                  color: _blue,
+                                  size: 16,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 12),
-                  Text(
-                    widget.boutiqueName,
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      color: _textDark,
-                    ),
+                  const SizedBox(height: 55),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        widget.boutiqueName,
+                        style: const TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                          color: _textDark,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      const Icon(
+                        Icons.verified,
+                        color: _blue,
+                        size: 20,
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 4),
-                  const Text(
-                    'Découvrez tous les produits de cette boutique.',
-                    style: TextStyle(color: _textGrey, fontSize: 13),
+                  Text(
+                    _slogan ?? 'Boutique Officielle | Vendeur Certifié',
+                    style: const TextStyle(color: _textGrey, fontSize: 13),
                   ),
                   const SizedBox(height: 16),
-                  ElevatedButton.icon(
-                    onPressed: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Ouverture du chat...')),
-                      );
-                    },
-                    icon: const Icon(
-                      Icons.chat_bubble_outline_rounded,
-                      size: 18,
-                    ),
-                    label: const Text('Contacter la boutique'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: _blue,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      ElevatedButton.icon(
+                        onPressed: () {
+                          setState(() {
+                            _isFollowing = !_isFollowing;
+                          });
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                _isFollowing
+                                    ? 'Vous suivez maintenant cette boutique'
+                                    : 'Vous ne suivez plus cette boutique',
+                              ),
+                            ),
+                          );
+                        },
+                        icon: Icon(
+                          _isFollowing
+                              ? Icons.person_outline_rounded
+                              : Icons.person_add_alt_1_rounded,
+                          size: 18,
+                        ),
+                        label: Text(_isFollowing ? 'Suivi' : 'Suivre'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: _isFollowing ? Colors.grey.shade300 : _blue,
+                          foregroundColor: _isFollowing ? _textDark : Colors.white,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 24,
+                            vertical: 12,
+                          ),
+                        ),
                       ),
-                    ),
+                      const SizedBox(width: 12),
+                      ElevatedButton.icon(
+                        onPressed: () {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Ouverture du chat...'),
+                            ),
+                          );
+                        },
+                        icon: const Icon(
+                          Icons.chat_bubble_outline_rounded,
+                          size: 18,
+                          color: _textDark,
+                        ),
+                        label: const Text(
+                          'Message',
+                          style: TextStyle(color: _textDark),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFFF0F4FF),
+                          foregroundColor: _textDark,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 24,
+                            vertical: 12,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
