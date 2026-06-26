@@ -98,186 +98,201 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                 opacity: _fadeIn,
                 child: SlideTransition(
                   position: _slideUp,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Spacer(flex: 3),
-
-                      // Logo
-                      Image.asset(
-                        'assets/logo_transparent.png',
-                        width: 220,
-                        height: 220,
-                        fit: BoxFit.contain,
-                      ),
-                      const SizedBox(height: 10),
-
-                      // Sous-titre
-                      const Text(
-                        'Achetez, vendez et livrez en toute simplicité',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: Color(0xFF6B7280),
-                          height: 1.5,
-                          letterSpacing: 0.1,
-                        ),
-                      ),
-
-                      const Spacer(flex: 3),
-
-                      // Carte des boutons
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 24.0),
-                        child: Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 24,
-                            vertical: 28,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.92),
-                            borderRadius: BorderRadius.circular(18),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.blue.withValues(alpha: 0.07),
-                                blurRadius: 30,
-                                offset: const Offset(0, 10),
-                              ),
-                            ],
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      // Taille du logo = 40% de la hauteur disponible, max 350px
+                      final logoSize = (constraints.maxHeight * 0.40).clamp(180.0, 350.0);
+                      return SingleChildScrollView(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: constraints.maxHeight,
                           ),
                           child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              // ── Bouton principal : Commencer ──
-                              SizedBox(
-                                width: double.infinity,
-                                height: 48,
-                                child: DecoratedBox(
+                              SizedBox(height: constraints.maxHeight * 0.05),
+
+                              // Logo
+                              Image.asset(
+                                'assets/logo_transparent.png',
+                                width: logoSize,
+                                height: logoSize,
+                                fit: BoxFit.contain,
+                              ),
+                              const SizedBox(height: 10),
+
+                              // Sous-titre
+                              const Padding(
+                                padding: EdgeInsets.symmetric(horizontal: 24),
+                                child: Text(
+                                  'Achetez, vendez et livrez en toute simplicité',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    color: Color(0xFF6B7280),
+                                    height: 1.5,
+                                    letterSpacing: 0.1,
+                                  ),
+                                ),
+                              ),
+
+                              SizedBox(height: constraints.maxHeight * 0.05),
+
+                              // Carte des boutons
+                              Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 24.0),
+                                child: Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 24,
+                                    vertical: 28,
+                                  ),
                                   decoration: BoxDecoration(
-                                    gradient: const LinearGradient(
-                                      colors: [
-                                        Color(0xFF2196F3),
-                                        Color(0xFF00C48C),
-                                      ],
-                                    ),
-                                    borderRadius: BorderRadius.circular(30),
+                                    color: Colors.white.withValues(alpha: 0.92),
+                                    borderRadius: BorderRadius.circular(18),
                                     boxShadow: [
                                       BoxShadow(
-                                        color: const Color(
-                                          0xFF00C48C,
-                                        ).withValues(alpha: 0.3),
-                                        blurRadius: 12,
-                                        offset: const Offset(0, 4),
+                                        color: Colors.blue.withValues(alpha: 0.07),
+                                        blurRadius: 30,
+                                        offset: const Offset(0, 10),
                                       ),
                                     ],
                                   ),
-                                  child: ElevatedButton(
-                                    onPressed: () {
-                                      // → Accès direct à la page acheteur
-                                      Navigator.pushReplacement(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (_) =>
-                                              const HomeAcheteurScreen(),
+                                  child: Column(
+                                    children: [
+                                      // ── Bouton principal : Commencer ──
+                                      SizedBox(
+                                        width: double.infinity,
+                                        height: 48,
+                                        child: DecoratedBox(
+                                          decoration: BoxDecoration(
+                                            gradient: const LinearGradient(
+                                              colors: [
+                                                Color(0xFF2196F3),
+                                                Color(0xFF00C48C),
+                                              ],
+                                            ),
+                                            borderRadius: BorderRadius.circular(30),
+                                            boxShadow: [
+                                              BoxShadow(
+                                                color: const Color(
+                                                  0xFF00C48C,
+                                                ).withValues(alpha: 0.3),
+                                                blurRadius: 12,
+                                                offset: const Offset(0, 4),
+                                              ),
+                                            ],
+                                          ),
+                                          child: ElevatedButton(
+                                            onPressed: () {
+                                              Navigator.pushReplacement(
+                                                context,
+                                                MaterialPageRoute(
+                                                  builder: (_) =>
+                                                      const HomeAcheteurScreen(),
+                                                ),
+                                              );
+                                            },
+                                            style: ElevatedButton.styleFrom(
+                                              backgroundColor: Colors.transparent,
+                                              shadowColor: Colors.transparent,
+                                              shape: RoundedRectangleBorder(
+                                                borderRadius: BorderRadius.circular(30),
+                                              ),
+                                            ),
+                                            child: const Text(
+                                              'Commencer',
+                                              style: TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 15,
+                                                fontWeight: FontWeight.w600,
+                                                letterSpacing: 0.2,
+                                              ),
+                                            ),
+                                          ),
                                         ),
-                                      );
-                                    },
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: Colors.transparent,
-                                      shadowColor: Colors.transparent,
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(30),
                                       ),
-                                    ),
-                                    child: const Text(
-                                      'Commencer',
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w600,
-                                        letterSpacing: 0.2,
+
+                                      const SizedBox(height: 14),
+
+                                      // ── Bouton secondaire : J'ai déjà un compte ──
+                                      SizedBox(
+                                        width: double.infinity,
+                                        height: 48,
+                                        child: OutlinedButton(
+                                          onPressed: () {
+                                            Navigator.push(
+                                              context,
+                                              MaterialPageRoute(
+                                                builder: (_) => const LoginScreen(),
+                                              ),
+                                            );
+                                          },
+                                          style: OutlinedButton.styleFrom(
+                                            side: const BorderSide(
+                                              color: Color(0xFF2196F3),
+                                              width: 1.6,
+                                            ),
+                                            foregroundColor: const Color(0xFF2196F3),
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius: BorderRadius.circular(30),
+                                            ),
+                                          ),
+                                          child: const Text(
+                                            'J\'ai déjà un compte',
+                                            style: TextStyle(
+                                              fontSize: 15,
+                                              fontWeight: FontWeight.w600,
+                                              letterSpacing: 0.2,
+                                            ),
+                                          ),
+                                        ),
                                       ),
-                                    ),
-                                  ),
-                                ),
-                              ),
 
-                              const SizedBox(height: 14),
+                                      const SizedBox(height: 14),
 
-                              // ── Bouton secondaire : J'ai déjà un compte ──
-                              SizedBox(
-                                width: double.infinity,
-                                height: 48,
-                                child: OutlinedButton(
-                                  onPressed: () {
-                                    Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (_) => const LoginScreen(),
+                                      // ── Lien S'inscrire ──
+                                      TextButton(
+                                        onPressed: () {
+                                          Navigator.push(
+                                            context,
+                                            MaterialPageRoute(
+                                              builder: (_) => const RegisterScreen(),
+                                            ),
+                                          );
+                                        },
+                                        child: const Text(
+                                          "Pas encore de compte ? S'inscrire",
+                                          style: TextStyle(
+                                            color: Color(0xFF2196F3),
+                                            fontSize: 13.5,
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                        ),
                                       ),
-                                    );
-                                  },
-                                  style: OutlinedButton.styleFrom(
-                                    side: const BorderSide(
-                                      color: Color(0xFF2196F3),
-                                      width: 1.6,
-                                    ),
-                                    foregroundColor: const Color(0xFF2196F3),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(30),
-                                    ),
-                                  ),
-                                  child: const Text(
-                                    'J\'ai déjà un compte',
-                                    style: TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w600,
-                                      letterSpacing: 0.2,
-                                    ),
+
+                                      const SizedBox(height: 4),
+
+                                      // ── Texte bas ──
+                                      const Text(
+                                        'Rejoignez des milliers de livreurs indépendants',
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: Color(0xFF9CA3AF),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ),
 
-                              const SizedBox(height: 14),
-
-                              // ── Lien S'inscrire ──
-                              TextButton(
-                                onPressed: () {
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) => const RegisterScreen(),
-                                    ),
-                                  );
-                                },
-                                child: const Text(
-                                  "Pas encore de compte ? S'inscrire",
-                                  style: TextStyle(
-                                    color: Color(0xFF2196F3),
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ),
-
-                              const SizedBox(height: 4),
-
-                              // ── Texte bas ──
-                              const Text(
-                                'Rejoignez des milliers de livreurs indépendants',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Color(0xFF9CA3AF),
-                                ),
-                              ),
+                              const SizedBox(height: 32),
                             ],
                           ),
                         ),
-                      ),
-
-                      const SizedBox(height: 32),
-                    ],
+                      );
+                    },
                   ),
                 ),
               ),

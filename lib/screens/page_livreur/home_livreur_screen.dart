@@ -1191,27 +1191,26 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 // Logo GoDeliver
-                                Row(
+                                Column(
+                                  mainAxisSize: MainAxisSize.min,
                                   crossAxisAlignment: CrossAxisAlignment.center,
                                   children: [
                                     Image.asset(
                                       'assets/logo_scooter.png',
-                                      height: 50,
+                                      height: 80,
                                       fit: BoxFit.contain,
                                     ),
-                                    Padding(
-                                      padding: const EdgeInsets.only(top: 14),
-                                      child: ShaderMask(
-                                        shaderCallback: (bounds) => const LinearGradient(
-                                          colors: [Color(0xFF2196F3), Color(0xFF00BFA5)],
-                                        ).createShader(bounds),
-                                        child: const Text(
-                                          'GoDeliver',
-                                          style: TextStyle(
-                                            fontSize: 24,
-                                            fontWeight: FontWeight.bold,
-                                            color: Colors.white,
-                                          ),
+                                    ShaderMask(
+                                      shaderCallback: (bounds) => const LinearGradient(
+                                        colors: [Color(0xFF2196F3), Color(0xFF00BFA5)],
+                                      ).createShader(bounds),
+                                      child: const Text(
+                                        'GoDeliver',
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.bold,
+                                          color: Colors.white,
+                                          letterSpacing: 0.5,
                                         ),
                                       ),
                                     ),
