@@ -366,43 +366,42 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
       pinned: true,
       floating: true,
       snap: true,
-      toolbarHeight: 110,
-      titleSpacing: 0,
-      centerTitle: false,
       elevation: _scrolled ? 2 : 0,
       backgroundColor: _white,
       surfaceTintColor: _white,
       shadowColor: Colors.black.withValues(alpha: 0.08),
-      title: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: maxW),
-        child: Row(
-          children: [
-            // Logo + GoDeliver en dessous
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Image.asset(
-                  'assets/logo_scooter.png',
-                  height: 80,
-                  fit: BoxFit.contain,
-                ),
-                ShaderMask(
-                  shaderCallback: (bounds) => const LinearGradient(
-                    colors: [Color(0xFF2196F3), Color(0xFF00BFA5)],
-                  ).createShader(bounds),
-                  child: const Text(
-                    'GoDeliver',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                      letterSpacing: 0.5,
+      title: Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: maxW),
+          child: Row(
+            children: [
+              // Logo GoDeliver
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Image.asset(
+                    'assets/logo_scooter.png',
+                    height: 50,
+                    fit: BoxFit.contain,
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 14),
+                    child: ShaderMask(
+                      shaderCallback: (bounds) => const LinearGradient(
+                        colors: [Color(0xFF2196F3), Color(0xFF00BFA5)],
+                      ).createShader(bounds),
+                      child: const Text(
+                        'GoDeliver',
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ],
-            ),
+                ],
+              ),
               const Spacer(),
               // Localisation
               Container(
@@ -536,6 +535,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
             ],
           ),
         ),
+      ),
       automaticallyImplyLeading: false,
     );
   }

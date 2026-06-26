@@ -196,8 +196,8 @@ class _LoginScreenState extends State<LoginScreen>
                         children: [
                           Image.asset(
                             'assets/logo_transparent.png',
-                            width: 350,
-                            height: 350,
+                            width: 160,
+                            height: 160,
                             fit: BoxFit.contain,
                           ),
                           const SizedBox(height: 4),
