@@ -197,10 +197,10 @@ class _RegisterScreenState extends State<RegisterScreen>
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                           Image.asset(
+                          Image.asset(
                             'assets/logo_transparent.png',
-                            width: 160,
-                            height: 160,
+                            width: 350,
+                            height: 350,
                             fit: BoxFit.contain,
                           ),
                           const SizedBox(height: 4),
