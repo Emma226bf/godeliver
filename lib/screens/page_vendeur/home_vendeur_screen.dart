@@ -29,6 +29,7 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
     with TickerProviderStateMixin {
   int _selectedNavIndex = 0;
   int _selectedCategoryIndex = 0;
+  String _selectedCity = "Ouagadougou";
 
   int get _cartCount =>
       globalCartItems.fold(0, (sum, item) => sum + item.quantity);
@@ -178,6 +179,81 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
       }
     }
   }
+  void _showCitySelector() {
+  showDialog(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text(
+        "Sélectionner une zone",
+        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+      ),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            "Ouagadougou",
+            "Bobo-Dioulasso",
+            "Koudougou",
+            "Ouahigouya",
+            "Gaoua",
+          ].map((city) {
+            return GestureDetector(
+              onTap: () {
+                setState(() => _selectedCity = city);
+                Navigator.pop(context);
+              },
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+                decoration: BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(
+                      color: const Color(0xFFD1D5DB),
+                      width: 0.5,
+                    ),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.location_on_rounded,
+                      color: _selectedCity == city
+                          ? const Color(0xFF1A56DB)
+                          : const Color(0xFF6B7280),
+                      size: 16,
+                    ),
+                    const SizedBox(width: 12),
+                    Text(
+                      city,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: _selectedCity == city
+                            ? FontWeight.w600
+                            : FontWeight.w400,
+                        color: _selectedCity == city
+                            ? const Color(0xFF1A56DB)
+                            : const Color(0xFF1A1A2E),
+                      ),
+                    ),
+                    if (_selectedCity == city)
+                      const Spacer(),
+                    if (_selectedCity == city)
+                      const Icon(Icons.check_circle, color: Color(0xFF1A56DB), size: 18),
+                  ],
+                ),
+              ),
+            );
+          }).toList(),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text("Fermer"),
+        ),
+      ],
+    ),
+  );
+}
 
   @override
   void initState() {
