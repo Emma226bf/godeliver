@@ -978,38 +978,23 @@ class SupabaseService {
     return result?['code_confirmation'];
   }
 
-  // --- COMMANDES (ORDERS) ---
+  // --- COMMANDES (ORDERS) — gestion via table `orders` ---
 
-  /// Insérer une commande
-  static Future<Map<String, dynamic>> createOrder(
-    Map<String, dynamic> data,
-  ) async {
+  static Future<Map<String, dynamic>> createOrder(Map<String, dynamic> data) async {
     final response = await client.from('orders').insert(data).select().single();
     return response;
   }
 
-  /// Mettre à jour le statut d'une commande
-  static Future<void> updateOrderStatus(
-    String orderId,
-    String status, {
-    String? messageRefus,
-    String? livreurId,
-    String? livreurNom,
-  }) async {
+  static Future<void> updateOrderStatus(String orderId, String status, {String? messageRefus, String? livreurId, String? livreurNom}) async {
     final updateData = <String, dynamic>{'statut': status};
     if (messageRefus != null) updateData['message_refus'] = messageRefus;
     if (livreurId != null) updateData['livreur_id'] = livreurId;
     if (livreurNom != null) updateData['livreur_nom'] = livreurNom;
-
     await client.from('orders').update(updateData).eq('id', orderId);
   }
 
-  /// Flux en temps réel des commandes
   static Stream<List<Map<String, dynamic>>> getOrdersStream() {
-    return client
-        .from('orders')
-        .stream(primaryKey: ['id'])
-        .order('created_at', ascending: false);
+    return client.from('orders').stream(primaryKey: ['id']).order('created_at', ascending: false);
   }
 
   // --- ADMIN : GESTION ANNONCES ---
