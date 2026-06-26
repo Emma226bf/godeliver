@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'dart:io';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:image_picker/image_picker.dart';
+import 'package:geolocator/geolocator.dart';
 import '../../services/supabase_service.dart';
 import '../../services/godeliver_state.dart';
 import '../page_acheteur/home_acheteur_screen.dart';
@@ -43,6 +44,67 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
   String _categorieBoutique = 'Alimentation';
   final _adresseCtrl      = TextEditingController();
   final _formKey2         = GlobalKey<FormState>();
+
+  // ── Géolocalisation de la boutique ──────────────────────────
+  // Capturée explicitement par l'utilisateur via le bouton
+  // "Localiser ma boutique" à l'étape 2. Les clés "Latitude"/"Longitude"
+  // (majuscules) correspondent exactement aux colonnes créées sur
+  // la table `shops` côté backend.
+  double? _shopLatitude;
+  double? _shopLongitude;
+  bool _isLocating = false;
+  String? _locationError;
+
+  Future<void> _localiserBoutique() async {
+    setState(() {
+      _isLocating = true;
+      _locationError = null;
+    });
+    try {
+      // 1. Vérifier que le service de localisation est activé
+      final serviceActive = await Geolocator.isLocationServiceEnabled();
+      if (!serviceActive) {
+        setState(() {
+          _isLocating = false;
+          _locationError = 'Activez la localisation sur votre appareil.';
+        });
+        return;
+      }
+
+      // 2. Vérifier / demander la permission
+      LocationPermission permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        setState(() {
+          _isLocating = false;
+          _locationError = 'Autorisez l\'accès à la localisation pour continuer.';
+        });
+        return;
+      }
+
+      // 3. Récupérer la position GPS actuelle (celle de la boutique,
+      // l'utilisateur doit s'y trouver au moment de l'appui)
+      final position = await Geolocator.getCurrentPosition(
+        desiredAccuracy: LocationAccuracy.high,
+      );
+
+      if (!mounted) return;
+      setState(() {
+        _shopLatitude  = position.latitude;
+        _shopLongitude = position.longitude;
+        _isLocating    = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLocating = false;
+        _locationError = 'Impossible de récupérer la position. Réessayez.';
+      });
+    }
+  }
 
   // ─── Contrôleurs Étape 3 — Documents ───────────────────────────
   String _typeDocument    = 'CNIB';
@@ -150,13 +212,15 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
           if (cnibUrl != null) 'document_url': cnibUrl,
         });
 
-        // 2. Créer la boutique
+        // 2. Créer la boutique (avec position GPS si capturée)
         await SupabaseService.createShop({
           'name': _nomBoutiqueCtrl.text,
           'description': _descCtrl.text,
           'category': _categorieBoutique,
           'address': _adresseCtrl.text,
           if (photoBoutiqueUrl != null) 'photo_url': photoBoutiqueUrl,
+          if (_shopLatitude != null) 'Latitude': _shopLatitude,
+          if (_shopLongitude != null) 'Longitude': _shopLongitude,
         });
       } else {
         // Utilisateur non authentifié (email non confirmé) → sauvegarder localement
@@ -539,6 +603,18 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
           ),
           const SizedBox(height: 16),
 
+          // ── Localisation GPS de la boutique ─────────────────────
+          _buildLabel('Position GPS de la boutique'),
+          const SizedBox(height: 6),
+          Text(
+            'Rendez-vous sur place puis appuyez sur le bouton ci-dessous '
+            'pour permettre aux clients et livreurs de vous localiser facilement.',
+            style: TextStyle(fontSize: 11.5, color: _grey),
+          ),
+          const SizedBox(height: 8),
+          _boutonLocaliser(),
+          const SizedBox(height: 16),
+
           // Photo boutique
           _buildLabel('Photo de la boutique (optionnel)'),
           const SizedBox(height: 8),
@@ -550,6 +626,87 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
           ),
         ],
       ),
+    );
+  }
+
+  // ── Widget bouton "Localiser ma boutique" ─────────────────────
+  Widget _boutonLocaliser() {
+    final localise = _shopLatitude != null && _shopLongitude != null;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        GestureDetector(
+          onTap: _isLocating ? null : _localiserBoutique,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 250),
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+            decoration: BoxDecoration(
+              color: localise ? const Color(0xFFE8F5E9) : Colors.white,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: localise ? const Color(0xFF81C784) : const Color(0xFFD1D5DB),
+                width: localise ? 2 : 1,
+              ),
+            ),
+            child: Row(
+              children: [
+                if (_isLocating)
+                  const SizedBox(
+                    width: 20, height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2.4, color: _primary),
+                  )
+                else
+                  Icon(
+                    localise ? Icons.check_circle : Icons.my_location_rounded,
+                    color: localise ? const Color(0xFF2E7D32) : _primary,
+                    size: 22,
+                  ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    _isLocating
+                        ? 'Localisation en cours...'
+                        : localise
+                            ? 'Position enregistrée'
+                            : 'Localiser ma boutique',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      color: localise ? const Color(0xFF2E7D32) : _dark,
+                    ),
+                  ),
+                ),
+                if (localise && !_isLocating)
+                  TextButton(
+                    onPressed: _localiserBoutique,
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                    ),
+                    child: const Text('Actualiser',
+                        style: TextStyle(fontSize: 12, color: _primary)),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        if (_locationError != null) ...[
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              const Icon(Icons.error_outline, size: 14, color: Color(0xFFEF4444)),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  _locationError!,
+                  style: const TextStyle(fontSize: 11, color: Color(0xFFEF4444)),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ],
     );
   }
 
@@ -655,6 +812,10 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
           _ligneRecap('Nom', _nomBoutiqueCtrl.text),
           _ligneRecap('Catégorie', _categorieBoutique),
           _ligneRecap('Adresse', _adresseCtrl.text),
+          _ligneRecap('Position GPS',
+              (_shopLatitude != null && _shopLongitude != null)
+                  ? '✅ Enregistrée'
+                  : '⚠️ Non renseignée'),
           _ligneRecap('Photo', _photoBoutiqueFile != null ? '✅ Ajoutée' : 'Non ajoutée'),
         ]),
         const SizedBox(height: 12),
@@ -666,6 +827,32 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
               _cnibFile != null ? '✅ Ajouté' : '❌ Manquant'),
         ]),
         const SizedBox(height: 16),
+
+        // Avertissement si pas de GPS
+        if (_shopLatitude == null || _shopLongitude == null) ...[
+          Container(
+            padding: const EdgeInsets.all(14),
+            margin: const EdgeInsets.only(bottom: 12),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFF8E1),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: const Color(0xFFFFCC02)),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.warning_amber_rounded, color: Color(0xFF856404), size: 20),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Votre boutique n\'a pas de position GPS. Revenez à l\'étape '
+                    '"Boutique" pour la localiser et faciliter votre repérage par les clients.',
+                    style: const TextStyle(fontSize: 12, color: Color(0xFF856404)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
 
         // Message attente
         Container(
