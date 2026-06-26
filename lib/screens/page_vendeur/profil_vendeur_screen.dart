@@ -233,12 +233,24 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
     if (pickedFile != null) {
       setState(() => _isUploadingAvatar = true);
       try {
+        // Read bytes for optional local cache
         final bytes = await pickedFile.readAsBytes();
         final base64String = base64Encode(bytes);
-
+        // Upload to Supabase storage and obtain URL
+        final url = await SupabaseService.uploadImage(
+          pickedFile,
+          'avatars',
+          'avatar_${DateTime.now().millisecondsSinceEpoch}.jpg',
+        );
+        // Update profile with the new avatar URL
+        await SupabaseService.updateProfile({'avatar_url': url});
+        // Save base64 locally for quick fallback
         await goDeliverState.saveProfileToPrefs(avatarBase64: base64String);
-        setState(() {});
-
+        // Refresh UI
+        setState(() {
+          _profileData ??= {};
+          _profileData!['avatar_url'] = url;
+        });
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Photo de profil mise à jour !')),
@@ -246,9 +258,9 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text('Erreur: $e')));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Erreur: $e')),
+          );
         }
       } finally {
         if (mounted) setState(() => _isUploadingAvatar = false);
