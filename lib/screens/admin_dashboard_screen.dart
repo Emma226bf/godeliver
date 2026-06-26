@@ -940,10 +940,31 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           },
         ),
         const Spacer(),
-        Image.asset(
-          'assets/logo_scooter.png',
-          height: 120,
-          fit: BoxFit.contain,
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Image.asset(
+              'assets/logo_scooter.png',
+              height: 50,
+              fit: BoxFit.contain,
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 14),
+              child: ShaderMask(
+                shaderCallback: (bounds) => const LinearGradient(
+                  colors: [Color(0xFF2196F3), Color(0xFF00BFA5)],
+                ).createShader(bounds),
+                child: const Text(
+                  'GoDeliver',
+                  style: TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ],
     );
