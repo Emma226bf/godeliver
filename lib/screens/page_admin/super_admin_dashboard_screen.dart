@@ -29,7 +29,6 @@ class SuperAdminDashboardScreen extends StatefulWidget {
 
 class _SuperAdminDashboardScreenState
     extends State<SuperAdminDashboardScreen> {
-  // ─── Couleurs principales (identiques à AdminDashboardScreen) ───
   static const Color sidebarTop = Color(0xFF1A9CD8);
   static const Color sidebarBottom = Color(0xFF1DC97A);
   static const Color sidebarInactiveText = Color(0xFFB8E0F7);
@@ -37,13 +36,18 @@ class _SuperAdminDashboardScreenState
   static const Color primaryText = Color(0xFF254761);
   static const Color cardBg = Colors.white;
 
+  // ─── Couleurs de statut "présence" (style réseau social) ───
+  static const Color _statusOnline = Color(0xFF22C55E);
+  static const Color _statusRecent = Color(0xFFF59E0B);
+  static const Color _statusOffline = Color(0xFF9CA3AF);
+
   int _selectedIndex = 0;
   Future<Map<String, dynamic>?>? _profileFuture;
   Future<List<Map<String, dynamic>>>? _adminsFuture;
   Future<List<Map<String, dynamic>>>? _connectedUsersFuture;
   Timer? _heartbeatTimer;
+  Timer? _traficPollTimer;
 
-  // ─── Menu fixe du Super Admin (non cumulatif, propre à ce rôle) ───
   static const List<Map<String, dynamic>> _menuItems = [
     {'title': 'Tableau de bord',    'icon': Icons.dashboard_customize_outlined},
     {'title': 'Gestion des admins', 'icon': Icons.admin_panel_settings_outlined},
@@ -59,22 +63,25 @@ class _SuperAdminDashboardScreenState
     _adminsFuture = _fetchAdminsSafely();
     _connectedUsersFuture = _fetchConnectedUsersSafely();
 
-    // Heartbeat : met à jour last_seen immédiatement, puis toutes les 2 minutes,
-    // pour que "Suivi du trafic" reflète une présence en quasi temps réel.
     SupabaseService.updateLastSeen();
     _heartbeatTimer = Timer.periodic(const Duration(minutes: 2), (_) {
       SupabaseService.updateLastSeen();
+    });
+
+    _traficPollTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (_menuItems[_selectedIndex]['title'] == 'Suivi du trafic') {
+        _silentRefreshConnectedUsers();
+      }
     });
   }
 
   @override
   void dispose() {
     _heartbeatTimer?.cancel();
+    _traficPollTimer?.cancel();
     super.dispose();
   }
 
-  /// Les admins vivent dans la table `admins` (champ `admin_level`),
-  /// PAS dans `profiles`. fetchAdminUsers() interroge directement cette table.
   Future<List<Map<String, dynamic>>> _fetchAdminsSafely() async {
     try {
       return await SupabaseService.fetchAdminUsers();
@@ -84,11 +91,11 @@ class _SuperAdminDashboardScreenState
     }
   }
 
-  /// Utilisateurs (profiles + admins) connectés dans les dernières 24h,
-  /// triés par last_seen décroissant.
   Future<List<Map<String, dynamic>>> _fetchConnectedUsersSafely() async {
     try {
-      return await SupabaseService.fetchRecentlyConnectedUsers();
+      return await SupabaseService.fetchRecentlyConnectedUsers(
+        hours: _traficHours,
+      );
     } catch (e) {
       debugPrint('Fallback connected users: $e');
       return [];
@@ -107,6 +114,16 @@ class _SuperAdminDashboardScreenState
       _connectedUsersFuture = _fetchConnectedUsersSafely();
     });
     await _connectedUsersFuture;
+  }
+
+  Future<void> _silentRefreshConnectedUsers() async {
+    try {
+      final fresh = await _fetchConnectedUsersSafely();
+      if (!mounted) return;
+      setState(() {
+        _connectedUsersFuture = Future.value(fresh);
+      });
+    } catch (_) {}
   }
 
   @override
@@ -148,7 +165,6 @@ class _SuperAdminDashboardScreenState
     );
   }
 
-  // ─── SIDEBAR avec dégradé bleu → vert (identique au design Admin) ───
   Widget _buildSidebar() {
     return Container(
       decoration: const BoxDecoration(
@@ -161,7 +177,6 @@ class _SuperAdminDashboardScreenState
       child: Column(
         children: [
           const SizedBox(height: 40),
-          // ── Profil ──
           FutureBuilder<Map<String, dynamic>?>(
             future: _profileFuture,
             builder: (context, snapshot) {
@@ -230,7 +245,6 @@ class _SuperAdminDashboardScreenState
             },
           ),
           const SizedBox(height: 30),
-          // ── Menu ──
           Expanded(
             child: ListView.builder(
               itemCount: _menuItems.length,
@@ -278,7 +292,6 @@ class _SuperAdminDashboardScreenState
               },
             ),
           ),
-          // ── Déconnexion ──
           InkWell(
             onTap: () async {
               try {
@@ -324,7 +337,6 @@ class _SuperAdminDashboardScreenState
     );
   }
 
-  // ─── CONTENU PRINCIPAL ───
   Widget _buildMainContent(bool isDesktop) {
     final title = _menuItems[_selectedIndex]['title'] as String;
 
@@ -350,7 +362,6 @@ class _SuperAdminDashboardScreenState
     );
   }
 
-  // ─── TOP BAR ───
   Widget _buildTopBar(bool isDesktop) {
     return Row(
       children: [
@@ -406,7 +417,6 @@ class _SuperAdminDashboardScreenState
     );
   }
 
-  // ─── HELPERS UI réutilisables ───
   Widget _sectionHeader(String title, String subtitle, IconData icon) {
     return Row(
       children: [
@@ -526,7 +536,6 @@ class _SuperAdminDashboardScreenState
     );
   }
 
-  // ─── TABLEAU DE BORD (cartes spécifiques Super Admin) ───
   Widget _buildDashboardView(bool isDesktop) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -631,7 +640,6 @@ class _SuperAdminDashboardScreenState
     );
   }
 
-  // ─── GESTION DES ADMINS ───
   String _adminsSearchQuery = '';
 
   Widget _buildGestionAdminsView(bool isDesktop) {
@@ -1069,8 +1077,44 @@ class _SuperAdminDashboardScreenState
     );
   }
 
-  // ─── SUIVI DU TRAFIC ───
+  // ═══════════════════════════════════════════════════════════
+  // ─── SUIVI DU TRAFIC (style réseau social : présence live) ───
+  // ═══════════════════════════════════════════════════════════
   int _traficHours = 24;
+  String _traficSearchQuery = '';
+  String _traficRoleFilter = 'Tous';
+  static const List<String> _traficRoleOptions = [
+    'Tous',
+    'admin',
+    'acheteur',
+    'livreur',
+    'client_vendeur',
+  ];
+
+  String _roleFilterLabel(String role) {
+    switch (role) {
+      case 'admin':
+        return 'Admins';
+      case 'acheteur':
+        return 'Acheteurs';
+      case 'livreur':
+        return 'Livreurs';
+      case 'client_vendeur':
+        return 'Vendeurs';
+      default:
+        return 'Tous';
+    }
+  }
+
+  _PresenceStatus _presenceStatusOf(String? iso) {
+    if (iso == null || iso.isEmpty) return _PresenceStatus.offline;
+    final dt = DateTime.tryParse(iso);
+    if (dt == null) return _PresenceStatus.offline;
+    final diff = DateTime.now().difference(dt);
+    if (diff.inMinutes < 5) return _PresenceStatus.online;
+    if (diff.inHours < 1) return _PresenceStatus.recent;
+    return _PresenceStatus.offline;
+  }
 
   String _formatLastSeen(String? iso) {
     if (iso == null || iso.isEmpty) return 'Inconnu';
@@ -1083,6 +1127,57 @@ class _SuperAdminDashboardScreenState
     return 'Il y a ${diff.inDays} j';
   }
 
+  Color _presenceColor(_PresenceStatus s) {
+    switch (s) {
+      case _PresenceStatus.online:
+        return _statusOnline;
+      case _PresenceStatus.recent:
+        return _statusRecent;
+      case _PresenceStatus.offline:
+        return _statusOffline;
+    }
+  }
+
+  Widget _presenceAvatar({
+    required String initial,
+    required bool isAdmin,
+    required _PresenceStatus status,
+  }) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        CircleAvatar(
+          radius: 22,
+          backgroundColor:
+              isAdmin ? _bleu.withValues(alpha: 0.12) : const Color(0xFFE8F8F0),
+          child: isAdmin
+              ? const Icon(Icons.admin_panel_settings_outlined,
+                  color: _bleu, size: 20)
+              : Text(
+                  initial,
+                  style: const TextStyle(
+                    color: _vert,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+        ),
+        Positioned(
+          bottom: -1,
+          right: -1,
+          child: Container(
+            width: 14,
+            height: 14,
+            decoration: BoxDecoration(
+              color: _presenceColor(status),
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.white, width: 2),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildSuiviTraficView(bool isDesktop) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1092,7 +1187,7 @@ class _SuperAdminDashboardScreenState
             Expanded(
               child: _sectionHeader(
                 'Suivi du trafic',
-                'Utilisateurs et administrateurs actuellement connectés',
+                'Présence en direct des utilisateurs et administrateurs',
                 Icons.insights_outlined,
               ),
             ),
@@ -1120,6 +1215,80 @@ class _SuperAdminDashboardScreenState
             ),
           ],
         ),
+        const SizedBox(height: 16),
+        // ── Recherche + filtre par rôle ──
+        Row(
+          children: [
+            Expanded(
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.05),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.search_rounded,
+                        color: _greyText, size: 20),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                        onChanged: (v) => setState(
+                            () => _traficSearchQuery = v.toLowerCase()),
+                        decoration: const InputDecoration(
+                          hintText: 'Rechercher un nom...',
+                          border: InputBorder.none,
+                          isDense: true,
+                          hintStyle:
+                              TextStyle(fontSize: 13, color: _greyText),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.05),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: DropdownButton<String>(
+                value: _traficRoleFilter,
+                underline: const SizedBox.shrink(),
+                items: _traficRoleOptions
+                    .map((r) => DropdownMenuItem(
+                          value: r,
+                          child: Text(
+                            r == 'Tous' ? 'Tous' : _roleFilterLabel(r),
+                          ),
+                        ))
+                    .toList(),
+                onChanged: (v) {
+                  if (v == null) return;
+                  setState(() => _traficRoleFilter = v);
+                },
+              ),
+            ),
+          ],
+        ),
         const SizedBox(height: 20),
         FutureBuilder<List<Map<String, dynamic>>>(
           future: _connectedUsersFuture,
@@ -1139,59 +1308,106 @@ class _SuperAdminDashboardScreenState
                 subtitle: '${snapshot.error}',
               );
             }
-            final connected = snapshot.data ?? [];
-            if (connected.isEmpty) {
+
+            var all = snapshot.data ?? [];
+
+            // ── Filtre par rôle ──
+            if (_traficRoleFilter != 'Tous') {
+              all = all.where((u) => u['role'] == _traficRoleFilter).toList();
+            }
+
+            // ── Filtre par recherche de nom ──
+            if (_traficSearchQuery.isNotEmpty) {
+              all = all.where((u) {
+                final nom = '${u['first_name'] ?? ''} ${u['last_name'] ?? ''}'
+                    .toLowerCase();
+                return nom.contains(_traficSearchQuery);
+              }).toList();
+            }
+
+            if (all.isEmpty) {
               return _emptyState(
                 icon: Icons.sensors_off_rounded,
-                title: 'Aucune session active pour le moment',
+                title: 'Aucun résultat',
                 subtitle:
-                    'Aucun utilisateur ni administrateur connecté sur la '
-                    'période sélectionnée.',
+                    'Aucun utilisateur ne correspond aux filtres sélectionnés.',
               );
             }
-            return Container(
-              decoration: BoxDecoration(
-                color: cardBg,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.grey.shade200),
-              ),
-              child: ListView.separated(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: connected.length,
-                separatorBuilder: (_, __) =>
-                    Divider(height: 1, color: Colors.grey.shade100),
-                itemBuilder: (context, index) {
-                  final u = connected[index];
-                  final nom =
-                      '${u['first_name'] ?? ''} ${u['last_name'] ?? ''}'
-                          .trim();
-                  final isAdmin = u['role'] == 'admin';
-                  final subtitleText = isAdmin
-                      ? _levelLabel((u['admin_level'] ?? '').toString())
-                      : (u['role'] ?? '').toString();
-                  return ListTile(
-                    leading: CircleAvatar(
-                      backgroundColor: isAdmin
-                          ? _bleu.withValues(alpha: 0.1)
-                          : const Color(0xFFE8F8F0),
-                      child: Icon(
-                        isAdmin
-                            ? Icons.admin_panel_settings_outlined
-                            : Icons.circle,
-                        color: isAdmin ? _bleu : _vert,
-                        size: isAdmin ? 18 : 12,
+
+            final online = <Map<String, dynamic>>[];
+            final recent = <Map<String, dynamic>>[];
+            final offline = <Map<String, dynamic>>[];
+            for (final u in all) {
+              final status = _presenceStatusOf(u['last_seen']?.toString());
+              switch (status) {
+                case _PresenceStatus.online:
+                  online.add(u);
+                  break;
+                case _PresenceStatus.recent:
+                  recent.add(u);
+                  break;
+                case _PresenceStatus.offline:
+                  offline.add(u);
+                  break;
+              }
+            }
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: double.infinity,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [_vert, Color(0xFF1DC97A)],
+                    ),
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: [
+                      BoxShadow(
+                        color: _statusOnline.withValues(alpha: 0.25),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
                       ),
-                    ),
-                    title: Text(nom.isEmpty ? 'Utilisateur' : nom),
-                    subtitle: Text(subtitleText),
-                    trailing: Text(
-                      _formatLastSeen(u['last_seen']?.toString()),
-                      style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
-                    ),
-                  );
-                },
-              ),
+                    ],
+                  ),
+                  child: Row(
+                    children: [
+                      const _PulsingDot(color: Colors.white),
+                      const SizedBox(width: 12),
+                      Text(
+                        '${online.length} en ligne maintenant',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 15,
+                        ),
+                      ),
+                      const Spacer(),
+                      Text(
+                        '${all.length} au total',
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.85),
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 20),
+                if (online.isNotEmpty)
+                  _presenceGroup(
+                    'En ligne',
+                    online,
+                    _statusOnline,
+                    pulsing: true,
+                  ),
+                if (recent.isNotEmpty)
+                  _presenceGroup('Récemment actifs', recent, _statusRecent),
+                if (offline.isNotEmpty)
+                  _presenceGroup('Hors ligne', offline, _statusOffline),
+              ],
             );
           },
         ),
@@ -1199,7 +1415,84 @@ class _SuperAdminDashboardScreenState
     );
   }
 
-  // ─── SUPPORT ───
+  Widget _presenceGroup(
+    String title,
+    List<Map<String, dynamic>> users,
+    Color dotColor, {
+    bool pulsing = false,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              pulsing
+                  ? _PulsingDot(color: dotColor, size: 8)
+                  : Container(
+                      width: 8,
+                      height: 8,
+                      decoration:
+                          BoxDecoration(color: dotColor, shape: BoxShape.circle),
+                    ),
+              const SizedBox(width: 8),
+              Text(
+                '$title (${users.length})',
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 13,
+                  color: _darkText,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Container(
+            decoration: BoxDecoration(
+              color: cardBg,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: Colors.grey.shade200),
+            ),
+            child: ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: users.length,
+              separatorBuilder: (_, __) =>
+                  Divider(height: 1, color: Colors.grey.shade100),
+              itemBuilder: (context, index) {
+                final u = users[index];
+                final nom =
+                    '${u['first_name'] ?? ''} ${u['last_name'] ?? ''}'.trim();
+                final isAdmin = u['role'] == 'admin';
+                final status = _presenceStatusOf(u['last_seen']?.toString());
+                final subtitleText = isAdmin
+                    ? _levelLabel((u['admin_level'] ?? '').toString())
+                    : (u['role'] ?? '').toString();
+                return ListTile(
+                  leading: _presenceAvatar(
+                    initial: nom.isNotEmpty ? nom[0].toUpperCase() : '?',
+                    isAdmin: isAdmin,
+                    status: status,
+                  ),
+                  title: Text(
+                    nom.isEmpty ? 'Utilisateur' : nom,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: Text(subtitleText),
+                  trailing: Text(
+                    _formatLastSeen(u['last_seen']?.toString()),
+                    style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildSupportView(bool isDesktop) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1220,7 +1513,6 @@ class _SuperAdminDashboardScreenState
     );
   }
 
-  // ─── PARAMÈTRES ───
   Widget _buildParametresView(bool isDesktop) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1252,23 +1544,75 @@ class _SuperAdminDashboardScreenState
                 leading: const Icon(Icons.lock_outline, color: _bleu),
                 title: const Text('Changer le mot de passe'),
                 trailing: const Icon(Icons.chevron_right),
-                onTap: () {
-                  // TODO: navigation vers le changement de mot de passe
-                },
+                onTap: () {},
               ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.notifications_outlined, color: _bleu),
                 title: const Text('Notifications'),
                 trailing: const Icon(Icons.chevron_right),
-                onTap: () {
-                  // TODO: navigation vers les préférences de notifications
-                },
+                onTap: () {},
               ),
             ],
           ),
         ),
       ],
+    );
+  }
+}
+
+enum _PresenceStatus { online, recent, offline }
+
+class _PulsingDot extends StatefulWidget {
+  final Color color;
+  final double size;
+  const _PulsingDot({required this.color, this.size = 10});
+
+  @override
+  State<_PulsingDot> createState() => _PulsingDotState();
+}
+
+class _PulsingDotState extends State<_PulsingDot>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1200),
+    )..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        final scale = 0.85 + (_controller.value * 0.3);
+        final opacity = 0.6 + (_controller.value * 0.4);
+        return Opacity(
+          opacity: opacity,
+          child: Transform.scale(
+            scale: scale,
+            child: Container(
+              width: widget.size,
+              height: widget.size,
+              decoration: BoxDecoration(
+                color: widget.color,
+                shape: BoxShape.circle,
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }
