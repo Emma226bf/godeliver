@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:geocoding/geocoding.dart';
 import '../../models/product.dart';
 import '../../models/banner_data.dart';
 import 'profil_vendeur_screen.dart';
@@ -29,106 +30,78 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
     with TickerProviderStateMixin {
   int _selectedNavIndex = 0;
   int _selectedCategoryIndex = 0;
-  String _searchQuery = '';
-  final TextEditingController _searchCtrl = TextEditingController();
+
   int get _cartCount =>
       globalCartItems.fold(0, (sum, item) => sum + item.quantity);
 
-  String _selectedCity = 'Ouagadougou';
-  final List<String> _cities = [
-    'Ouagadougou',
-    'Bobo-Dioulasso',
-    'Koudougou',
-    'Ouahigouya',
-    'Banfora',
-    'Dédougou',
-    'Tenkodogo',
-    'Kaya',
-    'Fada N\'Gourma',
-  ];
+  // ── Géolocalisation dynamique de la boutique ──────────────────────────
+  // Ville/zone affichée en haut, calculée à partir des coordonnées GPS
+  // (latitude/longitude) enregistrées dans le profil du vendeur à
+  // l'inscription. Tant que le backend n'a pas encore renseigné ces
+  // colonnes pour ce compte, on retombe sur une valeur par défaut.
+  String _shopLocationLabel = 'Localisation...';
+  bool _isLoadingLocation = true;
+  double? _shopLat;
+  double? _shopLng;
 
-  void _showCitySelector() {
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) {
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Padding(
-                padding: EdgeInsets.fromLTRB(20, 20, 20, 10),
-                child: Text(
-                  'Sélectionnez une ville',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF1A1A2E),
-                  ),
-                ),
-              ),
-              Flexible(
-                child: ListView.builder(
-                  shrinkWrap: true,
-                  physics: const BouncingScrollPhysics(),
-                  itemCount: _cities.length,
-                  itemBuilder: (context, index) {
-                    final city = _cities[index];
-                    final isSelected = city == _selectedCity;
-                    return ListTile(
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                      ),
-                      title: Text(
-                        city,
-                        style: TextStyle(
-                          fontWeight: isSelected
-                              ? FontWeight.bold
-                              : FontWeight.normal,
-                          color: isSelected
-                              ? const Color(0xFF1A56DB)
-                              : const Color(0xFF1A1A2E),
-                        ),
-                      ),
-                      trailing: isSelected
-                          ? const Icon(
-                              Icons.check_circle_rounded,
-                              color: Color(0xFF1A56DB),
-                            )
-                          : null,
-                      onTap: () {
-                        setState(() {
-                          _selectedCity = city;
-                        });
-                        Navigator.pop(context);
-                      },
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
+  Future<void> _loadShopLocation() async {
+    setState(() => _isLoadingLocation = true);
+    try {
+      // La position GPS appartient à la boutique (table shops), pas au
+      // profil personnel du vendeur.
+      final shop = await SupabaseService.getSellerShopDetails();
+      final lat = (shop?['Latitude'] as num?)?.toDouble();
+      final lng = (shop?['Longitude'] as num?)?.toDouble();
+
+      if (lat == null || lng == null) {
+        // Coordonnées pas encore disponibles côté backend : on garde
+        // la ville déclarée sur la boutique comme repli.
+        final villeBoutique = shop?['city'] as String?;
+        setState(() {
+          _shopLocationLabel = (villeBoutique != null && villeBoutique.isNotEmpty)
+              ? villeBoutique
+              : 'Ouagadougou';
+          _isLoadingLocation = false;
+        });
+        return;
+      }
+
+      _shopLat = lat;
+      _shopLng = lng;
+
+      final placemarks = await placemarkFromCoordinates(lat, lng);
+      if (placemarks.isNotEmpty && mounted) {
+        final p = placemarks.first;
+        final zone = p.subLocality?.isNotEmpty == true
+            ? p.subLocality
+            : (p.locality?.isNotEmpty == true ? p.locality : null);
+        setState(() {
+          _shopLocationLabel = zone ?? 'Ouagadougou';
+          _isLoadingLocation = false;
+        });
+      } else if (mounted) {
+        setState(() {
+          _shopLocationLabel = 'Ouagadougou';
+          _isLoadingLocation = false;
+        });
+      }
+    } catch (e) {
+      debugPrint('Erreur géolocalisation boutique: $e');
+      if (mounted) {
+        setState(() {
+          _shopLocationLabel = 'Ouagadougou';
+          _isLoadingLocation = false;
+        });
+      }
+    }
   }
 
   List<Product>? get _filteredProducts {
     if (_products == null) return null;
-    final query = _searchQuery.trim().toLowerCase();
     return _products!.where((p) {
-      final matchesCategory =
-          _selectedCategoryIndex == 0 ||
+      return _selectedCategoryIndex == 0 ||
           p.category.toLowerCase() ==
               _categories[_selectedCategoryIndex].toLowerCase();
-      final matchesSearch =
-          query.isEmpty ||
-          p.name.toLowerCase().contains(query) ||
-          p.category.toLowerCase().contains(query);
-      return matchesCategory && matchesSearch;
     }).toList();
   }
 
@@ -198,7 +171,7 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
         });
       }
     } catch (e) {
-      print("Erreur chargement produits: $e");
+      debugPrint("Erreur chargement produits: $e");
       if (mounted) {
         setState(() {
           _products = [];
@@ -211,6 +184,7 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
   void initState() {
     super.initState();
     _fetchProducts();
+    _loadShopLocation();
     _animController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 700),
@@ -232,7 +206,6 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
 
   @override
   void dispose() {
-    _searchCtrl.dispose();
     _animController.dispose();
     _bannerController.dispose();
     _bannerTimer?.cancel();
@@ -280,159 +253,100 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
   }
 
   // ─── Top Bar ──────────────────────────────────────────────────────────────
-
+  // Barre de recherche supprimée : remplacée par un badge de localisation
+  // dynamique de la boutique, calculé via les coordonnées GPS du profil.
   Widget _buildTopBar() {
     return Container(
       color: Colors.white,
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-            child: Row(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+        child: Row(
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Image.asset(
-                      'assets/logo_scooter.png',
-                      height: 50,
-                      fit: BoxFit.contain,
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(top: 14),
-                      child: ShaderMask(
-                        shaderCallback: (bounds) => const LinearGradient(
-                          colors: [Color(0xFF2196F3), Color(0xFF00BFA5)],
-                        ).createShader(bounds),
-                        child: const Text(
-                          'GoDeliver',
-                          style: TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+                Image.asset(
+                  'assets/logo_scooter.png',
+                  height: 50,
+                  fit: BoxFit.contain,
                 ),
-                Expanded(
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    reverse: true,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        GestureDetector(
-                          onTap: () {
-                            _showCitySelector();
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0x0F1A56DB),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(
-                                  Icons.location_on_rounded,
-                                  color: Color(0xFF1A56DB),
-                                  size: 14,
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  _selectedCity,
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: Color(0xFF1A56DB),
-                                  ),
-                                ),
-                                const Icon(
-                                  Icons.keyboard_arrow_down_rounded,
-                                  color: Color(0xFF1A56DB),
-                                  size: 14,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-
-                      ],
+                Padding(
+                  padding: const EdgeInsets.only(top: 14),
+                  child: ShaderMask(
+                    shaderCallback: (bounds) => const LinearGradient(
+                      colors: [Color(0xFF2196F3), Color(0xFF00BFA5)],
+                    ).createShader(bounds),
+                    child: const Text(
+                      'GoDeliver',
+                      style: TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
                     ),
                   ),
                 ),
               ],
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-            child: Container(
-              height: 44,
-              decoration: BoxDecoration(
-                color: const Color(0xFFF0F4FF),
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
-              ),
-              child: Row(
-                children: [
-                  const SizedBox(width: 14),
-                  const Icon(
-                    Icons.search_rounded,
-                    color: Color(0xFF64748B),
-                    size: 18,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TextField(
-                      controller: _searchCtrl,
-                      onChanged: (val) {
-                        setState(() {
-                          _searchQuery = val;
-                        });
-                      },
-                      decoration: const InputDecoration(
-                        hintText: 'Rechercher un produit...',
-                        hintStyle: TextStyle(
-                          color: Color(0xFF94A3B8),
-                          fontSize: 13,
+            const Spacer(),
+            // Badge de localisation dynamique de la boutique
+            GestureDetector(
+              onTap: _isLoadingLocation ? null : _loadShopLocation,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0x0F1A56DB),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (_isLoadingLocation)
+                      const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Color(0xFF1A56DB),
                         ),
-                        border: InputBorder.none,
-                        isDense: true,
+                      )
+                    else
+                      const Icon(
+                        Icons.location_on_rounded,
+                        color: Color(0xFF1A56DB),
+                        size: 16,
                       ),
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: Color(0xFF1A1A2E),
-                      ),
-                    ),
-                  ),
-                  if (_searchQuery.isNotEmpty)
-                    GestureDetector(
-                      onTap: () {
-                        _searchCtrl.clear();
-                        setState(() {
-                          _searchQuery = '';
-                        });
-                      },
-                      child: const Padding(
-                        padding: EdgeInsets.only(right: 14),
-                        child: Icon(
-                          Icons.close_rounded,
-                          color: Color(0xFF64748B),
-                          size: 18,
+                    const SizedBox(width: 6),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 110),
+                      child: Text(
+                        _shopLocationLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF1A56DB),
                         ),
                       ),
                     ),
-                ],
+                    if (!_isLoadingLocation) ...[
+                      const SizedBox(width: 2),
+                      const Icon(
+                        Icons.refresh_rounded,
+                        color: Color(0xFF1A56DB),
+                        size: 14,
+                      ),
+                    ],
+                  ],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -704,12 +618,24 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
                 ),
               ),
               const SizedBox(height: 4),
-              const Text(
-                'Gérez vos produits, commandes et statistiques en un seul endroit.',
-                style: TextStyle(
-                  color: Colors.white70,
-                  fontSize: 14,
-                ),
+              Row(
+                children: [
+                  const Icon(Icons.location_on_rounded, color: Colors.white70, size: 14),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      _isLoadingLocation
+                          ? 'Localisation en cours...'
+                          : 'Visible aux clients de $_shopLocationLabel',
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 13,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -717,7 +643,6 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
       ),
     );
   }
-
 
   // ─── FAB panier ───────────────────────────────────────────────────────────
   Widget _buildFabCart() {

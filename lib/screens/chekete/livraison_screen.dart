@@ -331,25 +331,45 @@ class _LivraisonScreenState extends State<LivraisonScreen>
                     ],
                   ),
                   const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.location_on,
-                        size: 14,
-                        color: Color(0xFFE53935),
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          livraison.adresseArrivee,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: Color(0xFF6B7280),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.location_on,
+                          size: 14,
+                          color: Color(0xFF2979FF),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            livraison.adresseDepart,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF6B7280),
+                            ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.location_on,
+                          size: 14,
+                          color: Color(0xFF2979FF),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            livraison.adresseArrivee,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF6B7280),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   const SizedBox(height: 4),
                   Row(
                     children: [
@@ -767,14 +787,6 @@ class _LivraisonScreenState extends State<LivraisonScreen>
             Icon(icon, color: Colors.white, size: 20),
             const SizedBox(height: 4),
             Text(
-              value,
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-                fontSize: 14,
-              ),
-            ),
-            Text(
               label,
               style: const TextStyle(color: Colors.white70, fontSize: 10),
             ),
@@ -975,24 +987,13 @@ class _LivraisonScreenState extends State<LivraisonScreen>
 
                 // Adresses
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Column(
                       children: [
-                        const Icon(
-                          Icons.circle,
-                          size: 10,
-                          color: Color(0xFF43A047),
-                        ),
-                        Container(
-                          width: 1,
-                          height: 20,
-                          color: Colors.grey.shade300,
-                        ),
-                        const Icon(
-                          Icons.location_on,
-                          size: 14,
-                          color: Color(0xFFE53935),
-                        ),
+                        const Icon(Icons.radio_button_checked, size: 14, color: Color(0xFF2979FF)),
+                        Container(width: 2, height: 20, color: Colors.grey.shade300),
+                        const Icon(Icons.location_on, size: 14, color: Color(0xFFE53935)),
                       ],
                     ),
                     const SizedBox(width: 10),
@@ -1004,7 +1005,8 @@ class _LivraisonScreenState extends State<LivraisonScreen>
                             livraison.adresseDepart,
                             style: const TextStyle(
                               fontSize: 12,
-                              color: Colors.grey,
+                              color: Color(0xFF1A1A2E),
+                              fontWeight: FontWeight.w500,
                             ),
                           ),
                           const SizedBox(height: 8),
@@ -1012,8 +1014,7 @@ class _LivraisonScreenState extends State<LivraisonScreen>
                             livraison.adresseArrivee,
                             style: const TextStyle(
                               fontSize: 12,
-                              color: Color(0xFF1A1A2E),
-                              fontWeight: FontWeight.w500,
+                              color: Color(0xFF6B7280),
                             ),
                           ),
                         ],

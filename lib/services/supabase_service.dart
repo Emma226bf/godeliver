@@ -41,7 +41,47 @@ class SupabaseService {
     await client.auth.signOut();
   }
 
-  // --- PROFILES & SHOPS ---
+  static Map<String, dynamic>? currentUser;
+
+  /// Initialise un écouteur d'état d'authentification.
+  /// Appelé au démarrage de l'application.
+  static void initAuthListener() {
+    client.auth.onAuthStateChange.listen((data) async {
+      final event = data.event;
+      // Recharger le profil lors d'une connexion ou d'un rafraîchissement du token.
+      if (event == AuthChangeEvent.signedIn ||
+          event == AuthChangeEvent.tokenRefreshed) {
+        await _loadUserProfile();
+      } else if (event == AuthChangeEvent.signedOut) {
+        currentUser = null;
+      }
+    });
+  }
+
+  /// Charge le profil complet de l'utilisateur connecté et génère
+  /// une URL signée si l'avatar est stocké dans un bucket privé.
+  static Future<void> _loadUserProfile() async {
+    final profile = await getProfile();
+    if (profile == null) {
+      currentUser = null;
+      return;
+    }
+
+    // Si avatar_url existe, générer une URL signée (bucket privé).
+    if (profile['avatar_url'] != null && profile['avatar_url'].toString().isNotEmpty) {
+      try {
+        final signed = await client.storage
+            .from('avatars')
+            .createSignedUrl(profile['avatar_url'], 3600);
+        profile['avatar_url'] = signed;
+      } catch (e) {
+        // En cas d'erreur, conserver le chemin brut.
+        print('Erreur création URL signée avatar: $e');
+      }
+    }
+    currentUser = Map<String, dynamic>.from(profile);
+  }
+
 
   /// Mettre à jour le profil (ex: après inscription complète)
   /// Utilise upsert pour créer la ligne si elle n'existe pas encore
@@ -65,16 +105,32 @@ class SupabaseService {
     await client.from('vehicles').insert({...data, 'driver_id': userId});
   }
 
-  /// Récupérer le profil de l'utilisateur connecté
+  /// Récupère le profil de l'utilisateur connecté
+  /// Retourne le profil avec éventuellement une URL signée pour l'avatar.
   static Future<Map<String, dynamic>?> getProfile() async {
     final userId = client.auth.currentUser?.id;
     if (userId == null) return null;
-    return await client
+    final result = await client
         .from('profiles')
         .select()
         .eq('id', userId)
         .maybeSingle();
+    if (result == null) return null;
+
+    // Générer une URL signée si besoin.
+    if (result['avatar_url'] != null && result['avatar_url'].toString().isNotEmpty) {
+      try {
+        final signed = await client.storage
+            .from('avatars')
+            .createSignedUrl(result['avatar_url'], 3600);
+        result['avatar_url'] = signed;
+      } catch (e) {
+        print('Erreur création URL signée avatar dans getProfile: $e');
+      }
+    }
+    return result;
   }
+
 
   // --- DATABASE HELPERS ---
 
@@ -535,6 +591,196 @@ class SupabaseService {
     });
   }
 
+  /// Stream en temps réel des messages d'une conversation donnée
+  /// Retourne tous les messages entre l'utilisateur actuel et [otherUserId]
+  /// Si [otherUserId] est null, retourne les messages avec l'admin (receiver_id IS NULL)
+  static Stream<List<Map<String, dynamic>>> getMessagesStream({
+    String? otherUserId,
+  }) {
+    // Stream général, on filtre côté Flutter car Supabase stream ne supporte pas OR
+    return client
+        .from('messages')
+        .stream(primaryKey: ['id'])
+        .order('created_at', ascending: true);
+  }
+
+  /// Marque un message comme lu
+  static Future<void> markMessageAsRead(String messageId) async {
+    try {
+      await client
+          .from('messages')
+          .update({'is_read': true})
+          .eq('id', messageId);
+    } catch (e) {
+      debugPrint('markMessageAsRead error: $e');
+    }
+  }
+
+  /// Marque tous les messages d'un expéditeur comme lus
+  static Future<void> markConversationAsRead(String senderId) async {
+    final myId = client.auth.currentUser?.id;
+    if (myId == null) return;
+    try {
+      // Pour les messages normaux (peer-to-peer ou réponses admin)
+      await client
+          .from('messages')
+          .update({'is_read': true})
+          .eq('sender_id', senderId)
+          .eq('receiver_id', myId);
+
+      // Pour les messages de support destinés à l'admin (receiver_id est null/vide)
+      try {
+        final profile = await getProfile();
+        final role = profile?['role']?.toString().toLowerCase() ?? '';
+        if (role.contains('admin')) {
+          await client
+              .from('messages')
+              .update({'is_read': true})
+              .eq('sender_id', senderId)
+              .filter('receiver_id', 'is', null);
+        }
+      } catch (inner) {
+        debugPrint('markConversationAsRead admin check error: $inner');
+      }
+    } catch (e) {
+      debugPrint('markConversationAsRead error: $e');
+    }
+  }
+
+  /// Récupère les utilisateurs par rôle (pour composer une nouvelle conversation)
+  static Future<List<Map<String, dynamic>>> fetchUsersByRole(String role) async {
+    try {
+      final myId = client.auth.currentUser?.id;
+      final results = await client
+          .from('profiles')
+          .select('id, first_name, last_name, email, role, avatar_url, last_seen, is_active')
+          .eq('role', role)
+          .order('first_name', ascending: true);
+      // Exclure l'utilisateur actuel
+      return results.where((u) => u['id'] != myId).toList();
+    } catch (e) {
+      debugPrint('fetchUsersByRole error: $e');
+      return [];
+    }
+  }
+
+  /// Récupère la liste des conversations de l'utilisateur actuel.
+  /// Retourne les profils des interlocuteurs avec le dernier message et
+  /// le nombre de messages non lus.
+  static Future<List<Map<String, dynamic>>> fetchConversations() async {
+    final myId = client.auth.currentUser?.id;
+    if (myId == null) return [];
+
+    try {
+      // Récupérer tous les messages qui impliquent cet utilisateur
+      final msgs = await client
+          .from('messages')
+          .select('id, sender_id, receiver_id, content, is_read, created_at')
+          .or('sender_id.eq.$myId,receiver_id.eq.$myId')
+          .order('created_at', ascending: false);
+
+      // Regrouper par interlocuteur (l'autre côté de la conversation)
+      final Map<String, Map<String, dynamic>> convMap = {};
+
+      for (final msg in msgs) {
+        final senderId = msg['sender_id']?.toString() ?? '';
+        final receiverId = msg['receiver_id']?.toString() ?? '';
+
+        // Déterminer qui est l'interlocuteur
+        String? otherId;
+        if (senderId == myId && receiverId.isNotEmpty) {
+          otherId = receiverId;
+        } else if (receiverId == myId && senderId.isNotEmpty) {
+          otherId = senderId;
+        } else if (senderId == myId && receiverId.isEmpty) {
+          otherId = '__admin__'; // Message vers l'admin
+        } else if (receiverId == myId && senderId.isNotEmpty) {
+          otherId = senderId;
+        }
+
+        if (otherId == null) continue;
+
+        if (!convMap.containsKey(otherId)) {
+          convMap[otherId] = {
+            'otherId': otherId,
+            'lastMessage': msg['content'] ?? '',
+            'lastTime': msg['created_at'] ?? '',
+            'unreadCount': 0,
+          };
+        }
+
+        // Compter les non-lus (messages reçus non lus)
+        if (receiverId == myId && msg['is_read'] != true) {
+          convMap[otherId]!['unreadCount'] =
+              (convMap[otherId]!['unreadCount'] as int) + 1;
+        }
+      }
+
+      if (convMap.isEmpty) return [];
+
+      // Récupérer les profils des interlocuteurs
+      final otherIds = convMap.keys
+          .where((id) => id != '__admin__')
+          .toList();
+
+      Map<String, Map<String, dynamic>> profilesMap = {};
+      if (otherIds.isNotEmpty) {
+        try {
+          final profiles = await client
+              .from('profiles')
+              .select('id, first_name, last_name, email, role, avatar_url, last_seen')
+              .inFilter('id', otherIds);
+          for (final p in profiles) {
+            profilesMap[p['id']] = p;
+          }
+        } catch (e) {
+          debugPrint('fetchConversations profiles error: $e');
+        }
+      }
+
+      // Construire la liste finale
+      final List<Map<String, dynamic>> result = [];
+      for (final entry in convMap.entries) {
+        final otherId = entry.key;
+        final conv = entry.value;
+
+        if (otherId == '__admin__') {
+          result.add({
+            ...conv,
+            'otherName': 'Support GoDeliver',
+            'otherRole': 'Admin',
+            'otherAvatar': null,
+            'isAdmin': true,
+          });
+        } else {
+          final profile = profilesMap[otherId];
+          if (profile != null) {
+            final nom =
+                '${profile['first_name'] ?? ''} ${profile['last_name'] ?? ''}'
+                    .trim();
+            result.add({
+              ...conv,
+              'otherName': nom.isEmpty ? 'Utilisateur' : nom,
+              'otherRole': profile['role'] ?? 'client',
+              'otherAvatar': profile['avatar_url'],
+              'isAdmin': false,
+              'lastSeen': profile['last_seen'],
+            });
+          }
+        }
+      }
+
+      // Trier par dernier message (plus récent en premier)
+      result.sort((a, b) =>
+          (b['lastTime'] as String).compareTo(a['lastTime'] as String));
+
+      return result;
+    } catch (e) {
+      debugPrint('fetchConversations error: $e');
+      return [];
+    }
+  }
+
   // --- LIVRAISONS (côté Livreur) ---
 
   /// Récupère les commandes assignées ou en attente pour le livreur connecté
@@ -732,38 +978,23 @@ class SupabaseService {
     return result?['code_confirmation'];
   }
 
-  // --- COMMANDES (ORDERS) ---
+  // --- COMMANDES (ORDERS) — gestion via table `orders` ---
 
-  /// Insérer une commande
-  static Future<Map<String, dynamic>> createOrder(
-    Map<String, dynamic> data,
-  ) async {
+  static Future<Map<String, dynamic>> createOrder(Map<String, dynamic> data) async {
     final response = await client.from('orders').insert(data).select().single();
     return response;
   }
 
-  /// Mettre à jour le statut d'une commande
-  static Future<void> updateOrderStatus(
-    String orderId,
-    String status, {
-    String? messageRefus,
-    String? livreurId,
-    String? livreurNom,
-  }) async {
+  static Future<void> updateOrderStatus(String orderId, String status, {String? messageRefus, String? livreurId, String? livreurNom}) async {
     final updateData = <String, dynamic>{'statut': status};
     if (messageRefus != null) updateData['message_refus'] = messageRefus;
     if (livreurId != null) updateData['livreur_id'] = livreurId;
     if (livreurNom != null) updateData['livreur_nom'] = livreurNom;
-
     await client.from('orders').update(updateData).eq('id', orderId);
   }
 
-  /// Flux en temps réel des commandes
   static Stream<List<Map<String, dynamic>>> getOrdersStream() {
-    return client
-        .from('orders')
-        .stream(primaryKey: ['id'])
-        .order('created_at', ascending: false);
+    return client.from('orders').stream(primaryKey: ['id']).order('created_at', ascending: false);
   }
 
   // --- ADMIN : GESTION ANNONCES ---
