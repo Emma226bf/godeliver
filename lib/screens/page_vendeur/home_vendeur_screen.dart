@@ -15,6 +15,7 @@ import 'messagerie_vendeur_screen.dart';
 import 'interface_vendeur_screen.dart';
 import '../page_livreur/zone_livraison_screen.dart';
 import '../../services/supabase_service.dart';
+import '../../guest_guard.dart';
 
 // ─── Écran principal ─────────────────────────────────────────────────────────
 class HomeVendeurScreen extends StatefulWidget {
@@ -850,15 +851,16 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
             );
             setState(() => _selectedNavIndex = index);
             break;
-          case 3:
-            // Profil
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => const ProfilVendeurScreen(),
-              ),
-            );
-            break;
+         case 3:
+  // Profil
+  if (!checkAuthOrRedirect(context)) return;
+  Navigator.push(
+    context,
+    MaterialPageRoute(
+      builder: (context) => const ProfilVendeurScreen(),
+    ),
+  );
+  break;
           default:
             setState(() => _selectedNavIndex = index);
         }
