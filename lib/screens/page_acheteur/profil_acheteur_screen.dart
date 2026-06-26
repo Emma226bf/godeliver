@@ -12,8 +12,8 @@ import '../page_vendeur/home_vendeur_screen.dart';
 import '../page_connexion/inscription_livreur_screen.dart';
 import '../page_connexion/inscription_vendeur_screen.dart';
 import 'historique_achats_screen.dart';
+
 import '../../services/godeliver_state.dart';
-import 'package:image_picker/image_picker.dart';
 import 'dart:convert';
 import 'messagerie_acheteur_screen.dart';
 import '../chat_screen.dart';
@@ -1390,6 +1390,34 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: _backgroundColor,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded,
+              color: _textDark, size: 20),
+          onPressed: () => Navigator.pushReplacement(context,
+              MaterialPageRoute(builder: (_) => const HomeAcheteurScreen())),
+        ),
+        title: const Text('Profil',
+            style: TextStyle(
+                color: _textDark,
+                fontWeight: FontWeight.bold,
+                fontSize: 18)),
+        centerTitle: true,
+        actions: [
+          TextButton.icon(
+            onPressed: _ouvrirChangerCompte,
+            icon: const Icon(Icons.swap_horiz_rounded,
+                color: _primaryColor, size: 18),
+            label: const Text('Changer',
+                style: TextStyle(
+                    color: _primaryColor,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600)),
+          ),
+        ],
+      ),
       body: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
         child: Column(
