@@ -131,6 +131,63 @@ class SupabaseService {
     return result;
   }
 
+  // --- DÉTECTION MULTI-COMPTES (acheteur / vendeur / livreur) ---
+  //
+  // GoDeliver permet à un même utilisateur (un seul user_id Supabase Auth)
+  // de cumuler plusieurs rôles : il est toujours "acheteur" par défaut,
+  // et devient en plus "vendeur" s'il possède une ligne dans `shops`,
+  // ou "livreur" s'il possède une ligne dans `vehicles`. Ces trois
+  // méthodes permettent à l'interface de savoir dynamiquement quels
+  // rôles sont réellement actifs pour proposer (ou masquer) le sélecteur
+  // de comptes dans l'écran Profil.
+
+  /// Indique si l'utilisateur connecté possède déjà une boutique
+  /// (donc un compte vendeur actif), sans en créer une si elle n'existe pas.
+  static Future<bool> hasShop() async {
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) return false;
+    try {
+      final shops = await client
+          .from('shops')
+          .select('id')
+          .eq('owner_id', userId)
+          .limit(1);
+      return shops.isNotEmpty;
+    } catch (e) {
+      debugPrint('hasShop error: $e');
+      return false;
+    }
+  }
+
+  /// Indique si l'utilisateur connecté possède déjà un véhicule enregistré
+  /// (donc un compte livreur actif).
+  static Future<bool> hasVehicle() async {
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) return false;
+    try {
+      final vehicles = await client
+          .from('vehicles')
+          .select('id')
+          .eq('driver_id', userId)
+          .limit(1);
+      return vehicles.isNotEmpty;
+    } catch (e) {
+      debugPrint('hasVehicle error: $e');
+      return false;
+    }
+  }
+
+  /// Calcule en une seule passe la liste des rôles actifs pour
+  /// l'utilisateur connecté. Toujours au moins 'acheteur'.
+  /// Les appels boutique/véhicule sont lancés en parallèle pour ne pas
+  /// pénaliser le temps de chargement de l'écran Profil.
+  static Future<List<String>> getActiveRoles() async {
+    final results = await Future.wait([hasShop(), hasVehicle()]);
+    final roles = <String>['acheteur'];
+    if (results[0]) roles.add('vendeur');
+    if (results[1]) roles.add('livreur');
+    return roles;
+  }
 
   // --- DATABASE HELPERS ---
 

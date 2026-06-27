@@ -4,6 +4,7 @@ import '../../main.dart' show routeObserver;
 import '../../models/product.dart';
 import '../../models/banner_data.dart';
 import '../../services/supabase_service.dart';
+import '../../services/greeting_helper.dart';
 import 'profil_acheteur_screen.dart';
 import 'detail_produit_screen.dart';
 import 'panier_screen.dart';
@@ -226,10 +227,19 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
   ];
   List<Product> _catalogue = [];
 
+  // ── Profil utilisateur (pour la salutation et l'avatar) ──
+  // Chargé une seule fois au démarrage, en parallèle du catalogue.
+  // N'affecte pas le reste de l'écran si l'appel échoue (les widgets
+  // de salutation/avatar gèrent eux-mêmes l'absence de données).
+  String? _prenomUtilisateur;
+  String? _nomUtilisateur;
+  String? _avatarUrlUtilisateur;
+
   @override
   void initState() {
     super.initState();
     _loadCatalogue();
+    _loadProfilePrenom();
     // Carousel
     _bannerCtrl = PageController(viewportFraction: 0.92);
     _bannerTimer = Timer.periodic(const Duration(seconds: 4), (_) {
@@ -246,6 +256,25 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
       final s = _scrollCtrl.offset > 10;
       if (s != _scrolled) setState(() => _scrolled = s);
     });
+  }
+
+  /// Charge uniquement le prénom du profil connecté, pour le message
+  /// de salutation affiché sous le logo (voir GreetingHelper).
+  Future<void> _loadProfilePrenom() async {
+    try {
+      final profile = await SupabaseService.getProfile();
+      if (mounted) {
+        setState(() {
+          _prenomUtilisateur = profile?['first_name'] as String?;
+          _nomUtilisateur = profile?['last_name'] as String?;
+          _avatarUrlUtilisateur = profile?['avatar_url'] as String?;
+        });
+      }
+    } catch (e) {
+      // Pas grave si ça échoue : la salutation et l'avatar s'afficheront
+      // en version repli (sans nom / icône générique).
+      print('Erreur chargement profil pour salutation/avatar: $e');
+    }
   }
 
   @override
@@ -351,7 +380,11 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
       backgroundColor: _bg,
       body: NestedScrollView(
         controller: _scrollCtrl,
-        headerSliverBuilder: (_, __) => [_buildAppBar(w), _buildSearchBar()],
+        headerSliverBuilder: (_, __) => [
+          _buildAppBar(w),
+          _buildGreetingBar(w),
+          _buildSearchBar(),
+        ],
         body: _tabIndex == 0 ? _buildHome(cols, w) : _buildPlaceholder(),
       ),
       bottomNavigationBar: _buildBottomNav(),
@@ -539,6 +572,26 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
       automaticallyImplyLeading: false,
     );
   }
+
+  // ── Barre de salutation ──────────────────────────────────────
+  // Affichée juste sous le logo/AppBar, avant la barre de recherche.
+  // Le message change selon l'heure (Bonjour/Bon après-midi/Bonsoir)
+  // et inclut le prénom de l'utilisateur connecté s'il est disponible.
+  SliverToBoxAdapter _buildGreetingBar(double w) => SliverToBoxAdapter(
+    child: Container(
+      color: _white,
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 800),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: GreetingHelper.buildGreetingWidget(_prenomUtilisateur),
+          ),
+        ),
+      ),
+    ),
+  );
 
   // ── Barre de recherche ───────────────────────────────────────
   SliverToBoxAdapter _buildSearchBar() => SliverToBoxAdapter(
@@ -1600,11 +1653,23 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                         child: Stack(
                           alignment: Alignment.center,
                           children: [
-                            Icon(
-                              items[i]['icon'] as IconData,
-                              color: sel ? _blue : _grey,
-                              size: sel ? 22 : 20,
-                            ),
+                            // L'onglet "Profil" (index 3) affiche l'avatar
+                            // de l'utilisateur (photo ou initiales) à la
+                            // place de l'icône générique "personne".
+                            if (i == 3)
+                              GreetingHelper.buildProfileAvatar(
+                                avatarUrl: _avatarUrlUtilisateur,
+                                prenom: _prenomUtilisateur,
+                                nom: _nomUtilisateur,
+                                size: 27,
+                                selected: sel,
+                              )
+                            else
+                              Icon(
+                                items[i]['icon'] as IconData,
+                                color: sel ? _blue : _grey,
+                                size: sel ? 22 : 20,
+                              ),
                             if (i == 0 && _cartCount > 0)
                               Positioned(
                                 top: 4,
