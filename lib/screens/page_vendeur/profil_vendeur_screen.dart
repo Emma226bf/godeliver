@@ -93,9 +93,13 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
   bool _isUploadingCover = false;
   String? _coverImageBase64;
 
-  // Vérifie si l'utilisateur est un invité
-  bool get _isGuest =>
-      Supabase.instance.client.auth.currentUser == null;
+  // ── Multi-comptes (acheteur / vendeur / livreur) ──
+  // Le badge et le menu de changement de compte ne s'affichent QUE si
+  // l'utilisateur possède réellement plus d'un rôle actif. Un vendeur
+  // qui n'a jamais créé de compte livreur ne doit pas voir d'option de
+  // changement trompeuse — voir SupabaseService.getActiveRoles().
+  List<String> _activeRoles = ['vendeur'];
+  bool get _hasMultipleAccounts => _activeRoles.length > 1;
 
   // Realtime subscription
   RealtimeChannel? _profileChannel;
@@ -125,13 +129,10 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
     _adresseController = TextEditingController(text: '');
     _nomBoutiqueController = TextEditingController(text: '');
 
-    // Auto-sauvegarde uniquement si connecté
-    if (!_isGuest) {
-      _nomController.addListener(_scheduleAutoSave);
-      _telephoneController.addListener(_scheduleAutoSave);
-      _adresseController.addListener(_scheduleAutoSave);
-      _nomBoutiqueController.addListener(_scheduleAutoSave);
-    }
+    _nomController.addListener(_scheduleAutoSave);
+    _telephoneController.addListener(_scheduleAutoSave);
+    _adresseController.addListener(_scheduleAutoSave);
+    _nomBoutiqueController.addListener(_scheduleAutoSave);
   }
 
   void _subscribeToProfileChanges() {
@@ -194,14 +195,19 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
     try {
       final profile = await SupabaseService.getProfile();
       final user = SupabaseService.client.auth.currentUser;
+      // Chargement des rôles actifs en parallèle (acheteur est toujours
+      // implicite, vendeur/livreur dépendent de l'existence d'une
+      // boutique/d'un véhicule en base).
+      final activeRoles = await SupabaseService.getActiveRoles();
       if (mounted) {
         setState(() {
           _profileData = profile;
           _email = user?.email;
           _isLoadingProfile = false;
+          _activeRoles = activeRoles;
+
           _nomController.text =
-              '${profile?['first_name'] ?? ''} ${profile?['last_name'] ?? ''}'
-                  .trim();
+              '${profile?['first_name'] ?? ''} ${profile?['last_name'] ?? ''}'.trim();
           _telephoneController.text = profile?['phone'] ?? '';
           _emailController.text = _email ?? '';
           _adresseController.text = profile?['city'] ?? '';
@@ -219,7 +225,7 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
   }
 
   Future<void> _autoSaveProfile() async {
-    if (_isSaving || _isGuest) return;
+    if (_isSaving) return;
 
     try {
       final parts = _nomController.text.trim().split(' ');
@@ -234,7 +240,9 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
         'shop_name': _nomBoutiqueController.text,
       };
 
-      if (newData == _lastSavedData) return;
+      if (newData == _lastSavedData) {
+        return;
+      }
 
       setState(() => _isSaving = true);
       await SupabaseService.updateProfile(newData);
@@ -276,8 +284,17 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
       try {
         final bytes = await pickedFile.readAsBytes();
         final base64String = base64Encode(bytes);
+        final url = await SupabaseService.uploadImage(
+          pickedFile,
+          'avatars',
+          'avatar_${DateTime.now().millisecondsSinceEpoch}.jpg',
+        );
+        await SupabaseService.updateProfile({'avatar_url': url});
         await goDeliverState.saveProfileToPrefs(avatarBase64: base64String);
-        setState(() {});
+        setState(() {
+          _profileData ??= {};
+          _profileData!['avatar_url'] = url;
+        });
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Photo de profil mise à jour !')),
@@ -671,78 +688,128 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
     );
   }
 
+  // ─── Bottom sheet : changer de compte ─────────────────────────
+  // N'affiche QUE les rôles réellement actifs pour cet utilisateur,
+  // dans un style "Mes comptes GoDeliver" cohérent avec les écrans
+  // Profil Acheteur et Profil Livreur.
   void _ouvrirChangerCompte() {
+    final infosParRole = <String, Map<String, dynamic>>{
+      'acheteur': {
+        'icone': Icons.shopping_bag_outlined,
+        'label': 'Acheteur',
+        'description': 'Parcourir et acheter des produits',
+        'onTap': (BuildContext ctx) {
+          Navigator.pop(ctx);
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(builder: (_) => const HomeAcheteurScreen()),
+          );
+        },
+      },
+      'livreur': {
+        'icone': Icons.delivery_dining,
+        'label': 'Livreur',
+        'description': 'Effectuer des livraisons',
+        'onTap': (BuildContext ctx) {
+          Navigator.pop(ctx);
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(builder: (_) => const HomeLivreurScreen()),
+          );
+        },
+      },
+      'vendeur': {
+        'icone': Icons.store_outlined,
+        'label': 'Vendeur',
+        'description': 'Gérer votre boutique',
+        'onTap': (BuildContext ctx) => Navigator.pop(ctx),
+      },
+    };
+
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (_) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      builder: (sheetCtx) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(sheetCtx).viewInsets.bottom),
         child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade300,
-                    borderRadius: BorderRadius.circular(2),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade300,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 20),
-              const Text(
-                'Changer de compte',
-                style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: _textDark),
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'Sélectionnez le type de compte',
-                style: TextStyle(fontSize: 13, color: _textGrey),
-              ),
-              const SizedBox(height: 20),
-              _ligneCompte(
-                icone: Icons.shopping_bag_outlined,
-                label: 'Acheteur',
-                description: 'Parcourir et acheter des produits',
-                actif: false,
-                onTap: () {
-                  Navigator.pop(context);
-                  Navigator.pushReplacement(context,
-                      MaterialPageRoute(
-                          builder: (_) => const HomeAcheteurScreen()));
-                },
-              ),
-              const SizedBox(height: 10),
-              _ligneCompte(
-                icone: Icons.delivery_dining,
-                label: 'Livreur',
-                description: 'Effectuer des livraisons',
-                actif: false,
-                onTap: () {
-                  Navigator.pop(context);
-                  Navigator.pushReplacement(context,
-                      MaterialPageRoute(
-                          builder: (_) => const HomeLivreurScreen()));
-                },
-              ),
-              const SizedBox(height: 10),
-              _ligneCompte(
-                icone: Icons.store_outlined,
-                label: 'Vendeur',
-                description: 'Gérer votre boutique',
-                actif: true,
-                onTap: () => Navigator.pop(context),
-              ),
-              const SizedBox(height: 20),
-            ],
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(colors: [Color(0xFF2196F3), Color(0xFF00BFA5)]),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(Icons.swap_horiz_rounded, color: Colors.white, size: 18),
+                    ),
+                    const SizedBox(width: 10),
+                    const Text(
+                      'Mes comptes GoDeliver',
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: _textDark),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '${_activeRoles.length} comptes actifs sur cet appareil',
+                  style: const TextStyle(fontSize: 13, color: _textGrey),
+                ),
+                const SizedBox(height: 20),
+                for (final role in ['acheteur', 'livreur', 'vendeur'])
+                  if (_activeRoles.contains(role))
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: _ligneCompte(
+                        icone: infosParRole[role]!['icone'] as IconData,
+                        label: infosParRole[role]!['label'] as String,
+                        description: infosParRole[role]!['description'] as String,
+                        actif: role == 'vendeur',
+                        onTap: () => (infosParRole[role]!['onTap'] as void Function(BuildContext))(sheetCtx),
+                      ),
+                    ),
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: _primaryColor.withValues(alpha: 0.06),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.info_outline_rounded, size: 16, color: _primaryColor),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Activez plus de comptes en vous inscrivant comme livreur ou acheteur.',
+                          style: TextStyle(fontSize: 11.5, color: _primaryColor.withValues(alpha: 0.9)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
+            ),
           ),
         ),
       ),
@@ -1183,59 +1250,45 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                         ),
                       ),
                     ),
-                    Positioned(
-                      top: 52,
-                      right: 16,
-                      child: GestureDetector(
-                        onTap: _ouvrirChangerCompte,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 14, vertical: 8),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.2),
-                            borderRadius: BorderRadius.circular(24),
-                            border: Border.all(
-                                color:
-                                    Colors.white.withValues(alpha: 0.35)),
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.swap_horiz_rounded,
-                                  color: Colors.white, size: 16),
-                              SizedBox(width: 6),
-                              Text('Changer',
-                                  style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w600)),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    // Bouton modifier cover — masqué si invité
-                    if (!_isGuest)
+                    // ── Badge "Multi-comptes" — visible UNIQUEMENT
+                    // si plusieurs rôles sont réellement actifs ──
+                    if (_hasMultipleAccounts)
                       Positioned(
-                        top: 160,
-                        right: 20,
+                        top: 52,
+                        right: 16,
                         child: GestureDetector(
-                          onTap: _pickAndUploadCover,
+                          onTap: _ouvrirChangerCompte,
                           child: Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.4),
-                              shape: BoxShape.circle,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 8,
                             ),
-                            child: _isUploadingCover
-                                ? const SizedBox(
-                                    width: 14,
-                                    height: 14,
-                                    child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: Colors.white))
-                                : const Icon(Icons.camera_alt,
-                                    color: Colors.white, size: 14),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.2),
+                              borderRadius: BorderRadius.circular(24),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.35),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.workspaces_outline,
+                                  color: Colors.white,
+                                  size: 16,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  '${_activeRoles.length} comptes',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),

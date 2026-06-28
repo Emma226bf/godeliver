@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:geocoding/geocoding.dart';
 import '../../models/product.dart';
 import '../../models/banner_data.dart';
+import '../../services/greeting_helper.dart';
 import 'profil_vendeur_screen.dart';
 import 'notification_vendeur_screen.dart';
 import 'nouvelle_annonce_screen.dart';
@@ -43,6 +44,28 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
   bool _isLoadingLocation = true;
   double? _shopLat;
   double? _shopLng;
+
+  // ── Profil du vendeur (pour la salutation et l'avatar) ──
+  // Chargé séparément de la boutique pour ne pas dépendre de
+  // getSellerShopDetails() (qui peut échouer si pas encore de boutique).
+  String? _prenomVendeur;
+  String? _nomVendeur;
+  String? _avatarUrlVendeur;
+
+  Future<void> _loadProfilePrenom() async {
+    try {
+      final profile = await SupabaseService.getProfile();
+      if (mounted) {
+        setState(() {
+          _prenomVendeur = profile?['first_name'] as String?;
+          _nomVendeur = profile?['last_name'] as String?;
+          _avatarUrlVendeur = profile?['avatar_url'] as String?;
+        });
+      }
+    } catch (e) {
+      debugPrint('Erreur chargement profil pour salutation/avatar: $e');
+    }
+  }
 
   Future<void> _loadShopLocation() async {
     setState(() => _isLoadingLocation = true);
@@ -185,6 +208,7 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
     super.initState();
     _fetchProducts();
     _loadShopLocation();
+    _loadProfilePrenom();
     _animController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 700),
@@ -260,90 +284,103 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
       color: Colors.white,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Image.asset(
-                  'assets/logo_scooter.png',
-                  height: 50,
-                  fit: BoxFit.contain,
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(top: 14),
-                  child: ShaderMask(
-                    shaderCallback: (bounds) => const LinearGradient(
-                      colors: [Color(0xFF2196F3), Color(0xFF00BFA5)],
-                    ).createShader(bounds),
-                    child: const Text(
-                      'GoDeliver',
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Image.asset(
+                      'assets/logo_scooter.png',
+                      height: 50,
+                      fit: BoxFit.contain,
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 14),
+                      child: ShaderMask(
+                        shaderCallback: (bounds) => const LinearGradient(
+                          colors: [Color(0xFF2196F3), Color(0xFF00BFA5)],
+                        ).createShader(bounds),
+                        child: const Text(
+                          'GoDeliver',
+                          style: TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
+                        ),
                       ),
+                    ),
+                  ],
+                ),
+                const Spacer(),
+                // Badge de localisation dynamique de la boutique
+                GestureDetector(
+                  onTap: _isLoadingLocation ? null : _loadShopLocation,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0x0F1A56DB),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (_isLoadingLocation)
+                          const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Color(0xFF1A56DB),
+                            ),
+                          )
+                        else
+                          const Icon(
+                            Icons.location_on_rounded,
+                            color: Color(0xFF1A56DB),
+                            size: 16,
+                          ),
+                        const SizedBox(width: 6),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 110),
+                          child: Text(
+                            _shopLocationLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF1A56DB),
+                            ),
+                          ),
+                        ),
+                        if (!_isLoadingLocation) ...[
+                          const SizedBox(width: 2),
+                          const Icon(
+                            Icons.refresh_rounded,
+                            color: Color(0xFF1A56DB),
+                            size: 14,
+                          ),
+                        ],
+                      ],
                     ),
                   ),
                 ),
               ],
             ),
-            const Spacer(),
-            // Badge de localisation dynamique de la boutique
-            GestureDetector(
-              onTap: _isLoadingLocation ? null : _loadShopLocation,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(0x0F1A56DB),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (_isLoadingLocation)
-                      const SizedBox(
-                        width: 14,
-                        height: 14,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Color(0xFF1A56DB),
-                        ),
-                      )
-                    else
-                      const Icon(
-                        Icons.location_on_rounded,
-                        color: Color(0xFF1A56DB),
-                        size: 16,
-                      ),
-                    const SizedBox(width: 6),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 110),
-                      child: Text(
-                        _shopLocationLabel,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF1A56DB),
-                        ),
-                      ),
-                    ),
-                    if (!_isLoadingLocation) ...[
-                      const SizedBox(width: 2),
-                      const Icon(
-                        Icons.refresh_rounded,
-                        color: Color(0xFF1A56DB),
-                        size: 14,
-                      ),
-                    ],
-                  ],
-                ),
-              ),
+            const SizedBox(height: 6),
+            // ── Message de salutation (selon l'heure) ──
+            // Affiché juste sous le logo, avec le prénom du vendeur
+            // connecté s'il est disponible (voir GreetingHelper).
+            Padding(
+              padding: const EdgeInsets.only(left: 2),
+              child: GreetingHelper.buildGreetingWidget(_prenomVendeur),
             ),
           ],
         ),
@@ -801,13 +838,21 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    icon,
-                    color: selected
-                        ? const Color(0xFF1A56DB)
-                        : const Color(0xFF64748B),
-                    size: 22,
-                  ),
+                  index == 3
+                      ? GreetingHelper.buildProfileAvatar(
+                          avatarUrl: _avatarUrlVendeur,
+                          prenom: _prenomVendeur,
+                          nom: _nomVendeur,
+                          size: 27,
+                          selected: selected,
+                        )
+                      : Icon(
+                          icon,
+                          color: selected
+                              ? const Color(0xFF1A56DB)
+                              : const Color(0xFF64748B),
+                          size: 22,
+                        ),
                   const SizedBox(height: 2),
                   AnimatedDefaultTextStyle(
                     duration: const Duration(milliseconds: 200),
