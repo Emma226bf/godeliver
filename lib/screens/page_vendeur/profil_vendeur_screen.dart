@@ -6,6 +6,7 @@ import 'home_vendeur_screen.dart';
 import '../page_acheteur/home_acheteur_screen.dart';
 import '../page_livreur/home_livreur_screen.dart';
 import 'interface_vendeur_screen.dart';
+import '../page_livreur/liste_livreurs_screen.dart';
 import 'package:image_picker/image_picker.dart';
 import 'dart:convert';
 import '../../services/supabase_service.dart';
@@ -13,11 +14,58 @@ import '../../services/godeliver_state.dart';
 import 'commandes_vendeur_screen.dart';
 import '../transfert_argent_screen.dart';
 import '../historique_paiements_screen.dart';
+import '../en_construction_screen.dart';
 import 'parametres_boutique_screen.dart';
 import 'methodes_retrait_screen.dart';
 import '../centre_aide_screen.dart';
-import '../chat_screen.dart';
+import '../page_connexion/register_screen.dart';
+bool checkAuthOrRedirect(BuildContext context) {
+  final user = Supabase.instance.client.auth.currentUser;
+  if (user != null) return true;
 
+  showModalBottomSheet(
+    context: context,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
+    builder: (_) => Padding(
+      padding: const EdgeInsets.fromLTRB(24, 20, 24, 36),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.lock_outline_rounded,
+              color: Color(0xFF2196F3), size: 36),
+          const SizedBox(height: 16),
+          const Text('Fonctionnalité réservée',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          const Text('Créez un compte pour accéder à cette fonctionnalité.',
+              textAlign: TextAlign.center),
+          const SizedBox(height: 24),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: () {
+                Navigator.pop(context);
+                Navigator.push(context,
+                    MaterialPageRoute(builder: (_) => const RegisterScreen()));
+              },
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF2196F3),
+                  foregroundColor: Colors.white),
+              child: const Text("S'inscrire maintenant"),
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Plus tard'),
+          ),
+        ],
+      ),
+    ),
+  );
+  return false;
+}
 class ProfilVendeurScreen extends StatefulWidget {
   const ProfilVendeurScreen({super.key});
 
@@ -29,7 +77,7 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
   bool _notificationsEnabled = true;
   String _selectedLanguage = 'Français';
   String _searchQuery = '';
-  final TextEditingController _searchController = TextEditingController();
+  TextEditingController _searchController = TextEditingController();
 
   static const Color _primaryColor = Color(0xFF2196F3);
   static const Color _accentColor = Color(0xFF00BFA5);
@@ -87,7 +135,6 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
     _nomBoutiqueController.addListener(_scheduleAutoSave);
   }
 
-  /// Souscription Realtime : écoute les modifications du profil en base
   void _subscribeToProfileChanges() {
     final userId = SupabaseService.client.auth.currentUser?.id;
     if (userId == null) return;
@@ -141,6 +188,10 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
   }
 
   Future<void> _loadProfile() async {
+    if (_isGuest) {
+      if (mounted) setState(() => _isLoadingProfile = false);
+      return;
+    }
     try {
       final profile = await SupabaseService.getProfile();
       final user = SupabaseService.client.auth.currentUser;
@@ -164,11 +215,7 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
         });
       }
     } catch (e) {
-      if (mounted) {
-        setState(() {
-          _isLoadingProfile = false;
-        });
-      }
+      if (mounted) setState(() => _isLoadingProfile = false);
     }
   }
 
@@ -226,6 +273,9 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
   }
 
   Future<void> _pickAndUploadAvatar() async {
+    // Bloquer si invité
+    if (!checkAuthOrRedirect(context)) return;
+
     final picker = ImagePicker();
     final pickedFile = await picker.pickImage(source: ImageSource.gallery);
 
@@ -252,9 +302,8 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Erreur: $e')),
-          );
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text('Erreur: $e')));
         }
       } finally {
         if (mounted) setState(() => _isUploadingAvatar = false);
@@ -263,6 +312,9 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
   }
 
   Future<void> _pickAndUploadCover() async {
+    // Bloquer si invité
+    if (!checkAuthOrRedirect(context)) return;
+
     final picker = ImagePicker();
     final pickedFile = await picker.pickImage(source: ImageSource.gallery);
 
@@ -271,13 +323,8 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
       try {
         final bytes = await pickedFile.readAsBytes();
         final base64String = base64Encode(bytes);
-
-        setState(() {
-           _coverImageBase64 = base64String;
-        });
-
+        setState(() => _coverImageBase64 = base64String);
         await SupabaseService.updateProfile({'cover_url': base64String});
-
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Photo de couverture mise à jour !')),
@@ -285,7 +332,8 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erreur: $e')));
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text('Erreur: $e')));
         }
       } finally {
         if (mounted) setState(() => _isUploadingCover = false);
@@ -294,14 +342,19 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
   }
 
   Future<void> _editSlogan() async {
-    final TextEditingController sloganController = TextEditingController(text: _profileData?['slogan'] ?? '');
+    // Bloquer si invité
+    if (!checkAuthOrRedirect(context)) return;
+
+    final TextEditingController sloganController =
+        TextEditingController(text: _profileData?['slogan'] ?? '');
     final newSlogan = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Modifier le slogan'),
         content: TextField(
           controller: sloganController,
-          decoration: const InputDecoration(hintText: 'Votre nouveau slogan'),
+          decoration:
+              const InputDecoration(hintText: 'Votre nouveau slogan'),
         ),
         actions: [
           TextButton(
@@ -333,15 +386,14 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Erreur: $e')),
-          );
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text('Erreur: $e')));
         }
       }
     }
   }
 
-  // ─── Drawer (Menu Burger) ─────────────────────────────────────
+  // ─── Drawer ─────────────────────────────────────────────────────────────
   Widget _buildDrawer() {
     return Drawer(
       child: Column(
@@ -373,22 +425,20 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                               ? DecorationImage(
                                   image: MemoryImage(
                                     base64Decode(
-                                      goDeliverState.currentUserAvatarBase64!,
-                                    ),
+                                        goDeliverState.currentUserAvatarBase64!),
                                   ),
                                   fit: BoxFit.cover,
                                 )
                               : null),
                   ),
-                  child:
-                      (_profileData?['avatar_url'] == null &&
+                  child: (_profileData?['avatar_url'] == null &&
                           goDeliverState.currentUserAvatarBase64 == null)
                       ? const Icon(Icons.store, color: Colors.white, size: 35)
                       : null,
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'Boutique Sahel',
+                  _isGuest ? 'Invité' : 'Boutique Sahel',
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 16,
@@ -396,7 +446,9 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                   ),
                 ),
                 Text(
-                  _email ?? 'sahel.store@godeliver.com',
+                  _isGuest
+                      ? 'Connectez-vous pour accéder à plus'
+                      : (_email ?? 'sahel.store@godeliver.com'),
                   style: const TextStyle(color: Colors.white70, fontSize: 12),
                 ),
               ],
@@ -414,8 +466,7 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                     Navigator.pushReplacement(
                       context,
                       MaterialPageRoute(
-                        builder: (_) => const HomeVendeurScreen(),
-                      ),
+                          builder: (_) => const HomeVendeurScreen()),
                     );
                   },
                 ),
@@ -427,8 +478,7 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (_) => const ParametresBoutiqueScreen(),
-                      ),
+                          builder: (_) => const ParametresBoutiqueScreen()),
                     );
                   },
                 ),
@@ -440,8 +490,7 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (_) => const InterfaceVendeurScreen(),
-                      ),
+                          builder: (_) => const InterfaceVendeurScreen()),
                     );
                   },
                 ),
@@ -453,8 +502,7 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (_) => const CommandesVendeurScreen(),
-                      ),
+                          builder: (_) => const CommandesVendeurScreen()),
                     );
                   },
                 ),
@@ -473,21 +521,19 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (_) => const TransfertArgentScreen(),
-                      ),
+                          builder: (_) => const TransfertArgentScreen()),
                     );
                   },
                 ),
                 _buildDrawerItem(
                   icon: Icons.help_outline_rounded,
-                  label: 'Centre d\'aide',
+                  label: "Centre d'aide",
                   onTap: () {
                     Navigator.pop(context);
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (_) => const CentreAideScreen(),
-                      ),
+                          builder: (_) => const CentreAideScreen()),
                     );
                   },
                 ),
@@ -495,28 +541,50 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
             ),
           ),
           Divider(color: Colors.grey.shade300),
+          // Si invité : bouton S'inscrire, sinon Déconnexion
           Padding(
             padding: const EdgeInsets.all(16),
             child: SizedBox(
               width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: () {
-                  Navigator.pop(context);
-                  Navigator.of(context).pushAndRemoveUntil(
-                    MaterialPageRoute(builder: (_) => const LoginScreen()),
-                    (route) => false,
-                  );
-                },
-                icon: const Icon(Icons.logout, size: 18),
-                label: const Text('Se déconnecter'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.redAccent,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-              ),
+              child: _isGuest
+                  ? ElevatedButton.icon(
+                      onPressed: () {
+                        Navigator.pop(context);
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => const RegisterScreen()),
+                        );
+                      },
+                      icon: const Icon(Icons.person_add, size: 18),
+                      label: const Text("S'inscrire"),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF2196F3),
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                    )
+                  : ElevatedButton.icon(
+                      onPressed: () {
+                        Navigator.pop(context);
+                        Navigator.of(context).pushAndRemoveUntil(
+                          MaterialPageRoute(
+                              builder: (_) => const LoginScreen()),
+                          (route) => false,
+                        );
+                      },
+                      icon: const Icon(Icons.logout, size: 18),
+                      label: const Text('Se déconnecter'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.redAccent,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                    ),
             ),
           ),
         ],
@@ -540,11 +608,11 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
         ),
       ),
       onTap: onTap,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      contentPadding:
+          const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
     );
   }
 
-  // ─── Recherche ────────────────────────────────────────────────
   void _showSearchDialog() {
     showDialog(
       context: context,
@@ -555,7 +623,8 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
           decoration: InputDecoration(
             hintText: 'Rechercher une section...',
             prefixIcon: const Icon(Icons.search),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+            border:
+                OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
           ),
           onChanged: (value) {
             setState(() => _searchQuery = value.toLowerCase());
@@ -571,7 +640,8 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
               Navigator.pop(context);
               _handleSearch();
             },
-            style: ElevatedButton.styleFrom(backgroundColor: _primaryColor),
+            style:
+                ElevatedButton.styleFrom(backgroundColor: _primaryColor),
             child: const Text(
               'Rechercher',
               style: TextStyle(color: Colors.white),
@@ -584,36 +654,22 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
 
   void _handleSearch() {
     final query = _searchQuery.toLowerCase();
-
     final searchItems = {
-      'boutique': () => Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => const ParametresBoutiqueScreen()),
-      ),
-      'produits': () => Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => const InterfaceVendeurScreen()),
-      ),
-      'commandes': () => Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => const CommandesVendeurScreen()),
-      ),
-      'portefeuille': () => Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => const TransfertArgentScreen()),
-      ),
-      'transactions': () => Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => const HistoriquePaiementsScreen()),
-      ),
-      'retrait': () => Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => const MethodesRetraitScreen()),
-      ),
-      'aide': () => Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => const CentreAideScreen()),
-      ),
+      'boutique': () => Navigator.push(context,
+          MaterialPageRoute(builder: (_) => const ParametresBoutiqueScreen())),
+      'produits': () => Navigator.push(context,
+          MaterialPageRoute(builder: (_) => const InterfaceVendeurScreen())),
+      'commandes': () => Navigator.push(context,
+          MaterialPageRoute(builder: (_) => const CommandesVendeurScreen())),
+      'portefeuille': () => Navigator.push(context,
+          MaterialPageRoute(builder: (_) => const TransfertArgentScreen())),
+      'transactions': () => Navigator.push(context,
+          MaterialPageRoute(
+              builder: (_) => const HistoriquePaiementsScreen())),
+      'retrait': () => Navigator.push(context,
+          MaterialPageRoute(builder: (_) => const MethodesRetraitScreen())),
+      'aide': () => Navigator.push(context,
+          MaterialPageRoute(builder: (_) => const CentreAideScreen())),
     };
 
     for (var entry in searchItems.entries) {
@@ -792,61 +848,49 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                     : Colors.grey.shade100,
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: Icon(
-                icone,
-                color: actif ? _primaryColor : Colors.grey,
-                size: 22,
-              ),
+              child: Icon(icone,
+                  color: actif ? _primaryColor : Colors.grey, size: 22),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: actif ? _primaryColor : _textDark,
-                    ),
-                  ),
-                  Text(
-                    description,
-                    style: const TextStyle(fontSize: 12, color: _textGrey),
-                  ),
+                  Text(label,
+                      style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: actif ? _primaryColor : _textDark)),
+                  Text(description,
+                      style:
+                          const TextStyle(fontSize: 12, color: _textGrey)),
                 ],
               ),
             ),
             if (actif)
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                padding: const EdgeInsets.symmetric(
+                    horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
                   color: _primaryColor,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Text(
-                  'Actif',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
+                child: const Text('Actif',
+                    style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold)),
               )
             else
-              const Icon(
-                Icons.arrow_forward_ios_rounded,
-                size: 14,
-                color: _textGrey,
-              ),
+              const Icon(Icons.arrow_forward_ios_rounded,
+                  size: 14, color: _textGrey),
           ],
         ),
       ),
     );
   }
 
-  // ─── BUILD ─────────────────────────────────────────────────────
+  // ─── BUILD ────────────────────────────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -858,6 +902,11 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
           children: [
             _buildProfileHeader(),
             const SizedBox(height: 30),
+
+            // ── Bannière invité ──
+            if (_isGuest) _buildGuestBanner(),
+            if (_isGuest) const SizedBox(height: 16),
+
             _buildStatsSection(),
             const SizedBox(height: 24),
 
@@ -867,38 +916,23 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                 _buildMenuItem(
                   icon: Icons.storefront_rounded,
                   label: 'Paramètres boutique',
-                  onTap: () {
-                    Navigator.push(
-                      context,
+                  onTap: () => Navigator.push(context,
                       MaterialPageRoute(
-                        builder: (_) => const ParametresBoutiqueScreen(),
-                      ),
-                    );
-                  },
+                          builder: (_) => const ParametresBoutiqueScreen())),
                 ),
                 _buildMenuItem(
                   icon: Icons.inventory_2_outlined,
                   label: 'Gérer mes produits',
-                  onTap: () {
-                    Navigator.push(
-                      context,
+                  onTap: () => Navigator.push(context,
                       MaterialPageRoute(
-                        builder: (_) => const InterfaceVendeurScreen(),
-                      ),
-                    );
-                  },
+                          builder: (_) => const InterfaceVendeurScreen())),
                 ),
                 _buildMenuItem(
                   icon: Icons.analytics_outlined,
                   label: 'Rapports de ventes',
-                  onTap: () {
-                    Navigator.push(
-                      context,
+                  onTap: () => Navigator.push(context,
                       MaterialPageRoute(
-                        builder: (_) => const CommandesVendeurScreen(),
-                      ),
-                    );
-                  },
+                          builder: (_) => const CommandesVendeurScreen())),
                 ),
               ],
             ),
@@ -910,45 +944,28 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                 _buildMenuItem(
                   icon: Icons.account_balance_wallet_outlined,
                   label: 'Portefeuille',
-                  trailing: const Text(
-                    '45 000 FCFA',
-                    style: TextStyle(
-                      color: _primaryColor,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  onTap: () {
-                    Navigator.push(
-                      context,
+                  trailing: const Text('45 000 FCFA',
+                      style: TextStyle(
+                          color: _primaryColor,
+                          fontWeight: FontWeight.bold)),
+                  onTap: () => Navigator.push(context,
                       MaterialPageRoute(
-                        builder: (_) => const TransfertArgentScreen(),
-                      ),
-                    );
-                  },
+                          builder: (_) => const TransfertArgentScreen())),
                 ),
                 _buildMenuItem(
                   icon: Icons.payments_outlined,
                   label: 'Historique des transactions',
-                  onTap: () {
-                    Navigator.push(
-                      context,
+                  onTap: () => Navigator.push(context,
                       MaterialPageRoute(
-                        builder: (_) => const HistoriquePaiementsScreen(),
-                      ),
-                    );
-                  },
+                          builder: (_) =>
+                              const HistoriquePaiementsScreen())),
                 ),
                 _buildMenuItem(
                   icon: Icons.credit_card_rounded,
                   label: 'Méthodes de retrait',
-                  onTap: () {
-                    Navigator.push(
-                      context,
+                  onTap: () => Navigator.push(context,
                       MaterialPageRoute(
-                        builder: (_) => const MethodesRetraitScreen(),
-                      ),
-                    );
-                  },
+                          builder: (_) => const MethodesRetraitScreen())),
                 ),
               ],
             ),
@@ -962,8 +979,7 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                   label: 'Notifications',
                   trailing: Switch.adaptive(
                     value: _notificationsEnabled,
-                    activeThumbColor: _accentColor,
-                    activeTrackColor: _accentColor.withValues(alpha: 0.5),
+                    activeColor: _accentColor,
                     onChanged: (val) =>
                         setState(() => _notificationsEnabled = val),
                   ),
@@ -975,15 +991,11 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                     value: _selectedLanguage,
                     underline: const SizedBox(),
                     items: ['Français', 'English']
-                        .map(
-                          (e) => DropdownMenuItem(
+                        .map((e) => DropdownMenuItem(
                             value: e,
-                            child: Text(
-                              e,
-                              style: const TextStyle(fontSize: 13),
-                            ),
-                          ),
-                        )
+                            child: Text(e,
+                                style:
+                                    const TextStyle(fontSize: 13))))
                         .toList(),
                     onChanged: (val) =>
                         setState(() => _selectedLanguage = val!),
@@ -991,70 +1003,66 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                 ),
                 _buildMenuItem(
                   icon: Icons.help_outline_rounded,
-                  label: 'Centre d\'aide',
-                  onTap: () {
-                    Navigator.push(
-                      context,
+                  label: "Centre d'aide",
+                  onTap: () => Navigator.push(context,
                       MaterialPageRoute(
-                        builder: (_) => const CentreAideScreen(),
-                      ),
-                    );
-                  },
-                ),
-                _buildMenuItem(
-                  icon: Icons.headset_mic_outlined,
-                  label: 'Contact support',
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const ChatScreen(
-                          nomInterlocuteur: 'Support GoDeliver',
-                          interlocuteurDisponible: true,
-                          isSupportChat: true,
-                          roleInterlocuteur: 'Admin',
-                        ),
-                      ),
-                    );
-                  },
+                          builder: (_) => const CentreAideScreen())),
                 ),
               ],
             ),
             const SizedBox(height: 32),
 
-            // ── Déconnexion ──
+            // ── Bouton bas : S'inscrire (invité) ou Se déconnecter (connecté) ──
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
               child: SizedBox(
                 width: double.infinity,
-                child: TextButton.icon(
-                  onPressed: () {
-                    Navigator.of(context).pushAndRemoveUntil(
-                      MaterialPageRoute(builder: (_) => const LoginScreen()),
-                      (route) => false,
-                    );
-                  },
-                  icon: const Icon(
-                    Icons.logout_rounded,
-                    color: Colors.redAccent,
-                  ),
-                  label: const Text(
-                    'Se déconnecter',
-                    style: TextStyle(
-                      color: Colors.redAccent,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      side: BorderSide(
-                        color: Colors.redAccent.withValues(alpha: 0.2),
+                child: _isGuest
+                    ? ElevatedButton.icon(
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => const RegisterScreen()),
+                        ),
+                        icon: const Icon(Icons.person_add_rounded,
+                            color: Colors.white),
+                        label: const Text("S'inscrire pour accéder à plus",
+                            style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w600)),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF2196F3),
+                          padding:
+                              const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12)),
+                        ),
+                      )
+                    : TextButton.icon(
+                        onPressed: () {
+                          Navigator.of(context).pushAndRemoveUntil(
+                            MaterialPageRoute(
+                                builder: (_) => const LoginScreen()),
+                            (route) => false,
+                          );
+                        },
+                        icon: const Icon(Icons.logout_rounded,
+                            color: Colors.redAccent),
+                        label: const Text('Se déconnecter',
+                            style: TextStyle(
+                                color: Colors.redAccent,
+                                fontWeight: FontWeight.w600)),
+                        style: TextButton.styleFrom(
+                          padding:
+                              const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            side: BorderSide(
+                                color: Colors.redAccent
+                                    .withValues(alpha: 0.2)),
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                ),
               ),
             ),
             const SizedBox(height: 40),
@@ -1064,18 +1072,69 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
     );
   }
 
+  /// Bannière informant l'invité qu'il doit s'inscrire
+  Widget _buildGuestBanner() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: const Color(0xFFE3F2FD),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFF90CAF9)),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.info_outline_rounded,
+                color: Color(0xFF2196F3), size: 22),
+            const SizedBox(width: 12),
+            const Expanded(
+              child: Text(
+                'Inscrivez-vous pour modifier votre profil et accéder à toutes les fonctionnalités.',
+                style: TextStyle(
+                    fontSize: 13, color: Color(0xFF1565C0), height: 1.4),
+              ),
+            ),
+            const SizedBox(width: 8),
+            GestureDetector(
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const RegisterScreen()),
+              ),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF2196F3),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Text("S'inscrire",
+                    style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildProfileHeader() {
-    String nom = 'Boutique Sahel';
-    if (_profileData != null) {
+    String nom = _isGuest ? 'Invité' : 'Boutique Sahel';
+    if (!_isGuest && _profileData != null) {
       final prenom = _profileData!['first_name'] ?? '';
       final nomFamille = _profileData!['last_name'] ?? '';
       nom = '$prenom $nomFamille'.trim();
-    } else if (goDeliverState.currentUserFullName != null) {
+    } else if (!_isGuest && goDeliverState.currentUserFullName != null) {
       nom = ' ${goDeliverState.currentUserFullName}';
     }
     String avatarUrl = _profileData?['avatar_url'] ?? '';
-    String coverUrl = _profileData?['cover_url'] ?? _coverImageBase64 ?? '';
-    String slogan = _profileData?['slogan'] ?? 'Slogan';
+    String coverUrl =
+        _profileData?['cover_url'] ?? _coverImageBase64 ?? '';
+    String slogan =
+        _isGuest ? 'Créez un compte pour personnaliser' : (_profileData?['slogan'] ?? 'Slogan');
 
     return Column(
       children: [
@@ -1083,7 +1142,6 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
           clipBehavior: Clip.none,
           alignment: Alignment.bottomCenter,
           children: [
-            // ── Header courbé avec dégradé ──
             ClipPath(
               clipper: _VendeurHeaderCurveClipper(),
               child: Container(
@@ -1095,9 +1153,9 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                           colors: [
-                            Color(0xFF42A5F5), // Bleu clair
-                            Color(0xFF2979FF), // Bleu moyen
-                            Color(0xFF1565C0), // Bleu foncé
+                            Color(0xFF42A5F5),
+                            Color(0xFF2979FF),
+                            Color(0xFF1565C0),
                           ],
                           stops: [0.0, 0.5, 1.0],
                         )
@@ -1113,7 +1171,6 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                 ),
                 child: Stack(
                   children: [
-                    // ── Cercles décoratifs (visibles seulement sans cover) ──
                     if (coverUrl.isEmpty) ...[
                       Positioned(
                         top: -30,
@@ -1139,21 +1196,7 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                           ),
                         ),
                       ),
-                      Positioned(
-                        top: 40,
-                        left: 80,
-                        child: Container(
-                          width: 50,
-                          height: 50,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Colors.white.withValues(alpha: 0.06),
-                          ),
-                        ),
-                      ),
                     ],
-
-                    // ── Bouton retour ──
                     Positioned(
                       top: 50,
                       left: 16,
@@ -1166,21 +1209,18 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                             shape: BoxShape.circle,
                             color: Colors.white.withValues(alpha: 0.15),
                           ),
-                          child: const Icon(
-                            Icons.chevron_left_rounded,
-                            color: Colors.white,
-                            size: 28,
-                          ),
+                          child: const Icon(Icons.chevron_left_rounded,
+                              color: Colors.white, size: 28),
                         ),
                       ),
                     ),
-                    // ── Bouton menu ──
                     Positioned(
                       top: 50,
                       left: 66,
                       child: Builder(
                         builder: (context) => GestureDetector(
-                          onTap: () => Scaffold.of(context).openDrawer(),
+                          onTap: () =>
+                              Scaffold.of(context).openDrawer(),
                           child: Container(
                             width: 40,
                             height: 40,
@@ -1188,16 +1228,12 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                               shape: BoxShape.circle,
                               color: Colors.white.withValues(alpha: 0.15),
                             ),
-                            child: const Icon(
-                              Icons.menu_rounded,
-                              color: Colors.white,
-                              size: 22,
-                            ),
+                            child: const Icon(Icons.menu_rounded,
+                                color: Colors.white, size: 22),
                           ),
                         ),
                       ),
                     ),
-                    // ── Titre "Mon Profil" centré ──
                     Positioned(
                       top: 56,
                       left: 0,
@@ -1260,20 +1296,20 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                 ),
               ),
             ),
-            // ── Avatar de profil ──
+            // Avatar — clic bloqué si invité
             Positioned(
               bottom: -55,
               child: GestureDetector(
                 onTap: _pickAndUploadAvatar,
                 child: Stack(
                   children: [
-                    // ── Bordure blanche extérieure ──
                     Container(
                       width: 120,
                       height: 120,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 4),
+                        border:
+                            Border.all(color: Colors.white, width: 4),
                         boxShadow: [
                           BoxShadow(
                             color: Colors.black.withValues(alpha: 0.08),
@@ -1287,95 +1323,68 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                         backgroundColor: const Color(0xFFD6ECFF),
                         backgroundImage: avatarUrl.isNotEmpty
                             ? NetworkImage(avatarUrl) as ImageProvider
-                            : (goDeliverState.currentUserAvatarBase64 != null
-                                  ? MemoryImage(
-                                      base64Decode(
-                                        goDeliverState.currentUserAvatarBase64!,
-                                      ),
-                                    )
+                            : (goDeliverState.currentUserAvatarBase64 !=
+                                      null
+                                  ? MemoryImage(base64Decode(
+                                      goDeliverState
+                                          .currentUserAvatarBase64!))
                                   : null),
-                        child:
-                            (avatarUrl.isEmpty &&
-                                goDeliverState.currentUserAvatarBase64 == null)
-                            ? const Icon(
-                                Icons.store,
+                        child: (avatarUrl.isEmpty &&
+                                goDeliverState.currentUserAvatarBase64 ==
+                                    null)
+                            ? Icon(
+                                _isGuest
+                                    ? Icons.person_outline
+                                    : Icons.store,
                                 size: 60,
-                                color: Color(0xFF90CAF9),
+                                color: const Color(0xFF90CAF9),
                               )
                             : null,
                       ),
                     ),
-                    // ── Icône caméra ──
-                    Positioned(
-                      bottom: 4,
-                      right: 4,
-                      child: Container(
-                        width: 34,
-                        height: 34,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: const Color(0xFF2979FF),
-                          border: Border.all(color: Colors.white, width: 2),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFF2979FF).withValues(alpha: 0.3),
-                              blurRadius: 6,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: _isUploadingAvatar
-                            ? const Padding(
-                                padding: EdgeInsets.all(7.0),
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : const Icon(
-                                Icons.camera_alt,
-                                color: Colors.white,
-                                size: 17,
-                              ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            // ── Bouton modifier cover (au niveau du cercle rouge) ──
-            Positioned(
-              top: 160,
-              right: 20,
-              child: GestureDetector(
-                onTap: _pickAndUploadCover,
-                child: Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.4),
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.1),
-                        blurRadius: 4,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                  child: _isUploadingCover
-                      ? const SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
+                    // Icône caméra — masquée si invité
+                    if (!_isGuest)
+                      Positioned(
+                        bottom: 4,
+                        right: 4,
+                        child: Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: const Color(0xFF2979FF),
+                            border:
+                                Border.all(color: Colors.white, width: 2),
                           ),
-                        )
-                      : const Icon(
-                          Icons.camera_alt,
-                          color: Colors.white,
-                          size: 14,
+                          child: _isUploadingAvatar
+                              ? const Padding(
+                                  padding: EdgeInsets.all(7.0),
+                                  child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white))
+                              : const Icon(Icons.camera_alt,
+                                  color: Colors.white, size: 17),
                         ),
+                      ),
+                    // Cadenas si invité
+                    if (_isGuest)
+                      Positioned(
+                        bottom: 4,
+                        right: 4,
+                        child: Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Colors.grey.shade400,
+                            border:
+                                Border.all(color: Colors.white, width: 2),
+                          ),
+                          child: const Icon(Icons.lock_outline,
+                              color: Colors.white, size: 17),
+                        ),
+                      ),
+                  ],
                 ),
               ),
             ),
@@ -1399,18 +1408,21 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(
-                    slogan,
-                    style: const TextStyle(fontSize: 14, color: _textGrey),
-                  ),
-                  const SizedBox(width: 4),
-                  GestureDetector(
-                    onTap: _editSlogan,
-                    child: const Padding(
-                      padding: EdgeInsets.all(4.0),
-                      child: Icon(Icons.edit, size: 14, color: _textGrey),
+                  Text(slogan,
+                      style: const TextStyle(
+                          fontSize: 14, color: _textGrey)),
+                  // Bouton modifier slogan — masqué si invité
+                  if (!_isGuest) ...[
+                    const SizedBox(width: 4),
+                    GestureDetector(
+                      onTap: _editSlogan,
+                      child: const Padding(
+                        padding: EdgeInsets.all(4.0),
+                        child: Icon(Icons.edit,
+                            size: 14, color: _textGrey),
+                      ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ],
@@ -1452,31 +1464,24 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
       children: [
         Icon(icon, color: _accentColor, size: 20),
         const SizedBox(height: 8),
-        Text(
-          value,
-          style: const TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.bold,
-            color: _textDark,
-          ),
-        ),
-        Text(label, style: const TextStyle(fontSize: 12, color: _textGrey)),
+        Text(value,
+            style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: _textDark)),
+        Text(label,
+            style: const TextStyle(fontSize: 12, color: _textGrey)),
       ],
     );
   }
 
   Widget _buildVerticalDivider() {
     return Container(
-      height: 30,
-      width: 1,
-      color: Colors.grey.withValues(alpha: 0.2),
-    );
+        height: 30, width: 1, color: Colors.grey.withValues(alpha: 0.2));
   }
 
-  Widget _buildMenuSection({
-    required String title,
-    required List<Widget> items,
-  }) {
+  Widget _buildMenuSection(
+      {required String title, required List<Widget> items}) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Column(
@@ -1484,14 +1489,11 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
         children: [
           Padding(
             padding: const EdgeInsets.only(left: 4, bottom: 12),
-            child: Text(
-              title,
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.bold,
-                color: _textDark,
-              ),
-            ),
+            child: Text(title,
+                style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                    color: _textDark)),
           ),
           Container(
             decoration: BoxDecoration(
@@ -1528,52 +1530,33 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
         ),
         child: Icon(icon, size: 20, color: _primaryColor),
       ),
-      title: Text(
-        label,
-        style: const TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w500,
-          color: _textDark,
-        ),
-      ),
-      trailing:
-          trailing ??
-          const Icon(
-            Icons.arrow_forward_ios_rounded,
-            size: 14,
-            color: _textGrey,
-          ),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      title: Text(label,
+          style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w500,
+              color: _textDark)),
+      trailing: trailing ??
+          const Icon(Icons.arrow_forward_ios_rounded,
+              size: 14, color: _textGrey),
+      contentPadding:
+          const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
     );
   }
 }
 
-/// Clipper personnalisé pour créer le bord inférieur courbé du header
 class _VendeurHeaderCurveClipper extends CustomClipper<Path> {
   @override
   Path getClip(Size size) {
     final path = Path();
     path.lineTo(0, size.height - 50);
-
-    // Courbe en S douce
     final firstControlPoint = Offset(size.width * 0.25, size.height);
     final firstEndPoint = Offset(size.width * 0.5, size.height - 30);
-    path.quadraticBezierTo(
-      firstControlPoint.dx,
-      firstControlPoint.dy,
-      firstEndPoint.dx,
-      firstEndPoint.dy,
-    );
-
+    path.quadraticBezierTo(firstControlPoint.dx, firstControlPoint.dy,
+        firstEndPoint.dx, firstEndPoint.dy);
     final secondControlPoint = Offset(size.width * 0.75, size.height - 60);
     final secondEndPoint = Offset(size.width, size.height - 40);
-    path.quadraticBezierTo(
-      secondControlPoint.dx,
-      secondControlPoint.dy,
-      secondEndPoint.dx,
-      secondEndPoint.dy,
-    );
-
+    path.quadraticBezierTo(secondControlPoint.dx, secondControlPoint.dy,
+        secondEndPoint.dx, secondEndPoint.dy);
     path.lineTo(size.width, 0);
     path.close();
     return path;
