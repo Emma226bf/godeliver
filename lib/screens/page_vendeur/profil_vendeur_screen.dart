@@ -74,6 +74,8 @@ class ProfilVendeurScreen extends StatefulWidget {
 }
 
 class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
+  // Indicates whether the user is a guest (not logged in)
+  bool _isGuest = true;
   bool _notificationsEnabled = true;
   String _selectedLanguage = 'Français';
   String _searchQuery = '';
@@ -122,6 +124,10 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
     super.initState();
     _loadProfile();
     _subscribeToProfileChanges();
+
+    // Determine guest status based on Supabase auth
+    final currentUser = Supabase.instance.client.auth.currentUser;
+    _isGuest = currentUser == null;
 
     _nomController = TextEditingController(text: '');
     _telephoneController = TextEditingController(text: '');
