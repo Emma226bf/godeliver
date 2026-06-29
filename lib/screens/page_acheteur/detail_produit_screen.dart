@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import '../../services/supabase_service.dart';
 import 'panier_screen.dart';
 import '../../models/product.dart';
 import 'favoris_screen.dart';
@@ -13,6 +14,7 @@ class DetailProduitScreen extends StatefulWidget {
   final String? imageUrl;
   final String? imagesSupplementaires;
   final String? shopId;
+  final String? productId; // ID du produit dans Supabase
 
   const DetailProduitScreen({
     super.key,
@@ -23,29 +25,146 @@ class DetailProduitScreen extends StatefulWidget {
     this.imageUrl,
     this.imagesSupplementaires,
     this.shopId,
+    this.productId,
   });
 
   @override
   State<DetailProduitScreen> createState() => _DetailProduitScreenState();
 }
 
+// Mémoire de session pour les vues (static = partagée entre instances)
 class _DetailProduitScreenState extends State<DetailProduitScreen> {
+  static final Set<String> _viewedProducts = {};
   // ─── Couleurs GoDeliver ──────────────────────────────────────
   static const _blue = Color(0xFF2196F3);
   static const _teal = Color(0xFF00BFA5);
-  static const _darkBlue = Color(0xFF1565C0);
   static const _textDark = Color(0xFF1A1A2E);
   static const _textGrey = Color(0xFF6B7280);
   static const _bgLight = Color(0xFFF4F7FB);
 
   bool _isFavori = false;
-  int _vues = 20;
+  bool _isLoadingData = true;
+  
+  int _vues = 0;
   int _interets = 0;
+  int _commentairesCount = 0;
+  String _description = 'Chargement...';
+  
+  // Commentaires
+  List<Map<String, dynamic>> _comments = [];
+  final TextEditingController _commentController = TextEditingController();
+  bool _isSendingComment = false;
+  
+  // Infos Boutique
+  String _shopName = 'Chargement...';
+  String _shopRating = '0.0';
+  bool _isVerified = false;
+  int _shopProductsCount = 0;
+  int _shopSalesCount = 0;
 
   @override
   void initState() {
     super.initState();
     _isFavori = globalFavorisItems.any((p) => p.name == widget.productName);
+    _loadProductAndShopDetails();
+  }
+
+  Future<void> _loadProductAndShopDetails() async {
+    try {
+      if (widget.productId != null) {
+        // 1. Fetch product
+        final productData = await SupabaseService.client
+            .from('products')
+            .select()
+            .eq('id', widget.productId!)
+            .maybeSingle();
+
+        if (productData != null && mounted) {
+          int currentViews = productData['views_count'] ?? 0;
+          
+          // Auto-incrémentation des vues en base de données seulement si pas encore vu
+          if (!_viewedProducts.contains(widget.productId!)) {
+            try {
+              await SupabaseService.client
+                  .from('products')
+                  .update({'views_count': currentViews + 1})
+                  .eq('id', widget.productId!);
+              _viewedProducts.add(widget.productId!);
+              currentViews += 1;
+            } catch (e) {
+              print('Erreur MAJ vues: $e');
+            }
+          }
+
+          setState(() {
+            _description = productData['description'] ?? 'Aucune description fournie.';
+            _vues = currentViews;
+            _interets = productData['likes_count'] ?? 0;
+          });
+
+          // 2. Fetch comments and count
+          try {
+            final commentsRes = await SupabaseService.client
+                .from('comments')
+                .select('id, content, created_at')
+                .eq('product_id', widget.productId!)
+                .order('created_at', ascending: false);
+            
+            if (mounted) {
+              setState(() {
+                _comments = List<Map<String, dynamic>>.from(commentsRes);
+                _commentairesCount = _comments.length;
+              });
+            }
+          } catch(e) {
+             print('Erreur lecture commentaires: $e');
+          }
+
+          // 3. Fetch shop
+          final shopId = widget.shopId ?? productData['shop_id']?.toString();
+          if (shopId != null) {
+            final shopData = await SupabaseService.client
+                .from('shops')
+                .select()
+                .eq('id', shopId)
+                .maybeSingle();
+            
+            if (shopData != null && mounted) {
+               // Fetch total products for this shop dynamically
+               final productsCountRes = await SupabaseService.client
+                   .from('products')
+                   .select('id')
+                   .eq('shop_id', shopId)
+                   .count();
+                   
+               setState(() {
+                  _shopName = shopData['name'] ?? 'Boutique inconnue';
+                  _shopRating = shopData['rating']?.toString() ?? 'N/A';
+                  _isVerified = shopData['verified'] ?? false;
+                  _shopSalesCount = shopData['total_sales'] ?? 0;
+                  _shopProductsCount = productsCountRes.count;
+               });
+            }
+          }
+        }
+      } else {
+        // Mode simulation si productId manquant (pour pas casser l'UI)
+        setState(() {
+           _description = 'Ce produit de qualité supérieure est disponible à la vente...';
+           _vues = 20;
+           _interets = 0;
+           _shopName = 'Boutique Sahel';
+           _shopRating = '4.7';
+           _isVerified = true;
+           _shopSalesCount = 48;
+           _shopProductsCount = 12;
+        });
+      }
+    } catch (e) {
+      print('Erreur chargement détails produit: $e');
+    } finally {
+      if (mounted) setState(() => _isLoadingData = false);
+    }
   }
 
   // Images du produit
@@ -76,6 +195,13 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_isLoadingData) {
+      return const Scaffold(
+        backgroundColor: _bgLight,
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+
     // ── Largeur max 640px centrée ──
     final w = MediaQuery.of(context).size.width;
     final maxW = w > 640 ? 640.0 : w;
@@ -122,7 +248,7 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
                             _isFavori
                                 ? Icons.favorite_rounded
                                 : Icons.favorite_border_rounded,
-                            () {
+                            () async {
                               setState(() {
                                 _isFavori = !_isFavori;
                                 if (_isFavori) {
@@ -134,26 +260,37 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
                                     icon: widget.icon,
                                     imageUrl: widget.imageUrl ?? '',
                                     imagesSupplementaires: widget.imagesSupplementaires,
+                                    productId: widget.productId,
+                                    shopId: widget.shopId,
                                   ));
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text('${widget.productName} ajouté aux favoris'),
-                                      duration: const Duration(seconds: 1),
-                                      behavior: SnackBarBehavior.floating,
-                                    ),
-                                  );
                                 } else {
-                                  _interets = (_interets - 1).clamp(0, 999);
+                                  _interets = (_interets - 1).clamp(0, 9999);
                                   globalFavorisItems.removeWhere((p) => p.name == widget.productName);
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text('${widget.productName} retiré des favoris'),
-                                      duration: const Duration(seconds: 1),
-                                      behavior: SnackBarBehavior.floating,
-                                    ),
-                                  );
                                 }
                               });
+                              
+                              if (widget.productId != null) {
+                                try {
+                                  await SupabaseService.client
+                                      .from('products')
+                                      .update({'likes_count': _interets})
+                                      .eq('id', widget.productId!);
+                                } catch (e) {
+                                  print('Erreur MAJ interets: $e');
+                                }
+                              }
+                              
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(_isFavori 
+                                      ? '${widget.productName} ajouté aux favoris'
+                                      : '${widget.productName} retiré des favoris'),
+                                    duration: const Duration(seconds: 1),
+                                    behavior: SnackBarBehavior.floating,
+                                  ),
+                                );
+                              }
                             },
                             color: _isFavori ? Colors.red : null,
                           ),
@@ -176,31 +313,18 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
     );
   }
 
-  // ─── CAROUSEL IMAGES ─────────────────────────────────────────
   Widget _buildImageCarousel() {
-    return Stack(
-      children: [
-        // Image principale
-        SizedBox(
-          height: 300,
-          width: double.infinity,
-          child: PageView.builder(
+    return SizedBox(
+      height: 300,
+      width: double.infinity,
+      child: Stack(
+        children: [
+          PageView.builder(
             itemCount: _images.length,
             onPageChanged: (i) => setState(() => _imageIndex = i),
             itemBuilder: (_, i) => Image.network(
               _images[i],
               fit: BoxFit.cover,
-              loadingBuilder: (_, child, progress) => progress == null
-                  ? child
-                  : Container(
-                      color: _bgLight,
-                      child: const Center(
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: _blue,
-                        ),
-                      ),
-                    ),
               errorBuilder: (_, __, ___) => Container(
                 color: _bgLight,
                 child: Icon(
@@ -211,109 +335,109 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
               ),
             ),
           ),
-        ),
 
-        // Badge type (Vente)
-        Positioned(
-          top: 56,
-          left: 16,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-            decoration: BoxDecoration(
-              color: const Color(0xFF16A34A),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Text(
-              widget.category,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
+          // Badge type (Vente)
+          Positioned(
+            top: 56,
+            left: 16,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+              decoration: BoxDecoration(
+                color: const Color(0xFF16A34A),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                widget.category,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
           ),
-        ),
 
-        // Badge vues
-        Positioned(
-          top: 56,
-          right: 16,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.6),
-              borderRadius: BorderRadius.circular(20),
+          // Badge vues
+          Positioned(
+            top: 56,
+            right: 16,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.6),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.remove_red_eye_outlined,
+                    color: Colors.white,
+                    size: 14,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    '$_vues ${_vues <= 1 ? "vue" : "vues"}',
+                    style: const TextStyle(color: Colors.white, fontSize: 11),
+                  ),
+                ],
+              ),
             ),
+          ),
+
+          // Indicateurs photos
+          Positioned(
+            bottom: 12,
+            left: 0,
+            right: 0,
             child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(
-                  Icons.remove_red_eye_outlined,
-                  color: Colors.white,
-                  size: 14,
+                // Bouton Photos (N)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.55),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.photo_library_outlined,
+                        color: Colors.white,
+                        size: 13,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Photos (${_images.length})',
+                        style: const TextStyle(color: Colors.white, fontSize: 11),
+                      ),
+                    ],
+                  ),
                 ),
-                const SizedBox(width: 4),
-                Text(
-                  '$_vues vues',
-                  style: const TextStyle(color: Colors.white, fontSize: 11),
+                const SizedBox(width: 10),
+                // Dots
+                ...List.generate(
+                  _images.length,
+                  (i) => Container(
+                    width: i == _imageIndex ? 18 : 6,
+                    height: 6,
+                    margin: const EdgeInsets.symmetric(horizontal: 2),
+                    decoration: BoxDecoration(
+                      color: i == _imageIndex
+                          ? Colors.white
+                          : Colors.white.withValues(alpha: 0.5),
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
                 ),
               ],
             ),
           ),
-        ),
-
-        // Indicateurs photos
-        Positioned(
-          bottom: 12,
-          left: 0,
-          right: 0,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              // Bouton Photos (N)
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.55),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.photo_library_outlined,
-                      color: Colors.white,
-                      size: 13,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      'Photos (${_images.length})',
-                      style: const TextStyle(color: Colors.white, fontSize: 11),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 10),
-              // Dots
-              ...List.generate(
-                _images.length,
-                (i) => Container(
-                  width: i == _imageIndex ? 18 : 6,
-                  height: 6,
-                  margin: const EdgeInsets.symmetric(horizontal: 2),
-                  decoration: BoxDecoration(
-                    color: i == _imageIndex
-                        ? Colors.white
-                        : Colors.white.withValues(alpha: 0.5),
-                    borderRadius: BorderRadius.circular(3),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -438,14 +562,14 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
                   _carteCarac(
                     Icons.remove_red_eye_outlined,
                     'vues',
-                    '$_vues vues',
+                    '$_vues ${_vues <= 1 ? "vue" : "vues"}',
                     _blue,
                   ),
                   const SizedBox(width: 10),
                   _carteCarac(
                     Icons.favorite_outline_rounded,
                     'Intéressés',
-                    '$_interets personnes',
+                    '$_interets ${_interets <= 1 ? "personne" : "personnes"}',
                     Colors.red,
                   ),
                 ],
@@ -454,13 +578,17 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
               _carteCarac(
                 Icons.chat_bubble_outline_rounded,
                 'Commentaires',
-                '0',
+                '$_commentairesCount',
                 _textGrey,
                 fullWidth: true,
               ),
             ],
           ),
         ),
+        const SizedBox(height: 12),
+
+        // ── Commentaires ──────────────────────────────────────
+        _buildCommentsSection(),
         const SizedBox(height: 12),
 
         // ── Description ───────────────────────────────────────
@@ -485,10 +613,7 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
               ),
               const SizedBox(height: 10),
               Text(
-                'Ce produit de qualité supérieure est disponible à la vente. '
-                'Issu de notre sélection locale, il est idéal pour votre quotidien. '
-                'N\'hésitez pas à nous contacter pour plus d\'informations. '
-                'Livraison disponible sur Ouagadougou via GoDeliver.',
+                _description,
                 style: const TextStyle(
                   fontSize: 13,
                   color: _textGrey,
@@ -531,10 +656,10 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
                       color: _blue.withValues(alpha: 0.1),
                       shape: BoxShape.circle,
                     ),
-                    child: const Center(
+                    child: Center(
                       child: Text(
-                        'BS',
-                        style: TextStyle(
+                        _shopName.isNotEmpty ? _shopName.substring(0, 2).toUpperCase() : '??',
+                        style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
                           color: _blue,
@@ -547,9 +672,9 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          'Boutique Sahel',
-                          style: TextStyle(
+                        Text(
+                          _shopName,
+                          style: const TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.bold,
                             color: _textDark,
@@ -562,19 +687,21 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
                               size: 13,
                               color: Color(0xFFF59E0B),
                             ),
-                            const Text(
-                              ' 4.7  ·  ',
-                              style: TextStyle(fontSize: 12, color: _textGrey),
+                            Text(
+                              ' $_shopRating  ·  ',
+                              style: const TextStyle(fontSize: 12, color: _textGrey),
                             ),
-                            const Icon(
-                              Icons.verified_rounded,
-                              size: 13,
-                              color: _blue,
-                            ),
-                            const Text(
-                              ' Vendeur vérifié',
-                              style: TextStyle(fontSize: 12, color: _blue),
-                            ),
+                            if (_isVerified) ...[
+                              const Icon(
+                                Icons.verified_rounded,
+                                size: 13,
+                                color: _blue,
+                              ),
+                              const Text(
+                                ' Vendeur vérifié',
+                                style: TextStyle(fontSize: 12, color: _blue),
+                              ),
+                            ],
                           ],
                         ),
                       ],
@@ -618,11 +745,11 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
-                    _statVendeur('12', 'Produits'),
+                    _statVendeur('$_shopProductsCount', 'Produits'),
                     _dividerV(),
-                    _statVendeur('48', 'Ventes'),
+                    _statVendeur('$_shopSalesCount', 'Ventes'),
                     _dividerV(),
-                    _statVendeur('4.7 ★', 'Note'),
+                    _statVendeur('$_shopRating ★', 'Note'),
                   ],
                 ),
               ),
@@ -1135,5 +1262,182 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
       'déc.',
     ];
     return mois[m];
+  }
+
+  Future<void> _sendComment() async {
+    if (_commentController.text.trim().isEmpty) return;
+
+    if (widget.productId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Ce produit ne peut pas encore être commenté (ID manquant)'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+      return;
+    }
+
+    final user = SupabaseService.client.auth.currentUser;
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Veuillez vous connecter pour commenter')),
+      );
+      return;
+    }
+
+    setState(() => _isSendingComment = true);
+
+    try {
+      final res = await SupabaseService.client
+          .from('comments')
+          .insert({
+            'product_id': widget.productId,
+            'user_id': user.id,
+            'content': _commentController.text.trim(),
+          })
+          .select('id, content, created_at')
+          .single();
+
+      if (mounted) {
+        setState(() {
+          _comments.insert(0, res);
+          _commentairesCount++;
+          _commentController.clear();
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erreur lors de l\'envoi : $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isSendingComment = false);
+    }
+  }
+
+  Widget _buildCommentsSection() {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Avis & Commentaires ($_commentairesCount)',
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.bold,
+              color: _textDark,
+            ),
+          ),
+          const SizedBox(height: 16),
+          // Champ de saisie
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _commentController,
+                  decoration: InputDecoration(
+                    hintText: 'Ajouter un commentaire...',
+                    hintStyle: const TextStyle(fontSize: 13, color: Colors.grey),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(30),
+                      borderSide: BorderSide(color: Colors.grey.shade300),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(30),
+                      borderSide: BorderSide(color: Colors.grey.shade300),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(30),
+                      borderSide: const BorderSide(color: _blue),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              _isSendingComment
+                  ? const Padding(
+                      padding: EdgeInsets.all(12.0),
+                      child: SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    )
+                  : IconButton(
+                      icon: const Icon(Icons.send_rounded, color: _blue),
+                      onPressed: _sendComment,
+                    ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          // Liste des commentaires
+          if (_comments.isEmpty)
+            const Center(
+              child: Padding(
+                padding: EdgeInsets.all(16.0),
+                child: Text(
+                  'Soyez le premier à commenter !',
+                  style: TextStyle(color: _textGrey, fontSize: 13),
+                ),
+              ),
+            )
+          else
+            ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: _comments.length,
+              separatorBuilder: (_, __) => const Divider(height: 24, color: Color(0xFFEEEEEE)),
+              itemBuilder: (context, index) {
+                final c = _comments[index];
+                final dateStr = c['created_at'] != null
+                    ? DateTime.parse(c['created_at'].toString()).toLocal().toString().substring(0, 16)
+                    : '';
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    CircleAvatar(
+                      radius: 18,
+                      backgroundColor: _blue.withValues(alpha: 0.1),
+                      child: const Icon(Icons.person_outline, size: 20, color: _blue),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              const Text(
+                                'Utilisateur',
+                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: _textDark),
+                              ),
+                              Text(dateStr, style: const TextStyle(fontSize: 11, color: _textGrey)),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            c['content']?.toString() ?? '',
+                            style: const TextStyle(fontSize: 13, color: _textDark, height: 1.4),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+        ],
+      ),
+    );
   }
 }
