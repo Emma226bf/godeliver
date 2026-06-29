@@ -123,6 +123,8 @@ class _FavorisScreenState extends State<FavorisScreen> {
                     icon: p.icon,
                     imageUrl: p.imageUrl,
                     imagesSupplementaires: p.imagesSupplementaires,
+                    productId: p.productId,
+                    shopId: p.shopId,
                   ),
                 ),
               ).then((_) => setState(() {}));

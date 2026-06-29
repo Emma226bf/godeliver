@@ -1140,6 +1140,8 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
             icon: p.icon,
             imageUrl: p.imageUrl,
             imagesSupplementaires: p.imagesSupplementaires,
+            productId: p.productId,
+            shopId: p.shopId,
           ),
         ),
       ).then((_) => setState(() {})),
