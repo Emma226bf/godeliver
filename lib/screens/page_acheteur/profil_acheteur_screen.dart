@@ -1468,22 +1468,6 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: _backgroundColor,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded,
-              color: _textDark, size: 20),
-          onPressed: () => Navigator.pushReplacement(context,
-              MaterialPageRoute(builder: (_) => const HomeAcheteurScreen())),
-        ),
-        title: const Text('Profil',
-            style: TextStyle(
-                color: _textDark,
-                fontWeight: FontWeight.bold,
-                fontSize: 18)),
-        centerTitle: true,
-      ),
       body: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
         child: Column(
