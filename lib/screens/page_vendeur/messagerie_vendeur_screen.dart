@@ -24,8 +24,34 @@ class _MessagerieVendeurScreenState extends State<MessagerieVendeurScreen>
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
-    _tabController.addListener(() => setState(() {}));
+    _tabController.addListener(() {
+      setState(() {});
+      // Naviguer directement vers le chat support quand l'onglet 0 est sélectionné
+      if (_tabController.index == 0 && !_tabController.indexIsChanging) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _ouvrirSupportChat();
+          // Revenir à l'onglet Acheteurs pour éviter de re-déclencher la navigation
+          _tabController.animateTo(1);
+        });
+      }
+    });
+    // Démarrer directement sur l'onglet Acheteurs (index 1)
+    _tabController.index = 1;
     _loadConversations();
+  }
+
+  void _ouvrirSupportChat() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const ChatScreen(
+          nomInterlocuteur: 'Support GoDeliver',
+          interlocuteurDisponible: true,
+          isSupportChat: true,
+          roleInterlocuteur: 'Admin',
+        ),
+      ),
+    ).then((_) => _loadConversations());
   }
 
   void _loadConversations() {
@@ -97,18 +123,21 @@ class _MessagerieVendeurScreenState extends State<MessagerieVendeurScreen>
             fontSize: 12,
             fontWeight: FontWeight.w600,
           ),
-          tabs: const [
+          tabs: [
             Tab(
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.support_agent, size: 16),
-                  SizedBox(width: 5),
-                  Text('Support'),
-                ],
+              child: GestureDetector(
+                onTap: _ouvrirSupportChat,
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.support_agent, size: 16),
+                    SizedBox(width: 5),
+                    Text('Support'),
+                  ],
+                ),
               ),
             ),
-            Tab(
+            const Tab(
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -118,7 +147,7 @@ class _MessagerieVendeurScreenState extends State<MessagerieVendeurScreen>
                 ],
               ),
             ),
-            Tab(
+            const Tab(
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -154,8 +183,10 @@ class _MessagerieVendeurScreenState extends State<MessagerieVendeurScreen>
 
           return TabBarView(
             controller: _tabController,
+            physics: const NeverScrollableScrollPhysics(),
             children: [
-              _buildSupportTab(adminConvs),
+              // Onglet Support : vide, la navigation se fait via onTap
+              const SizedBox.shrink(),
               _buildContactsTab(acheteurConvs, 'Acheteurs', Icons.person, _blue),
               _buildContactsTab(livreurConvs, 'Livreurs', Icons.delivery_dining, _teal),
             ],
@@ -176,40 +207,8 @@ class _MessagerieVendeurScreenState extends State<MessagerieVendeurScreen>
     );
   }
 
-  // ─── Onglet Support (Admin) ───
-  Widget _buildSupportTab(List<Map<String, dynamic>> adminConvs) {
-    return RefreshIndicator(
-      onRefresh: () async => _loadConversations(),
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          _buildSupportCard(adminConvs),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: _purple.withValues(alpha: 0.07),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: _purple.withValues(alpha: 0.2)),
-            ),
-            child: const Row(
-              children: [
-                Icon(Icons.info_outline, color: _purple, size: 20),
-                SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'Le Support GoDeliver répond généralement sous 24h. '
-                    'Pour les urgences, utilisez le numéro d\'assistance.',
-                    style: TextStyle(fontSize: 12, color: Color(0xFF555555), height: 1.4),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  // ─── Onglet Support : navigation directe vers ChatScreen ───
+  // (Supprimé — la navigation se fait via onTap sur l'onglet)
 
   Widget _buildSupportCard(List<Map<String, dynamic>> adminConvs) {
     final hasConv = adminConvs.isNotEmpty;

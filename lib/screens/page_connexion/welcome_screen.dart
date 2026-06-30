@@ -98,19 +98,19 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                 opacity: _fadeIn,
                 child: SlideTransition(
                   position: _slideUp,
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      // Taille du logo = 40% de la hauteur disponible, max 350px
-                      final logoSize = (constraints.maxHeight * 0.40).clamp(180.0, 350.0);
+                  child: Builder(
+                    builder: (context) {
+                      final screenHeight = MediaQuery.of(context).size.height;
+                      final logoSize = (screenHeight * 0.35).clamp(150.0, 320.0);
                       return SingleChildScrollView(
                         child: ConstrainedBox(
                           constraints: BoxConstraints(
-                            minHeight: constraints.maxHeight,
+                            minHeight: screenHeight - MediaQuery.of(context).padding.top - MediaQuery.of(context).padding.bottom,
                           ),
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              SizedBox(height: constraints.maxHeight * 0.05),
+                              SizedBox(height: screenHeight * 0.02),
 
                               // Logo
                               Image.asset(
@@ -136,7 +136,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                                 ),
                               ),
 
-                              SizedBox(height: constraints.maxHeight * 0.05),
+                              SizedBox(height: screenHeight * 0.02),
 
                               // Carte des boutons
                               Padding(

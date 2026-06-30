@@ -197,11 +197,17 @@ class _RegisterScreenState extends State<RegisterScreen>
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Image.asset(
-                            'assets/logo_transparent.png',
-                            width: 350,
-                            height: 350,
-                            fit: BoxFit.contain,
+                          Builder(
+                            builder: (context) {
+                              final screenHeight = MediaQuery.of(context).size.height;
+                              final logoSize = (screenHeight * 0.35).clamp(150.0, 300.0);
+                              return Image.asset(
+                                'assets/logo_transparent.png',
+                                width: logoSize,
+                                height: logoSize,
+                                fit: BoxFit.contain,
+                              );
+                            },
                           ),
                           const SizedBox(height: 4),
                           const Text(

@@ -18,7 +18,6 @@ for item in datas:
         newData.append((255, 255, 255, 0))
     else:
         newData.append(item)
-
 img.putdata(newData)
 
 # Overwrite existing logos

@@ -656,78 +656,80 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
       ),
       builder: (_) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade300,
-                  borderRadius: BorderRadius.circular(2),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade300,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 20),
-            const Text(
-              'Changer de compte',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF1A1A2E),
+              const SizedBox(height: 20),
+              const Text(
+                'Changer de compte',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF1A1A2E),
+                ),
               ),
-            ),
-            const SizedBox(height: 6),
-            const Text(
-              'Sélectionnez le type de compte',
-              style: TextStyle(fontSize: 13, color: Colors.grey),
-            ),
-            const SizedBox(height: 20),
+              const SizedBox(height: 6),
+              const Text(
+                'Sélectionnez le type de compte',
+                style: TextStyle(fontSize: 13, color: Colors.grey),
+              ),
+              const SizedBox(height: 20),
 
-            // ── Acheteur ──
-            _ligneCompte(
-              icone: Icons.shopping_bag_outlined,
-              label: 'Acheteur',
-              description: 'Parcourir et acheter des produits',
-              actif: false,
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(builder: (_) => const HomeAcheteurScreen()),
-                );
-              },
-            ),
-            const SizedBox(height: 10),
+              // ── Acheteur ──
+              _ligneCompte(
+                icone: Icons.shopping_bag_outlined,
+                label: 'Acheteur',
+                description: 'Parcourir et acheter des produits',
+                actif: false,
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.pushReplacement(
+                    context,
+                    MaterialPageRoute(builder: (_) => const HomeAcheteurScreen()),
+                  );
+                },
+              ),
+              const SizedBox(height: 10),
 
-            // ── Livreur (actif) ──
-            _ligneCompte(
-              icone: Icons.delivery_dining,
-              label: 'Livreur',
-              description: 'Effectuer des livraisons',
-              actif: true,
-              onTap: () => Navigator.pop(context),
-            ),
-            const SizedBox(height: 10),
+              // ── Livreur (actif) ──
+              _ligneCompte(
+                icone: Icons.delivery_dining,
+                label: 'Livreur',
+                description: 'Effectuer des livraisons',
+                actif: true,
+                onTap: () => Navigator.pop(context),
+              ),
+              const SizedBox(height: 10),
 
-            // ── Vendeur ──
-            _ligneCompte(
-              icone: Icons.store_outlined,
-              label: 'Vendeur',
-              description: 'Gérer votre boutique',
-              actif: false,
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(builder: (_) => const HomeVendeurScreen()),
-                );
-              },
-            ),
-            const SizedBox(height: 20),
-          ],
+              // ── Vendeur ──
+              _ligneCompte(
+                icone: Icons.store_outlined,
+                label: 'Vendeur',
+                description: 'Gérer votre boutique',
+                actif: false,
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.pushReplacement(
+                    context,
+                    MaterialPageRoute(builder: (_) => const HomeVendeurScreen()),
+                  );
+                },
+              ),
+              const SizedBox(height: 20),
+            ],
+          ),
         ),
       ),
     );

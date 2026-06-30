@@ -276,60 +276,62 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   PreferredSizeWidget _buildAppBar() {
+    final isSupport = widget.isSupportChat;
+    final primaryColor = isSupport ? const Color(0xFF7C4DFF) : _accentColor;
     return AppBar(
-      backgroundColor: _accentColor,
+      backgroundColor: primaryColor,
       elevation: 0,
       leading: IconButton(
-        icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 20),
+        icon: const Icon(Icons.chevron_left_rounded, color: Colors.white, size: 28),
         onPressed: () => Navigator.pop(context),
       ),
+      titleSpacing: 0,
       title: Row(
         children: [
           // Avatar avec badge
           Container(
-            width: 40,
-            height: 40,
+            width: 38,
+            height: 38,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: Colors.white.withValues(alpha: 0.2),
-              border: Border.all(color: Colors.white60, width: 1.5),
             ),
             child: Icon(
-              _roleIcon,
+              isSupport ? Icons.security_rounded : _roleIcon,
               color: Colors.white,
               size: 20,
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Text(
-                  widget.nomInterlocuteur,
+                  isSupport ? 'Support GoDeliver' : widget.nomInterlocuteur,
                   style: const TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.bold,
-                    fontSize: 16,
+                    fontSize: 15,
                   ),
                   overflow: TextOverflow.ellipsis,
                 ),
+                const SizedBox(height: 2),
                 Row(
                   children: [
                     Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(
+                      width: 7,
+                      height: 7,
+                      decoration: const BoxDecoration(
                         shape: BoxShape.circle,
-                        color: widget.interlocuteurDisponible
-                            ? const Color(0xFF69F0AE)
-                            : Colors.white30,
+                        color: Color(0xFF00E676),
                       ),
                     ),
                     const SizedBox(width: 5),
-                    Text(
-                      widget.interlocuteurDisponible ? 'En ligne' : 'Hors ligne',
-                      style: const TextStyle(
+                    const Text(
+                      'En ligne',
+                      style: TextStyle(
                         color: Colors.white70,
                         fontSize: 11,
                       ),
@@ -343,11 +345,11 @@ class _ChatScreenState extends State<ChatScreen> {
       ),
       actions: [
         IconButton(
-          icon: const Icon(Icons.phone_rounded, color: Colors.white),
+          icon: const Icon(Icons.phone_rounded, color: Colors.white, size: 22),
           onPressed: () {},
         ),
         IconButton(
-          icon: const Icon(Icons.more_vert_rounded, color: Colors.white),
+          icon: const Icon(Icons.more_vert_rounded, color: Colors.white, size: 22),
           onPressed: () {},
         ),
       ],
@@ -364,31 +366,42 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Widget _buildEmptyState() {
+    final accent = widget.isSupportChat ? const Color(0xFF7C4DFF) : _accentColor;
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Container(
-            padding: const EdgeInsets.all(20),
+            width: 80,
+            height: 80,
             decoration: BoxDecoration(
-              color: _accentColor.withValues(alpha: 0.08),
+              color: accent.withValues(alpha: 0.08),
               shape: BoxShape.circle,
             ),
-            child: Icon(Icons.chat_bubble_outline_rounded, color: _accentColor, size: 40),
+            child: Icon(
+              Icons.chat_bubble_outline_rounded,
+              color: accent,
+              size: 32,
+            ),
           ),
-          const SizedBox(height: 16),
-          Text(
+          const SizedBox(height: 24),
+          const Text(
             'Commencez la conversation',
             style: TextStyle(
               fontSize: 16,
-              fontWeight: FontWeight.w600,
-              color: Colors.grey.shade700,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF374151),
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           Text(
-            'Envoyez un message à ${widget.nomInterlocuteur}',
-            style: TextStyle(fontSize: 13, color: Colors.grey.shade400),
+            widget.isSupportChat
+                ? 'Envoyez un message à Support GoDeliver'
+                : 'Envoyez un message à ${widget.nomInterlocuteur}',
+            style: const TextStyle(
+              fontSize: 13,
+              color: Color(0xFF9CA3AF),
+            ),
             textAlign: TextAlign.center,
           ),
         ],
@@ -541,83 +554,81 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Widget _buildZoneSaisie() {
-    final accent = _accentColor;
+    final accent = widget.isSupportChat ? const Color(0xFF7C4DFF) : _accentColor;
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 8,
-            offset: const Offset(0, -3),
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 10,
+            offset: const Offset(0, -2),
           ),
         ],
       ),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Row(
-            children: [
-              // Zone de texte
-              Expanded(
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF3F4F6),
-                    borderRadius: BorderRadius.circular(24),
-                  ),
-                  child: TextField(
-                    controller: _messageController,
-                    focusNode: _focusNode,
-                    maxLines: null,
-                    textCapitalization: TextCapitalization.sentences,
-                    style: const TextStyle(fontSize: 13.5),
-                    decoration: const InputDecoration(
-                      hintText: 'Écrire un message...',
-                      hintStyle: TextStyle(color: Colors.grey, fontSize: 13),
-                      border: InputBorder.none,
-                      contentPadding: EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 10,
-                      ),
+        child: Row(
+          children: [
+            // Zone de texte
+            Expanded(
+              child: Container(
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF3F4F6),
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                child: TextField(
+                  controller: _messageController,
+                  focusNode: _focusNode,
+                  maxLines: null,
+                  textCapitalization: TextCapitalization.sentences,
+                  style: const TextStyle(fontSize: 14, color: Color(0xFF1F2937)),
+                  decoration: const InputDecoration(
+                    hintText: 'Écrire un message...',
+                    hintStyle: TextStyle(color: Color(0xFF9CA3AF), fontSize: 13.5),
+                    border: InputBorder.none,
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
                     ),
                   ),
                 ),
               ),
-              const SizedBox(width: 10),
-              // Bouton Envoyer
-              GestureDetector(
-                onTap: _envoyerMessage,
-                child: Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: accent,
-                    boxShadow: [
-                      BoxShadow(
-                        color: accent.withValues(alpha: 0.3),
-                        blurRadius: 6,
-                        offset: const Offset(0, 3),
-                      ),
-                    ],
-                  ),
-                  child: _isSending
-                      ? const Padding(
-                          padding: EdgeInsets.all(12),
-                          child: CircularProgressIndicator(
-                            color: Colors.white,
-                            strokeWidth: 2,
-                          ),
-                        )
-                      : const Icon(
-                          Icons.send_rounded,
-                          color: Colors.white,
-                          size: 18,
-                        ),
+            ),
+            const SizedBox(width: 8),
+            // Bouton Envoyer
+            GestureDetector(
+              onTap: _envoyerMessage,
+              child: Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: accent,
+                  boxShadow: [
+                    BoxShadow(
+                      color: accent.withValues(alpha: 0.25),
+                      blurRadius: 8,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
                 ),
+                child: _isSending
+                    ? const Padding(
+                        padding: EdgeInsets.all(11),
+                        child: CircularProgressIndicator(
+                          color: Colors.white,
+                          strokeWidth: 2,
+                        ),
+                      )
+                    : const Icon(
+                        Icons.send_rounded,
+                        color: Colors.white,
+                        size: 18,
+                      ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
