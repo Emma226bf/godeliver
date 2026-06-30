@@ -41,7 +41,47 @@ class SupabaseService {
     await client.auth.signOut();
   }
 
-  // --- PROFILES & SHOPS ---
+  static Map<String, dynamic>? currentUser;
+
+  /// Initialise un écouteur d'état d'authentification.
+  /// Appelé au démarrage de l'application.
+  static void initAuthListener() {
+    client.auth.onAuthStateChange.listen((data) async {
+      final event = data.event;
+      // Recharger le profil lors d'une connexion ou d'un rafraîchissement du token.
+      if (event == AuthChangeEvent.signedIn ||
+          event == AuthChangeEvent.tokenRefreshed) {
+        await _loadUserProfile();
+      } else if (event == AuthChangeEvent.signedOut) {
+        currentUser = null;
+      }
+    });
+  }
+
+  /// Charge le profil complet de l'utilisateur connecté et génère
+  /// une URL signée si l'avatar est stocké dans un bucket privé.
+  static Future<void> _loadUserProfile() async {
+    final profile = await getProfile();
+    if (profile == null) {
+      currentUser = null;
+      return;
+    }
+
+    // Si avatar_url existe, générer une URL signée (bucket privé).
+    if (profile['avatar_url'] != null && profile['avatar_url'].toString().isNotEmpty) {
+      try {
+        final signed = await client.storage
+            .from('avatars')
+            .createSignedUrl(profile['avatar_url'], 3600);
+        profile['avatar_url'] = signed;
+      } catch (e) {
+        // En cas d'erreur, conserver le chemin brut.
+        print('Erreur création URL signée avatar: $e');
+      }
+    }
+    currentUser = Map<String, dynamic>.from(profile);
+  }
+
 
   /// Mettre à jour le profil (ex: après inscription complète)
   /// Utilise upsert pour créer la ligne si elle n'existe pas encore
@@ -65,15 +105,88 @@ class SupabaseService {
     await client.from('vehicles').insert({...data, 'driver_id': userId});
   }
 
-  /// Récupérer le profil de l'utilisateur connecté
+  /// Récupère le profil de l'utilisateur connecté
+  /// Retourne le profil avec éventuellement une URL signée pour l'avatar.
   static Future<Map<String, dynamic>?> getProfile() async {
     final userId = client.auth.currentUser?.id;
     if (userId == null) return null;
-    return await client
+    final result = await client
         .from('profiles')
         .select()
         .eq('id', userId)
         .maybeSingle();
+    if (result == null) return null;
+
+    // Générer une URL signée si besoin.
+    if (result['avatar_url'] != null && result['avatar_url'].toString().isNotEmpty) {
+      try {
+        final signed = await client.storage
+            .from('avatars')
+            .createSignedUrl(result['avatar_url'], 3600);
+        result['avatar_url'] = signed;
+      } catch (e) {
+        print('Erreur création URL signée avatar dans getProfile: $e');
+      }
+    }
+    return result;
+  }
+
+  // --- DÉTECTION MULTI-COMPTES (acheteur / vendeur / livreur) ---
+  //
+  // GoDeliver permet à un même utilisateur (un seul user_id Supabase Auth)
+  // de cumuler plusieurs rôles : il est toujours "acheteur" par défaut,
+  // et devient en plus "vendeur" s'il possède une ligne dans `shops`,
+  // ou "livreur" s'il possède une ligne dans `vehicles`. Ces trois
+  // méthodes permettent à l'interface de savoir dynamiquement quels
+  // rôles sont réellement actifs pour proposer (ou masquer) le sélecteur
+  // de comptes dans l'écran Profil.
+
+  /// Indique si l'utilisateur connecté possède déjà une boutique
+  /// (donc un compte vendeur actif), sans en créer une si elle n'existe pas.
+  static Future<bool> hasShop() async {
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) return false;
+    try {
+      final shops = await client
+          .from('shops')
+          .select('id')
+          .eq('owner_id', userId)
+          .limit(1);
+      return shops.isNotEmpty;
+    } catch (e) {
+      debugPrint('hasShop error: $e');
+      return false;
+    }
+  }
+
+  /// Indique si l'utilisateur connecté possède déjà un véhicule enregistré
+  /// (donc un compte livreur actif).
+  static Future<bool> hasVehicle() async {
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) return false;
+    try {
+      final vehicles = await client
+          .from('vehicles')
+          .select('id')
+          .eq('driver_id', userId)
+          .limit(1);
+      return vehicles.isNotEmpty;
+    } catch (e) {
+      debugPrint('hasVehicle error: $e');
+      return false;
+    }
+  }
+
+  /// Calcule en une seule passe la liste des rôles actifs pour
+  /// l'utilisateur connecté. Toujours au moins 'acheteur'.
+  /// Les appels boutique/véhicule sont lancés en parallèle pour ne pas
+  /// pénaliser le temps de chargement de l'écran Profil.
+  static Future<List<String>> getActiveRoles() async {
+    final results = await Future.wait([hasShop(), hasVehicle()]);
+    final roles = <String>['acheteur'];
+    if (results[0]) roles.add('vendeur');
+    if (results[1]) roles.add('livreur');
+    return roles;
   }
 
   // --- DATABASE HELPERS ---
@@ -922,38 +1035,23 @@ class SupabaseService {
     return result?['code_confirmation'];
   }
 
-  // --- COMMANDES (ORDERS) ---
+  // --- COMMANDES (ORDERS) — gestion via table `orders` ---
 
-  /// Insérer une commande
-  static Future<Map<String, dynamic>> createOrder(
-    Map<String, dynamic> data,
-  ) async {
+  static Future<Map<String, dynamic>> createOrder(Map<String, dynamic> data) async {
     final response = await client.from('orders').insert(data).select().single();
     return response;
   }
 
-  /// Mettre à jour le statut d'une commande
-  static Future<void> updateOrderStatus(
-    String orderId,
-    String status, {
-    String? messageRefus,
-    String? livreurId,
-    String? livreurNom,
-  }) async {
+  static Future<void> updateOrderStatus(String orderId, String status, {String? messageRefus, String? livreurId, String? livreurNom}) async {
     final updateData = <String, dynamic>{'statut': status};
     if (messageRefus != null) updateData['message_refus'] = messageRefus;
     if (livreurId != null) updateData['livreur_id'] = livreurId;
     if (livreurNom != null) updateData['livreur_nom'] = livreurNom;
-
     await client.from('orders').update(updateData).eq('id', orderId);
   }
 
-  /// Flux en temps réel des commandes
   static Stream<List<Map<String, dynamic>>> getOrdersStream() {
-    return client
-        .from('orders')
-        .stream(primaryKey: ['id'])
-        .order('created_at', ascending: false);
+    return client.from('orders').stream(primaryKey: ['id']).order('created_at', ascending: false);
   }
 
   // --- ADMIN : GESTION ANNONCES ---

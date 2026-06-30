@@ -391,6 +391,7 @@ class _DetailBoutiqueScreenState extends State<DetailBoutiqueScreen> {
                                 imageUrl: image,
                                 imagesSupplementaires: imagesSupplementaires,
                                 shopId: product['shop_id']?.toString() ?? widget.boutiqueId,
+                                productId: product['id']?.toString(),
                               ),
                             ),
                           );

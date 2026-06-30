@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -52,6 +53,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   int _selectedIndex = 0;
   Future<Map<String, dynamic>?>? _profileFuture;
+  Timer? _heartbeatTimer;
 
   void _mutate(VoidCallback fn) => setState(fn);
 
@@ -81,10 +83,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       {'title': 'Annonces Promo', 'icon': Icons.campaign_outlined},
       {'title': 'Messages',       'icon': Icons.message_outlined},
     ],
-    'super_admin': [
-      {'title': 'Gestion des admins', 'icon': Icons.admin_panel_settings_outlined},
-      {'title': 'Suivi du trafic',    'icon': Icons.insights_outlined},
-    ],
+    // 'super_admin' n'a plus d'entrée ici : il utilise désormais
+    // l'écran dédié SuperAdminDashboardScreen (page_admin/super_admin_dashboard_screen.dart).
   };
 
   /// Retourne les items visibles pour le niveau courant :
@@ -360,10 +360,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             _buildBoutiquesView(isDesktop)
           else if (title == 'Annonces Promo')
             _buildAnnoncesPromoView(isDesktop)
-          else if (title == 'Gestion des admins')
-            _buildGestionAdminsView(isDesktop)
-          else if (title == 'Suivi du trafic')
-            _buildSuiviTraficView(isDesktop)
           else
             _buildDashboardView(isDesktop),
         ],
@@ -677,27 +673,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
   }
 
-  // ─── Placeholders Super Admin ───
-  // À remplacer par les vraies vues (idéalement dans leurs propres fichiers `part`,
-  // ex: page_admin/admin_gestion_admins_tab.dart et admin_suivi_trafic_tab.dart)
-  Widget _buildGestionAdminsView(bool isDesktop) {
-    return _adminEmptyState(
-      icon: Icons.admin_panel_settings_outlined,
-      title: 'Gestion des admins',
-      subtitle:
-          'Cette section permettra de créer, modifier et révoquer les comptes administrateurs.',
-    );
-  }
-
-  Widget _buildSuiviTraficView(bool isDesktop) {
-    return _adminEmptyState(
-      icon: Icons.insights_outlined,
-      title: 'Suivi du trafic',
-      subtitle:
-          'Cette section affichera les utilisateurs et administrateurs actuellement connectés.',
-    );
-  }
-
   Widget _buildDashboardView(bool isDesktop) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -913,6 +888,19 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     _commandesFuture = _fetchOrdersSafely();
     _transactionsFuture = _fetchTransactionsSafely();
     _messagesFuture = _fetchMessagesSafely();
+
+    // Heartbeat : met à jour last_seen immédiatement puis toutes les 2 minutes,
+    // pour que "Suivi du trafic" (côté Super Admin) reflète une présence à jour.
+    SupabaseService.updateLastSeen();
+    _heartbeatTimer = Timer.periodic(const Duration(minutes: 2), (_) {
+      SupabaseService.updateLastSeen();
+    });
+  }
+
+  @override
+  void dispose() {
+    _heartbeatTimer?.cancel();
+    super.dispose();
   }
 
   Future<void> _openUrl(String url) async {
@@ -952,10 +940,31 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           },
         ),
         const Spacer(),
-        Image.asset(
-          'assets/logo_scooter.png',
-          height: 120,
-          fit: BoxFit.contain,
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Image.asset(
+              'assets/logo_scooter.png',
+              height: 50,
+              fit: BoxFit.contain,
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 14),
+              child: ShaderMask(
+                shaderCallback: (bounds) => const LinearGradient(
+                  colors: [Color(0xFF2196F3), Color(0xFF00BFA5)],
+                ).createShader(bounds),
+                child: const Text(
+                  'GoDeliver',
+                  style: TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ],
     );

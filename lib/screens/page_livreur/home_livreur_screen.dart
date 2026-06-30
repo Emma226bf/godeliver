@@ -8,6 +8,7 @@ import 'demandes_livraison_screen.dart';
 import 'acceptation_livraison_screen.dart';
 import '../../services/godeliver_state.dart';
 import '../../services/supabase_service.dart';
+import '../../services/greeting_helper.dart';
 
 class HomeLivreurScreen extends StatefulWidget {
   const HomeLivreurScreen({super.key});
@@ -1099,7 +1100,7 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                         builder: (context) => const ProfilLivreurScreen(),
                       ),
                     );
-                  }),
+                  }, isProfileTab: true),
                 ],
               ),
             ),
@@ -1191,26 +1192,27 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 // Logo GoDeliver
-                                Column(
-                                  mainAxisSize: MainAxisSize.min,
+                                Row(
                                   crossAxisAlignment: CrossAxisAlignment.center,
                                   children: [
                                     Image.asset(
                                       'assets/logo_scooter.png',
-                                      height: 80,
+                                      height: 50,
                                       fit: BoxFit.contain,
                                     ),
-                                    ShaderMask(
-                                      shaderCallback: (bounds) => const LinearGradient(
-                                        colors: [Color(0xFF2196F3), Color(0xFF00BFA5)],
-                                      ).createShader(bounds),
-                                      child: const Text(
-                                        'GoDeliver',
-                                        style: TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.bold,
-                                          color: Colors.white,
-                                          letterSpacing: 0.5,
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 14),
+                                      child: ShaderMask(
+                                        shaderCallback: (bounds) => const LinearGradient(
+                                          colors: [Color(0xFF2196F3), Color(0xFF00BFA5)],
+                                        ).createShader(bounds),
+                                        child: const Text(
+                                          'GoDeliver',
+                                          style: TextStyle(
+                                            fontSize: 24,
+                                            fontWeight: FontWeight.bold,
+                                            color: Colors.white,
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -1334,6 +1336,18 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                                   ],
                                 ),
                               ],
+                            ),
+
+                            const SizedBox(height: 10),
+
+                            // ── Message de salutation (selon l'heure) ──
+                            // Affiché juste sous le logo, avant la carte
+                            // solde. Le prénom vient du profil livreur
+                            // déjà chargé ; si le profil n'est pas encore
+                            // disponible, seule la salutation s'affiche
+                            // (voir GreetingHelper.buildGreetingWidget).
+                            GreetingHelper.buildGreetingWidget(
+                              _livreurProfile?['first_name'] as String?,
                             ),
 
                             const SizedBox(height: 16),
@@ -1886,19 +1900,31 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
     IconData icon,
     String label,
     bool isActive,
-    VoidCallback onTap,
-  ) {
+    VoidCallback onTap, {
+    bool isProfileTab = false,
+  }) {
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            icon,
-            color: isActive ? const Color(0xFF2196F3) : const Color(0xFF9CA3AF),
-            size: 24,
-          ),
+          // L'onglet "Profil" affiche l'avatar du livreur (photo ou
+          // initiales) à la place de l'icône générique "personne".
+          if (isProfileTab)
+            GreetingHelper.buildProfileAvatar(
+              avatarUrl: _livreurProfile?['avatar_url'] as String?,
+              prenom: _livreurProfile?['first_name'] as String?,
+              nom: _livreurProfile?['last_name'] as String?,
+              size: 27,
+              selected: isActive,
+            )
+          else
+            Icon(
+              icon,
+              color: isActive ? const Color(0xFF2196F3) : const Color(0xFF9CA3AF),
+              size: 24,
+            ),
           Text(
             label,
             style: TextStyle(
