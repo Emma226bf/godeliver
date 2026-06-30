@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../../services/supabase_service.dart';
+import '../../services/abonnement_service.dart';
 import 'detail_produit_screen.dart';
 
 class DetailBoutiqueScreen extends StatefulWidget {
@@ -22,6 +23,7 @@ class DetailBoutiqueScreen extends StatefulWidget {
 class _DetailBoutiqueScreenState extends State<DetailBoutiqueScreen> {
   late Future<List<Map<String, dynamic>>> _productsFuture;
   bool _isFollowing = false;
+  String? _ownerId;
 
   String? _coverUrl;
   String? _avatarUrl;
@@ -60,12 +62,17 @@ class _DetailBoutiqueScreenState extends State<DetailBoutiqueScreen> {
             .maybeSingle();
 
         if (profileResponse != null && mounted) {
-          setState(() {
-            _avatarUrl = profileResponse['avatar_url'];
-            _coverUrl = profileResponse['cover_url'];
-            _slogan = profileResponse['slogan'];
-            _isLoadingProfile = false;
-          });
+          final isAbonne = await AbonnementService.verifierSiAbonne(ownerId);
+          if (mounted) {
+            setState(() {
+              _ownerId = ownerId;
+              _avatarUrl = profileResponse['avatar_url'];
+              _coverUrl = profileResponse['cover_url'];
+              _slogan = profileResponse['slogan'];
+              _isFollowing = isAbonne;
+              _isLoadingProfile = false;
+            });
+          }
           return;
         }
       }
@@ -118,12 +125,15 @@ class _DetailBoutiqueScreenState extends State<DetailBoutiqueScreen> {
                           image: _coverUrl != null && _coverUrl!.isNotEmpty
                               ? DecorationImage(
                                   image: _coverUrl!.startsWith('http')
-                                      ? NetworkImage(_coverUrl!) as ImageProvider
+                                      ? NetworkImage(_coverUrl!)
+                                            as ImageProvider
                                       : MemoryImage(base64Decode(_coverUrl!)),
                                   fit: BoxFit.cover,
                                 )
                               : const DecorationImage(
-                                  image: NetworkImage('https://images.unsplash.com/photo-1542038784456-1ea8e935640e?q=80&w=1000&auto=format&fit=crop'),
+                                  image: NetworkImage(
+                                    'https://images.unsplash.com/photo-1542038784456-1ea8e935640e?q=80&w=1000&auto=format&fit=crop',
+                                  ),
                                   fit: BoxFit.cover,
                                 ),
                         ),
@@ -138,13 +148,22 @@ class _DetailBoutiqueScreenState extends State<DetailBoutiqueScreen> {
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
                                 color: Colors.grey.shade200,
-                                border: Border.all(color: Colors.white, width: 4),
+                                border: Border.all(
+                                  color: Colors.white,
+                                  width: 4,
+                                ),
                                 image: DecorationImage(
-                                  image: (_avatarUrl != null && _avatarUrl!.isNotEmpty)
+                                  image:
+                                      (_avatarUrl != null &&
+                                          _avatarUrl!.isNotEmpty)
                                       ? (_avatarUrl!.startsWith('http')
-                                          ? NetworkImage(_avatarUrl!) as ImageProvider
-                                          : MemoryImage(base64Decode(_avatarUrl!)))
-                                      : NetworkImage(widget.logoUrl) as ImageProvider,
+                                            ? NetworkImage(_avatarUrl!)
+                                                  as ImageProvider
+                                            : MemoryImage(
+                                                base64Decode(_avatarUrl!),
+                                              ))
+                                      : NetworkImage(widget.logoUrl)
+                                            as ImageProvider,
                                   fit: BoxFit.cover,
                                 ),
                               ),
@@ -190,11 +209,7 @@ class _DetailBoutiqueScreenState extends State<DetailBoutiqueScreen> {
                         ),
                       ),
                       const SizedBox(width: 6),
-                      const Icon(
-                        Icons.verified,
-                        color: _blue,
-                        size: 20,
-                      ),
+                      const Icon(Icons.verified, color: _blue, size: 20),
                     ],
                   ),
                   const SizedBox(height: 4),
@@ -207,19 +222,68 @@ class _DetailBoutiqueScreenState extends State<DetailBoutiqueScreen> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       ElevatedButton.icon(
-                        onPressed: () {
+                        onPressed: () async {
+                          if (_ownerId == null) return;
+
+                          final nouveauStatut = !_isFollowing;
                           setState(() {
-                            _isFollowing = !_isFollowing;
+                            _isFollowing = nouveauStatut;
                           });
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                _isFollowing
-                                    ? 'Vous suivez maintenant cette boutique'
-                                    : 'Vous ne suivez plus cette boutique',
-                              ),
-                            ),
-                          );
+
+                          try {
+                            if (nouveauStatut) {
+                              // On récupère le nom de l'acheteur depuis Supabase (ou on met 'Un client')
+                              final user =
+                                  SupabaseService.client.auth.currentUser;
+                              String acheteurNom = 'Un client';
+                              if (user != null) {
+                                final profile = await SupabaseService.client
+                                    .from('profiles')
+                                    .select('first_name, last_name')
+                                    .eq('id', user.id)
+                                    .maybeSingle();
+                                if (profile != null) {
+                                  acheteurNom =
+                                      '${profile['first_name'] ?? ''} ${profile['last_name'] ?? ''}'
+                                          .trim();
+                                  if (acheteurNom.isEmpty)
+                                    acheteurNom = 'Un client';
+                                }
+                              }
+                              await AbonnementService.suivreVendeur(
+                                _ownerId!,
+                                acheteurNom,
+                              );
+                            } else {
+                              await AbonnementService.nePlusSuivreVendeur(
+                                _ownerId!,
+                              );
+                            }
+
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    nouveauStatut
+                                        ? 'Vous suivez maintenant cette boutique'
+                                        : 'Vous ne suivez plus cette boutique',
+                                  ),
+                                ),
+                              );
+                            }
+                          } catch (e) {
+                            // En cas d'erreur, on annule l'état visuel
+                            if (mounted) {
+                              setState(() {
+                                _isFollowing = !nouveauStatut;
+                              });
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text("Erreur: ${e.toString()}"),
+                                ),
+                              );
+                            }
+                          }
                         },
                         icon: Icon(
                           _isFollowing
@@ -229,8 +293,12 @@ class _DetailBoutiqueScreenState extends State<DetailBoutiqueScreen> {
                         ),
                         label: Text(_isFollowing ? 'Suivi' : 'Suivre'),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: _isFollowing ? Colors.grey.shade300 : _blue,
-                          foregroundColor: _isFollowing ? _textDark : Colors.white,
+                          backgroundColor: _isFollowing
+                              ? Colors.grey.shade300
+                              : _blue,
+                          foregroundColor: _isFollowing
+                              ? _textDark
+                              : Colors.white,
                           elevation: 0,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
@@ -376,7 +444,8 @@ class _DetailBoutiqueScreenState extends State<DetailBoutiqueScreen> {
                       final image =
                           product['image_url'] ??
                           'https://picsum.photos/seed/${widget.boutiqueId}$index/200/200';
-                      final imagesSupplementaires = product['images_supplementaires'];
+                      final imagesSupplementaires =
+                          product['images_supplementaires'];
 
                       return GestureDetector(
                         onTap: () {
@@ -390,67 +459,70 @@ class _DetailBoutiqueScreenState extends State<DetailBoutiqueScreen> {
                                 icon: Icons.shopping_bag_outlined,
                                 imageUrl: image,
                                 imagesSupplementaires: imagesSupplementaires,
-                                shopId: product['shop_id']?.toString() ?? widget.boutiqueId,
+                                shopId:
+                                    product['shop_id']?.toString() ??
+                                    widget.boutiqueId,
                                 productId: product['id']?.toString(),
                               ),
                             ),
                           );
                         },
                         child: Container(
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Colors.grey.shade200),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  borderRadius: const BorderRadius.vertical(
-                                    top: Radius.circular(12),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: Colors.grey.shade200),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    borderRadius: const BorderRadius.vertical(
+                                      top: Radius.circular(12),
+                                    ),
+                                    image: DecorationImage(
+                                      image: NetworkImage(image),
+                                      fit: BoxFit.cover,
+                                      onError: (_, __) {
+                                        // Fallback à une image de placeholder
+                                      },
+                                    ),
+                                    color: Colors.grey.shade200,
                                   ),
-                                  image: DecorationImage(
-                                    image: NetworkImage(image),
-                                    fit: BoxFit.cover,
-                                    onError: (_, __) {
-                                      // Fallback à une image de placeholder
-                                    },
-                                  ),
-                                  color: Colors.grey.shade200,
                                 ),
                               ),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.all(8.0),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 13,
+                              Padding(
+                                padding: const EdgeInsets.all(8.0),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 13,
+                                      ),
                                     ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    '$price FCFA',
-                                    style: const TextStyle(
-                                      color: _blue,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 12,
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      '$price FCFA',
+                                      style: const TextStyle(
+                                        color: _blue,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 12,
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ));
+                      );
                     },
                   ),
                 );

@@ -44,17 +44,20 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
 
   bool _isFavori = false;
   bool _isLoadingData = true;
-  
+
   int _vues = 0;
   int _interets = 0;
   int _commentairesCount = 0;
   String _description = 'Chargement...';
-  
+
   // Commentaires
   List<Map<String, dynamic>> _comments = [];
   final TextEditingController _commentController = TextEditingController();
   bool _isSendingComment = false;
-  
+  String? _replyingToCommentId;
+  String? _editingCommentId;
+  static const int _commentMaxLength = 500;
+
   // Infos Boutique
   String _shopName = 'Chargement...';
   String _shopRating = '0.0';
@@ -69,6 +72,12 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
     _loadProductAndShopDetails();
   }
 
+  @override
+  void dispose() {
+    _commentController.dispose();
+    super.dispose();
+  }
+
   Future<void> _loadProductAndShopDetails() async {
     try {
       if (widget.productId != null) {
@@ -81,18 +90,40 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
 
         if (productData != null && mounted) {
           int currentViews = productData['views_count'] ?? 0;
-          
-          // Auto-incrémentation des vues en base de données seulement si pas encore vu
-          if (!_viewedProducts.contains(widget.productId!)) {
+
+          final currentUser = SupabaseService.client.auth.currentUser;
+          if (currentUser != null) {
             try {
-              await SupabaseService.client
-                  .from('products')
-                  .update({'views_count': currentViews + 1})
-                  .eq('id', widget.productId!);
-              _viewedProducts.add(widget.productId!);
-              currentViews += 1;
+              // Option B: Insert into product_views
+              final res = await SupabaseService.client.from('product_views').insert({
+                'product_id': widget.productId!,
+                'user_id': currentUser.id,
+              }).select();
+
+              if (res.isNotEmpty) {
+                 await SupabaseService.client
+                    .from('products')
+                    .update({'views_count': currentViews + 1})
+                    .eq('id', widget.productId!);
+                 currentViews += 1;
+              }
             } catch (e) {
-              print('Erreur MAJ vues: $e');
+              // La contrainte unique échoue silencieusement si déjà vu
+              print('Utilisateur a déjà vu ce produit ou erreur : $e');
+            }
+          } else {
+            // Mode invité
+            if (!_viewedProducts.contains(widget.productId!)) {
+              try {
+                await SupabaseService.client
+                    .from('products')
+                    .update({'views_count': currentViews + 1})
+                    .eq('id', widget.productId!);
+                _viewedProducts.add(widget.productId!);
+                currentViews += 1;
+              } catch (e) {
+                print('Erreur MAJ vues invité: $e');
+              }
             }
           }
 
@@ -106,10 +137,10 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
           try {
             final commentsRes = await SupabaseService.client
                 .from('comments')
-                .select('id, content, created_at')
+                .select('id, content, created_at, user_id, parent_id, profiles(first_name, last_name, avatar_url)')
                 .eq('product_id', widget.productId!)
                 .order('created_at', ascending: false);
-            
+
             if (mounted) {
               setState(() {
                 _comments = List<Map<String, dynamic>>.from(commentsRes);
@@ -128,7 +159,7 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
                 .select()
                 .eq('id', shopId)
                 .maybeSingle();
-            
+
             if (shopData != null && mounted) {
                // Fetch total products for this shop dynamically
                final productsCountRes = await SupabaseService.client
@@ -136,7 +167,7 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
                    .select('id')
                    .eq('shop_id', shopId)
                    .count();
-                   
+
                setState(() {
                   _shopName = shopData['name'] ?? 'Boutique inconnue';
                   _shopRating = shopData['rating']?.toString() ?? 'N/A';
@@ -268,7 +299,7 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
                                   globalFavorisItems.removeWhere((p) => p.name == widget.productName);
                                 }
                               });
-                              
+
                               if (widget.productId != null) {
                                 try {
                                   await SupabaseService.client
@@ -279,11 +310,11 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
                                   print('Erreur MAJ interets: $e');
                                 }
                               }
-                              
+
                               if (mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
-                                    content: Text(_isFavori 
+                                    content: Text(_isFavori
                                       ? '${widget.productName} ajouté aux favoris'
                                       : '${widget.productName} retiré des favoris'),
                                     duration: const Duration(seconds: 1),
@@ -1264,8 +1295,34 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
     return mois[m];
   }
 
+  // ─── Format de date relatif (ex: "à l'instant", "5 min", "2 j") ──
+  String _formatRelativeDate(String? createdAt) {
+    if (createdAt == null) return '';
+    try {
+      final date = DateTime.parse(createdAt).toLocal();
+      final now = DateTime.now();
+      final diff = now.difference(date);
+
+      if (diff.inSeconds < 60) return 'à l\'instant';
+      if (diff.inMinutes < 60) return 'il y a ${diff.inMinutes} min';
+      if (diff.inHours < 24) return 'il y a ${diff.inHours} h';
+      if (diff.inDays < 7) return 'il y a ${diff.inDays} j';
+      return '${date.day.toString().padLeft(2, '0')} ${_mois(date.month)} ${date.year}';
+    } catch (e) {
+      return '';
+    }
+  }
+
   Future<void> _sendComment() async {
-    if (_commentController.text.trim().isEmpty) return;
+    final text = _commentController.text.trim();
+    if (text.isEmpty) return;
+
+    if (text.length > _commentMaxLength) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Le commentaire ne peut pas dépasser $_commentMaxLength caractères')),
+      );
+      return;
+    }
 
     if (widget.productId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1288,21 +1345,45 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
     setState(() => _isSendingComment = true);
 
     try {
-      final res = await SupabaseService.client
-          .from('comments')
-          .insert({
-            'product_id': widget.productId,
-            'user_id': user.id,
-            'content': _commentController.text.trim(),
-          })
-          .select('id, content, created_at')
-          .single();
+      if (_editingCommentId != null) {
+        // Mode modification
+        await SupabaseService.client
+            .from('comments')
+            .update({'content': text})
+            .eq('id', _editingCommentId!);
+
+        final index = _comments.indexWhere((c) => c['id'] == _editingCommentId);
+        if (index != -1 && mounted) {
+          setState(() {
+            _comments[index]['content'] = text;
+          });
+        }
+      } else {
+        // Mode ajout (nouveau ou réponse)
+        final res = await SupabaseService.client
+            .from('comments')
+            .insert({
+              'product_id': widget.productId,
+              'user_id': user.id,
+              'content': text,
+              'parent_id': _replyingToCommentId,
+            })
+            .select('id, content, created_at, user_id, parent_id, profiles(first_name, last_name, avatar_url)')
+            .single();
+
+        if (mounted) {
+          setState(() {
+            _comments.insert(0, res);
+            _commentairesCount++;
+          });
+        }
+      }
 
       if (mounted) {
         setState(() {
-          _comments.insert(0, res);
-          _commentairesCount++;
           _commentController.clear();
+          _replyingToCommentId = null;
+          _editingCommentId = null;
         });
       }
     } catch (e) {
@@ -1316,7 +1397,363 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
     }
   }
 
+  Future<void> _confirmDeleteComment(String commentId, {StateSetter? setModalState}) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Supprimer le commentaire'),
+        content: const Text(
+          'Cette action est irréversible. Si ce commentaire a des réponses, elles seront également supprimées.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Annuler'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Supprimer', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      await _deleteComment(commentId);
+      setModalState?.call(() {});
+    }
+  }
+
+  Future<void> _deleteComment(String commentId) async {
+    try {
+      await SupabaseService.client.from('comments').delete().eq('id', commentId);
+      if (mounted) {
+        setState(() {
+          int countRemoved = 0;
+          _comments.removeWhere((c) {
+             if (c['id'] == commentId || c['parent_id'] == commentId) {
+               countRemoved++;
+               return true;
+             }
+             return false;
+          });
+          _commentairesCount -= countRemoved;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Commentaire supprimé')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erreur lors de la suppression : $e')),
+        );
+      }
+    }
+  }
+
+  void _showCommentOptions(Map<String, dynamic> comment, {StateSetter? setModalState}) {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.edit, color: _blue),
+                title: const Text('Modifier'),
+                onTap: () {
+                  Navigator.pop(context);
+                  setState(() {
+                    _editingCommentId = comment['id'];
+                    _replyingToCommentId = null;
+                    _commentController.text = comment['content'] ?? '';
+                    _commentController.selection = TextSelection.fromPosition(
+                      TextPosition(offset: _commentController.text.length),
+                    );
+                  });
+                  // Force le rafraîchissement de la modal "Voir tous les commentaires"
+                  // si l'édition a été déclenchée depuis celle-ci.
+                  setModalState?.call(() {});
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.delete, color: Colors.red),
+                title: const Text('Supprimer', style: TextStyle(color: Colors.red)),
+                onTap: () {
+                  Navigator.pop(context);
+                  _confirmDeleteComment(comment['id'], setModalState: setModalState);
+                },
+              ),
+            ],
+          ),
+        );
+      }
+    );
+  }
+
+  Widget _buildCommentItem(
+    Map<String, dynamic> c, {
+    bool isReply = false,
+    StateSetter? setModalState,
+  }) {
+    final dateStr = _formatRelativeDate(c['created_at']?.toString());
+    final profile = c['profiles'];
+    final firstName = profile != null ? (profile['first_name'] ?? 'Utilisateur') : 'Utilisateur';
+    final lastName = profile != null ? (profile['last_name'] ?? '') : '';
+    final fullName = '$firstName $lastName'.trim();
+    final avatarUrl = profile != null ? profile['avatar_url']?.toString() : null;
+
+    final currentUserId = SupabaseService.client.auth.currentUser?.id;
+    final isMine = currentUserId != null && currentUserId == c['user_id'];
+
+    return Padding(
+      padding: EdgeInsets.only(left: isReply ? 40.0 : 0, bottom: 16),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          CircleAvatar(
+            radius: 18,
+            backgroundColor: _blue.withValues(alpha: 0.1),
+            backgroundImage: (avatarUrl != null && avatarUrl.isNotEmpty)
+                ? NetworkImage(avatarUrl)
+                : null,
+            child: (avatarUrl == null || avatarUrl.isEmpty)
+                ? const Icon(Icons.person_outline, size: 20, color: _blue)
+                : null,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        fullName,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: _textDark),
+                      ),
+                    ),
+                    Row(
+                      children: [
+                        Text(dateStr, style: const TextStyle(fontSize: 11, color: _textGrey)),
+                        if (isMine)
+                          InkWell(
+                            onTap: () => _showCommentOptions(c, setModalState: setModalState),
+                            child: const Padding(
+                              padding: EdgeInsets.only(left: 8.0),
+                              child: Icon(Icons.more_vert, size: 16, color: _textGrey),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  c['content']?.toString() ?? '',
+                  style: const TextStyle(fontSize: 13, color: _textDark, height: 1.4),
+                ),
+                const SizedBox(height: 4),
+                if (!isReply)
+                  GestureDetector(
+                    onTap: () {
+                      setState(() {
+                        _replyingToCommentId = c['id'];
+                        _editingCommentId = null;
+                      });
+                      setModalState?.call(() {});
+                    },
+                    child: const Text('Répondre', style: TextStyle(fontSize: 12, color: _blue, fontWeight: FontWeight.bold)),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showAllCommentsBottomSheet() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (BuildContext context, StateSetter setModalState) {
+            final parentComments = _comments.where((c) => c['parent_id'] == null).toList();
+            return Padding(
+              padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+              child: SizedBox(
+                height: MediaQuery.of(context).size.height * 0.8,
+                child: Column(
+                  children: [
+                    Container(
+                      margin: const EdgeInsets.symmetric(vertical: 10),
+                      height: 5,
+                      width: 40,
+                      decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(5)),
+                    ),
+                    Text('Avis & Commentaires ($_commentairesCount)', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                    const Divider(),
+                    Expanded(
+                      child: parentComments.isEmpty
+                          ? const Center(
+                              child: Text(
+                                'Soyez le premier à commenter !',
+                                style: TextStyle(color: _textGrey, fontSize: 13),
+                              ),
+                            )
+                          : ListView.builder(
+                              padding: const EdgeInsets.all(16),
+                              itemCount: parentComments.length,
+                              itemBuilder: (context, index) {
+                                final parent = parentComments[index];
+                                final replies = _comments.where((c) => c['parent_id'] == parent['id']).toList();
+                                return Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    _buildCommentItem(parent, setModalState: setModalState),
+                                    ...replies.map((r) => _buildCommentItem(
+                                          r,
+                                          isReply: true,
+                                          setModalState: setModalState,
+                                        )),
+                                  ],
+                                );
+                              },
+                            ),
+                    ),
+                    const Divider(height: 1),
+                    _buildCommentInputArea(setModalState: setModalState),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    ).whenComplete(() {
+      setState(() {
+        _replyingToCommentId = null;
+        _editingCommentId = null;
+        _commentController.clear();
+      });
+    });
+  }
+
+  Widget _buildCommentInputArea({StateSetter? setModalState}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      color: Colors.white,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (_replyingToCommentId != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8.0),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text('En train de répondre...', style: TextStyle(fontSize: 12, color: _blue)),
+                  GestureDetector(
+                    onTap: () {
+                      setState(() => _replyingToCommentId = null);
+                      setModalState?.call(() {});
+                    },
+                    child: const Icon(Icons.close, size: 16, color: _textGrey),
+                  ),
+                ],
+              ),
+            ),
+          if (_editingCommentId != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8.0),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text('Modification du commentaire...', style: TextStyle(fontSize: 12, color: Colors.orange)),
+                  GestureDetector(
+                    onTap: () {
+                       setState(() {
+                         _editingCommentId = null;
+                         _commentController.clear();
+                       });
+                       setModalState?.call(() {});
+                    },
+                    child: const Icon(Icons.close, size: 16, color: _textGrey),
+                  ),
+                ],
+              ),
+            ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _commentController,
+                  maxLength: _commentMaxLength,
+                  maxLines: 4,
+                  minLines: 1,
+                  buildCounter: (context, {required currentLength, required isFocused, maxLength}) => null,
+                  decoration: InputDecoration(
+                    hintText: 'Ajouter un commentaire...',
+                    hintStyle: const TextStyle(fontSize: 13, color: Colors.grey),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(20),
+                      borderSide: BorderSide(color: Colors.grey.shade300),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(20),
+                      borderSide: BorderSide(color: Colors.grey.shade300),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(20),
+                      borderSide: const BorderSide(color: _blue),
+                    ),
+                  ),
+                  onChanged: (_) => setModalState?.call(() {}),
+                ),
+              ),
+              const SizedBox(width: 8),
+              _isSendingComment
+                  ? const Padding(
+                      padding: EdgeInsets.all(12.0),
+                      child: SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    )
+                  : IconButton(
+                      icon: const Icon(Icons.send_rounded, color: _blue),
+                      onPressed: () async {
+                        await _sendComment();
+                        setModalState?.call(() {});
+                      },
+                    ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildCommentsSection() {
+    final parentComments = _comments.where((c) => c['parent_id'] == null).take(3).toList();
+
     return Container(
       margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
       padding: const EdgeInsets.all(16),
@@ -1337,49 +1774,10 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
             ),
           ),
           const SizedBox(height: 16),
-          // Champ de saisie
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _commentController,
-                  decoration: InputDecoration(
-                    hintText: 'Ajouter un commentaire...',
-                    hintStyle: const TextStyle(fontSize: 13, color: Colors.grey),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(30),
-                      borderSide: BorderSide(color: Colors.grey.shade300),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(30),
-                      borderSide: BorderSide(color: Colors.grey.shade300),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(30),
-                      borderSide: const BorderSide(color: _blue),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              _isSendingComment
-                  ? const Padding(
-                      padding: EdgeInsets.all(12.0),
-                      child: SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
-                    )
-                  : IconButton(
-                      icon: const Icon(Icons.send_rounded, color: _blue),
-                      onPressed: _sendComment,
-                    ),
-            ],
-          ),
+          // Champ de saisie direct sur la page
+          _buildCommentInputArea(),
           const SizedBox(height: 16),
-          // Liste des commentaires
+          // Liste des commentaires (Aperçu)
           if (_comments.isEmpty)
             const Center(
               child: Padding(
@@ -1390,52 +1788,24 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
                 ),
               ),
             )
-          else
+          else ...[
             ListView.separated(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              itemCount: _comments.length,
+              itemCount: parentComments.length,
               separatorBuilder: (_, __) => const Divider(height: 24, color: Color(0xFFEEEEEE)),
               itemBuilder: (context, index) {
-                final c = _comments[index];
-                final dateStr = c['created_at'] != null
-                    ? DateTime.parse(c['created_at'].toString()).toLocal().toString().substring(0, 16)
-                    : '';
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    CircleAvatar(
-                      radius: 18,
-                      backgroundColor: _blue.withValues(alpha: 0.1),
-                      child: const Icon(Icons.person_outline, size: 20, color: _blue),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              const Text(
-                                'Utilisateur',
-                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: _textDark),
-                              ),
-                              Text(dateStr, style: const TextStyle(fontSize: 11, color: _textGrey)),
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            c['content']?.toString() ?? '',
-                            style: const TextStyle(fontSize: 13, color: _textDark, height: 1.4),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                );
+                return _buildCommentItem(parentComments[index]);
               },
             ),
+            if (_comments.length > 3 || _comments.any((c) => c['parent_id'] != null)) // S'il y a plus de 3 parents ou des réponses
+              Center(
+                child: TextButton(
+                  onPressed: _showAllCommentsBottomSheet,
+                  child: const Text('Voir tous les commentaires', style: TextStyle(color: _blue)),
+                ),
+              ),
+          ]
         ],
       ),
     );
