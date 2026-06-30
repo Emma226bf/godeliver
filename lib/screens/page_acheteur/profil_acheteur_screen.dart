@@ -12,6 +12,7 @@ import '../page_vendeur/home_vendeur_screen.dart';
 import '../page_connexion/inscription_livreur_screen.dart';
 import '../page_connexion/inscription_vendeur_screen.dart';
 import 'historique_achats_screen.dart';
+import 'abonnements_acheteur_screen.dart';
 
 import '../../services/godeliver_state.dart';
 import 'dart:convert';
@@ -1482,7 +1483,14 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
               _buildMenuItem(
                 icon: Icons.storefront_outlined,
                 label: 'Abonnement',
-                onTap: () {},
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const AbonnementsAcheteurScreen(),
+                    ),
+                  );
+                },
               ),
               _buildMenuItem(
                 icon: Icons.credit_card_rounded,

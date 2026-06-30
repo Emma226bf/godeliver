@@ -14,7 +14,7 @@ class AlertMediaService {
 
     // 1. Démarrer la sonnerie système (Ringtone par défaut) en boucle
     try {
-      FlutterRingtonePlayer.playRingtone(
+      FlutterRingtonePlayer().playRingtone(
         looping: true,
         asAlarm: true, // Utilise le canal de l'alarme pour s'assurer que ça sonne même en mode vibreur si nécessaire
         volume: 1.0,
@@ -46,7 +46,7 @@ class AlertMediaService {
 
     // 2. Arrêter la sonnerie
     try {
-      FlutterRingtonePlayer.stop();
+      FlutterRingtonePlayer().stop();
     } catch (e) {
       debugPrint("Erreur arrêt sonnerie : $e");
     }

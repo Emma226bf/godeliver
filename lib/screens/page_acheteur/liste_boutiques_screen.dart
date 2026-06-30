@@ -420,13 +420,19 @@ class _ListeBoutiquesScreenState extends State<ListeBoutiquesScreen> {
                 }
 
                 // Image produit
-                return Container(
-                  width: 100,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(12),
-                    image: DecorationImage(
-                      image: NetworkImage(boutique.productPreviews[index]),
+                final imageUrl = boutique.productPreviews[index];
+                return ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: SizedBox(
+                    width: 100,
+                    height: 100,
+                    child: Image.network(
+                      imageUrl,
                       fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) => Container(
+                        color: Colors.grey.shade100,
+                        child: const Icon(Icons.image_not_supported_rounded, color: Colors.grey),
+                      ),
                     ),
                   ),
                 );

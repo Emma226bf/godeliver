@@ -301,6 +301,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
 
       if (mounted) {
         final catalogue = products.map((p) {
+          final currentStock = (p['stock'] as num?)?.toInt() ?? 0;
           return Product(
             name: p['name'] ?? 'Produit sans nom',
             category: p['category'] ?? 'Divers',
@@ -315,7 +316,8 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
             rating: 4.5,
             imagesSupplementaires: p['images_supplementaires'],
             shopId: p['shop_id']?.toString(),
-            stock: (p['stock'] as num?)?.toInt() ?? 0,
+            stock: currentStock,
+            initialStock: (p['initial_stock'] as num?)?.toInt() ?? (currentStock > 0 ? currentStock * 2 : 100),
             description: p['description'] as String?,
             productId: p['id']?.toString(),
           );
@@ -1232,27 +1234,41 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                           Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 7,
-                              vertical: 3,
+                              vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: p.stock > 10
-                                  ? const Color(0xFF16A34A)
-                                  : p.stock > 0
-                                      ? const Color(0xFFF59E0B)
-                                      : const Color(0xFFDC2626),
+                              color: Colors.black.withOpacity(0.55),
                               borderRadius: BorderRadius.circular(6),
                             ),
-                            child: Text(
-                              p.stock > 10
-                                  ? 'En stock : ${p.stock}'
-                                  : p.stock > 0
-                                      ? 'Stock faible : ${p.stock}'
-                                      : 'Rupture de stock',
-                              style: const TextStyle(
-                                fontSize: 9,
-                                color: _white,
-                                fontWeight: FontWeight.w700,
-                              ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  p.stock <= 0
+                                      ? 'Rupture'
+                                      : '${(p.stockPercent * 100).round()}%',
+                                  style: const TextStyle(
+                                    fontSize: 9,
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                SizedBox(
+                                  width: 50,
+                                  height: 5,
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(3),
+                                    child: LinearProgressIndicator(
+                                      value: p.stockPercent,
+                                      backgroundColor: Colors.white.withOpacity(0.3),
+                                      valueColor: AlwaysStoppedAnimation<Color>(p.stockColor),
+                                      minHeight: 5,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],
