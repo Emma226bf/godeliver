@@ -98,6 +98,41 @@ class SupabaseService {
     await client.from('shops').insert({...data, 'owner_id': userId});
   }
 
+  /// Récupérer la note d'un utilisateur pour une boutique
+  static Future<Map<String, dynamic>?> getUserShopRating(String shopId) async {
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) return null;
+    return await client
+        .from('shop_ratings')
+        .select()
+        .eq('shop_id', shopId)
+        .eq('user_id', userId)
+        .maybeSingle();
+  }
+
+  /// Soumettre ou mettre à jour une note pour une boutique
+  static Future<void> submitShopRating(String shopId, int rating, String? comment) async {
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) throw Exception("Non authentifié");
+    
+    final existing = await getUserShopRating(shopId);
+    if (existing != null) {
+      await client.from('shop_ratings').update({
+        'rating': rating,
+        'comment': comment,
+        'created_at': DateTime.now().toIso8601String(),
+      }).eq('id', existing['id']);
+    } else {
+      await client.from('shop_ratings').insert({
+        'shop_id': shopId,
+        'user_id': userId,
+        'rating': rating,
+        'comment': comment,
+      });
+    }
+  }
+
+
   /// Créer un véhicule
   static Future<void> createVehicle(Map<String, dynamic> data) async {
     final userId = client.auth.currentUser?.id;
@@ -200,6 +235,53 @@ class SupabaseService {
     Map<String, dynamic> data,
   ) async {
     await client.from(tableName).insert(data);
+  }
+
+  // --- FAVORIS ---
+
+  /// Récupère les IDs des produits favoris de l'utilisateur connecté
+  static Future<List<String>> fetchFavoriteProductIds() async {
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) return [];
+    try {
+      final res = await client
+          .from('favorites')
+          .select('product_id')
+          .eq('user_id', userId);
+      return (res as List).map((r) => r['product_id'] as String).toList();
+    } catch (e) {
+      print('Erreur fetchFavoriteProductIds: $e');
+      return [];
+    }
+  }
+
+  /// Ajoute un produit aux favoris Supabase
+  static Future<void> addFavorite(String productId) async {
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) return;
+    try {
+      await client.from('favorites').upsert({
+        'user_id': userId,
+        'product_id': productId,
+      }, onConflict: 'user_id,product_id');
+    } catch (e) {
+      print('Erreur addFavorite: $e');
+    }
+  }
+
+  /// Retire un produit des favoris Supabase
+  static Future<void> removeFavorite(String productId) async {
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) return;
+    try {
+      await client
+          .from('favorites')
+          .delete()
+          .eq('user_id', userId)
+          .eq('product_id', productId);
+    } catch (e) {
+      print('Erreur removeFavorite: $e');
+    }
   }
 
   // --- ADMIN : GESTION UTILISATEURS ---
@@ -365,7 +447,7 @@ class SupabaseService {
   /// Récupère tous les produits avec les infos de la boutique associée
   static Future<List<Map<String, dynamic>>> fetchProducts() async {
     const shopSelect =
-        'id, name, city, address, description, logo_url, photo_url, category, owner_id, created_at, profiles!owner_id(city, first_name, last_name, phone, email, is_active)';
+        'id, name, city, address, description, logo_url, photo_url, category, owner_id, created_at, rating, total_sales, profiles!owner_id(city, first_name, last_name, phone, email, is_active)';
     try {
       return await client
           .from('products')
@@ -377,7 +459,7 @@ class SupabaseService {
         return await client
             .from('products')
             .select(
-              '*, shops(name, city, photo_url, logo_url, address, category)',
+              '*, shops(name, city, photo_url, logo_url, address, category, rating, total_sales)',
             )
             .order('created_at', ascending: false);
       } catch (e2) {

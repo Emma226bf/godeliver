@@ -7,6 +7,7 @@ class Boutique {
   final String name;
   final String category;
   final String logoUrl;
+  final String? coverUrl;
   final double rating;
   final String deliveryTime;
   final List<String> productPreviews;
@@ -16,6 +17,7 @@ class Boutique {
     required this.name,
     required this.category,
     required this.logoUrl,
+    this.coverUrl,
     required this.rating,
     required this.deliveryTime,
     required this.productPreviews,
@@ -75,48 +77,83 @@ class _ListeBoutiquesScreenState extends State<ListeBoutiquesScreen> {
 
   Future<void> _loadBoutiques() async {
     try {
+      // Requête de base (sans jointure) - marche avec n'importe quelle version du schéma
       final data = await SupabaseService.fetchData('shops');
       print('DEBUG ListeBoutiques: ${data.length} boutiques récupérées');
 
-      if (mounted) {
-        setState(() {
-          _boutiques = data.map((item) {
-            final boutique = Boutique(
-              id: item['id']?.toString() ?? '',
-              name: item['name'] ?? 'Boutique Sans Nom',
-              category: item['category'] ?? 'Divers',
-              logoUrl:
-                  item['logo_url'] ??
-                  'https://picsum.photos/seed/${item['id'] ?? 'shop'}/100/100',
-              rating: 4.5,
-              deliveryTime: '20-30 min',
-              productPreviews: [
-                'https://picsum.photos/seed/${item['id'] ?? 'a'}1/200/200',
-                'https://picsum.photos/seed/${item['id'] ?? 'b'}2/200/200',
-                'https://picsum.photos/seed/${item['id'] ?? 'c'}3/200/200',
-              ],
-            );
-            print(
-              'DEBUG ListeBoutiques: Boutique "${boutique.name}" ID=${boutique.id}',
-            );
-            return boutique;
-          }).toList();
+      if (!mounted) return;
 
-          _categories = ['Tout'];
-          _categories.addAll(
-            _boutiques.map((b) => b.category).toSet().toList(),
-          );
-          _isLoading = false;
-        });
+      final List<Boutique> boutiques = [];
+      for (final item in data) {
+        final shopId = item['id']?.toString() ?? '';
+        final shopName = item['name'] ?? 'Boutique Sans Nom';
+
+        // Tenter de charger les vraies images produits
+        List<String> productImages = [];
+        try {
+          final prods = await SupabaseService.client
+              .from('products')
+              .select('image_url')
+              .eq('shop_id', shopId)
+              .not('image_url', 'is', null)
+              .limit(3);
+          productImages = (prods as List)
+              .map((p) => p['image_url'] as String?)
+              .whereType<String>()
+              .where((url) => url.isNotEmpty)
+              .toList();
+        } catch (_) {}
+
+        // Lire la note (peut ne pas exister dans l'ancienne version du schéma)
+        double rating = 0.0;
+        try {
+          final r = item['rating'];
+          if (r != null) rating = (r as num).toDouble();
+        } catch (_) {}
+
+        // Logo URL
+        String logoUrl;
+        final rawLogo = item['logo_url'];
+        if (rawLogo != null && (rawLogo as String).isNotEmpty) {
+          logoUrl = rawLogo;
+        } else {
+          logoUrl = 'https://ui-avatars.com/api/?name=${Uri.encodeComponent(shopName)}&background=1A56DB&color=fff';
+        }
+
+        // Photo de couverture
+        String? coverUrl;
+        try {
+          final rawCover = item['photo_url'];
+          if (rawCover != null && (rawCover as String).isNotEmpty) {
+            coverUrl = rawCover;
+          }
+        } catch (_) {}
+
+        boutiques.add(Boutique(
+          id: shopId,
+          name: shopName,
+          category: item['category'] ?? 'Divers',
+          logoUrl: logoUrl,
+          coverUrl: coverUrl,
+          rating: rating,
+          deliveryTime: '20-30 min',
+          productPreviews: productImages,
+        ));
       }
+
+      if (!mounted) return;
+      setState(() {
+        _boutiques = boutiques;
+        _categories = ['Tout'];
+        _categories.addAll(_boutiques.map((b) => b.category).toSet().toList());
+        _isLoading = false;
+      });
     } catch (e) {
       print('ERROR ListeBoutiques: $e');
-      if (mounted) {
-        setState(() => _isLoading = false);
-        debugPrint('Erreur chargement boutiques: $e');
-      }
+      if (mounted) setState(() => _isLoading = false);
     }
   }
+
 
   List<Boutique> get _filteredBoutiques {
     return _boutiques.where((b) {
@@ -253,21 +290,51 @@ class _ListeBoutiquesScreenState extends State<ListeBoutiquesScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Photo de couverture (si disponible)
+          if (boutique.coverUrl != null)
+            ClipRRect(
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+              child: SizedBox(
+                height: 110,
+                width: double.infinity,
+                child: Image.network(
+                  boutique.coverUrl!,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => Container(
+                    color: Colors.grey.shade100,
+                    height: 110,
+                  ),
+                ),
+              ),
+            ),
           // En-tête de la boutique
           Padding(
             padding: const EdgeInsets.all(12),
             child: Row(
               children: [
+                // Avatar logo
                 Container(
                   width: 50,
                   height: 50,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    image: DecorationImage(
-                      image: NetworkImage(boutique.logoUrl),
+                    border: Border.all(color: Colors.grey.shade200, width: 2),
+                    color: Colors.white,
+                  ),
+                  child: ClipOval(
+                    child: Image.network(
+                      boutique.logoUrl,
                       fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => Container(
+                        color: const Color(0xFF1A56DB),
+                        child: Center(
+                          child: Text(
+                            boutique.name.isNotEmpty ? boutique.name[0].toUpperCase() : 'B',
+                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 20),
+                          ),
+                        ),
+                      ),
                     ),
-                    border: Border.all(color: Colors.grey.shade200),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -296,14 +363,16 @@ class _ListeBoutiquesScreenState extends State<ListeBoutiquesScreen> {
                   children: [
                     Row(
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.star_rounded,
-                          color: Colors.amber,
+                          color: boutique.rating > 0 ? Colors.amber : Colors.grey.shade400,
                           size: 16,
                         ),
                         const SizedBox(width: 4),
                         Text(
-                          boutique.rating.toString(),
+                          boutique.rating > 0
+                              ? boutique.rating.toStringAsFixed(1)
+                              : 'Nouveau',
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.bold,

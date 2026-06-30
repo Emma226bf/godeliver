@@ -86,6 +86,143 @@ class _DetailBoutiqueScreenState extends State<DetailBoutiqueScreen> {
     }
   }
 
+  void _showRatingModal() {
+    final user = SupabaseService.client.auth.currentUser;
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Veuillez vous connecter pour noter cette boutique.')),
+      );
+      return;
+    }
+
+    int selectedRating = 5;
+    final commentController = TextEditingController();
+    bool isSubmitting = false;
+
+    // Charger la note existante si elle existe
+    SupabaseService.getUserShopRating(widget.boutiqueId).then((existingRating) {
+      if (existingRating != null && mounted) {
+        // Optionnel : on pourrait pré-remplir selectedRating et commentController
+        // mais pour simplifier on demande juste de noter.
+      }
+    });
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            return Padding(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.of(context).viewInsets.bottom,
+                left: 20,
+                right: 20,
+                top: 20,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'Noter cette boutique',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 20),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: List.generate(5, (index) {
+                      return IconButton(
+                        icon: Icon(
+                          index < selectedRating ? Icons.star_rounded : Icons.star_outline_rounded,
+                          color: Colors.amber,
+                          size: 40,
+                        ),
+                        onPressed: () {
+                          setModalState(() {
+                            selectedRating = index + 1;
+                          });
+                        },
+                      );
+                    }),
+                  ),
+                  const SizedBox(height: 20),
+                  TextField(
+                    controller: commentController,
+                    decoration: InputDecoration(
+                      hintText: 'Laissez un commentaire (optionnel)',
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    maxLines: 3,
+                  ),
+                  const SizedBox(height: 20),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: isSubmitting
+                          ? null
+                          : () async {
+                              setModalState(() {
+                                isSubmitting = true;
+                              });
+                              final nav = Navigator.of(context);
+                              final messenger = ScaffoldMessenger.of(context);
+                              try {
+                                await SupabaseService.submitShopRating(
+                                  widget.boutiqueId,
+                                  selectedRating,
+                                  commentController.text.trim(),
+                                );
+                                nav.pop();
+                                messenger.showSnackBar(
+                                  const SnackBar(content: Text('Merci pour votre note !')),
+                                );
+                              } catch (e) {
+                                messenger.showSnackBar(
+                                  SnackBar(content: Text('Erreur: $e')),
+                                );
+                              } finally {
+                                if (mounted) {
+                                  setModalState(() {
+                                    isSubmitting = false;
+                                  });
+                                }
+                              }
+                            },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _blue,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: isSubmitting
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                color: Colors.white,
+                                strokeWidth: 2,
+                              ),
+                            )
+                          : const Text('Envoyer la note'),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -246,8 +383,9 @@ class _DetailBoutiqueScreenState extends State<DetailBoutiqueScreen> {
                                   acheteurNom =
                                       '${profile['first_name'] ?? ''} ${profile['last_name'] ?? ''}'
                                           .trim();
-                                  if (acheteurNom.isEmpty)
+                                  if (acheteurNom.isEmpty) {
                                     acheteurNom = 'Un client';
+                                  }
                                 }
                               }
                               await AbonnementService.suivreVendeur(
@@ -260,8 +398,9 @@ class _DetailBoutiqueScreenState extends State<DetailBoutiqueScreen> {
                               );
                             }
 
+                            final messenger = ScaffoldMessenger.of(context);
                             if (mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
+                              messenger.showSnackBar(
                                 SnackBar(
                                   content: Text(
                                     nouveauStatut
@@ -329,6 +468,31 @@ class _DetailBoutiqueScreenState extends State<DetailBoutiqueScreen> {
                         ),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFFF0F4FF),
+                          foregroundColor: _textDark,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 24,
+                            vertical: 12,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      ElevatedButton.icon(
+                        onPressed: _showRatingModal,
+                        icon: const Icon(
+                          Icons.star_outline_rounded,
+                          size: 18,
+                          color: _textDark,
+                        ),
+                        label: const Text(
+                          'Noter',
+                          style: TextStyle(color: _textDark),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFFFFF3E0),
                           foregroundColor: _textDark,
                           elevation: 0,
                           shape: RoundedRectangleBorder(
