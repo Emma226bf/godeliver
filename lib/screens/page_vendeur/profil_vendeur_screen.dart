@@ -1150,10 +1150,12 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
           children: [
             ClipPath(
               clipper: _VendeurHeaderCurveClipper(),
-              child: Container(
-                height: 240,
-                width: double.infinity,
-                decoration: BoxDecoration(
+              child: GestureDetector(
+                onTap: _pickAndUploadCover,
+                child: Container(
+                  height: 240,
+                  width: double.infinity,
+                  decoration: BoxDecoration(
                   gradient: coverUrl.isEmpty
                       ? const LinearGradient(
                           begin: Alignment.topLeft,
@@ -1298,9 +1300,36 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                           ),
                         ),
                       ),
+                    if (!_isGuest)
+                      Positioned(
+                        bottom: 60,
+                        right: 16,
+                        child: Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Colors.black.withValues(alpha: 0.4),
+                          ),
+                          child: _isUploadingCover
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Icon(
+                                  Icons.camera_alt,
+                                  color: Colors.white,
+                                  size: 20,
+                                ),
+                        ),
+                      ),
                   ],
                 ),
               ),
+            ),
             ),
             // Avatar — clic bloqué si invité
             Positioned(
@@ -1411,25 +1440,25 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                 ),
               ),
               const SizedBox(height: 4),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(slogan,
-                      style: const TextStyle(
-                          fontSize: 14, color: _textGrey)),
-                  // Bouton modifier slogan — masqué si invité
-                  if (!_isGuest) ...[
-                    const SizedBox(width: 4),
-                    GestureDetector(
-                      onTap: _editSlogan,
-                      child: const Padding(
+              GestureDetector(
+                onTap: _isGuest ? null : _editSlogan,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(slogan,
+                        style: const TextStyle(
+                            fontSize: 14, color: _textGrey)),
+                    // Bouton modifier slogan — masqué si invité
+                    if (!_isGuest) ...[
+                      const SizedBox(width: 4),
+                      const Padding(
                         padding: EdgeInsets.all(4.0),
                         child: Icon(Icons.edit,
                             size: 14, color: _textGrey),
                       ),
-                    ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ],
           ),
