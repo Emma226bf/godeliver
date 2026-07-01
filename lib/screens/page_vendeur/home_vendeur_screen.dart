@@ -814,15 +814,14 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
             setState(() => _selectedNavIndex = index);
             break;
          case 3:
-  // Profil
-  if (!checkAuthOrRedirect(context)) return;
-  Navigator.push(
-    context,
-    MaterialPageRoute(
-      builder: (context) => const ProfilVendeurScreen(),
-    ),
-  );
-  break;
+            // Profil
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const ProfilVendeurScreen(),
+              ),
+            );
+            break;
           default:
             setState(() => _selectedNavIndex = index);
         }
