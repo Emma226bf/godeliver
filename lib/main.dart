@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'screens/page_connexion/welcome_screen.dart';
 import 'services/godeliver_state.dart';
 import 'services/supabase_service.dart'; // <-- ajout
@@ -11,15 +12,31 @@ final RouteObserver<ModalRoute<void>> routeObserver =
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  
+  // Désactive le chargement des polices à partir d'internet pour éviter les erreurs CORS/Réseau
+  GoogleFonts.config.allowRuntimeFetching = false;
 
-  await Supabase.initialize(
-    url: 'https://heggnetpnzlwsujxijnj.supabase.co',
-    anonKey: 'sb_publishable_94sc-gcVJYctrhp_JRqL1A_RFmoQSv2',
-  );
-  await goDeliverState.loadProfileFromPrefs();
+  try {
+    await Supabase.initialize(
+      url: 'https://heggnetpnzlwsujxijnj.supabase.co',
+      anonKey: 'sb_publishable_94sc-gcVJYctrhp_JRqL1A_RFmoQSv2',
+    );
+  } catch (e) {
+    debugPrint('Erreur lors de l\'initialisation de Supabase: $e');
+  }
 
-  // Initialise l'écouteur d'authentification pour recharger le profil à chaque reconnexion
-  SupabaseService.initAuthListener();
+  try {
+    await goDeliverState.loadProfileFromPrefs();
+  } catch (e) {
+    debugPrint('Erreur lors du chargement du profil depuis SharedPreferences: $e');
+  }
+
+  try {
+    // Initialise l'écouteur d'authentification pour recharger le profil à chaque reconnexion
+    SupabaseService.initAuthListener();
+  } catch (e) {
+    debugPrint('Erreur lors de l\'initialisation de l\'écouteur d\'authentification: $e');
+  }
 
   runApp(const MyApp());
 }

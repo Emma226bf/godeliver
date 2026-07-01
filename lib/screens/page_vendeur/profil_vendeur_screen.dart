@@ -782,17 +782,16 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                 ),
                 const SizedBox(height: 20),
                 for (final role in ['acheteur', 'livreur', 'vendeur'])
-                  if (_activeRoles.contains(role))
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: _ligneCompte(
-                        icone: infosParRole[role]!['icone'] as IconData,
-                        label: infosParRole[role]!['label'] as String,
-                        description: infosParRole[role]!['description'] as String,
-                        actif: role == 'vendeur',
-                        onTap: () => (infosParRole[role]!['onTap'] as void Function(BuildContext))(sheetCtx),
-                      ),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: _ligneCompte(
+                      icone: infosParRole[role]!['icone'] as IconData,
+                      label: infosParRole[role]!['label'] as String,
+                      description: infosParRole[role]!['description'] as String,
+                      actif: role == 'vendeur',
+                      onTap: () => (infosParRole[role]!['onTap'] as void Function(BuildContext))(sheetCtx),
                     ),
+                  ),
                 const SizedBox(height: 8),
                 Container(
                   padding: const EdgeInsets.all(12),
@@ -1256,48 +1255,46 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                         ),
                       ),
                     ),
-                    // ── Badge "Multi-comptes" — visible UNIQUEMENT
-                    // si plusieurs rôles sont réellement actifs ──
-                    if (_hasMultipleAccounts)
-                      Positioned(
-                        top: 52,
-                        right: 16,
-                        child: GestureDetector(
-                          onTap: _ouvrirChangerCompte,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 8,
+                    // ── Badge "Changer de compte" — toujours visible ──
+                    Positioned(
+                      top: 52,
+                      right: 16,
+                      child: GestureDetector(
+                        onTap: _ouvrirChangerCompte,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.2),
+                            borderRadius: BorderRadius.circular(24),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.35),
                             ),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.2),
-                              borderRadius: BorderRadius.circular(24),
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.35),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.swap_horiz_rounded,
+                                color: Colors.white,
+                                size: 16,
                               ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(
-                                  Icons.workspaces_outline,
+                              SizedBox(width: 6),
+                              Text(
+                                'Changer',
+                                style: TextStyle(
                                   color: Colors.white,
-                                  size: 16,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
                                 ),
-                                const SizedBox(width: 6),
-                                Text(
-                                  '${_activeRoles.length} comptes',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
+                    ),
                   ],
                 ),
               ),

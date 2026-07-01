@@ -47,13 +47,17 @@ class SupabaseService {
   /// Appelé au démarrage de l'application.
   static void initAuthListener() {
     client.auth.onAuthStateChange.listen((data) async {
-      final event = data.event;
-      // Recharger le profil lors d'une connexion ou d'un rafraîchissement du token.
-      if (event == AuthChangeEvent.signedIn ||
-          event == AuthChangeEvent.tokenRefreshed) {
-        await _loadUserProfile();
-      } else if (event == AuthChangeEvent.signedOut) {
-        currentUser = null;
+      try {
+        final event = data.event;
+        // Recharger le profil lors d'une connexion ou d'un rafraîchissement du token.
+        if (event == AuthChangeEvent.signedIn ||
+            event == AuthChangeEvent.tokenRefreshed) {
+          await _loadUserProfile();
+        } else if (event == AuthChangeEvent.signedOut) {
+          currentUser = null;
+        }
+      } catch (e) {
+        debugPrint('Erreur dans onAuthStateChange: $e');
       }
     });
   }
@@ -61,25 +65,30 @@ class SupabaseService {
   /// Charge le profil complet de l'utilisateur connecté et génère
   /// une URL signée si l'avatar est stocké dans un bucket privé.
   static Future<void> _loadUserProfile() async {
-    final profile = await getProfile();
-    if (profile == null) {
-      currentUser = null;
-      return;
-    }
-
-    // Si avatar_url existe, générer une URL signée (bucket privé).
-    if (profile['avatar_url'] != null && profile['avatar_url'].toString().isNotEmpty) {
-      try {
-        final signed = await client.storage
-            .from('avatars')
-            .createSignedUrl(profile['avatar_url'], 3600);
-        profile['avatar_url'] = signed;
-      } catch (e) {
-        // En cas d'erreur, conserver le chemin brut.
-        print('Erreur création URL signée avatar: $e');
+    try {
+      final profile = await getProfile();
+      if (profile == null) {
+        currentUser = null;
+        return;
       }
+
+      // Si avatar_url existe, générer une URL signée (bucket privé).
+      if (profile['avatar_url'] != null && profile['avatar_url'].toString().isNotEmpty) {
+        try {
+          final signed = await client.storage
+              .from('avatars')
+              .createSignedUrl(profile['avatar_url'], 3600);
+          profile['avatar_url'] = signed;
+        } catch (e) {
+          // En cas d'erreur, conserver le chemin brut.
+          print('Erreur création URL signée avatar: $e');
+        }
+      }
+      currentUser = Map<String, dynamic>.from(profile);
+    } catch (e) {
+      debugPrint('Erreur dans _loadUserProfile: $e');
+      currentUser = null;
     }
-    currentUser = Map<String, dynamic>.from(profile);
   }
 
 

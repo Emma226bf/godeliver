@@ -35,9 +35,10 @@ class AppTheme {
         onSurface: textDark,
         onError: Colors.white,
       ),
-      textTheme: GoogleFonts.interTextTheme().copyWith(
-        bodyLarge: GoogleFonts.inter(color: textDark),
-        bodyMedium: GoogleFonts.inter(color: textDark),
+      fontFamily: 'Inter',
+      textTheme: const TextTheme(
+        bodyLarge: TextStyle(color: textDark),
+        bodyMedium: TextStyle(color: textDark),
       ),
       appBarTheme: const AppBarTheme(
         backgroundColor: Colors.white,
