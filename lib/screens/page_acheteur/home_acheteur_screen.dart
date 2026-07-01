@@ -313,7 +313,9 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
             boutique: p['shops'] != null
                 ? (p['shops']['name'] ?? '')
                 : 'GoDeliver',
-            rating: 4.5,
+            rating: (p['shops'] != null && p['shops']['rating'] != null)
+                ? (p['shops']['rating'] as num).toDouble()
+                : 0.0,
             imagesSupplementaires: p['images_supplementaires'],
             shopId: p['shop_id']?.toString(),
             stock: currentStock,
@@ -325,10 +327,10 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
 
         setState(() {
           _catalogue = catalogue;
-          print(
-            'DEBUG HomeAcheteur: Catalogue mis à jour (${_catalogue.length} produits)',
-          );
         });
+        // Charger les favoris depuis Supabase avec le catalogue
+        await loadFavorisFromSupabase(catalogue);
+        if (mounted) setState(() {});
       }
     } catch (e) {
       print('ERROR HomeAcheteur: Erreur chargement catalogue: $e');
@@ -1279,11 +1281,13 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                       top: 8,
                       right: 8,
                       child: GestureDetector(
-                        onTap: () {
-                          final isFav = globalFavorisItems.any((item) => item.name == p.name);
-                          setState(() {
-                            if (isFav) {
-                              globalFavorisItems.removeWhere((item) => item.name == p.name);
+                        onTap: () async {
+                          final isFav = globalFavorisIds.contains(p.productId) ||
+                              globalFavorisItems.any((item) => item.name == p.name);
+                          if (isFav) {
+                            await removeFavori(p);
+                            if (mounted) {
+                              setState(() {});
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
                                   content: Text('${p.name} retiré des favoris'),
@@ -1291,8 +1295,11 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                                   behavior: SnackBarBehavior.floating,
                                 ),
                               );
-                            } else {
-                              globalFavorisItems.add(p);
+                            }
+                          } else {
+                            await addFavori(p);
+                            if (mounted) {
+                              setState(() {});
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
                                   content: Text('${p.name} ajouté aux favoris'),
@@ -1301,8 +1308,9 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                                 ),
                               );
                             }
-                          });
+                          }
                         },
+
                         child: Container(
                           width: 28,
                           height: 28,

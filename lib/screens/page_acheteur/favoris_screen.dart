@@ -1,8 +1,90 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../models/product.dart';
+import '../../services/supabase_service.dart';
 import 'detail_produit_screen.dart';
 
+// Liste globale en mémoire (utilisée pour l'affichage rapide dans l'app)
 List<Product> globalFavorisItems = [];
+
+// IDs des favoris de l'utilisateur connecté
+Set<String> globalFavorisIds = {};
+
+// Clé de stockage basée sur l'userId (pour que chaque utilisateur ait ses propres favoris)
+String _favKey() {
+  final userId = SupabaseService.client.auth.currentUser?.id ?? 'guest';
+  return 'favoris_$userId';
+}
+
+/// Charge les favoris depuis SharedPreferences et réconcilie avec le catalogue
+Future<void> loadFavorisFromSupabase(List<Product> catalogue) async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    final stored = prefs.getStringList(_favKey()) ?? [];
+    globalFavorisIds = stored.toSet();
+    // Reconstruire la liste en mémoire à partir du catalogue
+    globalFavorisItems = catalogue
+        .where((p) => p.productId != null && globalFavorisIds.contains(p.productId))
+        .toList();
+  } catch (e) {
+    debugPrint('Erreur loadFavoris: $e');
+  }
+}
+
+/// Ajoute un favori et le sauvegarde
+Future<void> addFavori(Product p) async {
+  if (p.productId == null) return;
+  globalFavorisIds.add(p.productId!);
+  if (!globalFavorisItems.any((item) => item.productId == p.productId)) {
+    globalFavorisItems.add(p);
+  }
+  // Incrémenter likes_count dans Supabase
+  try {
+    await SupabaseService.client.rpc('increment_likes', params: {'product_id': p.productId});
+  } catch (_) {
+    // Fallback simple si la fonction RPC n'existe pas
+    try {
+      final current = await SupabaseService.client
+          .from('products')
+          .select('likes_count')
+          .eq('id', p.productId!)
+          .single();
+      final count = (current['likes_count'] as num?)?.toInt() ?? 0;
+      await SupabaseService.client
+          .from('products')
+          .update({'likes_count': count + 1})
+          .eq('id', p.productId!);
+    } catch (_) {}
+  }
+  // Sauvegarder dans SharedPreferences
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.setStringList(_favKey(), globalFavorisIds.toList());
+}
+
+/// Retire un favori et le supprime des prefs
+Future<void> removeFavori(Product p) async {
+  if (p.productId == null) return;
+  globalFavorisIds.remove(p.productId);
+  globalFavorisItems.removeWhere((item) => item.productId == p.productId);
+  // Décrémenter likes_count dans Supabase
+  try {
+    final current = await SupabaseService.client
+        .from('products')
+        .select('likes_count')
+        .eq('id', p.productId!)
+        .single();
+    final count = (current['likes_count'] as num?)?.toInt() ?? 0;
+    if (count > 0) {
+      await SupabaseService.client
+          .from('products')
+          .update({'likes_count': count - 1})
+          .eq('id', p.productId!);
+    }
+  } catch (_) {}
+  // Sauvegarder dans SharedPreferences
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.setStringList(_favKey(), globalFavorisIds.toList());
+}
 
 class FavorisScreen extends StatefulWidget {
   const FavorisScreen({super.key});
@@ -150,7 +232,7 @@ class _FavorisScreenState extends State<FavorisScreen> {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  // Information
+                  // Informations
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -186,24 +268,25 @@ class _FavorisScreenState extends State<FavorisScreen> {
                       ],
                     ),
                   ),
-                  // Remove button
+                  // Bouton retirer
                   IconButton(
                     icon: const Icon(
                       Icons.favorite_rounded,
                       color: Colors.red,
                       size: 22,
                     ),
-                    onPressed: () {
-                      setState(() {
-                        globalFavorisItems.removeAt(index);
-                      });
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('${p.name} retiré des favoris'),
-                          duration: const Duration(seconds: 1),
-                          behavior: SnackBarBehavior.floating,
-                        ),
-                      );
+                    onPressed: () async {
+                      await removeFavori(p);
+                      if (mounted) setState(() {});
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('${p.name} retiré des favoris'),
+                            duration: const Duration(seconds: 1),
+                            behavior: SnackBarBehavior.floating,
+                          ),
+                        );
+                      }
                     },
                   ),
                 ],

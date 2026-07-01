@@ -5,6 +5,7 @@ import '../../services/supabase_service.dart';
 import 'panier_screen.dart';
 import '../../models/product.dart';
 import 'favoris_screen.dart';
+import 'detail_boutique_screen.dart';
 
 class DetailProduitScreen extends StatefulWidget {
   final String productName;
@@ -64,11 +65,14 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
   bool _isVerified = false;
   int _shopProductsCount = 0;
   int _shopSalesCount = 0;
+  String? _fetchedShopId;
 
   @override
   void initState() {
     super.initState();
-    _isFavori = globalFavorisItems.any((p) => p.name == widget.productName);
+    _isFavori = widget.productId != null
+        ? globalFavorisIds.contains(widget.productId)
+        : globalFavorisItems.any((p) => p.name == widget.productName);
     _loadProductAndShopDetails();
   }
 
@@ -169,6 +173,7 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
                    .count();
 
                setState(() {
+                  _fetchedShopId = shopId;
                   _shopName = shopData['name'] ?? 'Boutique inconnue';
                   _shopRating = shopData['rating']?.toString() ?? 'N/A';
                   _isVerified = shopData['verified'] ?? false;
@@ -280,41 +285,35 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
                                 ? Icons.favorite_rounded
                                 : Icons.favorite_border_rounded,
                             () async {
+                              final newFav = !_isFavori;
                               setState(() {
-                                _isFavori = !_isFavori;
-                                if (_isFavori) {
-                                  _interets++;
-                                  globalFavorisItems.add(Product(
-                                    name: widget.productName,
-                                    category: widget.category,
-                                    price: widget.productPrice,
-                                    icon: widget.icon,
-                                    imageUrl: widget.imageUrl ?? '',
-                                    imagesSupplementaires: widget.imagesSupplementaires,
-                                    productId: widget.productId,
-                                    shopId: widget.shopId,
-                                  ));
-                                } else {
-                                  _interets = (_interets - 1).clamp(0, 9999);
-                                  globalFavorisItems.removeWhere((p) => p.name == widget.productName);
-                                }
+                                _isFavori = newFav;
+                                _interets = newFav
+                                    ? _interets + 1
+                                    : (_interets - 1).clamp(0, 9999);
                               });
 
-                              if (widget.productId != null) {
-                                try {
-                                  await SupabaseService.client
-                                      .from('products')
-                                      .update({'likes_count': _interets})
-                                      .eq('id', widget.productId!);
-                                } catch (e) {
-                                  print('Erreur MAJ interets: $e');
-                                }
+                              final prod = Product(
+                                name: widget.productName,
+                                category: widget.category,
+                                price: widget.productPrice,
+                                icon: widget.icon,
+                                imageUrl: widget.imageUrl ?? '',
+                                imagesSupplementaires: widget.imagesSupplementaires,
+                                productId: widget.productId,
+                                shopId: widget.shopId,
+                              );
+
+                              if (newFav) {
+                                await addFavori(prod);
+                              } else {
+                                await removeFavori(prod);
                               }
 
                               if (mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
-                                    content: Text(_isFavori
+                                    content: Text(newFav
                                       ? '${widget.productName} ajouté aux favoris'
                                       : '${widget.productName} retiré des favoris'),
                                     duration: const Duration(seconds: 1),
@@ -740,7 +739,21 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
                   ),
                   // Bouton voir boutique
                   GestureDetector(
-                    onTap: () {},
+                    onTap: () {
+                      final targetShopId = widget.shopId ?? _fetchedShopId;
+                      if (targetShopId != null) {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => DetailBoutiqueScreen(
+                              boutiqueId: targetShopId,
+                              boutiqueName: _shopName,
+                              logoUrl: '',
+                            ),
+                          ),
+                        );
+                      }
+                    },
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 12,
@@ -1059,10 +1072,13 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
                       quantity: 1,
                       icon: widget.icon,
                       imageUrl: widget.imageUrl,
-                      shopId: widget.shopId,
+                      shopId: widget.shopId ?? _fetchedShopId,
+                      productId: widget.productId,
                     ),
                   );
-                  if (widget.shopId != null) globalCurrentShopId = widget.shopId;
+                  if (widget.shopId != null || _fetchedShopId != null) {
+                    globalCurrentShopId = widget.shopId ?? _fetchedShopId;
+                  }
                 });
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
@@ -1138,10 +1154,13 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
                       quantity: 1,
                       icon: widget.icon,
                       imageUrl: widget.imageUrl,
-                      shopId: widget.shopId,
+                      shopId: widget.shopId ?? _fetchedShopId,
+                      productId: widget.productId,
                     ),
                   );
-                  if (widget.shopId != null) globalCurrentShopId = widget.shopId;
+                  if (widget.shopId != null || _fetchedShopId != null) {
+                    globalCurrentShopId = widget.shopId ?? _fetchedShopId;
+                  }
                 });
                 Navigator.push(
                   context,
@@ -1562,17 +1581,23 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
                   style: const TextStyle(fontSize: 13, color: _textDark, height: 1.4),
                 ),
                 const SizedBox(height: 4),
-                if (!isReply)
-                  GestureDetector(
-                    onTap: () {
-                      setState(() {
-                        _replyingToCommentId = c['id'];
-                        _editingCommentId = null;
-                      });
-                      setModalState?.call(() {});
-                    },
-                    child: const Text('Répondre', style: TextStyle(fontSize: 12, color: _blue, fontWeight: FontWeight.bold)),
-                  ),
+                GestureDetector(
+                  onTap: () {
+                    setState(() {
+                      _replyingToCommentId = isReply ? c['parent_id'] : c['id'];
+                      _editingCommentId = null;
+                      if (isReply) {
+                         final username = profile != null ? (profile['first_name'] ?? 'Utilisateur') : 'Utilisateur';
+                         _commentController.text = '@$username ';
+                         _commentController.selection = TextSelection.fromPosition(
+                             TextPosition(offset: _commentController.text.length),
+                         );
+                      }
+                    });
+                    setModalState?.call(() {});
+                  },
+                  child: const Text('Répondre', style: TextStyle(fontSize: 12, color: _blue, fontWeight: FontWeight.bold)),
+                ),
               ],
             ),
           ),
