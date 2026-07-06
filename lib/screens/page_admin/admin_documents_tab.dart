@@ -9,14 +9,36 @@ extension _AdminDocumentsTab on _AdminDashboardScreenState {
 
   List<Map<String, dynamic>> _collectUserDocuments(Map<String, dynamic> user) {
     final docs = <Map<String, dynamic>>[];
+    final role = user['role']?.toString();
 
+    // Photo CNIB / Pièce d'identité — Recto
     if (user['document_url'] != null) {
       docs.add({
         'user': user,
         'url': user['document_url'],
-        'type': 'Pièce Identité',
+        'type': role == 'livreur' ? 'CNIB Recto' : 'Pièce Identité',
       });
     }
+
+    // Photo CNIB — Verso (livreurs uniquement)
+    if (user['cnib_verso_url'] != null) {
+      docs.add({
+        'user': user,
+        'url': user['cnib_verso_url'],
+        'type': 'CNIB Verso',
+      });
+    }
+
+    // Selfie du livreur
+    if (user['selfie_url'] != null) {
+      docs.add({
+        'user': user,
+        'url': user['selfie_url'],
+        'type': 'Selfie',
+      });
+    }
+
+    // Permis de conduire
     if (user['permis_url'] != null) {
       docs.add({
         'user': user,
@@ -649,10 +671,20 @@ extension _AdminDocumentsTab on _AdminDashboardScreenState {
     final type = docItem['type'] as String;
 
     try {
-      if (type == 'Pièce Identité') {
+      if (type == 'CNIB Recto' || type == 'Pièce Identité') {
         await SupabaseService.client
             .from('profiles')
             .update({'document_url': null})
+            .eq('id', user['id']);
+      } else if (type == 'CNIB Verso') {
+        await SupabaseService.client
+            .from('profiles')
+            .update({'cnib_verso_url': null})
+            .eq('id', user['id']);
+      } else if (type == 'Selfie') {
+        await SupabaseService.client
+            .from('profiles')
+            .update({'selfie_url': null})
             .eq('id', user['id']);
       } else if (type == 'Permis Conduire') {
         await SupabaseService.client
