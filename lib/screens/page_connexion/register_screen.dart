@@ -102,7 +102,10 @@ class _RegisterScreenState extends State<RegisterScreen>
           Navigator.pushReplacement(
             context,
             MaterialPageRoute(
-              builder: (_) => const InscriptionLivreurScreen(),
+              builder: (_) => InscriptionLivreurScreen(
+                firstName: _firstNameController.text.trim(),
+                lastName: _lastNameController.text.trim(),
+              ),
             ),
           );
         } else if (_selectedRole == UserRole.clientVendeur) {

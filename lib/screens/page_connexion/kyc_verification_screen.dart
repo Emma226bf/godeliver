@@ -43,6 +43,7 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
   String _typeDocument = 'CNIB';
   final List<String> _documents = ['CNIB', 'Passeport', 'Permis de conduire'];
   XFile? _documentFile;
+  String? _documentUrl; // URL existante en base
   bool _documentDejaEnvoye = false;
   bool _isUploadingDocument = false;
 
@@ -56,13 +57,14 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
   // côté base de données : Moto, Vélo, Voiture, Tricycle (orthographe
   // et accents exacts requis, sinon l'insertion échoue).
   final List<String> _vehicules = ['Moto', 'Tricycle', 'Vélo', 'Voiture'];
-  final _marqueModeleCtrl = TextEditingController();
   final _plaqueCtrl = TextEditingController();
   XFile? _photoPlaqueFile;
+  String? _photoPlaqueUrl; // URL existante en base
   bool _aSacLivraison = false;
   bool _demandeAssurance = false;
   bool _isSavingVehicule = false;
   bool _sectionVehiculeOuverte = false;
+  bool _vehiculeCharge = false; // true une fois les données chargées depuis la BDD
 
   @override
   void initState() {
@@ -72,7 +74,6 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
 
   @override
   void dispose() {
-    _marqueModeleCtrl.dispose();
     _plaqueCtrl.dispose();
     super.dispose();
   }
@@ -87,6 +88,7 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
   Future<void> _loadProfile() async {
     try {
       final profile = await SupabaseService.getProfile();
+      final vehicle = await SupabaseService.getVehicle();
       if (mounted) {
         setState(() {
           _profile = profile;
@@ -96,14 +98,39 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
           final aPermisUrl = profile?['permis_url'] != null;
           _documentDejaEnvoye = aDocumentUrl || aPermisUrl;
           if (_documentDejaEnvoye) {
-            _typeDocument = profile?['document_type'] ??
+            _documentUrl = profile?['document_url'] ?? profile?['permis_url'];
+            _typeDocument =
+                profile?['document_type'] ??
                 (aPermisUrl ? 'Permis de conduire' : 'CNIB');
           }
+
+          // Pré-remplir les champs véhicule depuis la base de données
+          if (vehicle != null) {
+            final type = vehicle['type'] as String?;
+            if (type != null && _vehicules.contains(type)) {
+              _typeVehicule = type;
+            }
+            _plaqueCtrl.text = vehicle['license_plate'] ?? '';
+            _photoPlaqueUrl = vehicle['photo_url'];
+            _aSacLivraison = vehicle['a_sac_livraison'] ?? false;
+            _demandeAssurance = vehicle['demande_assurance'] ?? false;
+            _vehiculeCharge = true;
+          }
+
           _isLoadingProfile = false;
         });
       }
     } catch (e) {
-      if (mounted) setState(() => _isLoadingProfile = false);
+      if (mounted) {
+        setState(() => _isLoadingProfile = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Erreur de chargement: $e'),
+            backgroundColor: Colors.red,
+            duration: const Duration(seconds: 5),
+          ),
+        );
+      }
     }
   }
 
@@ -203,16 +230,14 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
         );
       }
 
-      // 2. Création/insertion de la ligne véhicule liée au livreur connecté
-      //    (createVehicle ajoute automatiquement driver_id = utilisateur
-      //    actuel, voir supabase_service.dart).
-      await SupabaseService.createVehicle({
-        'type': _typeVehicule,                          // Moto / Vélo / Voiture / Tricycle
-        'marque_modele': _marqueModeleCtrl.text.trim(),  // ex: "Yamaha Sirius"
-        'license_plate': _plaqueCtrl.text.trim(),        // numéro de plaque
-        if (photoPlaqueUrl != null) 'photo_url': photoPlaqueUrl, // photo de la plaque
-        'a_sac_livraison': _aSacLivraison,               // équipement déjà possédé
-        'demande_assurance': _demandeAssurance,          // souhait de contact assurance
+      // Upsert : met à jour si un véhicule existe déjà, sinon crée.
+      await SupabaseService.upsertVehicle({
+        'type': _typeVehicule, // Moto / Vélo / Voiture / Tricycle
+        'license_plate': _plaqueCtrl.text.trim(), // numéro de plaque
+        if (photoPlaqueUrl != null)
+          'photo_url': photoPlaqueUrl, // photo de la plaque
+        'a_sac_livraison': _aSacLivraison, // équipement déjà possédé
+        'demande_assurance': _demandeAssurance, // souhait de contact assurance
       });
 
       if (!mounted) return;
@@ -252,14 +277,22 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
               border: Border.all(color: Colors.grey.shade200),
             ),
             child: IconButton(
-              icon: const Icon(Icons.arrow_back_ios_new, color: _blue, size: 16),
+              icon: const Icon(
+                Icons.arrow_back_ios_new,
+                color: _blue,
+                size: 16,
+              ),
               onPressed: () => Navigator.pop(context),
             ),
           ),
         ),
         title: const Text(
           'Mes documents',
-          style: TextStyle(color: _blue, fontWeight: FontWeight.bold, fontSize: 18),
+          style: TextStyle(
+            color: _blue,
+            fontWeight: FontWeight.bold,
+            fontSize: 18,
+          ),
         ),
         centerTitle: true,
       ),
@@ -297,7 +330,8 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
                   // ── Véhicule & équipement (optionnel) ───────────
                   GestureDetector(
                     onTap: () => setState(
-                        () => _sectionVehiculeOuverte = !_sectionVehiculeOuverte),
+                      () => _sectionVehiculeOuverte = !_sectionVehiculeOuverte,
+                    ),
                     child: Row(
                       children: [
                         Expanded(
@@ -307,14 +341,21 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
                           ),
                         ),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
                           decoration: BoxDecoration(
                             color: Colors.grey.shade200,
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: const Text(
                             'Optionnel',
-                            style: TextStyle(fontSize: 10, color: _grey, fontWeight: FontWeight.w600),
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: _grey,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -339,7 +380,10 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
                         ? CrossFadeState.showFirst
                         : CrossFadeState.showSecond,
                     firstChild: _carteVehiculeEquipement(),
-                    secondChild: const SizedBox(width: double.infinity, height: 0),
+                    secondChild: const SizedBox(
+                      width: double.infinity,
+                      height: 0,
+                    ),
                   ),
 
                   const SizedBox(height: 30),
@@ -360,13 +404,22 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
         const SizedBox(width: 8),
         Text(
           titre,
-          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: _darkBlue),
+          style: const TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.bold,
+            color: _darkBlue,
+          ),
         ),
       ],
     );
   }
 
-  Widget _carteInfosProfil(String prenom, String nom, String telephone, String ville) {
+  Widget _carteInfosProfil(
+    String prenom,
+    String nom,
+    String telephone,
+    String ville,
+  ) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -376,12 +429,23 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
       ),
       child: Column(
         children: [
-          _ligneInfo(Icons.person_outline, 'Nom complet',
-              '$prenom $nom'.trim().isEmpty ? '—' : '$prenom $nom'.trim()),
+          _ligneInfo(
+            Icons.person_outline,
+            'Nom complet',
+            '$prenom $nom'.trim().isEmpty ? '—' : '$prenom $nom'.trim(),
+          ),
           const Divider(height: 20, color: Color(0xFFF0F0F0)),
-          _ligneInfo(Icons.phone_outlined, 'Téléphone', telephone.isEmpty ? '—' : telephone),
+          _ligneInfo(
+            Icons.phone_outlined,
+            'Téléphone',
+            telephone.isEmpty ? '—' : telephone,
+          ),
           const Divider(height: 20, color: Color(0xFFF0F0F0)),
-          _ligneInfo(Icons.location_city_outlined, 'Ville', ville.isEmpty ? '—' : ville),
+          _ligneInfo(
+            Icons.location_city_outlined,
+            'Ville',
+            ville.isEmpty ? '—' : ville,
+          ),
           const SizedBox(height: 14),
           SizedBox(
             width: double.infinity,
@@ -392,7 +456,9 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
               style: OutlinedButton.styleFrom(
                 side: const BorderSide(color: _blue),
                 foregroundColor: _blue,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
                 padding: const EdgeInsets.symmetric(vertical: 10),
               ),
             ),
@@ -411,7 +477,11 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
         const Spacer(),
         Text(
           valeur,
-          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _darkBlue),
+          style: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: _darkBlue,
+          ),
         ),
       ],
     );
@@ -424,7 +494,9 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: _documentDejaEnvoye ? const Color(0xFF81C784) : Colors.grey.shade200,
+          color: _documentDejaEnvoye
+              ? const Color(0xFF81C784)
+              : Colors.grey.shade200,
           width: _documentDejaEnvoye ? 1.5 : 1,
         ),
       ),
@@ -439,7 +511,11 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
                 const Expanded(
                   child: Text(
                     'Document soumis — en attente de validation',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _green),
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: _green,
+                    ),
                   ),
                 ),
               ],
@@ -462,9 +538,12 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
           const SizedBox(height: 14),
           _zoneUpload(
             file: _documentFile,
+            existingUrl: _documentUrl,
             label: 'Photo $_typeDocument (recto-verso)',
-            onPrendre: () => _prendrePhoto((f) => setState(() => _documentFile = f)),
-            onGalerie: () => _choisirPhotoGalerie((f) => setState(() => _documentFile = f)),
+            onPrendre: () =>
+                _prendrePhoto((f) => setState(() => _documentFile = f)),
+            onGalerie: () =>
+                _choisirPhotoGalerie((f) => setState(() => _documentFile = f)),
           ),
           if (_documentFile != null) ...[
             const SizedBox(height: 14),
@@ -475,15 +554,26 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: _blue,
                   padding: const EdgeInsets.symmetric(vertical: 13),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                 ),
                 child: _isUploadingDocument
                     ? const SizedBox(
-                        width: 20, height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
                       )
-                    : const Text('Envoyer le document',
-                        style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                    : const Text(
+                        'Envoyer le document',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
               ),
             ),
           ],
@@ -504,17 +594,29 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Indicateur si données déjà chargées
+          if (_vehiculeCharge) ...[
+            Row(
+              children: [
+                const Icon(Icons.check_circle, color: _green, size: 18),
+                const SizedBox(width: 8),
+                const Text(
+                  'Données existantes chargées',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: _green,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+          ],
           _selecteurType(
             label: 'Type de véhicule',
             valeur: _typeVehicule,
             options: _vehicules,
             onChanged: (v) => setState(() => _typeVehicule = v),
-          ),
-          const SizedBox(height: 14),
-          _champTexte(
-            controller: _marqueModeleCtrl,
-            label: 'Marque / Modèle',
-            hint: 'Ex: Yamaha Sirius',
           ),
           const SizedBox(height: 14),
           _champTexte(
@@ -525,9 +627,13 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
           const SizedBox(height: 14),
           _zoneUpload(
             file: _photoPlaqueFile,
+            existingUrl: _photoPlaqueUrl,
             label: 'Photo de la plaque d\'immatriculation',
-            onPrendre: () => _prendrePhoto((f) => setState(() => _photoPlaqueFile = f)),
-            onGalerie: () => _choisirPhotoGalerie((f) => setState(() => _photoPlaqueFile = f)),
+            onPrendre: () =>
+                _prendrePhoto((f) => setState(() => _photoPlaqueFile = f)),
+            onGalerie: () => _choisirPhotoGalerie(
+              (f) => setState(() => _photoPlaqueFile = f),
+            ),
           ),
           const SizedBox(height: 16),
           _ligneCheckbox(
@@ -551,15 +657,26 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: _blue,
                 padding: const EdgeInsets.symmetric(vertical: 13),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
               ),
               child: _isSavingVehicule
                   ? const SizedBox(
-                      width: 20, height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
                     )
-                  : const Text('Enregistrer',
-                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                  : Text(
+                      _vehiculeCharge ? 'Mettre à jour' : 'Enregistrer',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
             ),
           ),
         ],
@@ -580,7 +697,14 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _darkBlue)),
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: _darkBlue,
+          ),
+        ),
         const SizedBox(height: 8),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -592,7 +716,9 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
             value: valeur,
             isExpanded: true,
             underline: const SizedBox(),
-            items: options.map((o) => DropdownMenuItem(value: o, child: Text(o))).toList(),
+            items: options
+                .map((o) => DropdownMenuItem(value: o, child: Text(o)))
+                .toList(),
             onChanged: (v) {
               if (v != null) onChanged(v);
             },
@@ -610,7 +736,14 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _darkBlue)),
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: _darkBlue,
+          ),
+        ),
         const SizedBox(height: 8),
         Container(
           decoration: BoxDecoration(
@@ -624,7 +757,10 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
               hintText: hint,
               hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 13),
               border: InputBorder.none,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 13,
+              ),
             ),
           ),
         ),
@@ -634,22 +770,50 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
 
   Widget _zoneUpload({
     required XFile? file,
+    String? existingUrl,
     required String label,
     required VoidCallback onPrendre,
     required VoidCallback onGalerie,
   }) {
-    final uploaded = file != null;
+    final uploadedLocal = file != null;
+    final hasExisting = existingUrl != null && existingUrl.isNotEmpty;
+    final showImage = uploadedLocal || hasExisting;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _darkBlue)),
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: _darkBlue,
+          ),
+        ),
         const SizedBox(height: 8),
-        if (uploaded)
+        if (showImage)
           ClipRRect(
             borderRadius: BorderRadius.circular(10),
-            child: kIsWeb
-                ? Image.network(file.path, height: 130, width: double.infinity, fit: BoxFit.cover)
-                : Image.file(File(file.path), height: 130, width: double.infinity, fit: BoxFit.cover),
+            child: uploadedLocal
+                ? (kIsWeb
+                    ? Image.network(
+                        file.path,
+                        height: 130,
+                        width: double.infinity,
+                        fit: BoxFit.cover,
+                      )
+                    : Image.file(
+                        File(file.path),
+                        height: 130,
+                        width: double.infinity,
+                        fit: BoxFit.cover,
+                      ))
+                : Image.network(
+                    existingUrl!,
+                    height: 130,
+                    width: double.infinity,
+                    fit: BoxFit.cover,
+                  ),
           )
         else
           Container(
@@ -658,13 +822,23 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
             decoration: BoxDecoration(
               color: const Color(0xFFF5F7FA),
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: Colors.grey.shade300, style: BorderStyle.solid),
+              border: Border.all(
+                color: Colors.grey.shade300,
+                style: BorderStyle.solid,
+              ),
             ),
             child: Column(
               children: [
-                Icon(Icons.camera_alt_outlined, color: Colors.grey.shade500, size: 28),
+                Icon(
+                  Icons.camera_alt_outlined,
+                  color: Colors.grey.shade500,
+                  size: 28,
+                ),
                 const SizedBox(height: 6),
-                Text('Aucune photo', style: TextStyle(fontSize: 12, color: Colors.grey.shade500)),
+                Text(
+                  'Aucune photo',
+                  style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
+                ),
               ],
             ),
           ),
@@ -675,12 +849,14 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
               child: OutlinedButton.icon(
                 onPressed: onPrendre,
                 icon: const Icon(Icons.camera_alt_outlined, size: 16),
-                label: Text(uploaded ? 'Reprendre' : 'Prendre photo'),
+                label: Text(showImage ? 'Remplacer' : 'Prendre photo'),
                 style: OutlinedButton.styleFrom(
                   side: const BorderSide(color: _blue),
                   foregroundColor: _blue,
                   padding: const EdgeInsets.symmetric(vertical: 10),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                 ),
               ),
             ),
@@ -694,7 +870,9 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
                   side: BorderSide(color: Colors.grey.shade300),
                   foregroundColor: _grey,
                   padding: const EdgeInsets.symmetric(vertical: 10),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                 ),
               ),
             ),
@@ -715,9 +893,13 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: valeur ? _blue.withValues(alpha: 0.06) : const Color(0xFFF5F7FA),
+          color: valeur
+              ? _blue.withValues(alpha: 0.06)
+              : const Color(0xFFF5F7FA),
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: valeur ? _blue.withValues(alpha: 0.4) : Colors.transparent),
+          border: Border.all(
+            color: valeur ? _blue.withValues(alpha: 0.4) : Colors.transparent,
+          ),
         ),
         child: Row(
           children: [
@@ -725,14 +907,23 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
               value: valeur,
               onChanged: (v) => onChanged(v ?? false),
               activeColor: _blue,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(4),
+              ),
             ),
             const SizedBox(width: 4),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(titre, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _darkBlue)),
+                  Text(
+                    titre,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: _darkBlue,
+                    ),
+                  ),
                   const SizedBox(height: 2),
                   Text(sousTitre, style: TextStyle(fontSize: 11, color: _grey)),
                 ],

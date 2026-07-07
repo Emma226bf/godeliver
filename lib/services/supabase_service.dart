@@ -68,7 +68,8 @@ class SupabaseService {
     }
 
     // Si avatar_url existe, générer une URL signée (bucket privé).
-    if (profile['avatar_url'] != null && profile['avatar_url'].toString().isNotEmpty) {
+    if (profile['avatar_url'] != null &&
+        profile['avatar_url'].toString().isNotEmpty) {
       try {
         final signed = await client.storage
             .from('avatars')
@@ -81,7 +82,6 @@ class SupabaseService {
     }
     currentUser = Map<String, dynamic>.from(profile);
   }
-
 
   /// Mettre à jour le profil (ex: après inscription complète)
   /// Utilise upsert pour créer la ligne si elle n'existe pas encore
@@ -111,17 +111,24 @@ class SupabaseService {
   }
 
   /// Soumettre ou mettre à jour une note pour une boutique
-  static Future<void> submitShopRating(String shopId, int rating, String? comment) async {
+  static Future<void> submitShopRating(
+    String shopId,
+    int rating,
+    String? comment,
+  ) async {
     final userId = client.auth.currentUser?.id;
     if (userId == null) throw Exception("Non authentifié");
-    
+
     final existing = await getUserShopRating(shopId);
     if (existing != null) {
-      await client.from('shop_ratings').update({
-        'rating': rating,
-        'comment': comment,
-        'created_at': DateTime.now().toIso8601String(),
-      }).eq('id', existing['id']);
+      await client
+          .from('shop_ratings')
+          .update({
+            'rating': rating,
+            'comment': comment,
+            'created_at': DateTime.now().toIso8601String(),
+          })
+          .eq('id', existing['id']);
     } else {
       await client.from('shop_ratings').insert({
         'shop_id': shopId,
@@ -132,12 +139,44 @@ class SupabaseService {
     }
   }
 
-
   /// Créer un véhicule
   static Future<void> createVehicle(Map<String, dynamic> data) async {
     final userId = client.auth.currentUser?.id;
     if (userId == null) throw Exception("Non authentifié");
     await client.from('vehicles').insert({...data, 'driver_id': userId});
+  }
+
+  /// Récupère le véhicule existant du livreur connecté (le premier trouvé)
+  static Future<Map<String, dynamic>?> getVehicle() async {
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) return null;
+    final result = await client
+        .from('vehicles')
+        .select()
+        .eq('driver_id', userId)
+        .limit(1);
+    
+    if (result.isNotEmpty) {
+      return result.first as Map<String, dynamic>;
+    }
+    return null;
+  }
+
+  /// Insert ou met à jour le véhicule du livreur connecté (upsert).
+  /// Si un véhicule existe déjà (même driver_id), met à jour la ligne.
+  /// Sinon, en insère une nouvelle.
+  static Future<void> upsertVehicle(Map<String, dynamic> data) async {
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) throw Exception("Non authentifié");
+    final existing = await getVehicle();
+    if (existing != null) {
+      await client
+          .from('vehicles')
+          .update(data)
+          .eq('driver_id', userId);
+    } else {
+      await client.from('vehicles').insert({...data, 'driver_id': userId});
+    }
   }
 
   /// Récupère le profil de l'utilisateur connecté
@@ -153,7 +192,8 @@ class SupabaseService {
     if (result == null) return null;
 
     // Générer une URL signée si besoin.
-    if (result['avatar_url'] != null && result['avatar_url'].toString().isNotEmpty) {
+    if (result['avatar_url'] != null &&
+        result['avatar_url'].toString().isNotEmpty) {
       try {
         final signed = await client.storage
             .from('avatars')
@@ -365,7 +405,7 @@ class SupabaseService {
             '*, vehicles(*), shops!owner_id(id, name, photo_url, logo_url, category, city, address)',
           )
           .or(
-            'document_url.not.is.null,permis_url.not.is.null,role.eq.livreur,role.eq.client_vendeur',
+            'document_url.not.is.null,cnib_verso_url.not.is.null,selfie_url.not.is.null,permis_url.not.is.null,role.eq.livreur,role.eq.client_vendeur',
           )
           .order('created_at', ascending: false);
       return response;
@@ -376,7 +416,7 @@ class SupabaseService {
             .from('profiles')
             .select('*')
             .or(
-              'document_url.not.is.null,permis_url.not.is.null,role.eq.livreur,role.eq.client_vendeur',
+              'document_url.not.is.null,cnib_verso_url.not.is.null,selfie_url.not.is.null,permis_url.not.is.null,role.eq.livreur,role.eq.client_vendeur',
             )
             .order('created_at', ascending: false);
 
@@ -787,12 +827,16 @@ class SupabaseService {
   }
 
   /// Récupère les utilisateurs par rôle (pour composer une nouvelle conversation)
-  static Future<List<Map<String, dynamic>>> fetchUsersByRole(String role) async {
+  static Future<List<Map<String, dynamic>>> fetchUsersByRole(
+    String role,
+  ) async {
     try {
       final myId = client.auth.currentUser?.id;
       final results = await client
           .from('profiles')
-          .select('id, first_name, last_name, email, role, avatar_url, last_seen, is_active')
+          .select(
+            'id, first_name, last_name, email, role, avatar_url, last_seen, is_active',
+          )
           .eq('role', role)
           .order('first_name', ascending: true);
       // Exclure l'utilisateur actuel
@@ -858,16 +902,16 @@ class SupabaseService {
       if (convMap.isEmpty) return [];
 
       // Récupérer les profils des interlocuteurs
-      final otherIds = convMap.keys
-          .where((id) => id != '__admin__')
-          .toList();
+      final otherIds = convMap.keys.where((id) => id != '__admin__').toList();
 
       Map<String, Map<String, dynamic>> profilesMap = {};
       if (otherIds.isNotEmpty) {
         try {
           final profiles = await client
               .from('profiles')
-              .select('id, first_name, last_name, email, role, avatar_url, last_seen')
+              .select(
+                'id, first_name, last_name, email, role, avatar_url, last_seen',
+              )
               .inFilter('id', otherIds);
           for (final p in profiles) {
             profilesMap[p['id']] = p;
@@ -910,8 +954,9 @@ class SupabaseService {
       }
 
       // Trier par dernier message (plus récent en premier)
-      result.sort((a, b) =>
-          (b['lastTime'] as String).compareTo(a['lastTime'] as String));
+      result.sort(
+        (a, b) => (b['lastTime'] as String).compareTo(a['lastTime'] as String),
+      );
 
       return result;
     } catch (e) {
@@ -1119,12 +1164,20 @@ class SupabaseService {
 
   // --- COMMANDES (ORDERS) — gestion via table `orders` ---
 
-  static Future<Map<String, dynamic>> createOrder(Map<String, dynamic> data) async {
+  static Future<Map<String, dynamic>> createOrder(
+    Map<String, dynamic> data,
+  ) async {
     final response = await client.from('orders').insert(data).select().single();
     return response;
   }
 
-  static Future<void> updateOrderStatus(String orderId, String status, {String? messageRefus, String? livreurId, String? livreurNom}) async {
+  static Future<void> updateOrderStatus(
+    String orderId,
+    String status, {
+    String? messageRefus,
+    String? livreurId,
+    String? livreurNom,
+  }) async {
     final updateData = <String, dynamic>{'statut': status};
     if (messageRefus != null) updateData['message_refus'] = messageRefus;
     if (livreurId != null) updateData['livreur_id'] = livreurId;
@@ -1133,7 +1186,10 @@ class SupabaseService {
   }
 
   static Stream<List<Map<String, dynamic>>> getOrdersStream() {
-    return client.from('orders').stream(primaryKey: ['id']).order('created_at', ascending: false);
+    return client
+        .from('orders')
+        .stream(primaryKey: ['id'])
+        .order('created_at', ascending: false);
   }
 
   // --- ADMIN : GESTION ANNONCES ---

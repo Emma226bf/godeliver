@@ -7,7 +7,14 @@ import '../../services/godeliver_state.dart';
 import '../page_livreur/home_livreur_screen.dart';
 
 class InscriptionLivreurScreen extends StatefulWidget {
-  const InscriptionLivreurScreen({super.key});
+  final String? firstName;
+  final String? lastName;
+
+  const InscriptionLivreurScreen({
+    super.key,
+    this.firstName,
+    this.lastName,
+  });
 
   @override
   State<InscriptionLivreurScreen> createState() =>
@@ -25,7 +32,7 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
 
   // ─── Étape actuelle ────────────────────────────────────────────
   int _etapeActuelle = 0;
-  final int _totalEtapes = 4;
+  final int _totalEtapes = 3;
 
   // ─── Contrôleurs Étape 1 — Infos personnelles ──────────────────
   final _nomCtrl = TextEditingController();
@@ -39,15 +46,10 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
   // ─── Contrôleurs Étape 2 — Documents identité ──────────────────
   String _typeDocument = 'CNIB';
   final _numDocCtrl = TextEditingController();
-  XFile? _cnibFile;
-  XFile? _permisFile;
+  XFile? _cnibRectoFile;  // Recto du document d'identité
+  XFile? _cnibVersoFile;  // Verso du document d'identité
+  XFile? _selfieFile;     // Selfie du livreur
   final _formKey2 = GlobalKey<FormState>();
-
-  // ─── Contrôleurs Étape 3 — Véhicule ────────────────────────────
-  String _typeVehicule = 'Moto';
-  final _immaCtrl = TextEditingController();
-  XFile? _photoVehiculeFile;
-  final _formKey3 = GlobalKey<FormState>();
 
   // ─── Listes ────────────────────────────────────────────────────
   final List<String> _pays_liste = [
@@ -62,7 +64,6 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
     'Guinée',
     'Autre',
   ];
-  final List<String> _vehicules = ['Moto', 'Vélo', 'Voiture', 'Tricycle'];
   final List<String> _documents = ['CNIB', 'Passeport', 'Carte de résident'];
   late AnimationController _animController;
   late Animation<double> _fadeAnim;
@@ -76,6 +77,14 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
     );
     _fadeAnim = CurvedAnimation(parent: _animController, curve: Curves.easeOut);
     _animController.forward();
+
+    // Pré-remplir prénom et nom depuis l'écran d'inscription
+    if (widget.firstName != null && widget.firstName!.isNotEmpty) {
+      _prenomCtrl.text = widget.firstName!;
+    }
+    if (widget.lastName != null && widget.lastName!.isNotEmpty) {
+      _nomCtrl.text = widget.lastName!;
+    }
   }
 
   @override
@@ -87,7 +96,6 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
     _professionCtrl.dispose();
     _villeCtrl.dispose();
     _numDocCtrl.dispose();
-    _immaCtrl.dispose();
     super.dispose();
   }
 
@@ -102,9 +110,6 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
         valide = _formKey2.currentState?.validate() ?? false;
         break;
       case 2:
-        valide = _formKey3.currentState?.validate() ?? false;
-        break;
-      case 3:
         valide = true;
         break;
     }
@@ -139,48 +144,45 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
 
       if (userId != null) {
         // Utilisateur authentifié → sauvegarder sur Supabase
-        String? cnibUrl, permisUrl, vehiculeUrl;
+        String? cnibRectoUrl, cnibVersoUrl, selfieUrl;
 
-        if (_cnibFile != null) {
-          cnibUrl = await SupabaseService.uploadImage(
-            _cnibFile!,
+        // Upload CNIB Recto
+        if (_cnibRectoFile != null) {
+          cnibRectoUrl = await SupabaseService.uploadImage(
+            _cnibRectoFile!,
             'documents',
-            'cnib_${DateTime.now().millisecondsSinceEpoch}.jpg',
+            'cnib_recto_${DateTime.now().millisecondsSinceEpoch}.jpg',
             subfolder: 'cnib',
           );
         }
-        if (_permisFile != null) {
-          permisUrl = await SupabaseService.uploadImage(
-            _permisFile!,
+        // Upload CNIB Verso
+        if (_cnibVersoFile != null) {
+          cnibVersoUrl = await SupabaseService.uploadImage(
+            _cnibVersoFile!,
             'documents',
-            'permis_${DateTime.now().millisecondsSinceEpoch}.jpg',
-            subfolder: 'permis',
+            'cnib_verso_${DateTime.now().millisecondsSinceEpoch}.jpg',
+            subfolder: 'cnib',
           );
         }
-        if (_photoVehiculeFile != null) {
-          vehiculeUrl = await SupabaseService.uploadImage(
-            _photoVehiculeFile!,
+        // Upload Selfie
+        if (_selfieFile != null) {
+          selfieUrl = await SupabaseService.uploadImage(
+            _selfieFile!,
             'documents',
-            'vehicule_${DateTime.now().millisecondsSinceEpoch}.jpg',
-            subfolder: 'vehicules',
+            'selfie_${DateTime.now().millisecondsSinceEpoch}.jpg',
+            subfolder: 'selfies',
           );
         }
 
-        // 1. Mettre à jour le profil
+        // Mettre à jour le profil avec les 3 URLs
         await SupabaseService.updateProfile({
           'birth_date': _dateNaissCtrl.text,
           'profession': _professionCtrl.text,
           'country': _pays,
           'city': _villeCtrl.text,
-          if (cnibUrl != null) 'document_url': cnibUrl,
-          if (permisUrl != null) 'permis_url': permisUrl,
-        });
-
-        // 2. Créer le véhicule
-        await SupabaseService.createVehicle({
-          'type': _typeVehicule,
-          'license_plate': _immaCtrl.text,
-          if (vehiculeUrl != null) 'photo_url': vehiculeUrl,
+          if (cnibRectoUrl != null) 'document_url': cnibRectoUrl,
+          if (cnibVersoUrl != null) 'cnib_verso_url': cnibVersoUrl,
+          if (selfieUrl != null) 'selfie_url': selfieUrl,
         });
       } else {
         // Utilisateur non authentifié (email non confirmé) → sauvegarder localement
@@ -322,7 +324,7 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
 
   // ─── BARRE DE PROGRESSION ──────────────────────────────────────
   Widget _buildProgressBar() {
-    final etapes = ['Infos perso.', 'Documents', 'Véhicule', 'Confirmation'];
+    final etapes = ['Infos perso.', 'Documents', 'Confirmation'];
 
     return Container(
       color: Colors.white,
@@ -407,8 +409,6 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
         return _buildEtape2();
       case 2:
         return _buildEtape3();
-      case 3:
-        return _buildEtape4();
       default:
         return _buildEtape1();
     }
@@ -554,29 +554,43 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
           ),
           const SizedBox(height: 20),
 
-          // Upload CNIB/Passeport
-          _buildLabel('Photo $_typeDocument (recto-verso)'),
+          // ── CNIB / Document — Recto ──────────────────────────────────────
+          _buildLabel('Photo $_typeDocument — Recto'),
           const SizedBox(height: 8),
           _uploadZone(
-            label: 'Prendre photo $_typeDocument',
-            icone: Icons.camera_alt_outlined,
-            file: _cnibFile,
-            onTap: () => _prendrePhoto((f) => setState(() => _cnibFile = f)),
+            label: 'Prendre photo RECTO $_typeDocument',
+            icone: Icons.credit_card_outlined,
+            file: _cnibRectoFile,
+            onTap: () =>
+                _prendrePhoto((f) => setState(() => _cnibRectoFile = f)),
           ),
           const SizedBox(height: 16),
 
-          // Upload Permis
-          _buildLabel('Permis de conduire'),
+          // ── CNIB / Document — Verso ──────────────────────────────────────
+          _buildLabel('Photo $_typeDocument — Verso'),
           const SizedBox(height: 8),
           _uploadZone(
-            label: 'Prendre photo permis',
-            icone: Icons.drive_eta_outlined,
-            file: _permisFile,
-            onTap: () => _prendrePhoto((f) => setState(() => _permisFile = f)),
+            label: 'Prendre photo VERSO $_typeDocument',
+            icone: Icons.credit_card_rounded,
+            file: _cnibVersoFile,
+            onTap: () =>
+                _prendrePhoto((f) => setState(() => _cnibVersoFile = f)),
+          ),
+          const SizedBox(height: 16),
+
+          // ── Selfie ───────────────────────────────────────────────────────
+          _buildLabel('Selfie (photo de votre visage)'),
+          const SizedBox(height: 8),
+          _uploadZone(
+            label: 'Prendre un selfie',
+            icone: Icons.face_outlined,
+            file: _selfieFile,
+            onTap: () =>
+                _prendreSelfie((f) => setState(() => _selfieFile = f)),
           ),
           const SizedBox(height: 12),
 
-          // Note
+          // ── Note sécurité ─────────────────────────────────────────────────
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
@@ -590,7 +604,7 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
                 SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Vos documents sont sécurisés et ne seront utilisés que pour la vérification.',
+                    'Prenez 2 photos de votre CNIB (recto puis verso) et un selfie de votre visage. Vos documents sont sécurisés.',
                     style: TextStyle(fontSize: 11, color: Color(0xFF856404)),
                   ),
                 ),
@@ -603,115 +617,9 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
   }
 
   // ══════════════════════════════════════════════════════════════
-  // ÉTAPE 3 — Informations véhicule
+  // ÉTAPE 3 — Confirmation
   // ══════════════════════════════════════════════════════════════
   Widget _buildEtape3() {
-    return Form(
-      key: _formKey3,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _titreEtape(
-            'Informations véhicule',
-            'Décrivez votre moyen de transport',
-          ),
-          const SizedBox(height: 20),
-
-          // Type de véhicule
-          _buildLabel('Type de véhicule'),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: _vehicules.map((v) {
-              final selectionne = _typeVehicule == v;
-              IconData icone;
-              switch (v) {
-                case 'Moto':
-                  icone = Icons.two_wheeler;
-                  break;
-                case 'Vélo':
-                  icone = Icons.directions_bike;
-                  break;
-                case 'Voiture':
-                  icone = Icons.directions_car;
-                  break;
-                default:
-                  icone = Icons.electric_rickshaw;
-              }
-              return GestureDetector(
-                onTap: () => setState(() => _typeVehicule = v),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
-                  ),
-                  decoration: BoxDecoration(
-                    color: selectionne
-                        ? _primary.withValues(alpha: 0.1)
-                        : Colors.white,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: selectionne ? _primary : Colors.grey.shade300,
-                      width: selectionne ? 2 : 1,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        icone,
-                        color: selectionne ? _primary : Colors.grey,
-                        size: 20,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        v,
-                        style: TextStyle(
-                          color: selectionne ? _primary : Colors.grey,
-                          fontWeight: selectionne
-                              ? FontWeight.bold
-                              : FontWeight.normal,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            }).toList(),
-          ),
-          const SizedBox(height: 20),
-
-          // Numéro d'immatriculation
-          _champTexte(
-            controller: _immaCtrl,
-            label: 'Numéro d\'immatriculation',
-            hint: 'Ex: 12 AB 345 BF',
-            icon: Icons.pin_outlined,
-            validator: (v) => v!.isEmpty ? 'Champ requis' : null,
-          ),
-          const SizedBox(height: 20),
-
-          // Photo du véhicule
-          _buildLabel('Photo du véhicule'),
-          const SizedBox(height: 8),
-          _uploadZone(
-            label: 'Prendre photo véhicule',
-            icone: Icons.camera_alt_outlined,
-            file: _photoVehiculeFile,
-            onTap: () =>
-                _prendrePhoto((f) => setState(() => _photoVehiculeFile = f)),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ══════════════════════════════════════════════════════════════
-  // ÉTAPE 4 — Confirmation
-  // ══════════════════════════════════════════════════════════════
-  Widget _buildEtape4() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -736,22 +644,16 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
           _ligneRecap('Type', _typeDocument),
           _ligneRecap('Numéro', _numDocCtrl.text),
           _ligneRecap(
-            '$_typeDocument',
-            _cnibFile != null ? '✅ Ajouté' : '❌ Manquant',
+            '$_typeDocument Recto',
+            _cnibRectoFile != null ? '✅ Ajouté' : '❌ Manquant',
           ),
           _ligneRecap(
-            'Permis',
-            _permisFile != null ? '✅ Ajouté' : '❌ Manquant',
+            '$_typeDocument Verso',
+            _cnibVersoFile != null ? '✅ Ajouté' : '❌ Manquant',
           ),
-        ]),
-        const SizedBox(height: 12),
-
-        _carteRecap('Véhicule', [
-          _ligneRecap('Type', _typeVehicule),
-          _ligneRecap('Immatriculation', _immaCtrl.text),
           _ligneRecap(
-            'Photo',
-            _photoVehiculeFile != null ? '✅ Ajoutée' : '❌ Manquante',
+            'Selfie',
+            _selfieFile != null ? '✅ Ajouté' : '❌ Manquant',
           ),
         ]),
         const SizedBox(height: 16),
@@ -942,6 +844,17 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
   Future<void> _prendrePhoto(Function(XFile) onPicked) async {
     final ImagePicker picker = ImagePicker();
     final XFile? image = await picker.pickImage(source: ImageSource.camera);
+    if (image != null) {
+      onPicked(image);
+    }
+  }
+
+  Future<void> _prendreSelfie(Function(XFile) onPicked) async {
+    final ImagePicker picker = ImagePicker();
+    final XFile? image = await picker.pickImage(
+      source: ImageSource.camera,
+      preferredCameraDevice: CameraDevice.front,
+    );
     if (image != null) {
       onPicked(image);
     }
