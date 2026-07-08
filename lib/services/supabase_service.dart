@@ -91,12 +91,43 @@ class SupabaseService {
 
   /// Récupère tous les profils avec leurs infos complètes, triés par date de création
   static Future<List<Map<String, dynamic>>> fetchUsersWithRoles() async {
-    final response = await client
-        .from('profiles')
-        .select('*')
-        .order('created_at', ascending: false);
-    print('SUPABASE_DEBUG: ${response.length} utilisateurs récupérés.');
-    return response;
+    try {
+      final response = await client
+          .from('profiles')
+          .select('*, vehicles(*)')
+          .order('created_at', ascending: false);
+      print('SUPABASE_DEBUG: ${response.length} utilisateurs récupérés avec véhicules.');
+      return response;
+    } catch (e) {
+      print('SUPABASE_DEBUG: fetchUsersWithRoles error with vehicles: $e');
+      final response = await client
+          .from('profiles')
+          .select('*')
+          .order('created_at', ascending: false);
+      print('SUPABASE_DEBUG: ${response.length} utilisateurs récupérés sans véhicules (fallback).');
+      return response;
+    }
+  }
+
+  /// Récupère les utilisateurs ayant uploadé des documents, avec infos véhicules si disponibles
+  static Future<List<Map<String, dynamic>>> fetchUsersWithDocuments() async {
+    try {
+      final response = await client
+          .from('profiles')
+          .select('*, vehicles(*)')
+          .not('document_url', 'is', null)
+          .order('created_at', ascending: false);
+      return response;
+    } catch (e) {
+      print('Erreur fetchUsersWithDocuments avec relations: $e');
+      // Fallback sans la relation si la foreign key n'est pas configurée
+      final response = await client
+          .from('profiles')
+          .select('*')
+          .not('document_url', 'is', null)
+          .order('created_at', ascending: false);
+      return response;
+    }
   }
 
   /// Change le rôle d'un utilisateur (livreur, client_vendeur, admin)
@@ -196,6 +227,13 @@ class SupabaseService {
 
   /// Récupère toutes les transactions (retraits/dépôts)
   static Future<List<Map<String, dynamic>>> fetchTransactions() async {
+    return await client
+        .from('transactions')
+        .select('*, profiles!user_id(first_name, last_name, role)')
+        .order('created_at', ascending: false);
+  }
+
+  static Future<List<Map<String, dynamic>>> fetchTransactionsPlain() async {
     return await client
         .from('transactions')
         .select('*')
