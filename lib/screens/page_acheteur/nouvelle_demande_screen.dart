@@ -279,21 +279,9 @@ class _NouvelleDemandeLivraisonScreenState
 
     if (!mounted) return;
 
-    goDeliverState.envoyerDemande(
-      livreurId: _livreur!.id,
-      livreurNom: _livreur!.nom,
-      articles: ['Colis : ${_descCtrl.text}'],
-      montantTotal: _livreur!.prixLivraison,
-      fraisLivraison: _livreur!.prixLivraison,
-      adresseLivraison: _getAdresse(
-        _modeArrivee,
-        _arriveeCtrl,
-        _pointArrivee,
-        _arriveeLatCtrl,
-        _arriveeLngCtrl,
-      ),
-      acheteurNom: _nomCtrl.text,
-    );
+    // ⚠️ Ne pas appeler envoyerDemande() ici.
+    // La demande est créée dans CheckoutScreen._placeOrder() au moment
+    // de la confirmation réelle du paiement par l'acheteur.
 
     Navigator.push(
       context,

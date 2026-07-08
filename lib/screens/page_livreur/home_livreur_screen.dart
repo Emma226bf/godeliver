@@ -56,6 +56,10 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
   void initState() {
     super.initState();
     _fetchProfile();
+    // ── Réinitialiser le stream Supabase Realtime filtré sur ce livreur ──
+    // Doit être appelé ici (après authentification) et non dans le constructeur
+    // du singleton, pour garantir que le userId est bien disponible.
+    goDeliverState.reinitForLivreur();
     _animController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 800),

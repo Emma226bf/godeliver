@@ -11,6 +11,13 @@ class AbonnementInviteScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    // Fonction pour garder la proportion avec une limite minimale/maximale (taille par défaut)
+    // 812 est la hauteur standard de référence (ex: iPhone X / 13 mini)
+    double scaleSize(double defaultSize) {
+      return ((defaultSize / 812.0) * size.height).clamp(defaultSize * 0.8, defaultSize * 1.2);
+    }
+
     return Scaffold(
       backgroundColor: _backgroundColor,
       appBar: AppBar(
@@ -42,36 +49,36 @@ class AbonnementInviteScreen extends StatelessWidget {
                   color: _primaryColor.withOpacity(0.1),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.card_membership_rounded,
-                  size: 64,
+                  size: scaleSize(64),
                   color: _primaryColor,
                 ),
               ),
-              const SizedBox(height: 32),
-              const Text(
+              SizedBox(height: scaleSize(32)),
+              Text(
                 'Veuillez vous inscrire',
                 style: TextStyle(
-                  fontSize: 24,
+                  fontSize: scaleSize(24),
                   fontWeight: FontWeight.bold,
                   color: _textDark,
                 ),
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 16),
-              const Text(
+              SizedBox(height: scaleSize(16)),
+              Text(
                 'Pour profiter des abonnements et de tous leurs avantages, la création d\'un compte est requise.',
                 style: TextStyle(
-                  fontSize: 15,
+                  fontSize: scaleSize(15),
                   color: _textGrey,
                   height: 1.5,
                 ),
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 40),
+              SizedBox(height: scaleSize(40)),
               SizedBox(
                 width: double.infinity,
-                height: 55,
+                height: scaleSize(55),
                 child: ElevatedButton(
                   onPressed: () {
                     // Remplace la page actuelle par la page d'inscription

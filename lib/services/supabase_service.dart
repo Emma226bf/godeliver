@@ -1185,7 +1185,17 @@ class SupabaseService {
     await client.from('orders').update(updateData).eq('id', orderId);
   }
 
-  static Stream<List<Map<String, dynamic>>> getOrdersStream() {
+  static Stream<List<Map<String, dynamic>>> getOrdersStream({String? livreurId}) {
+    // Si un livreurId est fourni, filtrer uniquement les commandes de ce livreur
+    // Cela garantit que chaque livreur reçoit en temps réel UNIQUEMENT ses demandes
+    if (livreurId != null) {
+      return client
+          .from('orders')
+          .stream(primaryKey: ['id'])
+          .eq('livreur_id', livreurId)
+          .order('created_at', ascending: false);
+    }
+    // Sans filtre (admin ou usage générique)
     return client
         .from('orders')
         .stream(primaryKey: ['id'])
