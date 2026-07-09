@@ -346,7 +346,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             .from('orders')
             .insert({
               'acheteur_nom': widget.acheteurNom ?? 'Acheteur',
-              'livreur_id': _selectedLivreurId,
+              'buyer_id': userId, // Stocker l'ID de l'acheteur pour les notifications de suivi
+              'livreur_id': _selectedLivreurId ?? widget.livreurId,
               'livreur_nom': widget.livreurNom,
               'articles': widget.items.map((i) => i.name).toList(),
               'montant_total': _grandTotal,
@@ -358,13 +359,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             .select('id')
             .single();
         final orderId = result['id'] as String;
-        debugPrint('✅ Commande créée: $orderId');
+        debugPrint('✅ Commande créée: $orderId — livreur: ${_selectedLivreurId ?? widget.livreurId}');
 
-        // Notifier les livreurs de la nouvelle demande
+        // Notifier UNIQUEMENT le livreur choisi par l'acheteur
         await NotificationTriggers.nouvelleDemande(
           orderId: orderId,
           adresse: widget.adresseLivraison ?? 'Ouagadougou',
           montant: _grandTotal.toStringAsFixed(0),
+          vendeurId: _selectedLivreurId ?? widget.livreurId, // cible le livreur spécifique
         );
       }
 

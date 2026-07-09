@@ -163,14 +163,34 @@ class GoDeliverState extends ChangeNotifier {
   List<DemandeLivraison> _demandes = [];
   StreamSubscription? _ordersSubscription;
 
-  void initRealtimeOrders() {
+  /// Initialise le stream en temps réel des commandes.
+  /// Si [livreurId] est fourni, le stream est filtré uniquement sur
+  /// les commandes assignées à ce livreur, garantissant la réception
+  /// immédiate dès qu'une nouvelle commande est insérée dans Supabase.
+  void initRealtimeOrders({String? livreurId}) {
+    // Annuler l'abonnement précédent pour éviter les doublons
+    _ordersSubscription?.cancel();
+    _ordersSubscription = null;
     try {
-      _ordersSubscription = SupabaseService.getOrdersStream().listen((data) {
+      _ordersSubscription = SupabaseService.getOrdersStream(
+        livreurId: livreurId,
+      ).listen((data) {
         _demandes = data.map((e) => DemandeLivraison.fromMap(e)).toList();
         notifyListeners();
+      }, onError: (e) {
+        print("Erreur stream realtime orders: $e");
       });
     } catch (e) {
       print("Erreur initialisation realtime orders: $e");
+    }
+  }
+
+  /// Appelé depuis HomeLivreurScreen.initState() après authentification.
+  /// Réinitialise le stream en filtrant sur l'ID du livreur connecté.
+  void reinitForLivreur() {
+    final userId = SupabaseService.client.auth.currentUser?.id;
+    if (userId != null) {
+      initRealtimeOrders(livreurId: userId);
     }
   }
 
@@ -182,8 +202,19 @@ class GoDeliverState extends ChangeNotifier {
 
   List<DemandeLivraison> get demandes => List.unmodifiable(_demandes);
 
-  List<DemandeLivraison> get demandesEnAttente =>
-      _demandes.where((d) => d.statut == StatutDemande.enAttente).toList();
+  /// Retourne uniquement les demandes en attente assignées au livreur connecté.
+  /// Filtre sur livreur_id pour éviter qu'un livreur voie les demandes des autres.
+  List<DemandeLivraison> get demandesEnAttente {
+    final currentUserId = SupabaseService.client.auth.currentUser?.id;
+    return _demandes.where((d) {
+      if (d.statut != StatutDemande.enAttente) return false;
+      // Si on a un userId connecté, ne montrer que ses demandes
+      if (currentUserId != null && d.livreurId != null) {
+        return d.livreurId == currentUserId;
+      }
+      return true;
+    }).toList();
+  }
 
   List<DemandeLivraison> get demandesAcheteur => List.unmodifiable(_demandes);
 

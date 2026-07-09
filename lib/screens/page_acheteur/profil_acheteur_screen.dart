@@ -13,6 +13,7 @@ import '../page_connexion/inscription_livreur_screen.dart';
 import '../page_connexion/inscription_vendeur_screen.dart';
 import 'historique_achats_screen.dart';
 import 'abonnements_acheteur_screen.dart';
+import 'abonnement_invite_screen.dart';
 
 import '../../services/godeliver_state.dart';
 import 'dart:convert';
@@ -1498,6 +1499,17 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
                 icon: Icons.storefront_outlined,
                 label: 'Abonnement',
                 onTap: () {
+                  final isGuest = SupabaseService.client.auth.currentUser == null;
+                  if (isGuest) {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const AbonnementInviteScreen(),
+                      ),
+                    );
+                    return;
+                  }
+
                   Navigator.push(
                     context,
                     MaterialPageRoute(
@@ -1509,11 +1521,6 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
               _buildMenuItem(
                 icon: Icons.credit_card_rounded,
                 label: 'Paiements',
-                onTap: () {},
-              ),
-              _buildMenuItem(
-                icon: Icons.chat_bubble_outline_rounded,
-                label: 'Feedback',
                 onTap: () {},
               ),
               _buildMenuItem(
