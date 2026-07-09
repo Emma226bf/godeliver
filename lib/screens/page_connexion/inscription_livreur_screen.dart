@@ -9,11 +9,22 @@ import '../page_livreur/home_livreur_screen.dart';
 class InscriptionLivreurScreen extends StatefulWidget {
   final String? firstName;
   final String? lastName;
+  // ── Données de l'étape 1 (register_screen) ─────────────────────
+  // Transmises ici pour que le compte ne soit créé dans Supabase
+  // qu'une fois toutes les étapes complétées (dans _soumettre()).
+  final String email;
+  final String password;
+  final String phone;
+  final String role;
 
   const InscriptionLivreurScreen({
     super.key,
     this.firstName,
     this.lastName,
+    required this.email,
+    required this.password,
+    required this.phone,
+    required this.role,
   });
 
   @override
@@ -139,11 +150,29 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
       builder: (_) => const Center(child: CircularProgressIndicator()),
     );
     try {
-      // Vérifier si l'utilisateur est authentifié
+      // ── ÉTAPE 1 : Créer le compte Auth (signUp différé) ────────
+      // Le compte n'a PAS encore été créé dans Supabase. On le fait
+      // ici, une fois que TOUTES les étapes sont terminées.
+      await SupabaseService.signUp(
+        email:     widget.email,
+        password:  widget.password,
+        firstName: _prenomCtrl.text.trim(),
+        lastName:  _nomCtrl.text.trim(),
+        phone:     widget.phone,
+        role:      widget.role,
+      );
+
+      // ── ÉTAPE 2 : Sauvegarder localement ──────────────────────
+      await goDeliverState.saveProfileToPrefs(
+        name:  '${_prenomCtrl.text.trim()} ${_nomCtrl.text.trim()}',
+        email: widget.email,
+        phone: widget.phone,
+      );
+
+      // ── ÉTAPE 3 : Vérifier l'authentification et uploader ─────
       final userId = SupabaseService.client.auth.currentUser?.id;
 
       if (userId != null) {
-        // Utilisateur authentifié → sauvegarder sur Supabase
         String? cnibRectoUrl, cnibVersoUrl, selfieUrl;
 
         // Upload CNIB Recto
@@ -184,11 +213,6 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
           if (cnibVersoUrl != null) 'cnib_verso_url': cnibVersoUrl,
           if (selfieUrl != null) 'selfie_url': selfieUrl,
         });
-      } else {
-        // Utilisateur non authentifié (email non confirmé) → sauvegarder localement
-        await goDeliverState.saveProfileToPrefs(
-          name: '${_prenomCtrl.text.trim()} ${_nomCtrl.text.trim()}',
-        );
       }
 
       if (!mounted) return;
@@ -223,14 +247,11 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 10),
-              Text(
-                userId != null
-                    ? 'Votre dossier a été enregistré avec succès.\n'
-                          'Vous pouvez maintenant commencer à livrer.'
-                    : 'Votre dossier a été sauvegardé localement.\n'
-                          'Confirmez votre email pour finaliser l\'inscription.',
+              const Text(
+                'Votre dossier a été enregistré avec succès.\n'
+                'Vous pouvez maintenant commencer à livrer.',
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 13, color: Color(0xFF6B7280)),
+                style: TextStyle(fontSize: 13, color: Color(0xFF6B7280)),
               ),
               const SizedBox(height: 20),
               SizedBox(

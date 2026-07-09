@@ -1298,7 +1298,14 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
                   onTap: () => Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => const InscriptionLivreurScreen(),
+                      builder: (_) => const InscriptionLivreurScreen(
+                        email: '',
+                        password: '',
+                        phone: '',
+                        role: 'livreur',
+                        firstName: '',
+                        lastName: '',
+                      ),
                     ),
                   ),
                   child: Container(
@@ -1381,7 +1388,14 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
                   onTap: () => Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => const InscriptionVendeurScreen(),
+                      builder: (_) => const InscriptionVendeurScreen(
+                        email: '',
+                        password: '',
+                        phone: '',
+                        role: 'client_vendeur',
+                        firstName: '',
+                        lastName: '',
+                      ),
                     ),
                   ),
                   child: Container(

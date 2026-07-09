@@ -1,7 +1,4 @@
 import 'package:flutter/material.dart';
-import '../../services/supabase_service.dart';
-import '../../services/godeliver_state.dart';
-import '../page_acheteur/home_acheteur_screen.dart';
 import 'login_screen.dart';
 import 'inscription_livreur_screen.dart';
 import 'inscription_vendeur_screen.dart';
@@ -26,7 +23,6 @@ class _RegisterScreenState extends State<RegisterScreen>
   final _passwordController = TextEditingController();
 
   bool _obscurePassword = true;
-  bool _isLoading = false;
   UserRole _selectedRole = UserRole.acheteur;
 
   late AnimationController _animController;
@@ -59,83 +55,72 @@ class _RegisterScreenState extends State<RegisterScreen>
     super.dispose();
   }
 
-  void _handleRegister() async {
+  void _handleRegister() {
     if (_formKey.currentState!.validate()) {
-      setState(() => _isLoading = true);
+      // ──────────────────────────────────────────────────────────────
+      // IMPORTANT : on NE crée PAS encore le compte dans Supabase ici.
+      // Les données sont transmises à l'écran suivant qui appellera
+      // signUp() uniquement lorsque TOUTES les étapes seront terminées.
+      // ──────────────────────────────────────────────────────────────
+      final email     = _emailController.text.trim();
+      final password  = _passwordController.text.trim();
+      final firstName = _firstNameController.text.trim();
+      final lastName  = _lastNameController.text.trim();
+      final phone     = _phoneController.text.trim();
 
-      try {
-        String role;
-        if (_selectedRole == UserRole.livreur) {
-          role = 'livreur';
-        } else if (_selectedRole == UserRole.clientVendeur) {
-          role = 'client_vendeur';
-        } else {
-          role = 'acheteur';
-        }
+      String role;
+      if (_selectedRole == UserRole.livreur) {
+        role = 'livreur';
+      } else if (_selectedRole == UserRole.clientVendeur) {
+        role = 'client_vendeur';
+      } else {
+        role = 'acheteur';
+      }
 
-        await SupabaseService.signUp(
-          email: _emailController.text.trim(),
-          password: _passwordController.text.trim(),
-          firstName: _firstNameController.text.trim(),
-          lastName: _lastNameController.text.trim(),
-          phone: _phoneController.text.trim(),
-          role: role,
-        );
-
-        // Sauvegarder localement
-        await goDeliverState.saveProfileToPrefs(
-          name:
-              '${_firstNameController.text.trim()} ${_lastNameController.text.trim()}',
-          email: _emailController.text.trim(),
-          phone: _phoneController.text.trim(),
-        );
-
-        if (!mounted) return;
-
-        ScaffoldMessenger.of(
+      if (_selectedRole == UserRole.livreur) {
+        Navigator.pushReplacement(
           context,
-        ).showSnackBar(const SnackBar(content: Text('Inscription réussie !')));
-
-        if (!mounted) return;
-
-        if (_selectedRole == UserRole.livreur) {
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(
-              builder: (_) => InscriptionLivreurScreen(
-                firstName: _firstNameController.text.trim(),
-                lastName: _lastNameController.text.trim(),
-              ),
+          MaterialPageRoute(
+            builder: (_) => InscriptionLivreurScreen(
+              firstName: firstName,
+              lastName:  lastName,
+              email:     email,
+              password:  password,
+              phone:     phone,
+              role:      role,
             ),
-          );
-        } else if (_selectedRole == UserRole.clientVendeur) {
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(
-              builder: (_) => const InscriptionVendeurScreen(),
-            ),
-          );
-        } else {
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(
-              builder: (_) =>
-                  EmailConfirmationScreen(email: _emailController.text.trim()),
-            ),
-          );
-        }
-      } catch (e) {
-        if (!mounted) return;
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Erreur: ${e.toString()}'),
-            backgroundColor: Colors.red,
-            duration: const Duration(seconds: 4),
           ),
         );
-      } finally {
-        if (mounted) setState(() => _isLoading = false);
+      } else if (_selectedRole == UserRole.clientVendeur) {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (_) => InscriptionVendeurScreen(
+              firstName: firstName,
+              lastName:  lastName,
+              email:     email,
+              password:  password,
+              phone:     phone,
+              role:      role,
+            ),
+          ),
+        );
+      } else {
+        // Acheteur — passer les credentials à EmailConfirmationScreen
+        // qui appellera signUp() avant d'afficher la page de confirmation.
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (_) => EmailConfirmationScreen(
+              email:     email,
+              password:  password,
+              firstName: firstName,
+              lastName:  lastName,
+              phone:     phone,
+              role:      role,
+            ),
+          ),
+        );
       }
     }
   }
@@ -393,7 +378,7 @@ class _RegisterScreenState extends State<RegisterScreen>
                   ],
                 ),
                 child: ElevatedButton(
-                  onPressed: _isLoading ? null : _handleRegister,
+                  onPressed: _handleRegister,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.transparent,
                     shadowColor: Colors.transparent,
@@ -401,24 +386,15 @@ class _RegisterScreenState extends State<RegisterScreen>
                       borderRadius: BorderRadius.circular(8),
                     ),
                   ),
-                  child: _isLoading
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : const Text(
-                          "S'inscrire",
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: 0.2,
-                          ),
-                        ),
+                  child: const Text(
+                    "S'inscrire",
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0.2,
+                    ),
+                  ),
                 ),
               ),
             ),
