@@ -9,7 +9,25 @@ import '../page_acheteur/home_acheteur_screen.dart';
 import '../page_vendeur/home_vendeur_screen.dart';
 
 class InscriptionVendeurScreen extends StatefulWidget {
-  const InscriptionVendeurScreen({super.key});
+  // ── Données de l'étape 1 (register_screen) ─────────────────────
+  // Transmises ici pour que le compte ne soit créé dans Supabase
+  // qu'une fois toutes les étapes complétées (dans _soumettre()).
+  final String firstName;
+  final String lastName;
+  final String email;
+  final String password;
+  final String phone;
+  final String role;
+
+  const InscriptionVendeurScreen({
+    super.key,
+    required this.firstName,
+    required this.lastName,
+    required this.email,
+    required this.password,
+    required this.phone,
+    required this.role,
+  });
 
   @override
   State<InscriptionVendeurScreen> createState() =>
@@ -137,6 +155,10 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
     _fadeAnim = CurvedAnimation(
         parent: _animController, curve: Curves.easeOut);
     _animController.forward();
+
+    // Pré-remplir prénom et nom depuis l'écran d'inscription
+    if (widget.firstName.isNotEmpty) _prenomCtrl.text = widget.firstName;
+    if (widget.lastName.isNotEmpty)  _nomCtrl.text    = widget.lastName;
   }
 
   @override
@@ -189,11 +211,33 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
       builder: (_) => const Center(child: CircularProgressIndicator()),
     );
     try {
-      // Vérifier si l'utilisateur est authentifié
+      // ── ÉTAPE 1 : Créer le compte Auth (signUp différé) ────────
+      // Le compte n'a PAS encore été créé dans Supabase. On le fait
+      // ici, une fois que TOUTES les étapes sont terminées.
+      await SupabaseService.signUp(
+        email:     widget.email,
+        password:  widget.password,
+        firstName: _prenomCtrl.text.trim().isNotEmpty
+            ? _prenomCtrl.text.trim()
+            : widget.firstName,
+        lastName:  _nomCtrl.text.trim().isNotEmpty
+            ? _nomCtrl.text.trim()
+            : widget.lastName,
+        phone:     widget.phone,
+        role:      widget.role,
+      );
+
+      // ── ÉTAPE 2 : Sauvegarder localement ──────────────────────
+      await goDeliverState.saveProfileToPrefs(
+        name:  '${widget.firstName} ${widget.lastName}',
+        email: widget.email,
+        phone: widget.phone,
+      );
+
+      // ── ÉTAPE 3 : Vérifier l'authentification et uploader ─────
       final userId = SupabaseService.client.auth.currentUser?.id;
 
       if (userId != null) {
-        // Utilisateur authentifié → sauvegarder sur Supabase
         String? cnibUrl, photoBoutiqueUrl;
 
         if (_cnibFile != null) {
@@ -222,11 +266,6 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
           if (_shopLatitude != null) 'Latitude': _shopLatitude,
           if (_shopLongitude != null) 'Longitude': _shopLongitude,
         });
-      } else {
-        // Utilisateur non authentifié (email non confirmé) → sauvegarder localement
-        await goDeliverState.saveProfileToPrefs(
-          name: '${_prenomCtrl.text.trim()} ${_nomCtrl.text.trim()}',
-        );
       }
 
       if (!mounted) return;
@@ -257,10 +296,7 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
                       fontSize: 18, fontWeight: FontWeight.bold)),
               const SizedBox(height: 10),
               Text(
-                userId != null
-                    ? 'Votre boutique "${_nomBoutiqueCtrl.text}" a été créée avec succès.'
-                    : 'Votre dossier a été sauvegardé localement.\n'
-                      'Confirmez votre email pour finaliser l\'inscription.',
+                'Votre boutique "${_nomBoutiqueCtrl.text}" a été créée avec succès.',
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                     fontSize: 13, color: Color(0xFF6B7280)),
