@@ -9,6 +9,11 @@ import 'acceptation_livraison_screen.dart';
 import '../../services/godeliver_state.dart';
 import '../../services/supabase_service.dart';
 import '../../services/greeting_helper.dart';
+import 'dart:io';
+import 'dart:convert';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:http/http.dart' as http;
+import 'package:image_picker/image_picker.dart';
 
 class HomeLivreurScreen extends StatefulWidget {
   const HomeLivreurScreen({super.key});
@@ -115,6 +120,110 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
     _animController.dispose();
     goDeliverState.removeListener(_onNouvellesDemandes);
     super.dispose();
+  }
+
+  // ── LOGIQUE DE VERIFICATION D'IDENTITE ──
+  Future<void> _handleAvailabilityChange(bool val) async {
+    if (!val) {
+      // Passer hors ligne ne nécessite pas de vérification
+      goDeliverState.setAvailable(false);
+      return;
+    }
+
+    // Récupérer le profil à jour pour être sûr de capter la demande de l'admin
+    final currentProfile = await SupabaseService.getProfile();
+    final requiresVerification = currentProfile?['requires_identity_verification'] == true;
+    final driverId = currentProfile?['id'];
+    
+    print("=== DEBUG SELFIE ===");
+    print("Driver ID: $driverId");
+    print("Requires Verification: $requiresVerification");
+    print("Current Profile Data: $currentProfile");
+    print("====================");
+
+    if (requiresVerification && driverId != null) {
+      // Afficher une alerte expliquant pourquoi la caméra va s'ouvrir
+      final proceed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text("Vérification d'identité requise"),
+          content: const Text("L'administrateur a demandé une vérification de votre identité. Prenez un selfie pour prouver que c'est bien vous et vous mettre en ligne."),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text("Annuler")),
+            ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text("Prendre Selfie")),
+          ],
+        ),
+      );
+
+      if (proceed != true) return;
+
+      // Ouvrir la caméra
+      final picker = ImagePicker();
+      final pickedFile = await picker.pickImage(
+        source: ImageSource.camera,
+        preferredCameraDevice: CameraDevice.front,
+        maxWidth: 800,
+        imageQuality: 85,
+      );
+
+      if (pickedFile == null) return; // Annulé
+
+      // Afficher un dialogue de chargement
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (ctx) => const Center(child: CircularProgressIndicator()),
+      );
+
+      try {
+        // 10.0.2.2 = émulateur Android, 10.15.52.180 = vrai téléphone (IP WiFi du PC)
+        // 10.0.2.2 pointe vers le localhost (127.0.0.1) de l'ordinateur hôte depuis l'émulateur Android
+        const apiBaseUrl = String.fromEnvironment('API_URL', defaultValue: kIsWeb ? 'http://127.0.0.1:8000' : 'http://10.0.2.2:8000');
+        final uri = Uri.parse("$apiBaseUrl/api/verify-identity/$driverId");
+
+        // Lire les bytes du fichier (compatible Android/iOS sans dart:io)
+        final imageBytes = await pickedFile.readAsBytes();
+
+        var request = http.MultipartRequest('POST', uri);
+        request.files.add(http.MultipartFile.fromBytes(
+          'live_photo',
+          imageBytes,
+          filename: 'selfie.jpg',
+        ));
+
+        var response = await request.send();
+        final responseData = await response.stream.bytesToString();
+        final jsonResponse = jsonDecode(responseData);
+
+        Navigator.pop(context); // Fermer le chargement
+
+        if (response.statusCode == 200 && jsonResponse['status'] == 'success') {
+          // Mise à jour de la DB locale (le backend l'a déjà fait côté serveur)
+          setState(() {
+            _livreurProfile?['requires_identity_verification'] = false;
+          });
+          
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Vérification réussie ! Vous êtes en ligne.'), backgroundColor: Colors.green),
+          );
+          goDeliverState.setAvailable(true);
+        } else {
+          // Échec
+          final msg = jsonResponse['message'] ?? jsonResponse['detail'] ?? 'Erreur inconnue';
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(msg), backgroundColor: Colors.red),
+          );
+        }
+      } catch (e) {
+        Navigator.pop(context); // Fermer le chargement
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text("Erreur de connexion au serveur de vérification: $e"), backgroundColor: Colors.red),
+        );
+      }
+    } else {
+      // Pas de vérification requise
+      goDeliverState.setAvailable(val);
+    }
   }
 
   void _ouvrirPortefeuille() {
@@ -1501,8 +1610,7 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                                   ),
                                   Switch(
                                     value: _isAvailable,
-                                    onChanged: (val) =>
-                                        goDeliverState.setAvailable(val),
+                                    onChanged: (val) => _handleAvailabilityChange(val),
                                     activeColor: const Color(0xFF43A047),
                                   ),
                                 ],

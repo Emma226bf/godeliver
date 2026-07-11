@@ -7,6 +7,44 @@ extension _AdminUtilisateursTab on _AdminDashboardScreenState {
     });
   }
 
+  void _requireSelfieForLivreurs() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text('Forcer le Test d\'Identité ?'),
+        content: const Text('Ceci obligera TOUS les livreurs à prendre un selfie avant de se mettre en ligne.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: ElevatedButton.styleFrom(backgroundColor: _orange, foregroundColor: Colors.white),
+            child: const Text('Confirmer'),
+          ),
+        ],
+      ),
+    );
+    
+    if (confirm == true) {
+      try {
+        await SupabaseService.setRequireIdentityVerificationForAllDrivers(true);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: const Text('Test d\'identité requis pour tous les livreurs'), backgroundColor: _vert,
+                behavior: SnackBarBehavior.floating, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+          );
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Erreur: $e'), backgroundColor: _rouge,
+                behavior: SnackBarBehavior.floating, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+          );
+        }
+      }
+    }
+  }
+
   Widget _buildUtilisateursView() {
     _usersFuture ??= SupabaseService.fetchUsersWithRoles();
     final rolesFiltres = ['Tous', 'livreur', 'client_vendeur', 'admin'];
@@ -37,13 +75,32 @@ extension _AdminUtilisateursTab on _AdminDashboardScreenState {
               ],
             ),
             const Spacer(),
-            GestureDetector(
-              onTap: _refreshUsers,
-              child: Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(color: const Color(0xFFEDF6FB), borderRadius: BorderRadius.circular(10)),
-                child: const Icon(Icons.refresh_rounded, color: _bleu, size: 20),
-              ),
+            Row(
+              children: [
+                GestureDetector(
+                  onTap: _requireSelfieForLivreurs,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    decoration: BoxDecoration(color: _orange.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(10)),
+                    child: Row(
+                      children: const [
+                        Icon(Icons.camera_alt_outlined, color: _orange, size: 18),
+                        SizedBox(width: 8),
+                        Text('Test Identité (Tous)', style: TextStyle(color: _orange, fontWeight: FontWeight.bold, fontSize: 13)),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                GestureDetector(
+                  onTap: _refreshUsers,
+                  child: Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(color: const Color(0xFFEDF6FB), borderRadius: BorderRadius.circular(10)),
+                    child: const Icon(Icons.refresh_rounded, color: _bleu, size: 20),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -225,6 +282,7 @@ extension _AdminUtilisateursTab on _AdminDashboardScreenState {
                         onChangerRole: () => _showChangeRoleDialog(u),
                         onSuspendre: () => _toggleUser(u),
                         onVoirDetails: () => _showUserDetailsDialog(u),
+                        onRequireSelfie: role == 'livreur' ? () => _requireSelfieForUser(u) : null,
                       );
                     }).toList(),
                   ),
@@ -261,6 +319,45 @@ extension _AdminUtilisateursTab on _AdminDashboardScreenState {
         ],
       ),
     );
+  }
+
+  void _requireSelfieForUser(Map<String, dynamic> u) async {
+    final nom = '${u['first_name'] ?? ''} ${u['last_name'] ?? ''}'.trim();
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text('Forcer le Test d\'Identité ?'),
+        content: Text('Ceci obligera le livreur $nom à prendre un selfie avant de se mettre en ligne.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: ElevatedButton.styleFrom(backgroundColor: _orange, foregroundColor: Colors.white),
+            child: const Text('Confirmer'),
+          ),
+        ],
+      ),
+    );
+    
+    if (confirm == true) {
+      try {
+        await SupabaseService.setRequireIdentityVerification(u['id'], true);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Test d\'identité requis pour $nom'), backgroundColor: _vert,
+                behavior: SnackBarBehavior.floating, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+          );
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Erreur: $e'), backgroundColor: _rouge,
+                behavior: SnackBarBehavior.floating, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+          );
+        }
+      }
+    }
   }
 
   void _showChangeRoleDialog(Map<String, dynamic> u) async {
@@ -429,6 +526,7 @@ class _UserCard extends StatefulWidget {
   final VoidCallback onChangerRole;
   final VoidCallback onSuspendre;
   final VoidCallback onVoirDetails;
+  final VoidCallback? onRequireSelfie;
 
   const _UserCard({
     required this.nom,
@@ -442,6 +540,7 @@ class _UserCard extends StatefulWidget {
     required this.onChangerRole,
     required this.onSuspendre,
     required this.onVoirDetails,
+    this.onRequireSelfie,
   });
 
   @override
@@ -585,6 +684,23 @@ class _UserCardState extends State<_UserCard> {
                         ),
                       ),
                     ),
+                    if (widget.onRequireSelfie != null) ...[
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: widget.onRequireSelfie,
+                          icon: const Icon(Icons.camera_alt_outlined, size: 16),
+                          label: const Text('Exiger Selfie'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: _orange,
+                            side: BorderSide(color: _orange.withValues(alpha: 0.4)),
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      ),
+                    ],
                   ]),
                 ],
               ),
