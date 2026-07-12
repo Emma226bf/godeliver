@@ -474,6 +474,21 @@ class SupabaseService {
     await client.from('profiles').update({'role': newRole}).eq('id', userId);
   }
 
+  /// Définit si un livreur doit vérifier son identité (selfie)
+  static Future<void> setRequireIdentityVerification(String userId, bool value) async {
+    await client.from('profiles').update({'requires_identity_verification': value}).eq('id', userId);
+  }
+
+  /// Définit le besoin de vérification d'identité pour TOUS les livreurs
+  static Future<void> setRequireIdentityVerificationForAllDrivers(bool value) async {
+    // Utiliser la fonction RPC pour contourner la politique RLS
+    if (value) {
+      await client.rpc('require_identity_for_all_drivers');
+    } else {
+      await client.from('profiles').update({'requires_identity_verification': value}).eq('role', 'livreur');
+    }
+  }
+
   /// Active ou désactive un compte utilisateur
   static Future<void> toggleUserActive(String userId, bool isActive) async {
     await client
