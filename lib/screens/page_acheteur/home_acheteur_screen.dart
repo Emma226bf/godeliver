@@ -399,6 +399,11 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
   // ── AppBar ───────────────────────────────────────────────────
   SliverAppBar _buildAppBar(double w) {
     final maxW = w > 900 ? 900.0 : w;
+    final showBrandText = w > 420;
+    final showPanierText = w > 375;
+    final showLocationText = w > 340;
+    final spacing = w > 360 ? 8.0 : 4.0;
+
     return SliverAppBar(
       pinned: true,
       floating: true,
@@ -421,29 +426,30 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                     height: 50,
                     fit: BoxFit.contain,
                   ),
-                  Padding(
-                    padding: const EdgeInsets.only(top: 14),
-                    child: ShaderMask(
-                      shaderCallback: (bounds) => const LinearGradient(
-                        colors: [Color(0xFF2196F3), Color(0xFF00BFA5)],
-                      ).createShader(bounds),
-                      child: const Text(
-                        'GoDeliver',
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
+                  if (showBrandText)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 14),
+                      child: ShaderMask(
+                        shaderCallback: (bounds) => const LinearGradient(
+                          colors: [Color(0xFF2196F3), Color(0xFF00BFA5)],
+                        ).createShader(bounds),
+                        child: const Text(
+                          'GoDeliver',
+                          style: TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
                         ),
                       ),
                     ),
-                  ),
                 ],
               ),
               const Spacer(),
               // Localisation
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
+                padding: EdgeInsets.symmetric(
+                  horizontal: showLocationText ? 10 : 8,
                   vertical: 6,
                 ),
                 decoration: BoxDecoration(
@@ -458,24 +464,26 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                       color: _blue,
                       size: 14,
                     ),
-                    const SizedBox(width: 4),
-                    const Text(
-                      'Ouagadougou',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: _blue,
+                    if (showLocationText) ...[
+                      const SizedBox(width: 4),
+                      const Text(
+                        'Ouagadougou',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: _blue,
+                        ),
                       ),
-                    ),
-                    const Icon(
-                      Icons.keyboard_arrow_down_rounded,
-                      color: _blue,
-                      size: 14,
-                    ),
+                      const Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        color: _blue,
+                        size: 14,
+                      ),
+                    ],
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
+              SizedBox(width: spacing),
               // Alertes / Notifications
               GestureDetector(
                 onTap: () => Navigator.push(
@@ -496,7 +504,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
+              SizedBox(width: spacing),
               // Panier avec badge + texte
               GestureDetector(
                 onTap: () => Navigator.push(
@@ -506,8 +514,8 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                   if (mounted) _loadCatalogue();
                 }),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: showPanierText ? 12 : 8,
                     vertical: 7,
                   ),
                   decoration: BoxDecoration(
@@ -529,15 +537,17 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                         color: _white,
                         size: 16,
                       ),
-                      const SizedBox(width: 5),
-                      const Text(
-                        'Panier',
-                        style: TextStyle(
-                          color: _white,
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
+                      if (showPanierText) ...[
+                        const SizedBox(width: 5),
+                        const Text(
+                          'Panier',
+                          style: TextStyle(
+                            color: _white,
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
-                      ),
+                      ],
                       if (_cartCount > 0) ...[
                         const SizedBox(width: 5),
                         Container(
