@@ -176,9 +176,8 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
       );
 
       try {
-        // 10.0.2.2 = émulateur Android, 10.15.52.180 = vrai téléphone (IP WiFi du PC)
-        // 10.0.2.2 pointe vers le localhost (127.0.0.1) de l'ordinateur hôte depuis l'émulateur Android
-        const apiBaseUrl = String.fromEnvironment('API_URL', defaultValue: kIsWeb ? 'http://127.0.0.1:8000' : 'http://10.0.2.2:8000');
+        // URL du backend déployé sur Render
+        const apiBaseUrl = String.fromEnvironment('API_URL', defaultValue: 'https://backend-godeliver.onrender.com');
         final uri = Uri.parse("$apiBaseUrl/api/verify-identity/$driverId");
 
         // Lire les bytes du fichier (compatible Android/iOS sans dart:io)
@@ -1332,9 +1331,14 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                                   ],
                                 ),
                                 // Boutons droite
-                                Row(
-                                  children: [
-                                    // Ouagadougou
+                                Expanded(
+                                  child: SingleChildScrollView(
+                                    scrollDirection: Axis.horizontal,
+                                    reverse: true,
+                                    child: Row(
+                                      mainAxisAlignment: MainAxisAlignment.end,
+                                      children: [
+                                        // Ouagadougou
                                     Container(
                                       padding: const EdgeInsets.symmetric(
                                         horizontal: 10,
@@ -1448,8 +1452,10 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                                     ),
                                   ],
                                 ),
-                              ],
+                              ),
                             ),
+                          ],
+                        ),
 
                             const SizedBox(height: 10),
 

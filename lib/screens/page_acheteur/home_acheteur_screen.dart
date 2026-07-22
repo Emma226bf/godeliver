@@ -439,8 +439,14 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                   ),
                 ],
               ),
-              const Spacer(),
-              // Localisation
+              Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  reverse: true,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      // Localisation
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
@@ -566,6 +572,10 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                         ),
                       ],
                     ],
+                  ),
+                ),
+              ),
+            ],
                   ),
                 ),
               ),
