@@ -1,27 +1,219 @@
+import 'dart:convert';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../Backend/notification_model.dart';
 import '../Backend/notification_repository.dart';
+import 'supabase_service.dart';
 
+/// Service unifié de notifications GoDeliver.
+///
+/// Deux couches complémentaires :
+///   1. Notifications in-app (Supabase) — visibles dans l'onglet cloche
+///      de l'application, persistées en base, avec état lu/non-lu.
+///   2. Push notifications (FCM) — reçues sur le téléphone même quand
+///      l'application est fermée ou en arrière-plan.
+///
+/// Architecture push :
+///   Supabase trigger → Edge Function → FCM → [NotificationService] → écran
 class NotificationService {
   static final NotificationService _instance = NotificationService._internal();
   factory NotificationService() => _instance;
   NotificationService._internal();
 
-  // ─── Initialisation ──────────────────────────────────────────
-  Future<void> initialiser() async {
-    debugPrint('NotificationService initialisé');
-  }
+  static final FlutterLocalNotificationsPlugin _localNotifications =
+      FlutterLocalNotificationsPlugin();
+
+  // Canal Android haute importance (obligatoire Android 8+)
+  static const AndroidNotificationChannel _channel = AndroidNotificationChannel(
+    'godeliver_high_importance',
+    'GoDeliver Notifications',
+    description:
+        'Notifications de livraison, commandes et messages GoDeliver',
+    importance: Importance.max,
+    playSound: true,
+    enableVibration: true,
+  );
 
   // ─── Utilitaire : ID utilisateur courant ─────────────────────
   static String? get _userId =>
       Supabase.instance.client.auth.currentUser?.id;
 
   // ════════════════════════════════════════════════════════════════
-  // ACHETEUR
+  // INITIALISATION
   // ════════════════════════════════════════════════════════════════
 
-  /// Notifier l acheteur que sa commande est acceptée
+  /// Initialisation legacy (compatibilité ancien code)
+  Future<void> initialiser() async {
+    await _initFCM();
+    debugPrint('NotificationService initialisé (FCM + in-app)');
+  }
+
+  /// Initialisation complète appelée depuis main()
+  static Future<void> initialize() async {
+    await _initFCM();
+  }
+
+  static Future<void> _initFCM() async {
+    final messaging = FirebaseMessaging.instance;
+
+    // 1. Demander la permission
+    await messaging.requestPermission(
+      alert: true,
+      badge: true,
+      sound: true,
+    );
+
+    // 2. Créer le canal Android
+    await _localNotifications
+        .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin>()
+        ?.createNotificationChannel(_channel);
+
+    // 3. Initialiser flutter_local_notifications
+    const initSettings = InitializationSettings(
+      android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+      iOS: DarwinInitializationSettings(
+        requestAlertPermission: true,
+        requestBadgePermission: true,
+        requestSoundPermission: true,
+      ),
+    );
+    await _localNotifications.initialize(
+      initSettings,
+      onDidReceiveNotificationResponse: _onNotificationTapped,
+    );
+
+    // 4. Foreground iOS
+    await messaging.setForegroundNotificationPresentationOptions(
+      alert: true,
+      badge: true,
+      sound: true,
+    );
+
+    // 5. Foreground messages
+    FirebaseMessaging.onMessage.listen(_onForegroundMessage);
+
+    // 6. Background tap
+    FirebaseMessaging.onMessageOpenedApp.listen(_onMessageOpenedApp);
+
+    // 7. Terminated tap
+    final initial = await messaging.getInitialMessage();
+    if (initial != null) _handleMessage(initial);
+
+    // 8. Enregistrer le token FCM
+    await _registerToken();
+    messaging.onTokenRefresh.listen(_saveToken);
+  }
+
+  // ════════════════════════════════════════════════════════════════
+  // HANDLERS FCM INTERNES
+  // ════════════════════════════════════════════════════════════════
+
+  static Future<void> _onForegroundMessage(RemoteMessage message) async {
+    debugPrint('FCM foreground: ${message.notification?.title}');
+    await _showLocalNotification(message);
+  }
+
+  static void _onMessageOpenedApp(RemoteMessage message) {
+    debugPrint('FCM opened from background: ${message.data}');
+    _handleMessage(message);
+  }
+
+  static void _onNotificationTapped(NotificationResponse response) {
+    debugPrint('Notification tappée: ${response.payload}');
+    // Navigation vers l'écran concerné selon le payload
+  }
+
+  static Future<void> _showLocalNotification(RemoteMessage message) async {
+    final notification = message.notification;
+    if (notification == null) return;
+
+    await _localNotifications.show(
+      notification.hashCode,
+      notification.title,
+      notification.body,
+      NotificationDetails(
+        android: AndroidNotificationDetails(
+          _channel.id,
+          _channel.name,
+          channelDescription: _channel.description,
+          importance: Importance.max,
+          priority: Priority.high,
+          icon: '@mipmap/ic_launcher',
+          playSound: true,
+          enableVibration: true,
+        ),
+        iOS: const DarwinNotificationDetails(
+          presentAlert: true,
+          presentBadge: true,
+          presentSound: true,
+        ),
+      ),
+      payload: jsonEncode(message.data),
+    );
+  }
+
+  static void _handleMessage(RemoteMessage message) {
+    final type = message.data['type'] ?? '';
+    debugPrint('FCM handle type: $type');
+    // Navigation à implémenter ici selon le type
+  }
+
+  // ════════════════════════════════════════════════════════════════
+  // GESTION DU TOKEN FCM
+  // ════════════════════════════════════════════════════════════════
+
+  static Future<void> _registerToken() async {
+    try {
+      final token = await FirebaseMessaging.instance.getToken();
+      if (token != null) await _saveToken(token);
+    } catch (e) {
+      debugPrint('Erreur token FCM: $e');
+    }
+  }
+
+  static Future<void> _saveToken(String token) async {
+    try {
+      final userId = _userId;
+      if (userId == null) {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('pending_fcm_token', token);
+        return;
+      }
+      await SupabaseService.client.from('device_tokens').upsert({
+        'user_id': userId,
+        'token': token,
+        'platform': 'android',
+        'updated_at': DateTime.now().toIso8601String(),
+      }, onConflict: 'user_id,token');
+      debugPrint('Token FCM sauvegardé');
+    } catch (e) {
+      debugPrint('Erreur sauvegarde token: $e');
+    }
+  }
+
+  /// À appeler après connexion réussie pour enregistrer le token en attente
+  static Future<void> registerPendingToken() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final pending = prefs.getString('pending_fcm_token');
+      if (pending != null) {
+        await _saveToken(pending);
+        await prefs.remove('pending_fcm_token');
+      }
+    } catch (e) {
+      debugPrint('Erreur token en attente: $e');
+    }
+  }
+
+  // ════════════════════════════════════════════════════════════════
+  // ACHETEUR — notifications in-app + push
+  // ════════════════════════════════════════════════════════════════
+
   static Future<void> commandeAcceptee({
     required String acheteurId,
     required String orderId,
@@ -36,7 +228,6 @@ class NotificationService {
     );
   }
 
-  /// Notifier l acheteur que sa commande est refusée
   static Future<void> commandeRefusee({
     required String acheteurId,
     required String orderId,
@@ -51,7 +242,6 @@ class NotificationService {
     );
   }
 
-  /// Notifier l acheteur que la livraison est en route
   static Future<void> livraisonEnRoute({
     required String acheteurId,
     required String orderId,
@@ -65,7 +255,6 @@ class NotificationService {
     );
   }
 
-  /// Notifier l acheteur que la livraison est arrivée
   static Future<void> livraisonLivree({
     required String acheteurId,
     required String orderId,
@@ -83,7 +272,6 @@ class NotificationService {
   // VENDEUR
   // ════════════════════════════════════════════════════════════════
 
-  /// Notifier le vendeur d une nouvelle commande
   static Future<void> nouvelleCommande({
     required String vendeurId,
     required String orderId,
@@ -99,7 +287,6 @@ class NotificationService {
     );
   }
 
-  /// Notifier le vendeur que la commande est payée
   static Future<void> commandePayee({
     required String vendeurId,
     required String orderId,
@@ -118,7 +305,6 @@ class NotificationService {
   // LIVREUR
   // ════════════════════════════════════════════════════════════════
 
-  /// Notifier tous les livreurs d une nouvelle demande
   static Future<void> nouvelleDemandeLivraison({
     required String orderId,
     required String adresse,
@@ -132,7 +318,6 @@ class NotificationService {
     );
   }
 
-  /// Notifier le livreur que la demande a été annulée
   static Future<void> demandeAnnulee({
     required String livreurId,
     required String orderId,
@@ -140,17 +325,16 @@ class NotificationService {
     await NotificationRepository.envoyer(
       userId: livreurId,
       titre: 'Demande annulée ❌',
-      corps: 'La demande de livraison a été annulée par l acheteur.',
+      corps: 'La demande de livraison a été annulée par l\'acheteur.',
       type: NotifType.demandeAnnulee,
       referenceId: orderId,
     );
   }
 
   // ════════════════════════════════════════════════════════════════
-  // ADMIN → TOUS LES ACTEURS
+  // ADMIN
   // ════════════════════════════════════════════════════════════════
 
-  /// Admin envoie un message à un utilisateur spécifique
   static Future<void> messageAdmin({
     required String destinataireId,
     required String titre,
@@ -164,7 +348,6 @@ class NotificationService {
     );
   }
 
-  /// Admin envoie un message à tous les utilisateurs d un rôle
   static Future<void> messageAdminParRole({
     required String role,
     required String titre,
@@ -184,7 +367,7 @@ class NotificationService {
   }
 
   // ════════════════════════════════════════════════════════════════
-  // LECTURE / ÉTAT
+  // LECTURE / ÉTAT (in-app)
   // ════════════════════════════════════════════════════════════════
 
   Stream<List<NotificationModel>> ecouterMesNotifications() {
@@ -218,4 +401,11 @@ class NotificationService {
       type: NotifType.nouveauMessage,
     );
   }
+}
+
+/// Handler background FCM — doit être une fonction top-level
+@pragma('vm:entry-point')
+Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  await Firebase.initializeApp();
+  debugPrint('FCM background: ${message.notification?.title}');
 }
