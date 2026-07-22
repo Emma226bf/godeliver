@@ -9,6 +9,7 @@ import 'acceptation_livraison_screen.dart';
 import '../../services/godeliver_state.dart';
 import '../../services/supabase_service.dart';
 import '../../services/greeting_helper.dart';
+import '../../services/alert_media_service.dart';
 
 class HomeLivreurScreen extends StatefulWidget {
   const HomeLivreurScreen({super.key});
@@ -88,6 +89,10 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
       if (!_shownOrderIds.contains(nouvelleDemande.id)) {
         _shownOrderIds.add(nouvelleDemande.id);
         _isShowingAcceptSheet = true;
+
+        // ── Démarrer la sonnerie IMMÉDIATEMENT dès la détection ──
+        // Cela fonctionne même si le livreur est sur un autre écran de l'app
+        AlertMediaService.startAlert();
         
         AcceptationLivraisonScreen.show(
           context,
@@ -102,6 +107,8 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
           destinationAddress: nouvelleDemande.adresseLivraison,
         ).then((accepted) {
           _isShowingAcceptSheet = false;
+          // Arrêter la sonnerie (au cas où AcceptationLivraisonScreen ne l'a pas fait)
+          AlertMediaService.stopAlert();
           if (accepted == true) {
             goDeliverState.accepterDemande(nouvelleDemande.id);
             // Redirection automatique vers l'écran de livraison active
