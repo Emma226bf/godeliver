@@ -1344,93 +1344,100 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                                 ),
                                 // Boutons droite
                                 Expanded(
-                                  child: SingleChildScrollView(
-                                    scrollDirection: Axis.horizontal,
-                                    reverse: true,
-                                    child: Row(
-                                      mainAxisAlignment: MainAxisAlignment.end,
-                                      children: [
-                                        // Ouagadougou
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 10,
-                                        vertical: 6,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFFE8F5F0),
-                                        borderRadius: BorderRadius.circular(20),
-                                      ),
-                                      child: Row(
-                                        children: const [
-                                          Icon(
-                                            Icons.location_on,
-                                            color: Color(0xFF00BFA5),
-                                            size: 16,
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.end,
+                                    children: [
+                                      // Ouagadougou
+                                      Flexible(
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                            vertical: 6,
                                           ),
-                                          SizedBox(width: 4),
-                                          Text(
-                                            'Ouagadougou',
-                                            style: TextStyle(
-                                              color: Color(0xFF00BFA5),
-                                              fontWeight: FontWeight.w600,
-                                              fontSize: 12,
-                                            ),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFE8F5F0),
+                                            borderRadius: BorderRadius.circular(20),
                                           ),
-                                          SizedBox(width: 2),
-                                          Icon(
-                                            Icons.keyboard_arrow_down_rounded,
-                                            color: Color(0xFF00BFA5),
-                                            size: 16,
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    // Cadeaux
-                                    GestureDetector(
-                                      onTap: () => Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (_) => const CadeauxScreen(),
-                                        ),
-                                      ),
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 12,
-                                          vertical: 6,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          gradient: const LinearGradient(
-                                            colors: [
-                                              Color(0xFFE8F5F0),
-                                              Color(0xFFF7FBFF),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: const [
+                                              Icon(
+                                                Icons.location_on,
+                                                color: Color(0xFF00BFA5),
+                                                size: 16,
+                                              ),
+                                              SizedBox(width: 4),
+                                              Flexible(
+                                                child: Text(
+                                                  'Ouagadougou',
+                                                  style: TextStyle(
+                                                    color: Color(0xFF00BFA5),
+                                                    fontWeight: FontWeight.w600,
+                                                    fontSize: 12,
+                                                  ),
+                                                  overflow: TextOverflow.ellipsis,
+                                                ),
+                                              ),
+                                              SizedBox(width: 2),
+                                              Icon(
+                                                Icons.keyboard_arrow_down_rounded,
+                                                color: Color(0xFF00BFA5),
+                                                size: 16,
+                                              ),
                                             ],
                                           ),
-                                          borderRadius: BorderRadius.circular(
-                                            20,
-                                          ),
-                                        ),
-                                        child: Row(
-                                          children: const [
-                                            Icon(
-                                              Icons.card_giftcard,
-                                              color: Color(0xFF00BFA5),
-                                              size: 18,
-                                            ),
-                                            SizedBox(width: 4),
-                                            Text(
-                                              'Cadeaux',
-                                              style: TextStyle(
-                                                color: Color(0xFF00BFA5),
-                                                fontWeight: FontWeight.w600,
-                                                fontSize: 13,
-                                              ),
-                                            ),
-                                          ],
                                         ),
                                       ),
-                                    ),
-                                    const SizedBox(width: 8),
+                                      const SizedBox(width: 8),
+                                      // Cadeaux
+                                      Flexible(
+                                        child: GestureDetector(
+                                          onTap: () => Navigator.push(
+                                            context,
+                                            MaterialPageRoute(
+                                              builder: (_) => const CadeauxScreen(),
+                                            ),
+                                          ),
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 10,
+                                              vertical: 6,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              gradient: const LinearGradient(
+                                                colors: [
+                                                  Color(0xFFE8F5F0),
+                                                  Color(0xFFF7FBFF),
+                                                ],
+                                              ),
+                                              borderRadius: BorderRadius.circular(20),
+                                            ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: const [
+                                                Icon(
+                                                  Icons.card_giftcard,
+                                                  color: Color(0xFF00BFA5),
+                                                  size: 16,
+                                                ),
+                                                SizedBox(width: 4),
+                                                Flexible(
+                                                  child: Text(
+                                                    'Cadeaux',
+                                                    style: TextStyle(
+                                                      color: Color(0xFF00BFA5),
+                                                      fontWeight: FontWeight.w600,
+                                                      fontSize: 12,
+                                                    ),
+                                                    overflow: TextOverflow.ellipsis,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
                                     // Notifications
                                     GestureDetector(
                                       onTap: () => Navigator.push(
@@ -1465,9 +1472,8 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                                   ],
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
+                            ],
+                          ),
 
                             const SizedBox(height: 10),
 
