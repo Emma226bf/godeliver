@@ -93,21 +93,33 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
           context,
           orderId: nouvelleDemande.id,
           estGain: nouvelleDemande.fraisLivraison.toDouble(),
-          distanceKm: 4.2, 
-          originName: 'Restaurant KFC',
-          originAddress: 'Avenue de l\'Indépendance',
+          distanceKm: 0.0, // Sera enrichi d'un calcul GPS dans une version future
+          originName: nouvelleDemande.origineName,
+          originAddress: nouvelleDemande.adresseDepart.isNotEmpty
+              ? nouvelleDemande.adresseDepart
+              : 'Point de départ',
           destinationName: nouvelleDemande.acheteurNom,
           destinationAddress: nouvelleDemande.adresseLivraison,
         ).then((accepted) {
           _isShowingAcceptSheet = false;
           if (accepted == true) {
             goDeliverState.accepterDemande(nouvelleDemande.id);
+            // Redirection automatique vers l'écran de livraison active
+            if (context.mounted) {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const LivraisonScreen(ongletInitial: 2), // onglet 'En cours'
+                ),
+              );
+            }
           } else {
             goDeliverState.refuserDemande(nouvelleDemande.id, message: 'Expiré ou refusé');
           }
         });
       }
     }
+
   }
 
   @override
@@ -1578,16 +1590,27 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                                           destinationAddress: 'Ouaga 2000',
                                         ).then((accepted) {
                                           if (!context.mounted) return;
-                                          ScaffoldMessenger.of(context).showSnackBar(
-                                            SnackBar(
-                                              content: Text(accepted == true
-                                                  ? 'Proposition d\'achat acceptée ! 🎉'
-                                                  : 'Proposition expirée ou déclinée 🛑'),
-                                              backgroundColor: accepted == true
-                                                  ? const Color(0xFF10B981)
-                                                  : const Color(0xFFEF4444),
-                                            ),
-                                          );
+                                          if (accepted == true) {
+                                            Navigator.push(
+                                              context,
+                                              MaterialPageRoute(
+                                                builder: (_) => const LivraisonScreen(ongletInitial: 2),
+                                              ),
+                                            );
+                                            ScaffoldMessenger.of(context).showSnackBar(
+                                              const SnackBar(
+                                                content: Text('Proposition d\'achat acceptée ! 🎉'),
+                                                backgroundColor: Color(0xFF10B981),
+                                              ),
+                                            );
+                                          } else {
+                                            ScaffoldMessenger.of(context).showSnackBar(
+                                              const SnackBar(
+                                                content: Text('Proposition expirée ou déclinée 🛑'),
+                                                backgroundColor: Color(0xFFEF4444),
+                                              ),
+                                            );
+                                          }
                                         });
                                       },
                                       style: ElevatedButton.styleFrom(

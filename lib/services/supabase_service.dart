@@ -981,6 +981,64 @@ class SupabaseService {
     return response;
   }
 
+  /// Stream Supabase Realtime sur la table `livraisons`.
+  /// Si [livreurId] est fourni, filtre côté Flutter pour ne retourner que :
+  ///   - les livraisons assignées à ce livreur (livreur_id = userId)
+  ///   - les livraisons en attente ouvertes à tous (livreur_id IS NULL + statut = en_attente)
+  /// Ce stream est utilisé par [GoDeliverState] pour déclencher la fiche d'acceptation
+  /// instantanément dès qu'une nouvelle demande est insérée dans Supabase.
+  static Stream<List<Map<String, dynamic>>> getOrdersStream({
+    String? livreurId,
+  }) {
+    final baseStream = client
+        .from('livraisons')
+        .stream(primaryKey: ['id'])
+        .order('created_at', ascending: false);
+
+    if (livreurId == null) return baseStream;
+
+    return baseStream.map((rows) {
+      return rows.where((r) {
+        final rid = r['livreur_id']?.toString();
+        final statut = r['statut']?.toString() ?? '';
+        // Montrer : commandes assignées à CE livreur OU commandes ouvertes en attente
+        return rid == livreurId ||
+            (rid == null && statut == 'en_attente');
+      }).toList();
+    });
+  }
+
+  /// Crée une nouvelle demande de livraison dans la table `livraisons`.
+  /// Retourne la ligne créée (avec l'id généré par Supabase).
+  static Future<Map<String, dynamic>> createOrder(
+    Map<String, dynamic> data,
+  ) async {
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) throw Exception('Non authentifié');
+    final result = await client
+        .from('livraisons')
+        .insert({...data, 'acheteur_id': userId})
+        .select()
+        .single();
+    return result;
+  }
+
+  /// Met à jour le statut d'une livraison.
+  /// [statut] : 'en_attente', 'en_cours', 'livre', 'refuse', 'annule'
+  static Future<void> updateOrderStatus(
+    String orderId,
+    String statut, {
+    String? messageRefus,
+  }) async {
+    await client
+        .from('livraisons')
+        .update({
+          'statut': statut,
+          if (messageRefus != null) 'note_refus': messageRefus,
+        })
+        .eq('id', orderId);
+  }
+
   /// Récupère tous les profils d'utilisateurs ayant le rôle 'livreur'
   static Future<List<Map<String, dynamic>>> fetchLivreurs() async {
     try {
@@ -1162,46 +1220,7 @@ class SupabaseService {
     return result?['code_confirmation'];
   }
 
-  // --- COMMANDES (ORDERS) — gestion via table `orders` ---
-
-  static Future<Map<String, dynamic>> createOrder(
-    Map<String, dynamic> data,
-  ) async {
-    final response = await client.from('orders').insert(data).select().single();
-    return response;
-  }
-
-  static Future<void> updateOrderStatus(
-    String orderId,
-    String status, {
-    String? messageRefus,
-    String? livreurId,
-    String? livreurNom,
-  }) async {
-    final updateData = <String, dynamic>{'statut': status};
-    if (messageRefus != null) updateData['message_refus'] = messageRefus;
-    if (livreurId != null) updateData['livreur_id'] = livreurId;
-    if (livreurNom != null) updateData['livreur_nom'] = livreurNom;
-    await client.from('orders').update(updateData).eq('id', orderId);
-  }
-
-  static Stream<List<Map<String, dynamic>>> getOrdersStream({String? livreurId}) {
-    // Si un livreurId est fourni, filtrer uniquement les commandes de ce livreur
-    // Cela garantit que chaque livreur reçoit en temps réel UNIQUEMENT ses demandes
-    if (livreurId != null) {
-      return client
-          .from('orders')
-          .stream(primaryKey: ['id'])
-          .eq('livreur_id', livreurId)
-          .order('created_at', ascending: false);
-    }
-    // Sans filtre (admin ou usage générique)
-    return client
-        .from('orders')
-        .stream(primaryKey: ['id'])
-        .order('created_at', ascending: false);
-  }
-
+  // --- COMMANDES (ORDERS) — (Migrées vers la table livraisons plus haut) ---
   // --- ADMIN : GESTION ANNONCES ---
 
   /// Récupère toutes les annonces
