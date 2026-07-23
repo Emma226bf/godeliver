@@ -9,6 +9,11 @@ import 'acceptation_livraison_screen.dart';
 import '../../services/godeliver_state.dart';
 import '../../services/supabase_service.dart';
 import '../../services/greeting_helper.dart';
+import 'dart:io';
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import 'package:image_picker/image_picker.dart';
+import '../../services/alert_media_service.dart';
 
 class HomeLivreurScreen extends StatefulWidget {
   const HomeLivreurScreen({super.key});
@@ -88,6 +93,10 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
       if (!_shownOrderIds.contains(nouvelleDemande.id)) {
         _shownOrderIds.add(nouvelleDemande.id);
         _isShowingAcceptSheet = true;
+
+        // ── Démarrer la sonnerie IMMÉDIATEMENT dès la détection ──
+        // Cela fonctionne même si le livreur est sur un autre écran de l'app
+        AlertMediaService.startAlert();
         
         AcceptationLivraisonScreen.show(
           context,
@@ -102,6 +111,8 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
           destinationAddress: nouvelleDemande.adresseLivraison,
         ).then((accepted) {
           _isShowingAcceptSheet = false;
+          // Arrêter la sonnerie (au cas où AcceptationLivraisonScreen ne l'a pas fait)
+          AlertMediaService.stopAlert();
           if (accepted == true) {
             goDeliverState.accepterDemande(nouvelleDemande.id);
             // Redirection automatique vers l'écran de livraison active
@@ -127,6 +138,109 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
     _animController.dispose();
     goDeliverState.removeListener(_onNouvellesDemandes);
     super.dispose();
+  }
+
+  // ── LOGIQUE DE VERIFICATION D'IDENTITE ──
+  Future<void> _handleAvailabilityChange(bool val) async {
+    if (!val) {
+      // Passer hors ligne ne nécessite pas de vérification
+      goDeliverState.setAvailable(false);
+      return;
+    }
+
+    // Récupérer le profil à jour pour être sûr de capter la demande de l'admin
+    final currentProfile = await SupabaseService.getProfile();
+    final requiresVerification = currentProfile?['requires_identity_verification'] == true;
+    final driverId = currentProfile?['id'];
+    
+    print("=== DEBUG SELFIE ===");
+    print("Driver ID: $driverId");
+    print("Requires Verification: $requiresVerification");
+    print("Current Profile Data: $currentProfile");
+    print("====================");
+
+    if (requiresVerification && driverId != null) {
+      // Afficher une alerte expliquant pourquoi la caméra va s'ouvrir
+      final proceed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text("Vérification d'identité requise"),
+          content: const Text("L'administrateur a demandé une vérification de votre identité. Prenez un selfie pour prouver que c'est bien vous et vous mettre en ligne."),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text("Annuler")),
+            ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text("Prendre Selfie")),
+          ],
+        ),
+      );
+
+      if (proceed != true) return;
+
+      // Ouvrir la caméra
+      final picker = ImagePicker();
+      final pickedFile = await picker.pickImage(
+        source: ImageSource.camera,
+        preferredCameraDevice: CameraDevice.front,
+        maxWidth: 800,
+        imageQuality: 85,
+      );
+
+      if (pickedFile == null) return; // Annulé
+
+      // Afficher un dialogue de chargement
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (ctx) => const Center(child: CircularProgressIndicator()),
+      );
+
+      try {
+        // URL du backend déployé sur Render
+        const apiBaseUrl = String.fromEnvironment('API_URL', defaultValue: 'https://backend-godeliver.onrender.com');
+        final uri = Uri.parse("$apiBaseUrl/api/verify-identity/$driverId");
+
+        // Lire les bytes du fichier (compatible Android/iOS sans dart:io)
+        final imageBytes = await pickedFile.readAsBytes();
+
+        var request = http.MultipartRequest('POST', uri);
+        request.files.add(http.MultipartFile.fromBytes(
+          'live_photo',
+          imageBytes,
+          filename: 'selfie.jpg',
+        ));
+
+        var response = await request.send();
+        final responseData = await response.stream.bytesToString();
+        final jsonResponse = jsonDecode(responseData);
+
+        Navigator.pop(context); // Fermer le chargement
+
+        if (response.statusCode == 200 && jsonResponse['status'] == 'success') {
+          // Mise à jour de la DB locale (le backend l'a déjà fait côté serveur)
+          setState(() {
+            _livreurProfile?['requires_identity_verification'] = false;
+          });
+          
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Vérification réussie ! Vous êtes en ligne.'), backgroundColor: Colors.green),
+          );
+          goDeliverState.setAvailable(true);
+        } else {
+          // Échec
+          final msg = jsonResponse['message'] ?? jsonResponse['detail'] ?? 'Erreur inconnue';
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(msg), backgroundColor: Colors.red),
+          );
+        }
+      } catch (e) {
+        Navigator.pop(context); // Fermer le chargement
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text("Erreur de connexion au serveur de vérification: $e"), backgroundColor: Colors.red),
+        );
+      }
+    } else {
+      // Pas de vérification requise
+      goDeliverState.setAvailable(val);
+    }
   }
 
   void _ouvrirPortefeuille() {
@@ -1235,89 +1349,101 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                                   ],
                                 ),
                                 // Boutons droite
-                                Row(
-                                  children: [
-                                    // Ouagadougou
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 10,
-                                        vertical: 6,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFFE8F5F0),
-                                        borderRadius: BorderRadius.circular(20),
-                                      ),
-                                      child: Row(
-                                        children: const [
-                                          Icon(
-                                            Icons.location_on,
-                                            color: Color(0xFF00BFA5),
-                                            size: 16,
+                                Expanded(
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.end,
+                                    children: [
+                                      // Ouagadougou
+                                      Flexible(
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                            vertical: 6,
                                           ),
-                                          SizedBox(width: 4),
-                                          Text(
-                                            'Ouagadougou',
-                                            style: TextStyle(
-                                              color: Color(0xFF00BFA5),
-                                              fontWeight: FontWeight.w600,
-                                              fontSize: 12,
-                                            ),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFE8F5F0),
+                                            borderRadius: BorderRadius.circular(20),
                                           ),
-                                          SizedBox(width: 2),
-                                          Icon(
-                                            Icons.keyboard_arrow_down_rounded,
-                                            color: Color(0xFF00BFA5),
-                                            size: 16,
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    // Cadeaux
-                                    GestureDetector(
-                                      onTap: () => Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (_) => const CadeauxScreen(),
-                                        ),
-                                      ),
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 12,
-                                          vertical: 6,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          gradient: const LinearGradient(
-                                            colors: [
-                                              Color(0xFFE8F5F0),
-                                              Color(0xFFF7FBFF),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: const [
+                                              Icon(
+                                                Icons.location_on,
+                                                color: Color(0xFF00BFA5),
+                                                size: 16,
+                                              ),
+                                              SizedBox(width: 4),
+                                              Flexible(
+                                                child: Text(
+                                                  'Ouagadougou',
+                                                  style: TextStyle(
+                                                    color: Color(0xFF00BFA5),
+                                                    fontWeight: FontWeight.w600,
+                                                    fontSize: 12,
+                                                  ),
+                                                  overflow: TextOverflow.ellipsis,
+                                                ),
+                                              ),
+                                              SizedBox(width: 2),
+                                              Icon(
+                                                Icons.keyboard_arrow_down_rounded,
+                                                color: Color(0xFF00BFA5),
+                                                size: 16,
+                                              ),
                                             ],
                                           ),
-                                          borderRadius: BorderRadius.circular(
-                                            20,
-                                          ),
-                                        ),
-                                        child: Row(
-                                          children: const [
-                                            Icon(
-                                              Icons.card_giftcard,
-                                              color: Color(0xFF00BFA5),
-                                              size: 18,
-                                            ),
-                                            SizedBox(width: 4),
-                                            Text(
-                                              'Cadeaux',
-                                              style: TextStyle(
-                                                color: Color(0xFF00BFA5),
-                                                fontWeight: FontWeight.w600,
-                                                fontSize: 13,
-                                              ),
-                                            ),
-                                          ],
                                         ),
                                       ),
-                                    ),
-                                    const SizedBox(width: 8),
+                                      const SizedBox(width: 8),
+                                      // Cadeaux
+                                      Flexible(
+                                        child: GestureDetector(
+                                          onTap: () => Navigator.push(
+                                            context,
+                                            MaterialPageRoute(
+                                              builder: (_) => const CadeauxScreen(),
+                                            ),
+                                          ),
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 10,
+                                              vertical: 6,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              gradient: const LinearGradient(
+                                                colors: [
+                                                  Color(0xFFE8F5F0),
+                                                  Color(0xFFF7FBFF),
+                                                ],
+                                              ),
+                                              borderRadius: BorderRadius.circular(20),
+                                            ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: const [
+                                                Icon(
+                                                  Icons.card_giftcard,
+                                                  color: Color(0xFF00BFA5),
+                                                  size: 16,
+                                                ),
+                                                SizedBox(width: 4),
+                                                Flexible(
+                                                  child: Text(
+                                                    'Cadeaux',
+                                                    style: TextStyle(
+                                                      color: Color(0xFF00BFA5),
+                                                      fontWeight: FontWeight.w600,
+                                                      fontSize: 12,
+                                                    ),
+                                                    overflow: TextOverflow.ellipsis,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
                                     // Notifications
                                     GestureDetector(
                                       onTap: () => Navigator.push(
@@ -1351,8 +1477,9 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                                     ),
                                   ],
                                 ),
-                              ],
-                            ),
+                              ),
+                            ],
+                          ),
 
                             const SizedBox(height: 10),
 
@@ -1513,8 +1640,7 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                                   ),
                                   Switch(
                                     value: _isAvailable,
-                                    onChanged: (val) =>
-                                        goDeliverState.setAvailable(val),
+                                    onChanged: (val) => _handleAvailabilityChange(val),
                                     activeColor: const Color(0xFF43A047),
                                   ),
                                 ],
