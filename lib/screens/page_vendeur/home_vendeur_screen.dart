@@ -250,7 +250,7 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
               _buildTopBar(w),
               // Contenu scrollable
               Expanded(
-                child: SingleChildScrollView(+-
+                child: SingleChildScrollView(
                   physics: const BouncingScrollPhysics(),
                   padding: const EdgeInsets.only(bottom: 20),
                   child: Column(
