@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'supabase_service.dart';
 import '../Backend/notification_triggers.dart';
 
@@ -24,6 +25,10 @@ class DemandeLivraison {
   final int montantTotal;
   final int fraisLivraison;
   final String adresseLivraison;
+  /// Adresse de départ (boutique / point de collecte)
+  final String adresseDepart;
+  /// Nom du point d'origine (boutique, restaurant, etc.)
+  final String origineName;
   StatutDemande statut;
   String? messageRefus;
   final DateTime dateCreation;
@@ -37,6 +42,8 @@ class DemandeLivraison {
     required this.montantTotal,
     required this.fraisLivraison,
     required this.adresseLivraison,
+    this.adresseDepart = '',
+    this.origineName = 'Boutique',
     this.statut = StatutDemande.enAttente,
     this.messageRefus,
     DateTime? dateCreation,
@@ -57,36 +64,67 @@ class DemandeLivraison {
       montantTotal: montantTotal,
       fraisLivraison: fraisLivraison,
       adresseLivraison: adresseLivraison,
+      adresseDepart: adresseDepart,
+      origineName: origineName,
       statut: statut ?? this.statut,
       messageRefus: messageRefus ?? this.messageRefus,
       dateCreation: dateCreation,
     );
   }
 
+  /// Parse une liste d'articles depuis différents formats possibles :
+  /// - String (nature_colis) → liste à un élément
+  /// - List → convertie en List<String>
+  static List<String> _parseArticles(dynamic raw) {
+    if (raw == null) return [];
+    if (raw is List) return raw.map((e) => e.toString()).toList();
+    if (raw is String && raw.isNotEmpty) return [raw];
+    return [];
+  }
+
+  /// Construit un [DemandeLivraison] depuis les données brutes de la table `livraisons`.
+  /// Compatible avec le join `profiles!acheteur_id` et les colonnes directes.
   static DemandeLivraison fromMap(Map<String, dynamic> map) {
+    // Nom acheteur : depuis le join profiles!acheteur_id ou colonne directe
+    final acheteurData = map['acheteur'] as Map<String, dynamic>?;
+    final acheteurNom = acheteurData != null
+        ? '${acheteurData['first_name'] ?? ''} ${acheteurData['last_name'] ?? ''}'.trim()
+        : (map['acheteur_nom']?.toString() ?? 'Inconnu');
+
     return DemandeLivraison(
-      id: map['id'],
-      acheteurNom: map['acheteur_nom'] ?? 'Inconnu',
-      livreurId: map['livreur_id'],
-      livreurNom: map['livreur_nom'],
-      articles: List<String>.from(map['articles'] ?? []),
-      montantTotal: map['montant_total'] ?? 0,
-      fraisLivraison: map['frais_livraison'] ?? 0,
-      adresseLivraison: map['adresse_livraison'] ?? '',
+      id: map['id']?.toString() ?? '',
+      acheteurNom: acheteurNom.isEmpty ? 'Inconnu' : acheteurNom,
+      livreurId: map['livreur_id']?.toString(),
+      livreurNom: map['livreur_nom']?.toString(),
+      articles: _parseArticles(map['nature_colis'] ?? map['articles']),
+      montantTotal: (map['montant'] as num?)?.toInt() ?? 0,
+      fraisLivraison: (map['frais_livraison'] as num?)?.toInt() ?? 1500,
+      adresseLivraison: map['adresse_arrivee'] ?? map['adresse'] ?? map['adresse_livraison'] ?? '',
+      adresseDepart: map['adresse_depart']?.toString() ?? '',
+      origineName: map['nom_boutique']?.toString() ?? map['shop_name']?.toString() ?? 'Boutique',
       statut: _parseStatut(map['statut']),
-      messageRefus: map['message_refus'],
-      dateCreation: map['created_at'] != null ? DateTime.parse(map['created_at']) : null,
+      messageRefus: map['note_refus']?.toString() ?? map['message_refus']?.toString(),
+      dateCreation: map['created_at'] != null
+          ? DateTime.tryParse(map['created_at'].toString())
+          : null,
     );
   }
 
   static StatutDemande _parseStatut(String? s) {
     switch (s) {
-      case 'acceptee': return StatutDemande.acceptee;
-      case 'refusee': return StatutDemande.refusee;
-      case 'enCours': return StatutDemande.enCours;
-      case 'terminee': return StatutDemande.terminee;
-      case 'annulee': return StatutDemande.annulee;
-      default: return StatutDemande.enAttente;
+      // Valeurs snake_case (table livraisons)
+      case 'en_attente': return StatutDemande.enAttente;
+      case 'en_cours':   return StatutDemande.enCours;
+      case 'livre':      return StatutDemande.terminee;
+      case 'refuse':     return StatutDemande.refusee;
+      case 'annule':     return StatutDemande.annulee;
+      // Valeurs camelCase (ancienne table orders) — rétrocompatibilité
+      case 'acceptee':   return StatutDemande.acceptee;
+      case 'refusee':    return StatutDemande.refusee;
+      case 'enCours':    return StatutDemande.enCours;
+      case 'terminee':   return StatutDemande.terminee;
+      case 'annulee':    return StatutDemande.annulee;
+      default:           return StatutDemande.enAttente;
     }
   }
 }
@@ -161,32 +199,72 @@ class GoDeliverState extends ChangeNotifier {
 
   // ─── Liste des demandes en mémoire (synchro avec Supabase) ───────────────
   List<DemandeLivraison> _demandes = [];
-  StreamSubscription? _ordersSubscription;
+  RealtimeChannel? _ordersChannel;
 
-  /// Initialise le stream en temps réel des commandes.
-  /// Si [livreurId] est fourni, le stream est filtré uniquement sur
-  /// les commandes assignées à ce livreur, garantissant la réception
-  /// immédiate dès qu'une nouvelle commande est insérée dans Supabase.
+  /// Initialise l'écoute en temps réel des commandes.
+  /// Si [livreurId] est fourni, on filtre uniquement sur
+  /// les commandes assignées à ce livreur ou celles ouvertes.
+  /// Au lieu d'utiliser le .stream() qui peut bloquer, on utilise
+  /// un abonnement bas niveau au channel et on fait un SELECT manuel
+  /// pour garantir l'affichage immédiat de l'alerte.
   void initRealtimeOrders({String? livreurId}) {
-    // Annuler l'abonnement précédent pour éviter les doublons
-    _ordersSubscription?.cancel();
-    _ordersSubscription = null;
+    // 1. Fermer le channel existant pour éviter les doublons
+    if (_ordersChannel != null) {
+      SupabaseService.client.removeChannel(_ordersChannel!);
+      _ordersChannel = null;
+    }
+
     try {
-      _ordersSubscription = SupabaseService.getOrdersStream(
-        livreurId: livreurId,
-      ).listen((data) {
-        _demandes = data.map((e) => DemandeLivraison.fromMap(e)).toList();
-        notifyListeners();
-      }, onError: (e) {
-        print("Erreur stream realtime orders: $e");
-      });
+      // 2. Chargement initial manuel
+      _fetchAndFilterOrders(livreurId);
+
+      // 3. Abonnement manuel aux événements de la table 'livraisons'
+      _ordersChannel = SupabaseService.client
+          .channel('public:livraisons')
+          .onPostgresChanges(
+            event: PostgresChangeEvent.all,
+            schema: 'public',
+            table: 'livraisons',
+            callback: (payload) {
+              print("🟢 [REALTIME CHANNEL] Changement détecté : ${payload.eventType}");
+              // Dès qu'on détecte un changement, on rafraîchit la liste
+              _fetchAndFilterOrders(livreurId);
+            },
+          )
+          .subscribe((status, [error]) {
+            print("🟢 [REALTIME STATUS] Statut de connexion: $status");
+          });
     } catch (e) {
-      print("Erreur initialisation realtime orders: $e");
+      print("🔴 [REALTIME ERROR] Erreur initialisation realtime orders: $e");
+    }
+  }
+
+  /// Récupère la liste des livraisons, applique le filtre et notifie l'UI
+  Future<void> _fetchAndFilterOrders(String? livreurId) async {
+    try {
+      final response = await SupabaseService.client
+          .from('livraisons')
+          .select()
+          .order('created_at', ascending: false);
+
+      final rows = List<Map<String, dynamic>>.from(response);
+      final filteredRows = rows.where((r) {
+        final rid = r['livreur_id']?.toString();
+        final statut = r['statut']?.toString() ?? '';
+        // Montrer : commandes assignées à CE livreur OU commandes ouvertes en attente
+        return rid == livreurId || (rid == null && statut == 'en_attente');
+      }).toList();
+
+      _demandes = filteredRows.map((e) => DemandeLivraison.fromMap(e)).toList();
+      print("🟢 [REALTIME FETCH] Commandes en attente après filtrage : ${demandesEnAttente.length}");
+      notifyListeners();
+    } catch (e) {
+      print("🔴 [REALTIME FETCH ERROR] Erreur lors du rafraîchissement des commandes: $e");
     }
   }
 
   /// Appelé depuis HomeLivreurScreen.initState() après authentification.
-  /// Réinitialise le stream en filtrant sur l'ID du livreur connecté.
+  /// Réinitialise l'écoute en filtrant sur l'ID du livreur connecté.
   void reinitForLivreur() {
     final userId = SupabaseService.client.auth.currentUser?.id;
     if (userId != null) {
@@ -196,7 +274,9 @@ class GoDeliverState extends ChangeNotifier {
 
   @override
   void dispose() {
-    _ordersSubscription?.cancel();
+    if (_ordersChannel != null) {
+      SupabaseService.client.removeChannel(_ordersChannel!);
+    }
     super.dispose();
   }
 
@@ -227,17 +307,20 @@ class GoDeliverState extends ChangeNotifier {
     required int fraisLivraison,
     required String adresseLivraison,
     required String acheteurNom,
+    String adresseDepart = '',
+    String nomBoutique = '',
   }) async {
     try {
       final order = await SupabaseService.createOrder({
-        'acheteur_nom': acheteurNom,
-        'livreur_id': livreurId,
-        'livreur_nom': livreurNom,
-        'articles': articles,
-        'montant_total': montantTotal,
+        'livreur_id': livreurId.trim().isEmpty ? null : livreurId.trim(),
+        'livreur_nom': livreurNom.trim().isEmpty ? null : livreurNom.trim(),
+        'nature_colis': articles.join(', '),
+        'montant': montantTotal,
         'frais_livraison': fraisLivraison,
-        'adresse_livraison': adresseLivraison,
-        'statut': 'enAttente'
+        'adresse_arrivee': adresseLivraison,
+        'adresse_depart': adresseDepart,
+        'nom_boutique': nomBoutique,
+        'statut': 'en_attente',
       });
       // ── Notifier tous les livreurs disponibles ──
       final orderId = order['id'] as String? ?? '';
@@ -256,7 +339,8 @@ class GoDeliverState extends ChangeNotifier {
   // ─── Livreur : Accepter une demande ──────────────────────────────────────
   Future<void> accepterDemande(String id) async {
     try {
-      await SupabaseService.updateOrderStatus(id, 'acceptee');
+      // La table livraisons utilise 'en_cours' quand le livreur accepte
+      await SupabaseService.updateOrderStatus(id, 'en_cours');
     } catch (e) {
       print('Erreur accepterDemande: $e');
     }
@@ -265,7 +349,7 @@ class GoDeliverState extends ChangeNotifier {
   // ─── Livreur : Refuser une demande ───────────────────────────────────────
   Future<void> refuserDemande(String id, {String? message}) async {
     try {
-      await SupabaseService.updateOrderStatus(id, 'refusee', messageRefus: message);
+      await SupabaseService.updateOrderStatus(id, 'refuse', messageRefus: message);
     } catch (e) {
       print('Erreur refuserDemande: $e');
     }
@@ -274,7 +358,7 @@ class GoDeliverState extends ChangeNotifier {
   // ─── Livreur : Démarrer la livraison ──────────────────────────────────────
   Future<void> demarrerLivraison(String id) async {
     try {
-      await SupabaseService.updateOrderStatus(id, 'enCours');
+      await SupabaseService.updateOrderStatus(id, 'en_cours');
     } catch (e) {
       print('Erreur demarrerLivraison: $e');
     }
@@ -283,7 +367,7 @@ class GoDeliverState extends ChangeNotifier {
   // ─── Livreur : Terminer la livraison ──────────────────────────────────────
   Future<void> terminerLivraison(String id) async {
     try {
-      await SupabaseService.updateOrderStatus(id, 'terminee');
+      await SupabaseService.updateOrderStatus(id, 'livre');
     } catch (e) {
       print('Erreur terminerLivraison: $e');
     }

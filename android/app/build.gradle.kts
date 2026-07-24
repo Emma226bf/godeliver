@@ -1,21 +1,18 @@
-plugins {
+﻿plugins {
     id("com.android.application")
     id("kotlin-android")
-    // Le plugin Flutter Gradle doit être appliqué après les plugins Android et Kotlin.
     id("dev.flutter.flutter-gradle-plugin")
+    id("com.google.gms.google-services")
 }
-
 android {
     namespace = "com.example.godeliver_2026"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
-
     compileOptions {
         isCoreLibraryDesugaringEnabled = true
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
     }
-
     defaultConfig {
         applicationId = "com.example.godeliver_2026"
         minSdk = flutter.minSdkVersion
@@ -23,22 +20,18 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
-
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName("debug")
         }
     }
 }
-
 kotlin {
-    jvmToolchain(17)
+    jvmToolchain(21)
 }
-
 flutter {
     source = "../.."
 }
-
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")
 }

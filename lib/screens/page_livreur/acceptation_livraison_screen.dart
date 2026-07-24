@@ -58,7 +58,7 @@ class AcceptationLivraisonScreen extends StatefulWidget {
 
 class _AcceptationLivraisonScreenState extends State<AcceptationLivraisonScreen>
     with SingleTickerProviderStateMixin {
-  int _secondsRemaining = 10;
+  int _secondsRemaining = 30;
   Timer? _countdownTimer;
   late AnimationController _pulseController;
   late Animation<double> _pulseAnimation;
@@ -130,7 +130,7 @@ class _AcceptationLivraisonScreenState extends State<AcceptationLivraisonScreen>
   @override
   Widget build(BuildContext context) {
     // Calcul de la progression du compte à rebours
-    final double progress = _secondsRemaining / 10.0;
+    final double progress = _secondsRemaining / 30.0;
 
     // Détermination de la taille physique du bouton (s'agrandit dans les 3 dernières secondes)
     final double buttonHeight = _secondsRemaining <= 3 ? 62.0 : 52.0;

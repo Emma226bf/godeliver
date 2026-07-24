@@ -836,7 +836,7 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
           children: [
             AnimatedContainer(
               duration: const Duration(milliseconds: 200),
-              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
+              padding: const EdgeInsets.symmetric(vertical: 0, horizontal: 12),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
