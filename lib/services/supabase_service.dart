@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:image_picker/image_picker.dart';
+import 'notification_service.dart';
 
 class SupabaseService {
   static final SupabaseClient client = Supabase.instance.client;
@@ -726,11 +727,50 @@ class SupabaseService {
         ...annonceData,
         'is_approved': false,
       });
+      // Notify all admins about new pending annonce
+      try {
+        await NotificationService.messageAdminParRole(
+          role: 'admin1',
+          titre: 'Nouvelle annonce en attente',
+          corps: 'Une nouvelle annonce a été soumise et nécessite votre approbation.',
+
+        );
+        await NotificationService.messageAdminParRole(
+          role: 'admin2',
+          titre: 'Nouvelle annonce en attente',
+          corps: 'Une nouvelle annonce a été soumise et nécessite votre approbation.',
+
+        );
+        await NotificationService.messageAdminParRole(
+          role: 'admin3',
+          titre: 'Nouvelle annonce en attente',
+          corps: 'Une nouvelle annonce a été soumise et nécessite votre approbation.',
+
+        );
+        await NotificationService.messageAdminParRole(
+          role: 'superadmin',
+          titre: 'Nouvelle annonce en attente',
+          corps: 'Une nouvelle annonce a été soumise et nécessite votre approbation.',
+
+        );
+      } catch (e) {
+        print('Erreur notification admin lors de l\'ajout d\'annonce: $e');
+      }
     } catch (e) {
       print('Erreur insertion annonce: $e');
       throw Exception("Erreur d'insertion de l'annonce : $e");
     }
   }
+  /// Supprime une annonce (utilisé pour le refus)
+  static Future<void> deleteAnnonce(String annonceId) async {
+    try {
+      await client.from('annonces').delete().eq('id', annonceId);
+    } catch (e) {
+      print('Erreur suppression annonce: $e');
+      throw Exception('Erreur lors de la suppression de l\'annonce : $e');
+    }
+  }
+
   /// Ajoute un nouveau produit dans la base (utilisé en interne)
   static Future<void> addProduct(Map<String, dynamic> productData) async {
     try {
