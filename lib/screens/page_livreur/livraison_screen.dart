@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'dart:math';
 import 'detail_livraison_screen.dart';
 import '../../Backend/notification_triggers.dart';
+import '../../services/supabase_service.dart';
 
 
 class Livraison {
@@ -63,6 +64,7 @@ class _LivraisonScreenState extends State<LivraisonScreen>
     setState(() {});
     try {
       await NotificationTriggers.livreurRefuse(orderId);
+await SupabaseService.client.from('orders').update({'statut': 'annule'}).eq('id', orderId);
       // Update status locally
       setState(() {
         final idx = _livraisons.indexWhere((l) => l.id == orderId);
