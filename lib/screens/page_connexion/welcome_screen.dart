@@ -73,7 +73,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                 left: -80,
                 child: _decorCircle(
                   220,
-                  const Color(0xFFB2E8D5).withValues(alpha: 0.35),
+                  const Color(0xFFB2E8D5).withOpacity(0.35),
                 ),
               ),
               Positioned(
@@ -81,7 +81,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                 right: -60,
                 child: _decorCircle(
                   180,
-                  const Color(0xFFB3D9F5).withValues(alpha: 0.3),
+                  const Color(0xFFB3D9F5).withOpacity(0.3),
                 ),
               ),
               Positioned(
@@ -89,7 +89,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                 right: -50,
                 child: _decorCircle(
                   130,
-                  const Color(0xFFC8F0E0).withValues(alpha: 0.25),
+                  const Color(0xFFC8F0E0).withOpacity(0.25),
                 ),
               ),
 
@@ -148,11 +148,11 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                                     vertical: 28,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.92),
+                                    color: Colors.white.withOpacity(0.92),
                                     borderRadius: BorderRadius.circular(18),
                                     boxShadow: [
                                       BoxShadow(
-                                        color: Colors.blue.withValues(alpha: 0.07),
+                                        color: Colors.blue.withOpacity(0.07),
                                         blurRadius: 30,
                                         offset: const Offset(0, 10),
                                       ),
@@ -177,7 +177,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                                               BoxShadow(
                                                 color: const Color(
                                                   0xFF00C48C,
-                                                ).withValues(alpha: 0.3),
+                                                ).withOpacity(0.3),
                                                 blurRadius: 12,
                                                 offset: const Offset(0, 4),
                                               ),
