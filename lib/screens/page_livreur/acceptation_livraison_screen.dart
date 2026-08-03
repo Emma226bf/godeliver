@@ -10,6 +10,7 @@ class AcceptationLivraisonScreen extends StatefulWidget {
   final String originAddress;
   final String destinationName;
   final String destinationAddress;
+  final String packageDetails;
 
   const AcceptationLivraisonScreen({
     super.key,
@@ -20,6 +21,7 @@ class AcceptationLivraisonScreen extends StatefulWidget {
     required this.originAddress,
     required this.destinationName,
     required this.destinationAddress,
+    required this.packageDetails,
   });
 
   /// Affiche cette interface sous forme de bottom sheet
@@ -32,6 +34,7 @@ class AcceptationLivraisonScreen extends StatefulWidget {
     required String originAddress,
     required String destinationName,
     required String destinationAddress,
+    required String packageDetails,
   }) {
     return showModalBottomSheet<bool>(
       context: context,
@@ -48,6 +51,7 @@ class AcceptationLivraisonScreen extends StatefulWidget {
         originAddress: originAddress,
         destinationName: destinationName,
         destinationAddress: destinationAddress,
+        packageDetails: packageDetails,
       ),
     );
   }
@@ -318,6 +322,56 @@ class _AcceptationLivraisonScreenState extends State<AcceptationLivraisonScreen>
                               ),
                             ),
                           ],
+                        ),
+                      ],
+                    ),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 14.0),
+                      child: Divider(color: Color(0xFF1E293B)),
+                    ),
+                    // Détails du Colis
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          margin: const EdgeInsets.only(top: 2.0),
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF3B82F6).withOpacity(0.15),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.inventory_2_rounded,
+                            color: Color(0xFF3B82F6),
+                            size: 18,
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Colis à livrer',
+                                style: TextStyle(
+                                  color: Color(0xFF64748B),
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                widget.packageDetails.isNotEmpty ? widget.packageDetails : 'Détails non spécifiés',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
                         ),
                       ],
                     ),

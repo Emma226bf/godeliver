@@ -34,13 +34,11 @@ Future<void> main() async {
 
   // 4. Charger le profil local
   await goDeliverState.loadProfileFromPrefs();
-
   // 5. Initialiser l'écouteur d'authentification
   SupabaseService.initAuthListener();
-
   // 6. Initialiser les notifications push (FCM + local)
   await NotificationService.initialize();
-
+  // 7. Lancer l'application
   runApp(const MyApp());
 }
 
