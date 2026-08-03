@@ -1,8 +1,12 @@
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
+import 'firebase_options.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'screens/page_connexion/welcome_screen.dart';
 import 'services/godeliver_state.dart';
-import 'services/supabase_service.dart'; // <-- ajout
+import 'services/supabase_service.dart';
+import 'services/notification_service.dart';
 import 'theme/app_theme.dart';
 
 /// RouteObserver global — utilisé par HomeAcheteurScreen pour détecter le retour
@@ -12,14 +16,29 @@ final RouteObserver<ModalRoute<void>> routeObserver =
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  // 1. Initialiser Firebase (obligatoire avant FCM)
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
+
+  // 2. Enregistrer le handler background FCM
+  //    (doit être appelé avant tout autre code Firebase)
+  FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+
+  // 3. Initialiser Supabase
   await Supabase.initialize(
     url: 'https://heggnetpnzlwsujxijnj.supabase.co',
     anonKey: 'sb_publishable_94sc-gcVJYctrhp_JRqL1A_RFmoQSv2',
   );
+
+  // 4. Charger le profil local
   await goDeliverState.loadProfileFromPrefs();
 
-  // Initialise l'écouteur d'authentification pour recharger le profil à chaque reconnexion
+  // 5. Initialiser l'écouteur d'authentification
   SupabaseService.initAuthListener();
+
+  // 6. Initialiser les notifications push (FCM + local)
+  await NotificationService.initialize();
 
   runApp(const MyApp());
 }

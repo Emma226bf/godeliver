@@ -281,6 +281,7 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
   // ─── BUILD ────────────────────────────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
+    final w = MediaQuery.of(context).size.width;
     return Scaffold(
       backgroundColor: _bgLight,
       body: FadeTransition(
@@ -288,7 +289,7 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
         child: SafeArea(
           child: Column(
             children: [
-              _buildTopBar(),
+              _buildTopBar(w),
               // Contenu scrollable
               Expanded(
                 child: SingleChildScrollView(
@@ -321,7 +322,8 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
   // ─── Top Bar ──────────────────────────────────────────────────────────────
   // Barre de recherche supprimée : remplacée par un badge de localisation
   // dynamique de la boutique, calculé via les coordonnées GPS du profil.
-  Widget _buildTopBar() {
+  Widget _buildTopBar(double w) {
+    final showBrandText = w > 360;
     return Container(
       color: Colors.white,
       child: Padding(
@@ -339,22 +341,23 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
                       height: 50,
                       fit: BoxFit.contain,
                     ),
-                    Padding(
-                      padding: const EdgeInsets.only(top: 14),
-                      child: ShaderMask(
-                        shaderCallback: (bounds) => const LinearGradient(
-                          colors: [Color(0xFF2196F3), Color(0xFF00BFA5)],
-                        ).createShader(bounds),
-                        child: const Text(
-                          'GoDeliver',
-                          style: TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
+                    if (showBrandText)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 14),
+                        child: ShaderMask(
+                          shaderCallback: (bounds) => const LinearGradient(
+                            colors: [Color(0xFF2196F3), Color(0xFF00BFA5)],
+                          ).createShader(bounds),
+                          child: const Text(
+                            'GoDeliver',
+                            style: TextStyle(
+                              fontSize: 24,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                            ),
                           ),
                         ),
                       ),
-                    ),
                   ],
                 ),
                 const Spacer(),
@@ -390,7 +393,7 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
                           ),
                         const SizedBox(width: 6),
                         ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 110),
+                          constraints: BoxConstraints(maxWidth: showBrandText ? 110 : 80),
                           child: Text(
                             _shopLocationLabel,
                             maxLines: 1,
@@ -875,7 +878,7 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
           children: [
             AnimatedContainer(
               duration: const Duration(milliseconds: 200),
-              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
+              padding: const EdgeInsets.symmetric(vertical: 0, horizontal: 12),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
