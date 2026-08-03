@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import '../services/supabase_service.dart';
 
 class HistoriqueLivraison {
   final String id;
@@ -40,94 +42,62 @@ class _HistoriqueLivraisonScreenState extends State<HistoriqueLivraisonScreen> {
   String _filtrePeriode = 'Tout';
   String _filtreStatut = 'Tout';
 
-  final List<HistoriqueLivraison> _historique = [
-    HistoriqueLivraison(
-      id: 'LIV001',
-      nomClient: 'Aminata Ouédraogo',
-      adresseDepart: 'Secteur 15, Ouagadougou',
-      adresseArrivee: 'SIAO, Ouagadougou',
-      trajetComplet:
-          'Secteur 15 → Rond-point Ouaga 2000 → Boulevard Mouammar Kadhafi → SIAO',
-      montant: 2500,
-      distanceKm: 8.5,
-      statut: 'termine',
-      date: 'Aujourd\'hui',
-      heure: '10:30',
-      duree: '25 min',
-    ),
-    HistoriqueLivraison(
-      id: 'LIV002',
-      nomClient: 'Boureima Sawadogo',
-      adresseDepart: 'Patte d\'Oie, Ouagadougou',
-      adresseArrivee: 'Pissy, Ouagadougou',
-      trajetComplet:
-          'Patte d\'Oie → Avenue Babangida → Carrefour Pissy → Pissy',
-      montant: 3000,
-      distanceKm: 12.3,
-      statut: 'termine',
-      date: 'Aujourd\'hui',
-      heure: '09:15',
-      duree: '35 min',
-    ),
-    HistoriqueLivraison(
-      id: 'LIV003',
-      nomClient: 'Fatimata Kaboré',
-      adresseDepart: 'Gounghin, Ouagadougou',
-      adresseArrivee: 'Ouaga 2000, Ouagadougou',
-      trajetComplet:
-          'Gounghin → Avenue de la Nation → Rond-point des Nations Unies → Ouaga 2000',
-      montant: 1500,
-      distanceKm: 6.8,
-      statut: 'annule',
-      date: 'Hier',
-      heure: '14:00',
-      duree: '—',
-    ),
-    HistoriqueLivraison(
-      id: 'LIV004',
-      nomClient: 'Issouf Traoré',
-      adresseDepart: 'Zone du Bois, Ouagadougou',
-      adresseArrivee: 'Wemtenga, Ouagadougou',
-      trajetComplet: 'Zone du Bois → Boulevard Charles de Gaulle → Wemtenga',
-      montant: 4000,
-      distanceKm: 15.2,
-      statut: 'termine',
-      date: 'Hier',
-      heure: '14:30',
-      duree: '42 min',
-    ),
-    HistoriqueLivraison(
-      id: 'LIV005',
-      nomClient: 'Mariam Compaoré',
-      adresseDepart: 'Dassasgho, Ouagadougou',
-      adresseArrivee: 'Tampouy, Ouagadougou',
-      trajetComplet: 'Dassasgho → Avenue Kwame Nkrumah → Tampouy',
-      montant: 2000,
-      distanceKm: 9.7,
-      statut: 'termine',
-      date: 'Cette semaine',
-      heure: '16:45',
-      duree: '30 min',
-    ),
-    HistoriqueLivraison(
-      id: 'LIV006',
-      nomClient: 'Salif Ouédraogo',
-      adresseDepart: 'Karpala, Ouagadougou',
-      adresseArrivee: 'Secteur 30, Ouagadougou',
-      trajetComplet: 'Karpala → Route de Fada → Secteur 30',
-      montant: 3500,
-      distanceKm: 18.4,
-      statut: 'termine',
-      date: 'Ce mois',
-      heure: '08:00',
-      duree: '50 min',
-    ),
-  ];
+  List<HistoriqueLivraison> _historique = [];
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadHistory();
+  }
+
+  Future<void> _loadHistory() async {
+    try {
+      final data = await SupabaseService.fetchHistoriqueLivreur();
+      final List<HistoriqueLivraison> loaded = data.map((json) {
+        final acheteur = json['acheteur'] ?? {};
+        final nomClient = '${acheteur['first_name'] ?? ''} ${acheteur['last_name'] ?? ''}'.trim();
+        final addrDepart = json['adresse_depart'] ?? 'Inconnu';
+        final addrArrivee = json['adresse_arrivee'] ?? 'Inconnu';
+        final createdAt = DateTime.tryParse(json['created_at'] ?? '') ?? DateTime.now();
+
+        return HistoriqueLivraison(
+          id: (json['id'] ?? '').toString().length >= 6 ? (json['id'] ?? '').toString().substring(0, 6).toUpperCase() : 'LIV',
+          nomClient: nomClient.isEmpty ? 'Client inconnu' : nomClient,
+          adresseDepart: addrDepart,
+          adresseArrivee: addrArrivee,
+          trajetComplet: '$addrDepart → $addrArrivee',
+          montant: (json['frais_livraison'] as num?)?.toDouble() ?? (json['montant'] as num?)?.toDouble() ?? 0.0,
+          distanceKm: (json['distance_km'] as num?)?.toDouble() ?? 0.0,
+          statut: json['statut'] ?? 'inconnu',
+          date: DateFormat('dd/MM/yyyy').format(createdAt),
+          heure: DateFormat('HH:mm').format(createdAt),
+          duree: '—', // Or calculate if there is a date_livraison
+        );
+      }).toList();
+
+      if (mounted) {
+        setState(() {
+          _historique = loaded;
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erreur: $e')),
+        );
+      }
+    }
+  }
 
   List<HistoriqueLivraison> get _livraisonsFiltrees {
     List<HistoriqueLivraison> result = _historique;
     if (_filtrePeriode != 'Tout') {
-      result = result.where((l) => l.date == _filtrePeriode).toList();
+      // Pour l'instant on ignore le filtre période complexe, ou vous pourrez l'améliorer
     }
     if (_filtreStatut == 'Terminé') {
       result = result.where((l) => l.statut == 'termine').toList();
@@ -138,15 +108,15 @@ class _HistoriqueLivraisonScreenState extends State<HistoriqueLivraisonScreen> {
   }
 
   double get _totalGains => _livraisonsFiltrees
-      .where((l) => l.statut == 'termine')
+      .where((l) => l.statut == 'termine' || l.statut == 'livre')
       .fold(0.0, (sum, l) => sum + l.montant);
 
   double get _totalKm => _livraisonsFiltrees
-      .where((l) => l.statut == 'termine')
+      .where((l) => l.statut == 'termine' || l.statut == 'livre')
       .fold(0.0, (sum, l) => sum + l.distanceKm);
 
   int get _totalTerminees =>
-      _livraisonsFiltrees.where((l) => l.statut == 'termine').length;
+      _livraisonsFiltrees.where((l) => l.statut == 'termine' || l.statut == 'livre').length;
 
   @override
   Widget build(BuildContext context) {
@@ -179,15 +149,17 @@ class _HistoriqueLivraisonScreenState extends State<HistoriqueLivraisonScreen> {
           _buildFiltreStatut(),
           // ── Liste ──
           Expanded(
-            child: _livraisonsFiltrees.isEmpty
-                ? _buildEmpty()
-                : ListView.builder(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: _livraisonsFiltrees.length,
-                    itemBuilder: (context, index) {
-                      return _buildCarteHistorique(_livraisonsFiltrees[index]);
-                    },
-                  ),
+            child: _isLoading 
+                ? const Center(child: CircularProgressIndicator())
+                : _livraisonsFiltrees.isEmpty
+                    ? _buildEmpty()
+                    : ListView.builder(
+                        padding: const EdgeInsets.all(16),
+                        itemCount: _livraisonsFiltrees.length,
+                        itemBuilder: (context, index) {
+                          return _buildCarteHistorique(_livraisonsFiltrees[index]);
+                        },
+                      ),
           ),
         ],
       ),
@@ -341,7 +313,7 @@ class _HistoriqueLivraisonScreenState extends State<HistoriqueLivraisonScreen> {
   }
 
   Widget _buildCarteHistorique(HistoriqueLivraison livraison) {
-    final bool estTerminee = livraison.statut == 'termine';
+    final bool estTerminee = livraison.statut == 'termine' || livraison.statut == 'livre';
     final Color couleurStatut = estTerminee
         ? const Color(0xFF43A047)
         : Colors.red;

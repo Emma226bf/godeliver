@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'transfert_argent_screen.dart';
+import '../services/supabase_service.dart';
 
 class HistoriquePaiementsScreen extends StatefulWidget {
   const HistoriquePaiementsScreen({super.key});
@@ -12,43 +14,34 @@ class HistoriquePaiementsScreen extends StatefulWidget {
 class _HistoriquePaiementsScreenState extends State<HistoriquePaiementsScreen> {
   int _selectedTab = 0; // 0 for Transactions, 1 for Transfer
 
-  final List<Map<String, dynamic>> _transactions = [
-    {
-      'name': 'Retrait Orange Money',
-      'category': 'Retrait',
-      'date': '07/08/2022 9:40 PM',
-      'amount': -3000,
-      'currency': 'FCFA',
-    },
-    {
-      'name': 'Retrait Moov Money',
-      'category': 'Retrait',
-      'date': '07/08/2022 8:34 PM',
-      'amount': -3000,
-      'currency': 'FCFA',
-    },
-    {
-      'name': 'Paiement Client',
-      'category': 'Paiement',
-      'date': '07/08/2022 3:18 AM',
-      'amount': 5000,
-      'currency': 'FCFA',
-    },
-    {
-      'name': 'Retrait Télécel',
-      'category': 'Retrait',
-      'date': '07/08/2022 2:45 AM',
-      'amount': -3000,
-      'currency': 'FCFA',
-    },
-    {
-      'name': 'Paiement Client',
-      'category': 'Paiement',
-      'date': '06/08/2022 11:20 PM',
-      'amount': 4500,
-      'currency': 'FCFA',
-    },
-  ];
+  List<Map<String, dynamic>> _transactions = [];
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadTransactions();
+  }
+
+  Future<void> _loadTransactions() async {
+    setState(() {
+      _isLoading = true;
+    });
+    try {
+      final transactions = await SupabaseService.fetchTransactionsForUser();
+      setState(() {
+        _transactions = transactions;
+      });
+    } catch (e) {
+      print('Erreur de chargement des transactions: $e');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
+  }
 
   static const Color _blue = Color(0xFF2979FF);
   static const Color _lightBlue = Color(0xFFE3F2FD);
@@ -129,7 +122,11 @@ class _HistoriquePaiementsScreenState extends State<HistoriquePaiementsScreen> {
                 color: Colors.white,
                 borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
               ),
-              child: ListView.separated(
+              child: _isLoading 
+                ? const Center(child: CircularProgressIndicator())
+                : _transactions.isEmpty
+                  ? const Center(child: Text('Aucune transaction récente.', style: TextStyle(color: Colors.grey)))
+                  : ListView.separated(
                 padding: const EdgeInsets.only(top: 25, bottom: 20),
                 itemCount: _transactions.length,
                 separatorBuilder: (context, index) => const Divider(
@@ -140,7 +137,19 @@ class _HistoriquePaiementsScreenState extends State<HistoriquePaiementsScreen> {
                 ),
                 itemBuilder: (context, index) {
                   final tx = _transactions[index];
-                  final isNegative = tx['amount'] < 0;
+                  final amount = (tx['amount'] as num?)?.toDouble() ?? 0.0;
+                  final isNegative = amount < 0;
+                  final name = tx['description']?.toString() ?? 'Transaction';
+                  final category = amount < 0 ? 'Retrait' : 'Dépôt';
+                  final currency = 'FCFA';
+                  
+                  String dateStr = '';
+                  if (tx['created_at'] != null) {
+                    try {
+                      final dt = DateTime.parse(tx['created_at']);
+                      dateStr = DateFormat('dd/MM/yyyy h:mm a').format(dt);
+                    } catch (_) {}
+                  }
 
                   return Padding(
                     padding: const EdgeInsets.symmetric(
@@ -170,7 +179,7 @@ class _HistoriquePaiementsScreenState extends State<HistoriquePaiementsScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                tx['name'],
+                                name,
                                 style: const TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.bold,
@@ -179,7 +188,7 @@ class _HistoriquePaiementsScreenState extends State<HistoriquePaiementsScreen> {
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                tx['category'],
+                                category,
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: Colors.grey.shade500,
@@ -193,7 +202,7 @@ class _HistoriquePaiementsScreenState extends State<HistoriquePaiementsScreen> {
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
                             Text(
-                              tx['date'],
+                              dateStr,
                               style: TextStyle(
                                 fontSize: 10,
                                 color: Colors.grey.shade400,
@@ -201,7 +210,7 @@ class _HistoriquePaiementsScreenState extends State<HistoriquePaiementsScreen> {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              '${isNegative ? "-" : "+"}${tx['amount'].abs().toStringAsFixed(0)} ${tx['currency']}',
+                              '${isNegative ? "-" : "+"}${amount.abs().toStringAsFixed(0)} $currency',
                               style: TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.bold,
