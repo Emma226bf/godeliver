@@ -637,14 +637,14 @@ class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
               if (nomCtrl.text.isNotEmpty && prixCtrl.text.isNotEmpty) {
                 Navigator.pop(context);
                 setState(() => _isLoading = true);
-                await SupabaseService.addProduct({
+                await SupabaseService.addAnnonce({
                   'shop_id': _shopId,
                   'name': nomCtrl.text,
                   'price': int.tryParse(prixCtrl.text) ?? 0,
                   'stock': int.tryParse(stockCtrl.text) ?? 0,
                   'category': categorie,
                 });
-                _snack('Produit ajouté !', _green);
+                _snack('Annonce soumise pour validation !', _green);
                 _loadData();
               }
             },
