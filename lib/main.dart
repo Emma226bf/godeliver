@@ -8,6 +8,7 @@ import 'services/godeliver_state.dart';
 import 'services/supabase_service.dart';
 import 'services/notification_service.dart';
 import 'theme/app_theme.dart';
+import 'package:godeliver_2026/navigation.dart';
 
 /// RouteObserver global — utilisé par HomeAcheteurScreen pour détecter le retour
 final RouteObserver<ModalRoute<void>> routeObserver =
@@ -33,15 +34,14 @@ Future<void> main() async {
 
   // 4. Charger le profil local
   await goDeliverState.loadProfileFromPrefs();
-
   // 5. Initialiser l'écouteur d'authentification
   SupabaseService.initAuthListener();
-
   // 6. Initialiser les notifications push (FCM + local)
   await NotificationService.initialize();
-
+  // 7. Lancer l'application
   runApp(const MyApp());
 }
+
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
@@ -49,6 +49,7 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: navigatorKey,
       debugShowCheckedModeBanner: false,
       title: 'GoDeliver',
       theme: AppTheme.lightTheme,

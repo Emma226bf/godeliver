@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'package:godeliver_2026/navigation.dart';
+import 'package:godeliver_2026/screens/page_livreur/incoming_delivery_screen.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
@@ -8,6 +10,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../Backend/notification_model.dart';
 import '../Backend/notification_repository.dart';
 import 'supabase_service.dart';
+import 'alert_media_service.dart';
 
 /// Service unifié de notifications GoDeliver.
 ///
@@ -115,7 +118,12 @@ class NotificationService {
 
   static Future<void> _onForegroundMessage(RemoteMessage message) async {
     debugPrint('FCM foreground: ${message.notification?.title}');
-    await _showLocalNotification(message);
+    final type = message.data['type'] ?? '';
+    if (type == 'nouvelleDemande') {
+      _handleMessage(message);
+    } else {
+      await _showLocalNotification(message);
+    }
   }
 
   static void _onMessageOpenedApp(RemoteMessage message) {
@@ -160,7 +168,24 @@ class NotificationService {
   static void _handleMessage(RemoteMessage message) {
     final type = message.data['type'] ?? '';
     debugPrint('FCM handle type: $type');
-    // Navigation à implémenter ici selon le type
+    if (type == 'nouvelleDemande') {
+      final orderId = message.data['orderId'] ?? '';
+      final address = message.data['adresse'] ?? '';
+      final amount = message.data['montant'] ?? '';
+      if (orderId.isNotEmpty) {
+        navigatorKey.currentState?.push(
+          MaterialPageRoute(
+            builder: (_) => IncomingDeliveryScreen(
+              orderId: orderId,
+              address: address,
+              amount: amount,
+            ),
+          ),
+        );
+      }
+    } else {
+      // existing handling for other types (placeholder)
+    }
   }
 
   // ════════════════════════════════════════════════════════════════
@@ -408,4 +433,12 @@ class NotificationService {
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp();
   debugPrint('FCM background: ${message.notification?.title}');
+  final type = message.data['type'] ?? '';
+  if (type == 'nouvelleDemande') {
+    try {
+      AlertMediaService.startAlert();
+    } catch (e) {
+      debugPrint('Erreur startAlert background: $e');
+    }
+  }
 }

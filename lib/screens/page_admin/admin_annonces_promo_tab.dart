@@ -425,7 +425,7 @@ extension _AdminAnnoncesPromoTab on _AdminDashboardScreenState {
                             onPressed: () async {
                               try {
                                 await SupabaseService.approveAnnonce(annonce['id']);
-                                setState(() {
+                                _mutate(() {
                                   _annoncesFuture = SupabaseService.fetchAnnonces();
                                 });
                                 ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Annonce publiée ✅')));
