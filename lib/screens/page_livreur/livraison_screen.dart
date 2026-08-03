@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+
 import 'dart:math';
 import 'detail_livraison_screen.dart';
+import '../../Backend/notification_triggers.dart';
+
 
 class Livraison {
   final String id;
@@ -54,6 +57,40 @@ class _LivraisonScreenState extends State<LivraisonScreen>
   late TabController _tabController;
   String _filtreUrgence = 'Disponible';
   String _filtreDistance = 'Disponible';
+  
+
+  Future<void> _refuserLivraison(String orderId) async {
+    setState(() {});
+    try {
+      await NotificationTriggers.livreurRefuse(orderId);
+      // Update status locally
+      setState(() {
+        final idx = _livraisons.indexWhere((l) => l.id == orderId);
+        if (idx != -1) {
+          _livraisons[idx] = Livraison(
+            id: _livraisons[idx].id,
+            nomClient: _livraisons[idx].nomClient,
+            adresseDepart: _livraisons[idx].adresseDepart,
+            adresseArrivee: _livraisons[idx].adresseArrivee,
+            natureColis: _livraisons[idx].natureColis,
+            urgence: _livraisons[idx].urgence,
+            statut: 'annule',
+            montant: _livraisons[idx].montant,
+            date: _livraisons[idx].date,
+            heure: _livraisons[idx].heure,
+            telephone: _livraisons[idx].telephone,
+            distanceKm: _livraisons[idx].distanceKm,
+            tempsEstimeMin: _livraisons[idx].tempsEstimeMin,
+            codeConfirmation: _livraisons[idx].codeConfirmation,
+          );
+        }
+      });
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Livraison refusée')));
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erreur lors du refus: $e')));
+    }
+    setState(() {});
+  }
 
   final List<Livraison> _livraisons = [
     Livraison(
@@ -643,7 +680,7 @@ class _LivraisonScreenState extends State<LivraisonScreen>
                     const Spacer(),
                     if (livraison.statut == 'en_attente') ...[
                       OutlinedButton(
-                        onPressed: () {},
+                        onPressed: () => _refuserLivraison(livraison.id),
                         style: OutlinedButton.styleFrom(
                           side: const BorderSide(color: Colors.red),
                           foregroundColor: Colors.red,

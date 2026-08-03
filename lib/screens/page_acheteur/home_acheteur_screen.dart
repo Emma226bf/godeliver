@@ -544,82 +544,8 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                   ),
                 ),
               ),
-              const SizedBox(width: 4),
               SizedBox(width: spacing),
               // Panier avec badge + texte
-              Flexible(
-                child: GestureDetector(
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const PanierScreen()),
-                  ).then((_) {
-                    if (mounted) _loadCatalogue();
-                  }),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 7,
-                    ),
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(colors: [_blue, _teal]),
-                      borderRadius: BorderRadius.circular(20),
-                      boxShadow: [
-                        BoxShadow(
-                          color: _blue.withValues(alpha: 0.25),
-                          blurRadius: 8,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.shopping_basket_rounded,
-                          color: _white,
-                          size: 16,
-                        ),
-                        const SizedBox(width: 5),
-                        const Flexible(
-                          child: Text(
-                            'Panier',
-                            style: TextStyle(
-                              color: _white,
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        if (_cartCount > 0) ...[
-                          const SizedBox(width: 5),
-                          Container(
-                            width: 18,
-                            height: 18,
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              shape: BoxShape.circle,
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.15),
-                                  blurRadius: 4,
-                                ),
-                              ],
-                            ),
-                            child: Center(
-                              child: Text(
-                                '$_cartCount',
-                                style: const TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.bold,
-                                  color: _blue,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
               GestureDetector(
                 onTap: () => Navigator.push(
                   context,
