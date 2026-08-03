@@ -49,9 +49,6 @@ class _LoginScreenState extends State<LoginScreen>
     super.dispose();
   }
 
-  /// Construit l'écran admin approprié selon le niveau :
-  /// 'super_admin' → écran dédié SuperAdminDashboardScreen
-  /// tout autre niveau ('admin1', 'admin2', 'admin3') → AdminDashboardScreen
   Widget _adminScreenFor(String adminLevel) {
     if (adminLevel == 'super_admin') {
       return const SuperAdminDashboardScreen();
@@ -72,7 +69,6 @@ class _LoginScreenState extends State<LoginScreen>
 
       await SupabaseService.updateLastSeen();
 
-      // ── ÉTAPE 1 : Vérifier si c'est un admin ─────────────────
       final email = _emailController.text.trim().toLowerCase();
       String? adminLevel;
 
@@ -90,7 +86,6 @@ class _LoginScreenState extends State<LoginScreen>
       if (!mounted) return;
 
       if (adminLevel != null) {
-        // ─── Admin → écran dédié selon le niveau ───
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(builder: (_) => _adminScreenFor(adminLevel!)),
@@ -98,7 +93,6 @@ class _LoginScreenState extends State<LoginScreen>
         return;
       }
 
-      // ── ÉTAPE 2 : Utilisateur normal → vérifier role ─────────
       final profile = await SupabaseService.getProfile();
       if (!mounted) return;
 
@@ -118,7 +112,6 @@ class _LoginScreenState extends State<LoginScreen>
           );
           break;
         default:
-          // acheteur ou rôle inconnu
           Navigator.pushReplacement(
             context,
             MaterialPageRoute(builder: (_) => const HomeAcheteurScreen()),
@@ -134,6 +127,40 @@ class _LoginScreenState extends State<LoginScreen>
       );
     } finally {
       if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  // ─── Mot de passe oublié ──────────────────────────────────────
+  void _handleForgotPassword() async {
+    final email = _emailController.text.trim();
+    if (email.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Veuillez d'abord saisir votre adresse email."),
+          backgroundColor: Color(0xFFF59E0B),
+        ),
+      );
+      return;
+    }
+
+    try {
+      await SupabaseService.client.auth.resetPasswordForEmail(email);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Un lien de réinitialisation a été envoyé à $email'),
+          backgroundColor: const Color(0xFF43A047),
+          duration: const Duration(seconds: 5),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Erreur: ${e.toString()}'),
+          backgroundColor: Colors.red,
+        ),
+      );
     }
   }
 
@@ -160,33 +187,16 @@ class _LoginScreenState extends State<LoginScreen>
               Positioned(
                 top: -60,
                 left: -80,
-                child: _decorCircle(
-                  220,
-                  const Color(0xFFB2E8D5).withValues(alpha: 0.35),
-                ),
+                child: _decorCircle(220, const Color(0xFFB2E8D5).withValues(alpha: 0.35)),
               ),
               Positioned(
                 bottom: -40,
                 right: -60,
-                child: _decorCircle(
-                  180,
-                  const Color(0xFFB3D9F5).withValues(alpha: 0.3),
-                ),
-              ),
-              Positioned(
-                top: 100,
-                right: -50,
-                child: _decorCircle(
-                  130,
-                  const Color(0xFFC8F0E0).withValues(alpha: 0.25),
-                ),
+                child: _decorCircle(180, const Color(0xFFB3D9F5).withValues(alpha: 0.3)),
               ),
               Center(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 24,
-                    vertical: 32,
-                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
                   child: FadeTransition(
                     opacity: _fadeAnim,
                     child: SlideTransition(
@@ -197,7 +207,7 @@ class _LoginScreenState extends State<LoginScreen>
                           Builder(
                             builder: (context) {
                               final screenHeight = MediaQuery.of(context).size.height;
-                              final logoSize = (screenHeight * 0.35).clamp(150.0, 300.0);
+                              final logoSize = (screenHeight * 0.27).clamp(110.0, 230.0);
                               return Image.asset(
                                 'assets/logo_transparent.png',
                                 width: logoSize,
@@ -215,7 +225,7 @@ class _LoginScreenState extends State<LoginScreen>
                               letterSpacing: 0.1,
                             ),
                           ),
-                          const SizedBox(height: 36),
+                          const SizedBox(height: 28),
                           _buildFormCard(),
                           const SizedBox(height: 16),
                           _buildAccesRapide(),
@@ -244,52 +254,83 @@ class _LoginScreenState extends State<LoginScreen>
     return Container(
       constraints: const BoxConstraints(maxWidth: 480),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.92),
-        borderRadius: BorderRadius.circular(18),
+        color: Colors.white.withValues(alpha: 0.97),
+        borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: Colors.blue.withValues(alpha: 0.07),
-            blurRadius: 30,
+            color: const Color(0xFF2196F3).withValues(alpha: 0.08),
+            blurRadius: 32,
             offset: const Offset(0, 10),
           ),
         ],
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 36),
+      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
       child: Form(
         key: _formKey,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // ── Titre ──────────────────────────────────────────
             const Center(
               child: Text(
                 'Connexion',
                 style: TextStyle(
-                  fontSize: 20,
+                  fontSize: 22,
                   fontWeight: FontWeight.bold,
-                  color: Colors.black,
+                  color: Color(0xFF1A1A2E),
                 ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            const Center(
+              child: Text(
+                'Bienvenue ! Connectez-vous à votre compte.',
+                style: TextStyle(fontSize: 12.5, color: Color(0xFF9CA3AF)),
               ),
             ),
             const SizedBox(height: 28),
 
             // ── Email ──────────────────────────────────────────
-            _buildLabel('Email'),
+            _buildLabel('Adresse email'),
             const SizedBox(height: 6),
             _buildTextField(
               controller: _emailController,
-              hint: 'Entrer votre email',
+              hint: 'exemple@email.com',
+              prefixIcon: const Icon(Icons.email_outlined, color: Color(0xFF2196F3), size: 20),
               keyboardType: TextInputType.emailAddress,
               validator: (v) =>
                   (v == null || v.isEmpty) ? 'Veuillez saisir votre email' : null,
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 16),
 
             // ── Mot de passe ───────────────────────────────────
-            _buildLabel('Mot de passe'),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                _buildLabel('Mot de passe'),
+                TextButton(
+                  onPressed: _handleForgotPassword,
+                  style: TextButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(0, 0),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: const Text(
+                    'Mot de passe oublié ?',
+                    style: TextStyle(
+                      color: Color(0xFF2196F3),
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: 6),
             _buildTextField(
               controller: _passwordController,
-              hint: 'Entrer votre mot de passe',
+              hint: '••••••••',
+              prefixIcon: const Icon(Icons.lock_outline, color: Color(0xFF2196F3), size: 20),
               obscureText: _obscurePassword,
               suffixIcon: IconButton(
                 icon: Icon(
@@ -297,24 +338,23 @@ class _LoginScreenState extends State<LoginScreen>
                   color: const Color(0xFF9CA3AF),
                   size: 20,
                 ),
-                onPressed: () =>
-                    setState(() => _obscurePassword = !_obscurePassword),
+                onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
               ),
               validator: (v) =>
                   (v == null || v.isEmpty) ? 'Veuillez saisir votre mot de passe' : null,
             ),
-            const SizedBox(height: 28),
+            const SizedBox(height: 24),
 
             // ── Bouton Se connecter ────────────────────────────
             SizedBox(
               width: double.infinity,
-              height: 46,
+              height: 48,
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
                     colors: [Color(0xFF2196F3), Color(0xFF00C48C)],
                   ),
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(10),
                   boxShadow: [
                     BoxShadow(
                       color: const Color(0xFF00C48C).withValues(alpha: 0.3),
@@ -329,15 +369,15 @@ class _LoginScreenState extends State<LoginScreen>
                     backgroundColor: Colors.transparent,
                     shadowColor: Colors.transparent,
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(10),
                     ),
                   ),
                   child: _isLoading
                       ? const SizedBox(
-                          width: 20,
-                          height: 20,
+                          width: 22,
+                          height: 22,
                           child: CircularProgressIndicator(
-                            strokeWidth: 2,
+                            strokeWidth: 2.5,
                             color: Colors.white,
                           ),
                         )
@@ -345,15 +385,70 @@ class _LoginScreenState extends State<LoginScreen>
                           'Se connecter',
                           style: TextStyle(
                             color: Colors.white,
-                            fontSize: 15,
+                            fontSize: 15.5,
                             fontWeight: FontWeight.w600,
-                            letterSpacing: 0.2,
+                            letterSpacing: 0.3,
                           ),
                         ),
                 ),
               ),
             ),
-            const SizedBox(height: 18),
+
+            const SizedBox(height: 20),
+
+            // ── Séparateur ─────────────────────────────────────
+            Row(
+              children: [
+                Expanded(child: Divider(color: Colors.grey.shade300)),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Text(
+                    'ou continuer avec',
+                    style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
+                  ),
+                ),
+                Expanded(child: Divider(color: Colors.grey.shade300)),
+              ],
+            ),
+
+            const SizedBox(height: 16),
+
+            // ── Boutons sociaux ─────────────────────────────────
+            Row(
+              children: [
+                Expanded(
+                  child: _buildSocialButton(
+                    icon: _googleIcon(),
+                    label: 'Google',
+                    onTap: () {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Connexion Google — bientôt disponible'),
+                          backgroundColor: Color(0xFF4285F4),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _buildSocialButton(
+                    icon: _facebookIcon(),
+                    label: 'Facebook',
+                    onTap: () {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Connexion Facebook — bientôt disponible'),
+                          backgroundColor: Color(0xFF1877F2),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 20),
 
             // ── Lien inscription ───────────────────────────────
             Center(
@@ -375,6 +470,84 @@ class _LoginScreenState extends State<LoginScreen>
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSocialButton({
+    required Widget icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 12),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF8FAFF),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: const Color(0xFFE5E7EB), width: 1.2),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            icon,
+            const SizedBox(width: 8),
+            Text(
+              label,
+              style: const TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF374151),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _googleIcon() {
+    return Container(
+      width: 20,
+      height: 20,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: Colors.grey.shade300),
+        color: Colors.white,
+      ),
+      child: const Center(
+        child: Text(
+          'G',
+          style: TextStyle(
+            color: Color(0xFF4285F4),
+            fontSize: 12,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _facebookIcon() {
+    return Container(
+      width: 20,
+      height: 20,
+      decoration: const BoxDecoration(
+        color: Color(0xFF1877F2),
+        shape: BoxShape.circle,
+      ),
+      child: const Center(
+        child: Text(
+          'f',
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 13,
+            fontWeight: FontWeight.bold,
+            height: 1.3,
+          ),
         ),
       ),
     );
@@ -431,7 +604,6 @@ class _LoginScreenState extends State<LoginScreen>
                 );
               }),
               const SizedBox(width: 8),
-              // Démo admin → Super Admin (écran dédié) pour tout voir
               _boutonAcces('Admin', Icons.admin_panel_settings_outlined, () {
                 Navigator.pushReplacement(
                   context,
@@ -478,7 +650,7 @@ class _LoginScreenState extends State<LoginScreen>
       text,
       style: const TextStyle(
         fontSize: 13.5,
-        fontWeight: FontWeight.w500,
+        fontWeight: FontWeight.w600,
         color: Color(0xFF374151),
       ),
     );
@@ -487,6 +659,7 @@ class _LoginScreenState extends State<LoginScreen>
   Widget _buildTextField({
     required TextEditingController controller,
     required String hint,
+    Widget? prefixIcon,
     TextInputType keyboardType = TextInputType.text,
     bool obscureText = false,
     Widget? suffixIcon,
@@ -500,29 +673,27 @@ class _LoginScreenState extends State<LoginScreen>
       style: const TextStyle(fontSize: 14, color: Color(0xFF1A1A2E)),
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle: const TextStyle(color: Color(0xFFD1D5DB)),
+        hintStyle: const TextStyle(color: Color(0xFFBEC3CB), fontSize: 14),
+        prefixIcon: prefixIcon,
         suffixIcon: suffixIcon,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 12,
-        ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
         filled: true,
-        fillColor: Colors.white,
+        fillColor: const Color(0xFFF0F6FF),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(7),
-          borderSide: const BorderSide(color: Color(0xFFD1D5DB), width: 1),
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: Color(0xFFCBDCF8), width: 1.2),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(7),
-          borderSide: const BorderSide(color: Color(0xFF2196F3), width: 1.6),
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: Color(0xFF2196F3), width: 1.8),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(7),
+          borderRadius: BorderRadius.circular(10),
           borderSide: const BorderSide(color: Color(0xFFEF4444), width: 1),
         ),
         focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(7),
-          borderSide: const BorderSide(color: Color(0xFFEF4444), width: 1.6),
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: Color(0xFFEF4444), width: 1.8),
         ),
       ),
     );

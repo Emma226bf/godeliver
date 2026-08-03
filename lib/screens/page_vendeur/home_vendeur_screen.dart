@@ -133,26 +133,7 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
   int _currentBanner = 0;
   Timer? _bannerTimer;
 
-  final List<BannerData> _banners = const [
-    BannerData(
-      title: 'Obtenez votre\nfibre orange à 0f',
-      subtitle: 'Offre limitée',
-      buttonLabel: 'En savoir plus',
-      gradient: [Colors.black, Colors.orange, Colors.orange],
-    ),
-    BannerData(
-      title: 'Reabonnez-vous a votre fibre CanalBox \ndès 15 000 FCFA',
-      subtitle: 'Pour tout reabonnement',
-      buttonLabel: 'Voir plus',
-      gradient: [Colors.black, Colors.black, Colors.white],
-    ),
-    BannerData(
-      title: 'Nouveautés\nTextile & Mode',
-      subtitle: 'Découvrez la collection',
-      buttonLabel: 'Voir tout',
-      gradient: [Color(0xFF4527A0), Color(0xFF7C4DFF), Color(0xFF9575CD)],
-    ),
-  ];
+  late final List<BannerData> _banners;
 
   late AnimationController _animController;
   late Animation<double> _fadeAnim;
@@ -206,6 +187,67 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
   @override
   void initState() {
     super.initState();
+    
+    _banners = [
+      BannerData(
+        title: 'Obtenez votre\nfibre orange à 0f',
+        subtitle: 'Offre limitée',
+        buttonLabel: 'En savoir plus',
+        gradient: const [Colors.black, Colors.orange, Colors.orange],
+        onButtonTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => Scaffold(
+                appBar: AppBar(title: const Text('Offre Orange')),
+                body: const Center(
+                  child: Text('Cette offre n\'est pas encore disponible.'),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+      BannerData(
+        title: 'Reabonnez-vous a votre fibre CanalBox \ndès 15 000 FCFA',
+        subtitle: 'Pour tout reabonnement',
+        buttonLabel: 'Voir plus',
+        gradient: const [Colors.black, Colors.black, Colors.white],
+        onButtonTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => Scaffold(
+                appBar: AppBar(title: const Text('Offre CanalBox')),
+                body: const Center(
+                  child: Text('Cette offre n\'est pas encore disponible.'),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+      BannerData(
+        title: 'Nouveautés\nTextile & Mode',
+        subtitle: 'Découvrez la collection',
+        buttonLabel: 'Voir tout',
+        gradient: const [Color(0xFF4527A0), Color(0xFF7C4DFF), Color(0xFF9575CD)],
+        onButtonTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => Scaffold(
+                appBar: AppBar(title: const Text('Textile & Mode')),
+                body: const Center(
+                  child: Text('La collection n\'est pas encore disponible.'),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    ];
+
     _fetchProducts();
     _loadShopLocation();
     _loadProfilePrenom();
@@ -239,6 +281,7 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
   // ─── BUILD ────────────────────────────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
+    final w = MediaQuery.of(context).size.width;
     return Scaffold(
       backgroundColor: _bgLight,
       body: FadeTransition(
@@ -246,7 +289,7 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
         child: SafeArea(
           child: Column(
             children: [
-              _buildTopBar(),
+              _buildTopBar(w),
               // Contenu scrollable
               Expanded(
                 child: SingleChildScrollView(
@@ -279,7 +322,8 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
   // ─── Top Bar ──────────────────────────────────────────────────────────────
   // Barre de recherche supprimée : remplacée par un badge de localisation
   // dynamique de la boutique, calculé via les coordonnées GPS du profil.
-  Widget _buildTopBar() {
+  Widget _buildTopBar(double w) {
+    final showBrandText = w > 360;
     return Container(
       color: Colors.white,
       child: Padding(
@@ -297,22 +341,23 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
                       height: 50,
                       fit: BoxFit.contain,
                     ),
-                    Padding(
-                      padding: const EdgeInsets.only(top: 14),
-                      child: ShaderMask(
-                        shaderCallback: (bounds) => const LinearGradient(
-                          colors: [Color(0xFF2196F3), Color(0xFF00BFA5)],
-                        ).createShader(bounds),
-                        child: const Text(
-                          'GoDeliver',
-                          style: TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
+                    if (showBrandText)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 14),
+                        child: ShaderMask(
+                          shaderCallback: (bounds) => const LinearGradient(
+                            colors: [Color(0xFF2196F3), Color(0xFF00BFA5)],
+                          ).createShader(bounds),
+                          child: const Text(
+                            'GoDeliver',
+                            style: TextStyle(
+                              fontSize: 24,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                            ),
                           ),
                         ),
                       ),
-                    ),
                   ],
                 ),
                 const Spacer(),
@@ -348,7 +393,7 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
                           ),
                         const SizedBox(width: 6),
                         ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 110),
+                          constraints: BoxConstraints(maxWidth: showBrandText ? 110 : 80),
                           child: Text(
                             _shopLocationLabel,
                             maxLines: 1,
@@ -565,7 +610,7 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
                     ],
                   ),
                   GestureDetector(
-                    onTap: () {},
+                    onTap: b.onButtonTap,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 14,

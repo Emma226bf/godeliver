@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import '../services/supabase_service.dart';
+import '../../services/supabase_service.dart';
 
 class HistoriqueLivraison {
   final String id;

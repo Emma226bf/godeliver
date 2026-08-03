@@ -399,6 +399,11 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
   // ── AppBar ───────────────────────────────────────────────────
   SliverAppBar _buildAppBar(double w) {
     final maxW = w > 900 ? 900.0 : w;
+    final showBrandText = w > 420;
+    final showPanierText = w > 375;
+    final showLocationText = w > 340;
+    final spacing = w > 360 ? 8.0 : 4.0;
+
     return SliverAppBar(
       pinned: true,
       floating: true,
@@ -421,22 +426,23 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                     height: 50,
                     fit: BoxFit.contain,
                   ),
-                  Padding(
-                    padding: const EdgeInsets.only(top: 14),
-                    child: ShaderMask(
-                      shaderCallback: (bounds) => const LinearGradient(
-                        colors: [Color(0xFF2196F3), Color(0xFF00BFA5)],
-                      ).createShader(bounds),
-                      child: const Text(
-                        'GoDeliver',
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
+                  if (showBrandText)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 14),
+                      child: ShaderMask(
+                        shaderCallback: (bounds) => const LinearGradient(
+                          colors: [Color(0xFF2196F3), Color(0xFF00BFA5)],
+                        ).createShader(bounds),
+                        child: const Text(
+                          'GoDeliver',
+                          style: TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
                         ),
                       ),
                     ),
-                  ),
                 ],
               ),
               const Spacer(),
@@ -481,6 +487,43 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                 ),
               ),
               const SizedBox(width: 4),
+              Container(
+                padding: EdgeInsets.symmetric(
+                  horizontal: showLocationText ? 10 : 8,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: _blue.withValues(alpha: 0.06),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.location_on_rounded,
+                      color: _blue,
+                      size: 14,
+                    ),
+                    if (showLocationText) ...[
+                      const SizedBox(width: 4),
+                      const Text(
+                        'Ouagadougou',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: _blue,
+                        ),
+                      ),
+                      const Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        color: _blue,
+                        size: 14,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              SizedBox(width: spacing),
               // Alertes / Notifications
               GestureDetector(
                 onTap: () => Navigator.push(
@@ -501,81 +544,78 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                   ),
                 ),
               ),
-              const SizedBox(width: 4),
+              SizedBox(width: spacing),
               // Panier avec badge + texte
-              Flexible(
-                child: GestureDetector(
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const PanierScreen()),
-                  ).then((_) {
-                    if (mounted) _loadCatalogue();
-                  }),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 7,
-                    ),
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(colors: [_blue, _teal]),
-                      borderRadius: BorderRadius.circular(20),
-                      boxShadow: [
-                        BoxShadow(
-                          color: _blue.withValues(alpha: 0.25),
-                          blurRadius: 8,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.shopping_basket_rounded,
-                          color: _white,
-                          size: 16,
-                        ),
+              GestureDetector(
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const PanierScreen()),
+                ).then((_) {
+                  if (mounted) _loadCatalogue();
+                }),
+                child: Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: showPanierText ? 12 : 8,
+                    vertical: 7,
+                  ),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(colors: [_blue, _teal]),
+                    borderRadius: BorderRadius.circular(20),
+                    boxShadow: [
+                      BoxShadow(
+                        color: _blue.withValues(alpha: 0.25),
+                        blurRadius: 8,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.shopping_basket_rounded,
+                        color: _white,
+                        size: 16,
+                      ),
+                      if (showPanierText) ...[
                         const SizedBox(width: 5),
-                        const Flexible(
-                          child: Text(
-                            'Panier',
-                            style: TextStyle(
-                              color: _white,
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                            ),
-                            overflow: TextOverflow.ellipsis,
+                        const Text(
+                          'Panier',
+                          style: TextStyle(
+                            color: _white,
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
                           ),
                         ),
-                        if (_cartCount > 0) ...[
-                          const SizedBox(width: 5),
-                          Container(
-                            width: 18,
-                            height: 18,
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              shape: BoxShape.circle,
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.15),
-                                  blurRadius: 4,
-                                ),
-                              ],
-                            ),
-                            child: Center(
-                              child: Text(
-                                '$_cartCount',
-                                style: const TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.bold,
-                                  color: _blue,
-                                ),
+                      ],
+                      if (_cartCount > 0) ...[
+                        const SizedBox(width: 5),
+                        Container(
+                          width: 18,
+                          height: 18,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.15),
+                                blurRadius: 4,
+                              ),
+                            ],
+                          ),
+                          child: Center(
+                            child: Text(
+                              '$_cartCount',
+                              style: const TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                                color: _blue,
                               ),
                             ),
                           ),
-                        ],
+                        ),
                       ],
-                    ),
+                    ],
                   ),
                 ),
               ),

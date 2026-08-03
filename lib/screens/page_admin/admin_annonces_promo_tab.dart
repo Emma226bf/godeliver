@@ -413,6 +413,29 @@ extension _AdminAnnoncesPromoTab on _AdminDashboardScreenState {
                         ),
                       ),
                       const SizedBox(width: 12),
+                      if (annonce['is_approved'] != true)
+                        Expanded(
+                          child: ElevatedButton.icon(
+                            icon: const Icon(Icons.check, color: Colors.white),
+                            label: const Text('Approuver'),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.green,
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                            ),
+                            onPressed: () async {
+                              try {
+                                await SupabaseService.approveAnnonce(annonce['id']);
+                                setState(() {
+                                  _annoncesFuture = SupabaseService.fetchAnnonces();
+                                });
+                                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Annonce publiée ✅')));
+                              } catch (e) {
+                                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erreur : $e')));
+                              }
+                            },
+                          ),
+                        ),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: GestureDetector(
                           onTap: () => _supprimerAnnonce(annonce),

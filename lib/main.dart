@@ -1,9 +1,14 @@
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
+import 'firebase_options.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'screens/page_connexion/welcome_screen.dart';
 import 'services/godeliver_state.dart';
-import 'services/supabase_service.dart'; // <-- ajout
+import 'services/supabase_service.dart';
+import 'services/notification_service.dart';
 import 'theme/app_theme.dart';
+import 'screens/page_connexion/update_password_screen.dart' as update_password;
 
 /// RouteObserver global — utilisé par HomeAcheteurScreen pour détecter le retour
 final RouteObserver<ModalRoute<void>> routeObserver =
@@ -12,24 +17,63 @@ final RouteObserver<ModalRoute<void>> routeObserver =
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  // 1. Initialiser Firebase (obligatoire avant FCM)
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
+
+  // 2. Enregistrer le handler background FCM
+  //    (doit être appelé avant tout autre code Firebase)
+  FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+
+  // 3. Initialiser Supabase
   await Supabase.initialize(
     url: 'https://heggnetpnzlwsujxijnj.supabase.co',
     anonKey: 'sb_publishable_94sc-gcVJYctrhp_JRqL1A_RFmoQSv2',
   );
+
+  // 4. Charger le profil local
   await goDeliverState.loadProfileFromPrefs();
 
-  // Initialise l'écouteur d'authentification pour recharger le profil à chaque reconnexion
+  // 5. Initialiser l'écouteur d'authentification
   SupabaseService.initAuthListener();
+
+  // 6. Initialiser les notifications push (FCM + local)
+  await NotificationService.initialize();
 
   runApp(const MyApp());
 }
 
-class MyApp extends StatelessWidget {
+final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
+
+class MyApp extends StatefulWidget {
   const MyApp({super.key});
+
+  @override
+  State<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends State<MyApp> {
+  @override
+  void initState() {
+    super.initState();
+    // Écoute des événements d'authentification pour intercepter le Deep Link de réinitialisation
+    Supabase.instance.client.auth.onAuthStateChange.listen((data) {
+      if (data.event == AuthChangeEvent.passwordRecovery) {
+        // Redirige vers l'écran de mise à jour du mot de passe
+        navigatorKey.currentState?.push(
+          MaterialPageRoute(
+            builder: (_) => const update_password.UpdatePasswordScreen(),
+          ),
+        );
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: navigatorKey, // Assigne la clé globale pour la navigation
       debugShowCheckedModeBanner: false,
       title: 'GoDeliver',
       theme: AppTheme.lightTheme,
