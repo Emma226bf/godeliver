@@ -719,6 +719,19 @@ class SupabaseService {
   }
 
   /// Ajoute un nouveau produit dans la base
+  /// Ajoute une nouvelle annonce en attente d'approbation
+  static Future<void> addAnnonce(Map<String, dynamic> annonceData) async {
+    try {
+      await client.from('annonces').insert({
+        ...annonceData,
+        'is_approved': false,
+      });
+    } catch (e) {
+      print('Erreur insertion annonce: $e');
+      throw Exception("Erreur d'insertion de l'annonce : $e");
+    }
+  }
+  /// Ajoute un nouveau produit dans la base (utilisé en interne)
   static Future<void> addProduct(Map<String, dynamic> productData) async {
     try {
       await client.from('products').insert(productData);
@@ -727,6 +740,51 @@ class SupabaseService {
       throw Exception("Erreur d'insertion du produit : $e");
     }
   }
+
+  /// Approuve une annonce : crée le produit et marque l'annonce comme approuvée
+  static Future<void> approveAnnonce(String annonceId) async {
+    // Récupérer l'annonce en attente
+    final Map<String, dynamic>? annonce = await client
+        .from('annonces')
+        .select()
+        .eq('id', annonceId)
+        .maybeSingle();
+
+    if (annonce == null) {
+      throw Exception('Annonce introuvable (id=$annonceId)');
+    }
+
+    // Créer le produit dans la table products
+    final productPayload = {
+      'name': annonce['name'],
+      'price': annonce['price'],
+      'stock': annonce['stock'],
+      'category': annonce['category'],
+      'state': annonce['state'],
+      'description': annonce['description'],
+      'shop_id': annonce['shop_id'],
+      if (annonce['image_url'] != null) 'image_url': annonce['image_url'],
+      if (annonce['images_supplementaires'] != null) 'images_supplementaires': annonce['images_supplementaires'],
+      'is_published': true,
+    };
+
+    await client.from('products').insert(productPayload);
+
+    // Marquer l'annonce comme approuvée
+    await client.from('annonces').update({'is_approved': true}).eq('id', annonceId);
+  }
+
+  /// Récupère les annonces en attente d'approbation
+  static Future<List<Map<String, dynamic>>> fetchPendingAnnonces() async {
+    return await client
+        .from('annonces')
+        .select()
+        .eq('is_approved', false)
+        .order('created_at', ascending: false);
+  }
+
+  // --- ADMIN : GESTION COMMANDES ---
+
 
   // --- ADMIN : GESTION COMMANDES ---
 

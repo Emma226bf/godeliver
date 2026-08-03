@@ -170,7 +170,7 @@ class _NouvelleAnnonceScreenState extends State<NouvelleAnnonceScreen> {
       }
 
       // 2. Insérer le produit
-      await SupabaseService.addProduct({
+      await SupabaseService.addAnnonce({
         'name': _titreController.text,
         'price': int.parse(_prixController.text),
         'stock': int.parse(_stockController.text),
