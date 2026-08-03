@@ -133,26 +133,7 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
   int _currentBanner = 0;
   Timer? _bannerTimer;
 
-  final List<BannerData> _banners = const [
-    BannerData(
-      title: 'Obtenez votre\nfibre orange à 0f',
-      subtitle: 'Offre limitée',
-      buttonLabel: 'En savoir plus',
-      gradient: [Colors.black, Colors.orange, Colors.orange],
-    ),
-    BannerData(
-      title: 'Reabonnez-vous a votre fibre CanalBox \ndès 15 000 FCFA',
-      subtitle: 'Pour tout reabonnement',
-      buttonLabel: 'Voir plus',
-      gradient: [Colors.black, Colors.black, Colors.white],
-    ),
-    BannerData(
-      title: 'Nouveautés\nTextile & Mode',
-      subtitle: 'Découvrez la collection',
-      buttonLabel: 'Voir tout',
-      gradient: [Color(0xFF4527A0), Color(0xFF7C4DFF), Color(0xFF9575CD)],
-    ),
-  ];
+  late final List<BannerData> _banners;
 
   late AnimationController _animController;
   late Animation<double> _fadeAnim;
@@ -206,6 +187,67 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
   @override
   void initState() {
     super.initState();
+    
+    _banners = [
+      BannerData(
+        title: 'Obtenez votre\nfibre orange à 0f',
+        subtitle: 'Offre limitée',
+        buttonLabel: 'En savoir plus',
+        gradient: const [Colors.black, Colors.orange, Colors.orange],
+        onButtonTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => Scaffold(
+                appBar: AppBar(title: const Text('Offre Orange')),
+                body: const Center(
+                  child: Text('Cette offre n\'est pas encore disponible.'),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+      BannerData(
+        title: 'Reabonnez-vous a votre fibre CanalBox \ndès 15 000 FCFA',
+        subtitle: 'Pour tout reabonnement',
+        buttonLabel: 'Voir plus',
+        gradient: const [Colors.black, Colors.black, Colors.white],
+        onButtonTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => Scaffold(
+                appBar: AppBar(title: const Text('Offre CanalBox')),
+                body: const Center(
+                  child: Text('Cette offre n\'est pas encore disponible.'),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+      BannerData(
+        title: 'Nouveautés\nTextile & Mode',
+        subtitle: 'Découvrez la collection',
+        buttonLabel: 'Voir tout',
+        gradient: const [Color(0xFF4527A0), Color(0xFF7C4DFF), Color(0xFF9575CD)],
+        onButtonTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => Scaffold(
+                appBar: AppBar(title: const Text('Textile & Mode')),
+                body: const Center(
+                  child: Text('La collection n\'est pas encore disponible.'),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    ];
+
     _fetchProducts();
     _loadShopLocation();
     _loadProfilePrenom();
@@ -565,7 +607,7 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
                     ],
                   ),
                   GestureDetector(
-                    onTap: () {},
+                    onTap: b.onButtonTap,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 14,
