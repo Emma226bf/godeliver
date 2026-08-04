@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import '../../services/supabase_service.dart';
+import '../../Backend/notification_triggers.dart';
 import 'chat_screen.dart';
 import 'profil_public_livreur_screen.dart';
 
@@ -740,22 +742,50 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
     );
   }
 
-  void _choisirLivreur(Livreur livreur) {
+  void _choisirLivreur(Livreur livreur) async {
+    try {
+      final result = await SupabaseService.createOrder({
+        'livreur_id': livreur.id,
+        'livreur_nom': livreur.nom,
+        'nature_colis': 'Demande de livraison directe',
+        'montant': 1500,
+        'frais_livraison': 1500,
+        'adresse_arrivee': 'Ouagadougou',
+        'statut': 'en_attente',
+      });
+
+      final orderId = result['id'] as String? ?? '';
+      if (orderId.isNotEmpty) {
+        await NotificationTriggers.demandeDirecte(
+          orderId: orderId,
+          livreurId: livreur.id,
+          adresse: 'Ouagadougou',
+          montant: '1500',
+        );
+      }
+    } catch (e) {
+      debugPrint('Erreur choix livreur dans chekete/liste_livreurs_screen: $e');
+    }
+
+    if (!mounted) return;
     showDialog(
       context: context,
       builder: (_) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text(
-          'Livreur choisi',
+          'Demande envoyée au livreur ! 🛵',
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
         content: Text(
-          '${livreur.nom} a été sélectionné pour votre livraison.',
+          '${livreur.nom} a bien reçu votre demande de livraison.',
           style: const TextStyle(fontSize: 13),
         ),
         actions: [
           ElevatedButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () {
+              Navigator.pop(context);
+              Navigator.pop(context);
+            },
             child: const Text('OK'),
           ),
         ],

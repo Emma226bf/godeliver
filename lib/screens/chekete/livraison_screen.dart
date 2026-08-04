@@ -4,6 +4,8 @@ import 'detail_livraison_screen.dart';
 import 'accepter_livraison_screen.dart';
 import 'refuser_livraison_screen.dart';
 import '../page_livreur/confirmation_flow.dart';
+import '../../services/supabase_service.dart';
+import '../../services/godeliver_state.dart';
 
 class Livraison {
   final String id;
@@ -62,84 +64,8 @@ class _LivraisonScreenState extends State<LivraisonScreen>
   String _filtreUrgence = 'Tous';
   String _filtreDistance = 'Tous';
 
-  final List<Livraison> _livraisons = [
-    Livraison(
-      id: 'LIV001',
-      nomClient: 'Aminata Ouédraogo',
-      adresseDepart: 'Secteur 15, Ouagadougou',
-      adresseArrivee: 'SIAO, Ouagadougou',
-      natureColis: 'Documents administratifs',
-      urgence: 'urgent',
-      statut: 'en_attente',
-      montant: 2500,
-      date: 'Aujourd\'hui',
-      heure: '10:30',
-      telephone: '+226 70 12 34 56',
-      distanceKm: 3.5,
-      tempsEstimeMin: 12,
-    ),
-    Livraison(
-      id: 'LIV002',
-      nomClient: 'Boureima Sawadogo',
-      adresseDepart: 'Patte d\'Oie, Ouagadougou',
-      adresseArrivee: 'Pissy, Ouagadougou',
-      natureColis: 'Médicaments fragiles',
-      urgence: 'urgent',
-      statut: 'en_cours',
-      montant: 3000,
-      date: 'Aujourd\'hui',
-      heure: '09:15',
-      telephone: '+226 76 98 76 54',
-      distanceKm: 8.2,
-      tempsEstimeMin: 25,
-      codeConfirmation: '54321',
-    ),
-    Livraison(
-      id: 'LIV003',
-      nomClient: 'Fatimata Kaboré',
-      adresseDepart: 'Gounghin, Ouagadougou',
-      adresseArrivee: 'Ouaga 2000, Ouagadougou',
-      natureColis: 'Vêtements et chaussures',
-      urgence: 'normal',
-      statut: 'en_attente',
-      montant: 1500,
-      date: 'Aujourd\'hui',
-      heure: '11:00',
-      telephone: '+226 65 43 21 09',
-      distanceKm: 15.0,
-      tempsEstimeMin: 40,
-    ),
-    Livraison(
-      id: 'LIV004',
-      nomClient: 'Issouf Traoré',
-      adresseDepart: 'Zone du Bois, Ouagadougou',
-      adresseArrivee: 'Wemtenga, Ouagadougou',
-      natureColis: 'Matériel informatique',
-      urgence: 'pas_presse',
-      statut: 'termine',
-      montant: 4000,
-      date: 'Hier',
-      heure: '14:30',
-      telephone: '+226 71 11 22 33',
-      distanceKm: 6.8,
-      tempsEstimeMin: 20,
-    ),
-    Livraison(
-      id: 'LIV005',
-      nomClient: 'Mariam Compaoré',
-      adresseDepart: 'Dassasgho, Ouagadougou',
-      adresseArrivee: 'Tampouy, Ouagadougou',
-      natureColis: 'Produits alimentaires',
-      urgence: 'normal',
-      statut: 'annule',
-      montant: 2000,
-      date: 'Hier',
-      heure: '16:45',
-      telephone: '+226 79 55 66 77',
-      distanceKm: 12.3,
-      tempsEstimeMin: 35,
-    ),
-  ];
+  List<Livraison> _livraisons = [];
+  bool _isLoading = true;
 
   @override
   void initState() {
@@ -152,13 +78,74 @@ class _LivraisonScreenState extends State<LivraisonScreen>
     _tabController.addListener(() {
       setState(() {});
     });
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      setState(() {});
-    });
+    _chargerLivraisonsReal();
+    goDeliverState.addListener(_onStateChanged);
+  }
+
+  void _onStateChanged() {
+    if (mounted) _chargerLivraisonsReal();
+  }
+
+  Future<void> _chargerLivraisonsReal() async {
+    try {
+      final rows = await SupabaseService.fetchDemandesLivreur();
+      final List<Livraison> loaded = [];
+      for (final row in rows) {
+        final buyer = row['acheteur'] as Map<String, dynamic>?;
+        final first = buyer?['first_name'] as String? ?? '';
+        final last = buyer?['last_name'] as String? ?? '';
+        final fullName = '$first $last'.trim();
+        final nomClient = fullName.isNotEmpty
+            ? fullName
+            : (row['acheteur_nom'] as String? ?? row['client'] as String? ?? 'Client');
+
+        final createdAtStr = row['created_at']?.toString();
+        DateTime? dt = createdAtStr != null ? DateTime.tryParse(createdAtStr) : null;
+        String dateStr = 'Aujourd\'hui';
+        String heureStr = '10:00';
+        if (dt != null) {
+          final local = dt.toLocal();
+          dateStr = '${local.day.toString().padLeft(2, '0')}/${local.month.toString().padLeft(2, '0')}/${local.year}';
+          heureStr = '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
+        }
+
+        loaded.add(
+          Livraison(
+            id: row['id']?.toString() ?? '',
+            nomClient: nomClient,
+            adresseDepart: row['adresse_depart']?.toString() ?? 'Point de départ',
+            adresseArrivee: row['adresse_arrivee']?.toString() ?? row['adresse']?.toString() ?? 'Ouagadougou',
+            natureColis: row['nature_colis']?.toString() ?? row['articles']?.toString() ?? 'Colis',
+            urgence: row['urgence']?.toString() ?? 'normal',
+            statut: row['statut']?.toString() ?? 'en_attente',
+            montant: (row['montant'] as num?)?.toDouble() ?? (row['frais_livraison'] as num?)?.toDouble() ?? 1500.0,
+            date: dateStr,
+            heure: heureStr,
+            telephone: row['telephone']?.toString() ?? row['acheteur_tel']?.toString() ?? '+226 70 00 00 00',
+            distanceKm: (row['distance_km'] as num?)?.toDouble() ?? 2.5,
+            tempsEstimeMin: (row['temps_estime_min'] as num?)?.toInt() ?? 15,
+            arriveeConfirmee: row['arrivee_confirmee'] as bool? ?? false,
+            codeConfirmation: row['code_pin']?.toString() ?? row['code_confirmation']?.toString() ?? '12345',
+          ),
+        );
+      }
+      if (mounted) {
+        setState(() {
+          _livraisons = loaded;
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      debugPrint('Erreur chargement livraisons Supabase: $e');
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
   }
 
   @override
   void dispose() {
+    goDeliverState.removeListener(_onStateChanged);
     _tabController.dispose();
     super.dispose();
   }
@@ -215,8 +202,10 @@ class _LivraisonScreenState extends State<LivraisonScreen>
       setState(() => livraison.statut = 'en_cours');
       _tabController.animateTo(2);
       try {
+        await SupabaseService.accepterCommande(livraison.id);
         await NotificationTriggers.livreurAccepte(livraison.id);
       } catch (_) {}
+      _chargerLivraisonsReal();
     }
   }
 
@@ -231,11 +220,13 @@ class _LivraisonScreenState extends State<LivraisonScreen>
     if (result == true) {
       setState(() => livraison.statut = 'annule');
       try {
+        await SupabaseService.refuserCommande(livraison.id, message: 'Refusé par le livreur');
         await NotificationTriggers.livreurRefuse(
           livraison.id,
           raison: 'Refusé par le livreur',
         );
       } catch (_) {}
+      _chargerLivraisonsReal();
     }
   }
 
@@ -246,10 +237,11 @@ class _LivraisonScreenState extends State<LivraisonScreen>
       MaterialPageRoute(
         builder: (context) => LivreurCodeScreen(
           codeAttendu: livraison.codeConfirmation ?? '12345',
-          onValidated: () {
+          onValidated: () async {
             setState(() => livraison.statut = 'termine');
             try {
-              NotificationTriggers.livraisonTerminee(livraison.id);
+              await SupabaseService.updateOrderStatus(livraison.id, 'livre');
+              await NotificationTriggers.livraisonTerminee(livraison.id);
             } catch (_) {}
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
@@ -272,6 +264,7 @@ class _LivraisonScreenState extends State<LivraisonScreen>
               ),
             );
             _tabController.animateTo(3);
+            _chargerLivraisonsReal();
           },
         ),
       ),

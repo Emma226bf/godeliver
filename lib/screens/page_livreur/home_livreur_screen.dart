@@ -1163,12 +1163,12 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                 mainAxisAlignment: MainAxisAlignment.spaceAround,
                 children: [
                   _buildNavItem(Icons.home_rounded, 'Home', true, () {}),
-                  // ── Bouton Livraison → DemandesLivraisonScreen ──
+                  // ── Bouton Livraison → LivraisonScreen ──
                   GestureDetector(
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (_) => const DemandesLivraisonScreen(),
+                        builder: (_) => const LivraisonScreen(),
                       ),
                     ),
                     behavior: HitTestBehavior.opaque,
@@ -1771,7 +1771,7 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                                   context,
                                   MaterialPageRoute(
                                     builder: (_) =>
-                                        const DemandesLivraisonScreen(),
+                                        const LivraisonScreen(ongletInitial: 1),
                                   ),
                                 ),
                                 child: Container(
@@ -1872,7 +1872,7 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                                     context,
                                     MaterialPageRoute(
                                       builder: (_) =>
-                                          const DemandesLivraisonScreen(),
+                                          const LivraisonScreen(ongletInitial: 1),
                                     ),
                                   ),
                                 ),
