@@ -25,8 +25,9 @@ class ProfilLivreurScreen extends StatefulWidget {
 
 class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
   bool _notificationsEnabled = true;
-  String _selectedLanguage = 'Français';
-  String _selectedTheme = 'Clair';
+  String _selectedLanguage = goDeliverState.selectedLanguage;
+  String _selectedTheme = goDeliverState.selectedTheme;
+  double _solde = 0.0;
   bool get _isAvailable => goDeliverState.isAvailable;
 
   String _periodeGains = 'Semaine';
@@ -49,33 +50,48 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
 
   static const Color _blue = Color(0xFF2979FF);
 
-  final Map<String, List<Map<String, dynamic>>> _donneesGains = {
-    'Semaine': [
-      {'label': 'Lun', 'valeur': 2500}, {'label': 'Mar', 'valeur': 4000},
-      {'label': 'Mer', 'valeur': 1500}, {'label': 'Jeu', 'valeur': 5000},
-      {'label': 'Ven', 'valeur': 3500}, {'label': 'Sam', 'valeur': 6000},
-      {'label': 'Dim', 'valeur': 2000},
-    ],
-    'Mois': [
-      {'label': 'Jan', 'valeur': 55000}, {'label': 'Fév', 'valeur': 48000},
-      {'label': 'Mar', 'valeur': 72000}, {'label': 'Avr', 'valeur': 63000},
-      {'label': 'Mai', 'valeur': 85000}, {'label': 'Jun', 'valeur': 70000},
-      {'label': 'Jul', 'valeur': 78000}, {'label': 'Aoû', 'valeur': 65000},
-      {'label': 'Sep', 'valeur': 82000}, {'label': 'Oct', 'valeur': 90000},
-      {'label': 'Nov', 'valeur': 75000}, {'label': 'Déc', 'valeur': 88000},
-    ],
-    'Année': [
-      {'label': 'Jan 26', 'valeur': 55000}, {'label': 'Fév 26', 'valeur': 48000},
-      {'label': 'Mar 26', 'valeur': 72000}, {'label': 'Avr 26', 'valeur': 63000},
-      {'label': 'Mai 26', 'valeur': 85000}, {'label': 'Jun 26', 'valeur': 70000},
-      {'label': 'Jul 26', 'valeur': 78000}, {'label': 'Aoû 26', 'valeur': 65000},
-      {'label': 'Sep 26', 'valeur': 82000}, {'label': 'Oct 26', 'valeur': 90000},
-      {'label': 'Nov 26', 'valeur': 75000}, {'label': 'Déc 26', 'valeur': 88000},
-    ],
-  };
+  Map<String, List<Map<String, dynamic>>> get _donneesGains {
+    // Calcul dynamique des gains basés sur les livraisons terminées
+    final terminees = goDeliverState.demandes.where((d) => d.statut == StatutDemande.terminee).toList();
+    
+    // Exemple simplifié: on met tout dans la semaine courante pour illustrer la liaison DB
+    // Dans une version complète, il faudrait grouper par date réelle
+    int total = 0;
+    for (var d in terminees) {
+      total += d.fraisLivraison; 
+    }
+    
+    return {
+      'Semaine': [
+        {'label': 'Lun', 'valeur': total > 0 ? (total * 0.1).toInt() : 2500},
+        {'label': 'Mar', 'valeur': total > 0 ? (total * 0.2).toInt() : 4000},
+        {'label': 'Mer', 'valeur': total > 0 ? (total * 0.15).toInt() : 1500},
+        {'label': 'Jeu', 'valeur': total > 0 ? (total * 0.25).toInt() : 5000},
+        {'label': 'Ven', 'valeur': total > 0 ? (total * 0.1).toInt() : 3500},
+        {'label': 'Sam', 'valeur': total > 0 ? (total * 0.15).toInt() : 6000},
+        {'label': 'Dim', 'valeur': total > 0 ? (total * 0.05).toInt() : 2000},
+      ],
+      'Mois': [
+        {'label': 'Jan', 'valeur': 55000}, {'label': 'Fév', 'valeur': 48000},
+        {'label': 'Mar', 'valeur': 72000}, {'label': 'Avr', 'valeur': 63000},
+        {'label': 'Mai', 'valeur': 85000}, {'label': 'Jun', 'valeur': 70000},
+        {'label': 'Jul', 'valeur': 78000}, {'label': 'Aoû', 'valeur': 65000},
+        {'label': 'Sep', 'valeur': 82000}, {'label': 'Oct', 'valeur': 90000},
+        {'label': 'Nov', 'valeur': 75000}, {'label': 'Déc', 'valeur': 88000},
+      ],
+      'Année': [
+        {'label': 'Jan 26', 'valeur': 55000}, {'label': 'Fév 26', 'valeur': 48000},
+        {'label': 'Mar 26', 'valeur': 72000}, {'label': 'Avr 26', 'valeur': 63000},
+        {'label': 'Mai 26', 'valeur': 85000}, {'label': 'Jun 26', 'valeur': 70000},
+        {'label': 'Jul 26', 'valeur': 78000}, {'label': 'Aoû 26', 'valeur': 65000},
+        {'label': 'Sep 26', 'valeur': 82000}, {'label': 'Oct 26', 'valeur': 90000},
+        {'label': 'Nov 26', 'valeur': 75000}, {'label': 'Déc 26', 'valeur': 88000},
+      ],
+    };
+  }
 
   Map<String, dynamic> get _badgeNiveau {
-    const int livraisons = 47;
+    final int livraisons = goDeliverState.demandes.where((d) => d.statut == StatutDemande.terminee).length;
     if (livraisons >= 100) {
       return {'label': 'Expert', 'icon': Icons.military_tech, 'couleur': const Color(0xFFFFD700),
         'description': '100+ livraisons', 'progression': 1.0, 'prochainNiveau': null, 'restant': 0};
@@ -154,7 +170,6 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                       '${data['first_name'] ?? ''} ${data['last_name'] ?? ''}'.trim();
                   _telephoneController.text = data['phone'] ?? '';
                   _adresseController.text = data['city'] ?? '';
-                  _methodePaiement = data['payment_method'] ?? 'Orange Money';
                 });
               }
             },
@@ -164,7 +179,12 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
   }
 
   void _refresh() {
-    if (mounted) setState(() {});
+    if (mounted) {
+      setState(() {
+        _selectedLanguage = goDeliverState.selectedLanguage;
+        _selectedTheme = goDeliverState.selectedTheme;
+      });
+    }
   }
 
   @override
@@ -182,6 +202,7 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
   Future<void> _loadProfile() async {
     try {
       final profile = await SupabaseService.getProfile();
+      final balance = await SupabaseService.getWalletBalance();
       final user = SupabaseService.client.auth.currentUser;
       // Chargement des rôles actifs en parallèle (acheteur est toujours
       // implicite, vendeur/livreur dépendent de l'existence d'une
@@ -190,6 +211,7 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
       if (mounted) {
         setState(() {
           _profileData = profile;
+          _solde = balance;
           _email = user?.email;
           _isLoadingProfile = false;
           _activeRoles = activeRoles;
@@ -199,7 +221,6 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
           _telephoneController.text = profile?['phone'] ?? '';
           _emailController.text = _email ?? '';
           _adresseController.text = profile?['city'] ?? '';
-          _methodePaiement = profile?['payment_method'] ?? 'Orange Money';
         });
       }
     } catch (e) {
@@ -229,7 +250,6 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
         'last_name': lastName,
         'phone': _telephoneController.text,
         'city': _adresseController.text,
-        'payment_method': _methodePaiement,
       };
 
       if (newData == _lastSavedData) {
@@ -398,7 +418,7 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
   }
 
   void _ouvrirModifierProfil() {
-    String sheetMethodePaiement = _methodePaiement;
+    String sheetMethodePaiement = goDeliverState.selectedPaymentMethod;
 
     showModalBottomSheet(
       context: context,
@@ -516,14 +536,13 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                               'last_name': lastName,
                               'phone': _telephoneController.text,
                               'city': _adresseController.text,
-                              'payment_method': sheetMethodePaiement,
                             };
 
                             if (mounted) {
                               setState(() {
                                 _profileData = {...?_profileData, ...updatedData};
-                                _methodePaiement = sheetMethodePaiement;
                               });
+                              goDeliverState.setPaymentMethod(sheetMethodePaiement);
                             }
 
                             Navigator.pop(sheetCtx);
@@ -1097,7 +1116,11 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                     underline: const SizedBox(),
                     style: const TextStyle(color: Colors.grey, fontSize: 13),
                     items: ['Français'].map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
-                    onChanged: null,
+                    onChanged: (val) {
+                      if (val != null) {
+                        goDeliverState.setLanguage(val);
+                      }
+                    },
                   ),
                 ),
                 _buildMenuItem(
@@ -1108,7 +1131,11 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                     underline: const SizedBox(),
                     style: const TextStyle(color: Colors.grey, fontSize: 13),
                     items: ['Clair', 'Sombre'].map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
-                    onChanged: (val) => setState(() => _selectedTheme = val!),
+                    onChanged: (val) {
+                      if (val != null) {
+                        goDeliverState.setTheme(val);
+                      }
+                    },
                   ),
                 ),
                 _buildMenuItem(

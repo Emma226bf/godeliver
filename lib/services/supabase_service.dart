@@ -853,6 +853,39 @@ class SupabaseService {
         .order('created_at', ascending: false);
   }
 
+  /// Récupère l'historique des transactions pour l'utilisateur connecté
+  static Future<List<Map<String, dynamic>>> fetchTransactionsForUser() async {
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) return [];
+    try {
+      final res = await client
+          .from('transactions')
+          .select('*')
+          .eq('user_id', userId)
+          .order('created_at', ascending: false);
+      return res;
+    } catch (e) {
+      print('Erreur fetchTransactionsForUser: $e');
+      return [];
+    }
+  }
+
+  /// Calcule le solde du portefeuille de l'utilisateur connecté à partir de ses transactions
+  static Future<double> getWalletBalance() async {
+    try {
+      final transactions = await fetchTransactionsForUser();
+      double balance = 0;
+      for (final tx in transactions) {
+        final amount = (tx['amount'] as num?)?.toDouble() ?? 0.0;
+        balance += amount;
+      }
+      return balance;
+    } catch (e) {
+      print('Erreur getWalletBalance: $e');
+      return 0.0;
+    }
+  }
+
   // --- ADMIN : GESTION MESSAGES ---
 
   /// Récupère tous les messages/plaintes avec infos du sender
@@ -1108,6 +1141,18 @@ class SupabaseService {
         return [];
       }
     }
+  }
+
+  /// Récupère l'historique de toutes les livraisons (terminées ou annulées) assignées au livreur
+  static Future<List<Map<String, dynamic>>> fetchHistoriqueLivreur() async {
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) return [];
+    final response = await client
+        .from('livraisons')
+        .select('*, acheteur:profiles!acheteur_id(first_name, last_name)')
+        .eq('livreur_id', userId)
+        .order('created_at', ascending: false);
+    return response;
   }
 
   /// Stream Supabase Realtime sur la table `livraisons`.

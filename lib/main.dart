@@ -8,7 +8,7 @@ import 'services/godeliver_state.dart';
 import 'services/supabase_service.dart';
 import 'services/notification_service.dart';
 import 'theme/app_theme.dart';
-import 'package:godeliver_2026/navigation.dart';
+import 'screens/page_connexion/update_password_screen.dart' as update_password;
 
 /// RouteObserver global — utilisé par HomeAcheteurScreen pour détecter le retour
 final RouteObserver<ModalRoute<void>> routeObserver =
@@ -18,9 +18,15 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   // 1. Initialiser Firebase (obligatoire avant FCM)
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  try {
+    if (Firebase.apps.isEmpty) {
+      await Firebase.initializeApp(
+        options: DefaultFirebaseOptions.currentPlatform,
+      );
+    }
+  } catch (e) {
+    debugPrint("Firebase initialization warning: $e");
+  }
 
   // 2. Enregistrer le handler background FCM
   //    (doit être appelé avant tout autre code Firebase)
@@ -42,14 +48,37 @@ Future<void> main() async {
   runApp(const MyApp());
 }
 
+final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
-class MyApp extends StatelessWidget {
+class MyApp extends StatefulWidget {
   const MyApp({super.key});
+
+  @override
+  State<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends State<MyApp> {
+  @override
+  void initState() {
+    super.initState();
+    // Écoute des événements d'authentification pour intercepter le Deep Link
+    Supabase.instance.client.auth.onAuthStateChange.listen((data) {
+      if (data.event == AuthChangeEvent.passwordRecovery) {
+        // Redirige vers l'écran de mise à jour du mot de passe
+        navigatorKey.currentState?.push(
+          MaterialPageRoute(
+            builder: (_) => const update_password.UpdatePasswordScreen(),
+          ),
+        );
+      }
+      // Note : les événements signedIn OAuth sont gérés dans login_screen.dart
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      navigatorKey: navigatorKey,
+      navigatorKey: navigatorKey, // Assigne la clé globale pour la navigation
       debugShowCheckedModeBanner: false,
       title: 'GoDeliver',
       theme: AppTheme.lightTheme,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import '../../services/supabase_service.dart';
 
 class ZoneLivraisonScreen extends StatefulWidget {
   const ZoneLivraisonScreen({super.key});
@@ -38,6 +39,30 @@ class _ZoneLivraisonScreenState extends State<ZoneLivraisonScreen> {
     _mapController.move(_quartiers[index]['point'] as LatLng, 13.0);
   }
 
+  Future<void> _sauvegarderZone() async {
+    final quartier = _quartiers[_quartierSelectionne]['nom'];
+    try {
+      await SupabaseService.updateProfile({'city': quartier});
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Zone de livraison ($quartier) sauvegardée.'),
+            backgroundColor: const Color(0xFF43A047),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Erreur: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final quartierActuel = _quartiers[_quartierSelectionne];
@@ -46,6 +71,12 @@ class _ZoneLivraisonScreenState extends State<ZoneLivraisonScreen> {
       appBar: AppBar(
         backgroundColor: const Color(0xFF2979FF),
         title: const Text('Zone de livraison'),
+        actions: [
+          TextButton(
+            onPressed: _sauvegarderZone,
+            child: const Text('Enregistrer', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+          ),
+        ],
       ),
       body: Column(
         children: [

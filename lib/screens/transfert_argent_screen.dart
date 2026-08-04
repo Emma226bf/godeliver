@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../services/supabase_service.dart';
+import '../services/godeliver_state.dart';
 
 class TransfertArgentScreen extends StatefulWidget {
   const TransfertArgentScreen({super.key});
@@ -10,7 +12,33 @@ class TransfertArgentScreen extends StatefulWidget {
 class _TransfertArgentScreenState extends State<TransfertArgentScreen> {
   final TextEditingController _amountController = TextEditingController();
   final TextEditingController _recipientController = TextEditingController();
-  String _selectedMethod = 'Orange Money';
+  String _selectedMethod = goDeliverState.selectedPaymentMethod;
+  double _solde = 0.0;
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSolde();
+  }
+
+  Future<void> _loadSolde() async {
+    try {
+      final balance = await SupabaseService.getWalletBalance();
+      if (mounted) {
+        setState(() {
+          _solde = balance;
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
+  }
 
   final List<Map<String, dynamic>> _methods = [
     {
@@ -79,22 +107,24 @@ class _TransfertArgentScreenState extends State<TransfertArgentScreen> {
                     ),
                   ],
                 ),
-                child: const Column(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    const Text(
                       'Solde disponible',
                       style: TextStyle(color: Colors.white70, fontSize: 14),
                     ),
-                    SizedBox(height: 8),
-                    Text(
-                      '150 000 FCFA',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 28,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
+                    const SizedBox(height: 8),
+                    _isLoading 
+                      ? const CircularProgressIndicator(color: Colors.white)
+                      : Text(
+                          '${_solde.toStringAsFixed(0)} FCFA',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 28,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                   ],
                 ),
               ),
