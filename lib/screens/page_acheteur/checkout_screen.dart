@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../Backend/notification_repository.dart';
 import '../../Backend/notification_triggers.dart';
+import '../../Backend/notification_model.dart';
 import '../../services/supabase_service.dart';
 import 'panier_screen.dart' show globalCartItems;
 import 'receipt_screen.dart';
@@ -356,15 +358,24 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         final orderId = result['id'] as String;
         debugPrint('✅ Livraison créée directement: $orderId — livreur ciblé: $livreurCible');
 
-        // ─── Notification push/in-app uniquement au livreur choisi ───────────
-        if (livreurCible != null) {
-          await NotificationTriggers.demandeDirecte(
-            orderId: orderId,
-            livreurId: livreurCible,
-            adresse: widget.adresseLivraison ?? 'Ouagadougou',
-            montant: _grandTotal.toStringAsFixed(0),
-          );
-        }
+        // Notifier le livreur sélectionné (ou tous si aucun sélectionné)
+      if (_selectedLivreurId != null) {
+        await NotificationRepository.envoyer(
+          userId: _selectedLivreurId!,
+          titre: 'Nouvelle demande de livraison 📦',
+          corps: 'Une nouvelle demande vous a été assignée. Adresse: ${widget.adresseLivraison ?? 'Non spécifiée'}',
+          type: NotifType.nouvelleDemande,
+          referenceId: orderId,
+        );
+      } else {
+        // Notifier tous les livreurs
+        await NotificationTriggers.nouvelleDemande(
+          orderId: orderId,
+          adresse: widget.adresseLivraison ?? 'Ouagadougou',
+          montant: _grandTotal.toString(),
+          vendeurId: null,
+        );
+      }
       }
 
       // ─── Décrémenter le stock si applicable ──────────────────────────────

@@ -1,4 +1,7 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+
+import '../../services/supabase_service.dart';
 
 // ─── Modèle ───────────────────────────────────────────────────────────────────
 class CommandeVendeur {
@@ -99,18 +102,60 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
   List<CommandeVendeur> get _refusees =>
       _commandes.where((c) => c.statut == 'refusee').toList();
 
+  // Stream subscription for real‑time orders
+  StreamSubscription<List<Map<String, dynamic>>>? _orderSubscription;
+
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
     _tabController.addListener(() => setState(() {}));
+    _subscribeToOrders();
   }
 
   @override
   void dispose() {
+    _orderSubscription?.cancel();
     _tabController.dispose();
     super.dispose();
   }
+
+  void _subscribeToOrders() {
+    // Listen to orders with status 'en_attente' (new orders)
+    _orderSubscription = SupabaseService.client
+        .from('orders')
+        .stream(primaryKey: ['id'])
+        .eq('statut', 'en_attente')
+        .order('created_at', ascending: true)
+        .listen((List<Map<String, dynamic>> data) {
+          final List<CommandeVendeur> loaded = data.map((row) {
+            String produit = 'Produit';
+            final articles = row['articles'] as List<dynamic>?;
+            if (articles != null && articles.isNotEmpty) {
+              final first = articles[0] as Map<String, dynamic>;
+              produit = first['name']?.toString() ?? produit;
+            }
+            return CommandeVendeur(
+              id: row['id']?.toString() ?? '',
+              nomAcheteur: row['acheteur_nom']?.toString() ?? '',
+              produit: produit,
+              quantite: row['quantite'] as int? ?? 1,
+              montantTotal: row['montant_total'] as int? ?? 0,
+              heure: '', // could derive from created_at if needed
+              date: '', // could derive from created_at if needed
+              statut: row['statut']?.toString() ?? 'en_attente',
+            );
+          }).toList();
+
+          setState(() {
+            // Replace only pending orders, keep existing accepted/refused
+            _commandes.removeWhere((c) => c.statut == 'en_attente');
+            _commandes.addAll(loaded);
+          });
+        });
+  }
+
+
 
   void _accepterCommande(CommandeVendeur cmd) {
     showDialog(
@@ -144,9 +189,26 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
                 borderRadius: BorderRadius.circular(10),
               ),
             ),
-            onPressed: () {
+            onPressed: () async {
               Navigator.pop(context);
+              try {
+                await SupabaseService.client
+                    .from('orders')
+                    .update({
+                      'statut': 'acceptee',
+                    })
+                    .eq('id', cmd.id);
+              } catch (e) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('Erreur lors de la mise à jour du statut: $e'),
+                    backgroundColor: Colors.red,
+                  ),
+                );
+              }
               setState(() => cmd.statut = 'acceptee');
+              // Switch to Accepted tab
+              _tabController.animateTo(1);
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Row(
@@ -232,9 +294,22 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
                 borderRadius: BorderRadius.circular(10),
               ),
             ),
-            onPressed: () {
+            onPressed: () async {
               Navigator.pop(context);
+              try {
+                await SupabaseService.client.from('orders').update({'statut': 'refusee', 'note_refus': raisonCtrl.text}).eq('id', cmd.id);
+              } catch (e) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('Erreur lors de la mise à jour du statut: $e'),
+                    backgroundColor: Colors.red,
+                  ),
+                );
+                return;
+              }
               setState(() => cmd.statut = 'refusee');
+    // Switch to Refused tab
+    _tabController.animateTo(2);
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Row(
@@ -398,7 +473,7 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
         margin: const EdgeInsets.symmetric(horizontal: 4),
         padding: const EdgeInsets.symmetric(vertical: 10),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.15),
+          color: Colors.white.withOpacity(0.15),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Column(
@@ -483,13 +558,13 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
+            color: Colors.black.withOpacity(0.05),
             blurRadius: 10,
             offset: const Offset(0, 3),
           ),
         ],
         border: Border.all(
-          color: couleurStatut.withValues(alpha: 0.2),
+          color: couleurStatut.withOpacity(0.2),
           width: 1,
         ),
       ),
@@ -499,7 +574,7 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
-              color: couleurStatut.withValues(alpha: 0.07),
+              color: couleurStatut.withOpacity(0.07),
               borderRadius: const BorderRadius.vertical(
                 top: Radius.circular(16),
               ),
@@ -542,7 +617,7 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
                       width: 38,
                       height: 38,
                       decoration: BoxDecoration(
-                        color: _blue.withValues(alpha: 0.1),
+                        color: _blue.withOpacity(0.1),
                         shape: BoxShape.circle,
                       ),
                       child: const Icon(
@@ -604,7 +679,7 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: _teal.withValues(alpha: 0.1),
+                        color: _teal.withOpacity(0.1),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: const Icon(

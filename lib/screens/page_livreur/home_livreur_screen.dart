@@ -109,6 +109,7 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
               : 'Point de départ',
           destinationName: nouvelleDemande.acheteurNom,
           destinationAddress: nouvelleDemande.adresseLivraison,
+          packageDetails: nouvelleDemande.articles.join(', '),
         ).then((accepted) {
           _isShowingAcceptSheet = false;
           // Arrêter la sonnerie (au cas où AcceptationLivraisonScreen ne l'a pas fait)
@@ -1714,6 +1715,7 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                                           originAddress: 'Avenue de l\'Indépendance',
                                           destinationName: 'Client',
                                           destinationAddress: 'Ouaga 2000',
+                                          packageDetails: '1x Menu Poulet 12 pièces',
                                         ).then((accepted) {
                                           if (!context.mounted) return;
                                           if (accepted == true) {
