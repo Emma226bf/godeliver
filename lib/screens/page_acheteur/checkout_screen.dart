@@ -334,43 +334,40 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     setState(() => _isPlacingOrder = true);
     try {
       final userId = Supabase.instance.client.auth.currentUser?.id;
-      debugPrint('🛒 _placeOrder → userId=$userId');
-      debugPrint('🛒 items count=${widget.items.length}');
-      for (final item in widget.items) {
-        debugPrint('  • ${item.name} x${item.quantity} productId=${item.productId}');
-      }
+      final livreurCible = _selectedLivreurId ?? widget.livreurId;
+      debugPrint('🛒 _placeOrder (livraison directe) → userId=$userId, livreurId=$livreurCible');
 
       if (userId != null) {
-        // Insertion dans la table 'orders' (schéma correct)
-        final result = await Supabase.instance.client
-            .from('orders')
-            .insert({
-              'acheteur_nom': widget.acheteurNom ?? 'Acheteur',
-              'buyer_id': userId, // Stocker l'ID de l'acheteur pour les notifications de suivi
-              'livreur_id': _selectedLivreurId ?? widget.livreurId,
-              'livreur_nom': widget.livreurNom,
-              'articles': widget.items.map((i) => i.name).toList(),
-              'montant_total': _grandTotal,
-              'frais_livraison': _deliveryFee,
-              'adresse_livraison': widget.adresseLivraison ?? 'Ouagadougou',
-              'statut': 'enAttente',
-              if (widget.shopId != null) 'shop_id': widget.shopId,
-            })
-            .select('id')
-            .single();
+        // ─── Insertion DIRECTE dans la table 'livraisons' ─────────────────────
+        // Le livreur_id est renseigné dès la création → Supabase Realtime
+        // déclenche instantanément la demande chez le livreur choisi.
+        final result = await SupabaseService.createOrder({
+          'acheteur_id': userId,
+          'livreur_id': livreurCible,
+          'livreur_nom': widget.livreurNom,
+          'acheteur_nom': widget.acheteurNom ?? 'Acheteur',
+          'nature_colis': widget.items.map((i) => i.name).join(', '),
+          'montant': _grandTotal,
+          'frais_livraison': _deliveryFee,
+          'adresse_arrivee': widget.adresseLivraison ?? 'Ouagadougou',
+          'statut': 'en_attente',
+          if (widget.shopId != null) 'nom_boutique': widget.shopId,
+        });
         final orderId = result['id'] as String;
-        debugPrint('✅ Commande créée: $orderId — livreur: ${_selectedLivreurId ?? widget.livreurId}');
+        debugPrint('✅ Livraison créée directement: $orderId — livreur ciblé: $livreurCible');
 
-        // Notifier UNIQUEMENT le livreur choisi par l'acheteur
-        await NotificationTriggers.nouvelleDemande(
-          orderId: orderId,
-          adresse: widget.adresseLivraison ?? 'Ouagadougou',
-          montant: _grandTotal.toStringAsFixed(0),
-          vendeurId: _selectedLivreurId ?? widget.livreurId, // cible le livreur spécifique
-        );
+        // ─── Notification push/in-app uniquement au livreur choisi ───────────
+        if (livreurCible != null) {
+          await NotificationTriggers.demandeDirecte(
+            orderId: orderId,
+            livreurId: livreurCible,
+            adresse: widget.adresseLivraison ?? 'Ouagadougou',
+            montant: _grandTotal.toStringAsFixed(0),
+          );
+        }
       }
 
-      // Décrémenter le stock — exécuté même si l'insertion a échoué partiellement
+      // ─── Décrémenter le stock si applicable ──────────────────────────────
       for (final item in widget.items) {
         if (item.productId != null) {
           debugPrint('📦 Décrément stock: ${item.productId} -${item.quantity}');
@@ -381,7 +378,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         }
       }
 
-      // Vider le panier après la commande
+      // ─── Vider le panier ─────────────────────────────────────────────────
       globalCartItems.clear();
     } catch (e) {
       debugPrint('❌ Erreur _placeOrder: $e');

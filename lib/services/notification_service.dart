@@ -318,6 +318,23 @@ class NotificationService {
     );
   }
 
+  /// Envoie une notification de livraison à UN SEUL livreur ciblé.
+  /// Utilisé quand l'acheteur choisit directement son livreur.
+  static Future<void> nouvelleDemandeLivreur({
+    required String livreurId,
+    required String orderId,
+    required String adresse,
+    required String montant,
+  }) async {
+    await NotificationRepository.envoyer(
+      userId: livreurId,
+      titre: 'Nouvelle demande pour vous 🛵',
+      corps: 'Un acheteur vous a choisi ! Livraison : $adresse — $montant FCFA',
+      type: NotifType.nouvelleDemande,
+      referenceId: orderId,
+    );
+  }
+
   static Future<void> demandeAnnulee({
     required String livreurId,
     required String orderId,

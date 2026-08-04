@@ -620,6 +620,9 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                         ],
                       ],
                     ),
+                  ),
+                ),
+              ),
               GestureDetector(
                 onTap: () => Navigator.push(
                   context,
