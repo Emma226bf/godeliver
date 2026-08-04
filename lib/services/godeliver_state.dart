@@ -270,11 +270,12 @@ class GoDeliverState extends ChangeNotifier {
         return rid == livreurId || (rid == null && statut == 'en_attente');
       }).toList();
 
-      final oldLength = _demandes.length;
+      final oldIds = _demandes.map((e) => '${e.id}_${e.statut}').join(',');
       _demandes = filteredRows.map((e) => DemandeLivraison.fromMap(e)).toList();
+      final newIds = _demandes.map((e) => '${e.id}_${e.statut}').join(',');
       
       // On ne loggue et notifie que si les données ont changé pour économiser les ressources
-      if (_demandes.length != oldLength) {
+      if (oldIds != newIds) {
         debugPrint("🟢 [FETCH] Commandes en attente après filtrage : ${demandesEnAttente.length}");
         notifyListeners();
       }
