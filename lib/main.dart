@@ -18,9 +18,15 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   // 1. Initialiser Firebase (obligatoire avant FCM)
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  try {
+    if (Firebase.apps.isEmpty) {
+      await Firebase.initializeApp(
+        options: DefaultFirebaseOptions.currentPlatform,
+      );
+    }
+  } catch (e) {
+    debugPrint("Firebase initialization warning: $e");
+  }
 
   // 2. Enregistrer le handler background FCM
   //    (doit être appelé avant tout autre code Firebase)
@@ -55,7 +61,7 @@ class _MyAppState extends State<MyApp> {
   @override
   void initState() {
     super.initState();
-    // Écoute des événements d'authentification pour intercepter le Deep Link de réinitialisation
+    // Écoute des événements d'authentification pour intercepter le Deep Link
     Supabase.instance.client.auth.onAuthStateChange.listen((data) {
       if (data.event == AuthChangeEvent.passwordRecovery) {
         // Redirige vers l'écran de mise à jour du mot de passe
@@ -65,6 +71,7 @@ class _MyAppState extends State<MyApp> {
           ),
         );
       }
+      // Note : les événements signedIn OAuth sont gérés dans login_screen.dart
     });
   }
 

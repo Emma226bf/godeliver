@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../services/supabase_service.dart';
 import 'register_screen.dart';
 import '../page_livreur/home_livreur_screen.dart';
@@ -21,6 +23,11 @@ class _LoginScreenState extends State<LoginScreen>
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
   bool _isLoading = false;
+  bool _isOAuthLoading = false;
+
+  /// Listener pour détecter la connexion OAuth réussie via deep link
+  late final subscription = SupabaseService.client.auth.onAuthStateChange
+      .listen(_onAuthStateChange);
 
   late AnimationController _animController;
   late Animation<double> _fadeAnim;
@@ -41,8 +48,17 @@ class _LoginScreenState extends State<LoginScreen>
     _animController.forward();
   }
 
+  /// Appelé à chaque changement d'état auth (y compris après callback OAuth)
+  Future<void> _onAuthStateChange(AuthState data) async {
+    if (data.event == AuthChangeEvent.signedIn && data.session != null) {
+      if (!mounted) return;
+      await _navigateAfterLogin();
+    }
+  }
+
   @override
   void dispose() {
+    subscription.cancel();
     _animController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
@@ -54,6 +70,100 @@ class _LoginScreenState extends State<LoginScreen>
       return const SuperAdminDashboardScreen();
     }
     return AdminDashboardScreen(adminLevel: adminLevel);
+  }
+
+  // ─── Navigation après connexion (email ou OAuth) ──────────────
+  Future<void> _navigateAfterLogin() async {
+    await SupabaseService.updateLastSeen();
+    final email =
+        SupabaseService.client.auth.currentUser?.email?.toLowerCase() ?? '';
+    String? adminLevel;
+    try {
+      final adminRow = await SupabaseService.client
+          .from('admins')
+          .select('admin_level')
+          .eq('email', email)
+          .maybeSingle();
+      adminLevel = adminRow?['admin_level'] as String?;
+    } catch (e) {
+      debugPrint('Vérification admin échouée: $e');
+    }
+    if (!mounted) return;
+    if (adminLevel != null) {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => _adminScreenFor(adminLevel!)),
+      );
+      return;
+    }
+    final profile = await SupabaseService.getProfile();
+    if (!mounted) return;
+    final role = profile?['role'] as String? ?? '';
+    switch (role) {
+      case 'livreur':
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => const HomeLivreurScreen()),
+        );
+        break;
+      case 'client_vendeur':
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => const HomeVendeurScreen()),
+        );
+        break;
+      default:
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => const HomeAcheteurScreen()),
+        );
+    }
+  }
+
+  // ─── Connexion Google ─────────────────────────────────────────
+  Future<void> _handleGoogleSignIn() async {
+    setState(() => _isOAuthLoading = true);
+    try {
+      await SupabaseService.client.auth.signInWithOAuth(
+        OAuthProvider.google,
+        redirectTo: 'godeliver://login-callback',
+        authScreenLaunchMode: LaunchMode.externalApplication,
+      );
+      // La navigation se fera via _onAuthStateChange
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Erreur Google: ${e.toString()}'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isOAuthLoading = false);
+    }
+  }
+
+  // ─── Connexion Facebook ───────────────────────────────────────
+  Future<void> _handleFacebookSignIn() async {
+    setState(() => _isOAuthLoading = true);
+    try {
+      await SupabaseService.client.auth.signInWithOAuth(
+        OAuthProvider.facebook,
+        redirectTo: 'godeliver://login-callback',
+        authScreenLaunchMode: LaunchMode.externalApplication,
+      );
+      // La navigation se fera via _onAuthStateChange
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Erreur Facebook: ${e.toString()}'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isOAuthLoading = false);
+    }
   }
 
   // ─── Connexion ────────────────────────────────────────────────
@@ -414,39 +524,33 @@ class _LoginScreenState extends State<LoginScreen>
             const SizedBox(height: 16),
 
             // ── Boutons sociaux ─────────────────────────────────
-            Row(
-              children: [
-                Expanded(
-                  child: _buildSocialButton(
-                    icon: _googleIcon(),
-                    label: 'Google',
-                    onTap: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Connexion Google — bientôt disponible'),
-                          backgroundColor: Color(0xFF4285F4),
-                        ),
-                      );
-                    },
-                  ),
+            if (_isOAuthLoading)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 8),
+                child: Center(
+                  child: CircularProgressIndicator(strokeWidth: 2),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _buildSocialButton(
-                    icon: _facebookIcon(),
-                    label: 'Facebook',
-                    onTap: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Connexion Facebook — bientôt disponible'),
-                          backgroundColor: Color(0xFF1877F2),
-                        ),
-                      );
-                    },
+              )
+            else
+              Row(
+                children: [
+                  Expanded(
+                    child: _buildSocialButton(
+                      icon: _googleIcon(),
+                      label: 'Google',
+                      onTap: _handleGoogleSignIn,
+                    ),
                   ),
-                ),
-              ],
-            ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _buildSocialButton(
+                      icon: _facebookIcon(),
+                      label: 'Facebook',
+                      onTap: _handleFacebookSignIn,
+                    ),
+                  ),
+                ],
+              ),
 
             const SizedBox(height: 20),
 
