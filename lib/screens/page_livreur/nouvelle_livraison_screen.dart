@@ -3,6 +3,8 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import '../../services/supabase_service.dart';
+import '../../Backend/notification_triggers.dart';
 import 'liste_livreurs_screen.dart';
 
 class NouvelleLivraisonScreen extends StatefulWidget {
@@ -521,7 +523,7 @@ class _NouvelleLivraisonScreenState extends State<NouvelleLivraisonScreen> {
     );
   }
 
-  void _validateAndSubmit() {
+  void _validateAndSubmit() async {
     if (_descriptionController.text.isEmpty ||
         _departCoords == null ||
         _arriveeCoords == null ||
@@ -537,7 +539,6 @@ class _NouvelleLivraisonScreenState extends State<NouvelleLivraisonScreen> {
       return;
     }
 
-    // Afficher un état de chargement simulé
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -563,62 +564,85 @@ class _NouvelleLivraisonScreenState extends State<NouvelleLivraisonScreen> {
       ),
     );
 
-    // Simuler un délai réseau puis rediriger vers la liste des livreurs
-    Future.delayed(const Duration(seconds: 2), () {
-      if (!mounted) return;
-      if (_typeLivraison != 'urgent') {
-        Navigator.pop(context);
-        showDialog(
-          context: context,
-          builder: (_) => AlertDialog(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            title: const Text(
-              'Demande placee en livraison',
-              style: TextStyle(fontWeight: FontWeight.bold),
-            ),
-            content: const Text(
-              'Votre demande standard a ete placee dans les livraisons en attente.',
-              style: TextStyle(fontSize: 13, height: 1.4),
-            ),
-            actions: [
-              ElevatedButton(
-                onPressed: () {
-                  Navigator.pop(context);
-                  Navigator.pop(context);
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: _primaryColor,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-                child: const Text('OK'),
-              ),
-            ],
-          ),
+    final montantEstime = (1000 + (_distanceKm! * 200)).toInt();
+    try {
+      final result = await SupabaseService.createOrder({
+        'nature_colis': _descriptionController.text,
+        'montant': montantEstime,
+        'frais_livraison': montantEstime,
+        'adresse_depart': _departAddress,
+        'adresse_arrivee': _arriveeAddress,
+        'acheteur_tel': _phoneController.text,
+        'distance_km': _distanceKm,
+        'statut': 'en_attente',
+        'urgence': _typeLivraison,
+      });
+
+      final orderId = result['id'] as String? ?? '';
+      if (orderId.isNotEmpty) {
+        await NotificationTriggers.nouvelleDemande(
+          orderId: orderId,
+          adresse: _arriveeAddress,
+          montant: montantEstime.toString(),
         );
-        return;
       }
-      Navigator.pop(context); // Fermer le dialog de chargement
+    } catch (e) {
+      debugPrint('Erreur création commande dans NouvelleLivraisonScreen: $e');
+    }
 
-      // Naviguer vers la liste des livreurs disponibles
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (context) => const ListeLivreursScreen()),
-      );
+    if (!mounted) return;
+    Navigator.pop(context); // Fermer le dialog de chargement
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Demande envoyée ! Voici les livreurs disponibles près de chez vous.',
+    if (_typeLivraison != 'urgent') {
+      showDialog(
+        context: context,
+        builder: (_) => AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
           ),
-          backgroundColor: _accentColor,
+          title: const Text(
+            'Demande placée en livraison ! 📦',
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
+          content: const Text(
+            'Votre demande a été enregistrée. Elle apparaîtra dans les demandes en attente des livreurs.',
+            style: TextStyle(fontSize: 13, height: 1.4),
+          ),
+          actions: [
+            ElevatedButton(
+              onPressed: () {
+                Navigator.pop(context);
+                Navigator.pop(context);
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _primaryColor,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              child: const Text('OK'),
+            ),
+          ],
         ),
       );
-    });
+      return;
+    }
+
+    // Urgente -> Naviguer vers la liste des livreurs disponibles
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(builder: (context) => const ListeLivreursScreen()),
+    );
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Demande envoyée ! Voici les livreurs disponibles près de chez vous.',
+        ),
+        backgroundColor: _accentColor,
+      ),
+    );
   }
 
   Widget _buildMapPicker() {

@@ -1117,14 +1117,30 @@ class SupabaseService {
   static Future<List<Map<String, dynamic>>> fetchDemandesLivreur() async {
     final userId = client.auth.currentUser?.id;
     if (userId == null) return [];
-    final response = await client
-        .from('livraisons')
-        .select('*, acheteur:profiles!acheteur_id(first_name, last_name)')
-        .or(
-          'livreur_id.eq.$userId,and(statut.eq.en_attente,livreur_id.is.null)',
-        )
-        .order('created_at', ascending: false);
-    return response;
+    try {
+      final response = await client
+          .from('livraisons')
+          .select('*')
+          .or('livreur_id.eq.$userId,and(statut.eq.en_attente,livreur_id.is.null)')
+          .order('created_at', ascending: false);
+      return response;
+    } catch (e) {
+      debugPrint('Erreur fetchDemandesLivreur: $e');
+      try {
+        final all = await client
+            .from('livraisons')
+            .select('*')
+            .order('created_at', ascending: false);
+        return all.where((r) {
+          final rid = r['livreur_id']?.toString();
+          final statut = r['statut']?.toString() ?? '';
+          return rid == userId || (rid == null && statut == 'en_attente');
+        }).toList();
+      } catch (e2) {
+        debugPrint('Erreur fetchDemandesLivreur fallback: $e2');
+        return [];
+      }
+    }
   }
 
   /// Récupère l'historique de toutes les livraisons (terminées ou annulées) assignées au livreur
