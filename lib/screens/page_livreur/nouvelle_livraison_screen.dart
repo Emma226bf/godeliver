@@ -3,6 +3,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import '../../services/facturation_livraison_service.dart';
 import 'liste_livreurs_screen.dart';
 
 class NouvelleLivraisonScreen extends StatefulWidget {
@@ -57,40 +58,11 @@ class _NouvelleLivraisonScreenState extends State<NouvelleLivraisonScreen> {
   Future<void> _calculateDistance() async {
     if (_departCoords == null || _arriveeCoords == null) return;
 
-    try {
-      final url = Uri.parse(
-        'https://router.project-osrm.org/route/v1/driving/${_departCoords!.longitude},${_departCoords!.latitude};${_arriveeCoords!.longitude},${_arriveeCoords!.latitude}?overview=full&geometries=geojson',
-      );
-      final resp = await http.get(url);
-      if (resp.statusCode == 200) {
-        final data = jsonDecode(resp.body);
-        if (data['routes'] != null && data['routes'].isNotEmpty) {
-          final route = data['routes'][0];
-          final distance = route['distance'] / 1000.0; // meters to km
-          final coordinates = route['geometry']['coordinates'] as List;
-
-          setState(() {
-            _distanceKm = distance;
-            _routePoints = coordinates
-                .map((c) => LatLng(c[1].toDouble(), c[0].toDouble()))
-                .toList();
-          });
-        }
-      }
-    } catch (e) {
-      debugPrint('Error calculating distance: $e');
-      // Fallback to straight line distance if OSRM fails
-      final Distance distance = const Distance();
-      final double km = distance.as(
-        LengthUnit.Kilometer,
-        _departCoords!,
-        _arriveeCoords!,
-      );
-      setState(() {
-        _distanceKm = km;
-        _routePoints = [_departCoords!, _arriveeCoords!];
-      });
-    }
+    final km = await FacturationLivraisonService.calculerDistanceOSRM(_departCoords!, _arriveeCoords!);
+    setState(() {
+      _distanceKm = km;
+      _routePoints = [_departCoords!, _arriveeCoords!];
+    });
   }
 
   void _onMapTap(LatLng point) async {
@@ -178,78 +150,123 @@ class _NouvelleLivraisonScreenState extends State<NouvelleLivraisonScreen> {
             ),
             if (_distanceKm != null) ...[
               const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: _accentColor.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: _accentColor.withValues(alpha: 0.2),
-                  ),
-                ),
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.route_rounded,
-                          color: _accentColor,
-                          size: 20,
-                        ),
-                        const SizedBox(width: 12),
-                        Text(
-                          'Distance estimée : ',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: _textDark.withValues(alpha: 0.7),
-                          ),
-                        ),
-                        Text(
-                          '${_distanceKm!.toStringAsFixed(2)} km',
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            color: _accentColor,
-                          ),
+              Builder(
+                builder: (context) {
+                  final facture = FacturationLivraisonService.calculerFacture(
+                    distanceKm: _distanceKm!,
+                    typeLivraison: _typeLivraison,
+                  );
+                  return Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: _accentColor.withValues(alpha: 0.3),
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: _accentColor.withValues(alpha: 0.08),
+                          blurRadius: 12,
+                          offset: const Offset(0, 4),
                         ),
                       ],
                     ),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 8.0),
-                      child: Divider(),
-                    ),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Icon(
-                              Icons.payments_outlined,
-                              color: _accentColor,
-                              size: 20,
+                            Row(
+                              children: [
+                                const Icon(
+                                  Icons.route_rounded,
+                                  color: _accentColor,
+                                  size: 20,
+                                ),
+                                const SizedBox(width: 8),
+                                const Text(
+                                  'Calcul Itinéraire & Facturation',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.bold,
+                                    color: _textDark,
+                                  ),
+                                ),
+                              ],
                             ),
-                            const SizedBox(width: 12),
-                            Text(
-                              'Tarif estimé : ',
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: _textDark.withValues(alpha: 0.7),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: _accentColor.withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Text(
+                                '~${facture.dureeEstimeeMinutes} min',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  color: _accentColor,
+                                ),
                               ),
                             ),
                           ],
                         ),
-                        Text(
-                          '${(1000 + (_distanceKm! * 200)).toStringAsFixed(0)} FCFA',
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: _textDark,
-                          ),
+                        const Divider(height: 20),
+                        _buildLigneFacture('Distance calculée', facture.distanceFormatted),
+                        _buildLigneFacture('Prise en charge de base', '${facture.tarifBase.toStringAsFixed(0)} FCFA'),
+                        _buildLigneFacture('Tarif kilométrique (${facture.distanceFormatted})', '${facture.tarifDistance.toStringAsFixed(0)} FCFA'),
+                        if (facture.supplementType > 0)
+                          _buildLigneFacture('Supplément (${_typeLivraison})', '+${facture.supplementType.toStringAsFixed(0)} FCFA'),
+                        const Divider(height: 16),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text(
+                              'Total estimé client',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: _textDark,
+                              ),
+                            ),
+                            Text(
+                              facture.totalClientFormatted,
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                                color: _primaryColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Gain estimé livreur (85%)',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Colors.green.shade700,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                            Text(
+                              facture.gainLivreurFormatted,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.green.shade700,
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
-                  ],
-                ),
+                  );
+                },
               ),
             ],
             const SizedBox(height: 24),
@@ -274,6 +291,19 @@ class _NouvelleLivraisonScreenState extends State<NouvelleLivraisonScreen> {
             _buildSubmitButton(),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildLigneFacture(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label, style: const TextStyle(fontSize: 12, color: _textGrey)),
+          Text(value, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _textDark)),
+        ],
       ),
     );
   }

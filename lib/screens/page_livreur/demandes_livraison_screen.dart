@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 import '../../services/godeliver_state.dart';
 import '../../services/supabase_service.dart';
+import '../../services/facturation_livraison_service.dart';
 import '../../Backend/notification_triggers.dart';
 import '../chat_screen.dart';
 import '../chekete/livraison_screen.dart';
@@ -163,6 +165,136 @@ class _DemandesLivraisonScreenState extends State<DemandesLivraisonScreen> {
 
   String _statutCmd(Map<String, dynamic> cmd) {
     return (cmd['statut'] ?? 'en_attente').toString();
+  }
+
+  void _afficherModalFacturation(Map<String, dynamic> d) {
+    double distKm = double.tryParse(d['distance_km']?.toString() ?? '') ?? 0.0;
+    if (distKm <= 0) {
+      final double? latDep = double.tryParse(d['lat_depart']?.toString() ?? d['latitude_depart']?.toString() ?? '');
+      final double? lngDep = double.tryParse(d['lng_depart']?.toString() ?? d['longitude_depart']?.toString() ?? '');
+      final double? latArr = double.tryParse(d['lat_arrivee']?.toString() ?? d['latitude_arrivee']?.toString() ?? '');
+      final double? lngArr = double.tryParse(d['lng_arrivee']?.toString() ?? d['longitude_arrivee']?.toString() ?? '');
+
+      if (latDep != null && lngDep != null && latArr != null && lngArr != null) {
+        distKm = FacturationLivraisonService.calculerDistanceHaversine(
+          LatLng(latDep, lngDep),
+          LatLng(latArr, lngArr),
+        );
+      } else {
+        distKm = 4.8;
+      }
+    }
+
+    final String type = (d['type_livraison'] ?? 'standard').toString();
+    final FactureLivraison facture = FacturationLivraisonService.calculerFacture(
+      distanceKm: distKm,
+      typeLivraison: type,
+    );
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return Padding(
+          padding: const EdgeInsets.all(20.0),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.calculate_rounded, color: _blue, size: 22),
+                      const SizedBox(width: 8),
+                      const Text(
+                        'Calculateur de Facturation',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: _textDark,
+                        ),
+                      ),
+                    ],
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close_rounded, size: 20),
+                    onPressed: () => Navigator.pop(ctx),
+                  ),
+                ],
+              ),
+              const Divider(height: 16),
+              _ligneDetail('Distance estimée', '${distKm.toStringAsFixed(2)} km'),
+              _ligneDetail('Durée estimée', '~${facture.dureeEstimeeMinutes} min'),
+              _ligneDetail('Prise en charge de base', '${facture.tarifBase.toStringAsFixed(0)} FCFA'),
+              _ligneDetail('Tarif kilométrique (200 FCFA/km)', '${facture.tarifDistance.toStringAsFixed(0)} FCFA'),
+              if (facture.supplementType > 0)
+                _ligneDetail('Supplément ($type)', '+${facture.supplementType.toStringAsFixed(0)} FCFA'),
+              const Divider(height: 24),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Total facturé client',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: _textDark),
+                  ),
+                  Text(
+                    facture.totalClientFormatted,
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: _blue),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Part du livreur (85%)',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF16A34A)),
+                  ),
+                  Text(
+                    facture.gainLivreurFormatted,
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF16A34A)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Commission GoDeliver (15%)',
+                    style: TextStyle(fontSize: 12, color: _textGrey),
+                  ),
+                  Text(
+                    facture.commissionFormatted,
+                    style: const TextStyle(fontSize: 12, color: _textGrey),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _ligneDetail(String label, String val) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label, style: const TextStyle(fontSize: 12, color: _textGrey)),
+          Text(val, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _textDark)),
+        ],
+      ),
+    );
   }
 
   @override
@@ -405,6 +537,28 @@ class _DemandesLivraisonScreenState extends State<DemandesLivraisonScreen> {
                           ),
                         ),
                       ],
+                    ),
+                    InkWell(
+                      onTap: () => _afficherModalFacturation(d),
+                      borderRadius: BorderRadius.circular(20),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: _blue.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: _blue.withValues(alpha: 0.3)),
+                        ),
+                        child: const Row(
+                          children: [
+                            Icon(Icons.calculate_outlined, size: 14, color: _blue),
+                            SizedBox(width: 4),
+                            Text(
+                              'Détail Facture',
+                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: _blue),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.end,

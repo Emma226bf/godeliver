@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:geocoding/geocoding.dart';
 import '../../services/supabase_service.dart';
 import 'panier_screen.dart';
 import '../../models/product.dart';
@@ -66,6 +69,7 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
   int _shopProductsCount = 0;
   int _shopSalesCount = 0;
   String? _fetchedShopId;
+  String _locationText = 'Chargement...';
 
   @override
   void initState() {
@@ -80,6 +84,63 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
   void dispose() {
     _commentController.dispose();
     super.dispose();
+  }
+
+  Future<void> _shareProduct() async {
+    final String shareText =
+        'Découvrez "${widget.productName}" sur GoDeliver pour ${widget.productPrice} !'
+        '${_shopName.isNotEmpty && _shopName != 'Chargement...' ? '\nBoutique : $_shopName' : ''}'
+        '\n\nRetrouvez tous les produits sur GoDeliver !';
+    try {
+      await Share.share(
+        shareText,
+        subject: 'Découvrez ${widget.productName} sur GoDeliver',
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Erreur lors du partage : $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _openLocationInMaps() async {
+    final Uri googleMapsUrl = Uri.parse(
+      'https://www.google.com/maps/search/?api=1&query=${_positionBoutique.latitude},${_positionBoutique.longitude}',
+    );
+    try {
+      if (await canLaunchUrl(googleMapsUrl)) {
+        await launchUrl(googleMapsUrl, mode: LaunchMode.externalApplication);
+      } else if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Impossible d\'ouvrir l\'application de cartes.')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erreur d\'ouverture de la carte: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _updateGeocoding(String addressText) async {
+    if (addressText.isEmpty || addressText == 'Chargement...' || addressText == 'Localisation non spécifiée') return;
+    try {
+      final locations = await locationFromAddress(addressText);
+      if (locations.isNotEmpty && mounted) {
+        setState(() {
+          _positionBoutique = LatLng(locations.first.latitude, locations.first.longitude);
+        });
+      }
+    } catch (e) {
+      print('Erreur geocoding: $e');
+    }
   }
 
   Future<void> _loadProductAndShopDetails() async {
@@ -155,6 +216,12 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
              print('Erreur lecture commentaires: $e');
           }
 
+          String loc = '';
+          final prodAddress = (productData['address'] ?? productData['location'] ?? productData['city'] ?? '').toString().trim();
+          if (prodAddress.isNotEmpty) {
+            loc = prodAddress;
+          }
+
           // 3. Fetch shop
           final shopId = widget.shopId ?? productData['shop_id']?.toString();
           if (shopId != null) {
@@ -172,6 +239,19 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
                    .eq('shop_id', shopId)
                    .count();
 
+               final shopAddr = (shopData['address'] ?? '').toString().trim();
+               final shopCity = (shopData['city'] ?? '').toString().trim();
+               if (shopAddr.isNotEmpty && shopCity.isNotEmpty) {
+                 loc = '$shopAddr, $shopCity';
+               } else if (shopAddr.isNotEmpty) {
+                 loc = shopAddr;
+               } else if (shopCity.isNotEmpty) {
+                 loc = shopCity;
+               }
+
+               final double? lat = double.tryParse(shopData['latitude']?.toString() ?? shopData['lat']?.toString() ?? productData['latitude']?.toString() ?? '');
+               final double? lng = double.tryParse(shopData['longitude']?.toString() ?? shopData['lng']?.toString() ?? productData['longitude']?.toString() ?? '');
+
                setState(() {
                   _fetchedShopId = shopId;
                   _shopName = shopData['name'] ?? 'Boutique inconnue';
@@ -179,8 +259,24 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
                   _isVerified = shopData['verified'] ?? false;
                   _shopSalesCount = shopData['total_sales'] ?? 0;
                   _shopProductsCount = productsCountRes.count;
+                  _locationText = loc.isNotEmpty ? loc : 'Ouagadougou, Burkina Faso';
+                  if (lat != null && lng != null) {
+                    _positionBoutique = LatLng(lat, lng);
+                  } else if (loc.isNotEmpty) {
+                    _updateGeocoding(loc);
+                  }
                });
+            } else if (mounted) {
+              setState(() {
+                _locationText = loc.isNotEmpty ? loc : 'Ouagadougou, Burkina Faso';
+              });
+              if (loc.isNotEmpty) _updateGeocoding(loc);
             }
+          } else if (mounted) {
+            setState(() {
+              _locationText = loc.isNotEmpty ? loc : 'Ouagadougou, Burkina Faso';
+            });
+            if (loc.isNotEmpty) _updateGeocoding(loc);
           }
         }
       } else {
@@ -194,7 +290,9 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
            _isVerified = true;
            _shopSalesCount = 48;
            _shopProductsCount = 12;
+           _locationText = 'Secteur 15, Ouagadougou';
         });
+        _updateGeocoding('Secteur 15, Ouagadougou');
       }
     } catch (e) {
       print('Erreur chargement détails produit: $e');
@@ -224,8 +322,8 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
 
   int _imageIndex = 0;
 
-  // Position boutique simulée (Ouagadougou)
-  final LatLng _positionBoutique = const LatLng(12.3714, -1.5197);
+  // Position boutique
+  LatLng _positionBoutique = const LatLng(12.3714, -1.5197);
 
   String _formatPrice(String price) => price;
 
@@ -278,7 +376,7 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
                       ),
                       Row(
                         children: [
-                          _circleBtn(Icons.share_outlined, () {}),
+                          _circleBtn(Icons.share_outlined, _shareProduct),
                           const SizedBox(width: 8),
                           _circleBtn(
                             _isFavori
@@ -502,7 +600,7 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
                     ),
                   ),
                   GestureDetector(
-                    onTap: () {},
+                    onTap: _shareProduct,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 12,
@@ -533,19 +631,28 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
               const SizedBox(height: 6),
 
               // Localisation boutique
-              Row(
-                children: [
-                  const Icon(
-                    Icons.location_on_outlined,
-                    size: 14,
-                    color: _textGrey,
+              InkWell(
+                onTap: _openLocationInMaps,
+                borderRadius: BorderRadius.circular(4),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.location_on_outlined,
+                        size: 14,
+                        color: _blue,
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          _locationText,
+                          style: const TextStyle(fontSize: 12, color: _textGrey, decoration: TextDecoration.underline),
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 4),
-                  const Text(
-                    'Secteur 15, Ouagadougou',
-                    style: TextStyle(fontSize: 12, color: _textGrey),
-                  ),
-                ],
+                ),
               ),
               const SizedBox(height: 12),
 
@@ -891,24 +998,55 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Localisation',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                  color: _textDark,
-                ),
-              ),
-              const SizedBox(height: 4),
-              const Row(
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Icon(Icons.location_on_outlined, size: 14, color: _textGrey),
-                  SizedBox(width: 4),
-                  Text(
-                    'Secteur 15, Ouagadougou',
-                    style: TextStyle(fontSize: 12, color: _textGrey),
+                  const Text(
+                    'Localisation',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                      color: _textDark,
+                    ),
+                  ),
+                  InkWell(
+                    onTap: _openLocationInMaps,
+                    borderRadius: BorderRadius.circular(20),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: _blue.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: const Row(
+                        children: [
+                          Icon(Icons.directions_outlined, size: 14, color: _blue),
+                          SizedBox(width: 4),
+                          Text(
+                            'Itinéraire',
+                            style: TextStyle(fontSize: 12, color: _blue, fontWeight: FontWeight.bold),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 4),
+              InkWell(
+                onTap: _openLocationInMaps,
+                child: Row(
+                  children: [
+                    const Icon(Icons.location_on_outlined, size: 14, color: _blue),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        _locationText,
+                        style: const TextStyle(fontSize: 12, color: _textGrey, decoration: TextDecoration.underline),
+                      ),
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(height: 12),
               // Carte OSM
@@ -921,8 +1059,9 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
                       initialCenter: _positionBoutique,
                       initialZoom: 14,
                       interactionOptions: const InteractionOptions(
-                        flags: InteractiveFlag.none,
+                        flags: InteractiveFlag.all,
                       ),
+                      onTap: (_, __) => _openLocationInMaps(),
                     ),
                     children: [
                       TileLayer(
@@ -936,26 +1075,28 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
                             point: _positionBoutique,
                             width: 40,
                             height: 40,
-                            child: Column(
-                              children: [
-                                Container(
-                                  width: 32,
-                                  height: 32,
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFDC2626),
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: Colors.white,
-                                      width: 2,
-                                    ),
-                                  ),
-                                  child: const Icon(
-                                    Icons.storefront_rounded,
+                            child: GestureDetector(
+                              onTap: _openLocationInMaps,
+                              child: Container(
+                                width: 36,
+                                height: 36,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFDC2626),
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
                                     color: Colors.white,
-                                    size: 16,
+                                    width: 2,
                                   ),
+                                  boxShadow: const [
+                                    BoxShadow(color: Colors.black26, blurRadius: 4),
+                                  ],
                                 ),
-                              ],
+                                child: const Icon(
+                                  Icons.storefront_rounded,
+                                  color: Colors.white,
+                                  size: 18,
+                                ),
+                              ),
                             ),
                           ),
                         ],
