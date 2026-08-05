@@ -66,7 +66,8 @@ class _LivraisonScreenState extends State<LivraisonScreen>
   String _filtreUrgence = 'Tous';
   String _filtreDistance = 'Tous';
 
-  final List<Livraison> _livraisons = [
+  bool _isLoading = true;
+  List<Livraison> _livraisons = [
     Livraison(
       id: 'LIV001',
       nomClient: 'Aminata Ouédraogo',
@@ -148,7 +149,6 @@ class _LivraisonScreenState extends State<LivraisonScreen>
   @override
   void initState() {
     super.initState();
-    _chargerLivraisons();
     _tabController = TabController(
       length: 4,
       vsync: this,

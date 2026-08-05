@@ -347,7 +347,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         '🛒 _placeOrder (livraison directe) → userId=$userId, livreurId=$livreurCible',
       );
 
-<<<<<<< HEAD
       if (userId != null) {
         // ─── Insertion DIRECTE dans la table 'livraisons' ─────────────────────
         // Le livreur_id est renseigné dès la création → Supabase Realtime
@@ -386,34 +385,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             vendeurId: null,
           );
         }
-=======
-      if (userId == null) {
-        throw Exception('Vous devez être connecté pour passer une commande.');
-      }
-
-      // ─── Insertion DIRECTE dans la table 'livraisons' ─────────────────────
-      final result = await SupabaseService.createOrder({
-        'acheteur_id': userId,
-        'livreur_id': livreurCible,
-        'livreur_nom': widget.livreurNom,
-        'acheteur_nom': widget.acheteurNom ?? 'Acheteur',
-        'acheteur_tel': widget.acheteurTel ?? widget.telRecepteur ?? '',
-        'nature_colis': widget.items.map((i) => i.name).join(', '),
-        'montant': _grandTotal,
-        'frais_livraison': _deliveryFee,
-        'adresse_depart': widget.adresseDepart ?? '',
-        'adresse_arrivee': widget.adresseLivraison ?? 'Ouagadougou',
-        if (widget.distanceKm != null) 'distance_km': widget.distanceKm,
-        'statut': 'en_attente',
-        if (widget.shopId != null) 'nom_boutique': widget.shopId,
-      });
-      final orderId = result['id'] as String;
-      debugPrint('✅ Livraison créée: $orderId — livreur ciblé: $livreurCible');
-
-      // Notifier le livreur sélectionné (ou tous si aucun sélectionné)
-      if (_selectedLivreurId != null) {
-        await NotificationRepository.envoyer(
-          userId: _selectedLivreurId!,
           titre: 'Nouvelle demande de livraison 📦',
           corps: 'Une nouvelle demande vous a été assignée. Adresse: ${widget.adresseLivraison ?? 'Non spécifiée'}',
           type: NotifType.nouvelleDemande,
