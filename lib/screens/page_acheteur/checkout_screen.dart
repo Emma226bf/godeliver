@@ -78,6 +78,8 @@ class CheckoutScreen extends StatefulWidget {
   final String? acheteurNom;
   final String? acheteurTel;
   final String? shopId;
+  final String? adresseDepart;
+  final double? distanceKm;
 
   const CheckoutScreen({
     super.key,
@@ -93,6 +95,8 @@ class CheckoutScreen extends StatefulWidget {
     this.acheteurNom,
     this.acheteurTel,
     this.shopId,
+    this.adresseDepart,
+    this.distanceKm,
   });
 
   @override
@@ -348,10 +352,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           'livreur_id': livreurCible,
           'livreur_nom': widget.livreurNom,
           'acheteur_nom': widget.acheteurNom ?? 'Acheteur',
+          'acheteur_tel': widget.acheteurTel ?? widget.telRecepteur ?? 'Non renseigné',
           'nature_colis': widget.items.map((i) => i.name).join(', '),
           'montant': _grandTotal,
           'frais_livraison': _deliveryFee,
+          'adresse_depart': widget.adresseDepart ?? 'Non spécifiée',
           'adresse_arrivee': widget.adresseLivraison ?? 'Ouagadougou',
+          if (widget.distanceKm != null) 'distance_km': widget.distanceKm,
           'statut': 'en_attente',
           if (widget.shopId != null) 'nom_boutique': widget.shopId,
         });

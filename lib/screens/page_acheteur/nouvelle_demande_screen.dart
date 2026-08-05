@@ -310,8 +310,16 @@ class _NouvelleDemandeLivraisonScreenState
           ),
           nomRecepteur: _nomCtrl.text,
           telRecepteur: _telCtrl.text,
-          acheteurNom: _nomCtrl.text,
-          acheteurTel: _telCtrl.text,
+          acheteurNom: _expNomCtrl.text.isNotEmpty ? _expNomCtrl.text : _nomCtrl.text,
+          acheteurTel: _expTelCtrl.text.isNotEmpty ? _expTelCtrl.text : _telCtrl.text,
+          adresseDepart: _getAdresse(
+            _modeDepart,
+            _departCtrl,
+            _pointDepart,
+            _departLatCtrl,
+            _departLngCtrl,
+          ),
+          distanceKm: _livreur!.distanceKm,
         ),
       ),
     );
