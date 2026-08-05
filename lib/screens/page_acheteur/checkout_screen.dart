@@ -17,7 +17,7 @@ class CheckoutItem {
   final int price;
   final int quantity;
   final IconData icon;
-  final String? productId;  // ID Supabase pour décrémenter le stock
+  final String? productId; // ID Supabase pour décrémenter le stock
 
   const CheckoutItem({
     required this.name,
@@ -343,35 +343,48 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     try {
       final userId = Supabase.instance.client.auth.currentUser?.id;
       final livreurCible = _selectedLivreurId ?? widget.livreurId;
-      debugPrint('🛒 _placeOrder (livraison directe) → userId=$userId, livreurId=$livreurCible');
+      debugPrint(
+        '🛒 _placeOrder (livraison directe) → userId=$userId, livreurId=$livreurCible',
+      );
 
-      if (userId == null) {
-        throw Exception('Vous devez être connecté pour passer une commande.');
-      }
+      if (userId != null) {
+        // ─── Insertion DIRECTE dans la table 'livraisons' ─────────────────────
+        // Le livreur_id est renseigné dès la création → Supabase Realtime
+        // déclenche instantanément la demande chez le livreur choisi.
+        final result = await SupabaseService.createOrder({
+          'acheteur_id': userId,
+          'livreur_id': livreurCible,
+          'nature_colis': widget.items.map((i) => i.name).join(', '),
+          'montant': _grandTotal,
+          'adresse_depart': 'Point de départ non spécifié',
+          'adresse_arrivee': widget.adresseLivraison ?? 'Ouagadougou',
+          'statut': 'en_attente',
+          if (widget.shopId != null) 'nom_boutique': widget.shopId,
+        });
+        final orderId = result['id'] as String;
+        debugPrint(
+          '✅ Livraison créée directement: $orderId — livreur ciblé: $livreurCible',
+        );
 
-      // ─── Insertion DIRECTE dans la table 'livraisons' ─────────────────────
-      final result = await SupabaseService.createOrder({
-        'acheteur_id': userId,
-        'livreur_id': livreurCible,
-        'livreur_nom': widget.livreurNom,
-        'acheteur_nom': widget.acheteurNom ?? 'Acheteur',
-        'acheteur_tel': widget.acheteurTel ?? widget.telRecepteur ?? '',
-        'nature_colis': widget.items.map((i) => i.name).join(', '),
-        'montant': _grandTotal,
-        'frais_livraison': _deliveryFee,
-        'adresse_depart': widget.adresseDepart ?? '',
-        'adresse_arrivee': widget.adresseLivraison ?? 'Ouagadougou',
-        if (widget.distanceKm != null) 'distance_km': widget.distanceKm,
-        'statut': 'en_attente',
-        if (widget.shopId != null) 'nom_boutique': widget.shopId,
-      });
-      final orderId = result['id'] as String;
-      debugPrint('✅ Livraison créée: $orderId — livreur ciblé: $livreurCible');
-
-      // Notifier le livreur sélectionné (ou tous si aucun sélectionné)
-      if (_selectedLivreurId != null) {
-        await NotificationRepository.envoyer(
-          userId: _selectedLivreurId!,
+        // Notifier le livreur sélectionné (ou tous si aucun sélectionné)
+        if (_selectedLivreurId != null) {
+          await NotificationRepository.envoyer(
+            userId: _selectedLivreurId!,
+            titre: 'Nouvelle demande de livraison 📦',
+            corps:
+                'Une nouvelle demande vous a été assignée. Adresse: ${widget.adresseLivraison ?? 'Non spécifiée'}',
+            type: NotifType.nouvelleDemande,
+            referenceId: orderId,
+          );
+        } else {
+          // Notifier tous les livreurs
+          await NotificationTriggers.nouvelleDemande(
+            orderId: orderId,
+            adresse: widget.adresseLivraison ?? 'Ouagadougou',
+            montant: _grandTotal.toString(),
+            vendeurId: null,
+          );
+        }
           titre: 'Nouvelle demande de livraison 📦',
           corps: 'Une nouvelle demande vous a été assignée. Adresse: ${widget.adresseLivraison ?? 'Non spécifiée'}',
           type: NotifType.nouvelleDemande,
@@ -384,6 +397,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           montant: _grandTotal.toString(),
           vendeurId: null,
         );
+>>>>>>> f811059bf47d1d91735f916cbca6c3008fe02016
       }
 
       // ─── Décrémenter le stock si applicable ──────────────────────────────

@@ -6,6 +6,7 @@ import 'refuser_livraison_screen.dart';
 import '../page_livreur/confirmation_flow.dart';
 import '../../services/supabase_service.dart';
 import '../../services/godeliver_state.dart';
+import '../../services/supabase_service.dart';
 
 class Livraison {
   final String id;
@@ -65,8 +66,85 @@ class _LivraisonScreenState extends State<LivraisonScreen>
   String _filtreUrgence = 'Tous';
   String _filtreDistance = 'Tous';
 
-  List<Livraison> _livraisons = [];
   bool _isLoading = true;
+  List<Livraison> _livraisons = [
+    Livraison(
+      id: 'LIV001',
+      nomClient: 'Aminata Ouédraogo',
+      adresseDepart: 'Secteur 15, Ouagadougou',
+      adresseArrivee: 'SIAO, Ouagadougou',
+      natureColis: 'Documents administratifs',
+      urgence: 'urgent',
+      statut: 'en_attente',
+      montant: 2500,
+      date: 'Aujourd\'hui',
+      heure: '10:30',
+      telephone: '+226 70 12 34 56',
+      distanceKm: 3.5,
+      tempsEstimeMin: 12,
+    ),
+    Livraison(
+      id: 'LIV002',
+      nomClient: 'Boureima Sawadogo',
+      adresseDepart: 'Patte d\'Oie, Ouagadougou',
+      adresseArrivee: 'Pissy, Ouagadougou',
+      natureColis: 'Médicaments fragiles',
+      urgence: 'urgent',
+      statut: 'en_cours',
+      montant: 3000,
+      date: 'Aujourd\'hui',
+      heure: '09:15',
+      telephone: '+226 76 98 76 54',
+      distanceKm: 8.2,
+      tempsEstimeMin: 25,
+      codeConfirmation: '54321',
+    ),
+    Livraison(
+      id: 'LIV003',
+      nomClient: 'Fatimata Kaboré',
+      adresseDepart: 'Gounghin, Ouagadougou',
+      adresseArrivee: 'Ouaga 2000, Ouagadougou',
+      natureColis: 'Vêtements et chaussures',
+      urgence: 'normal',
+      statut: 'en_attente',
+      montant: 1500,
+      date: 'Aujourd\'hui',
+      heure: '11:00',
+      telephone: '+226 65 43 21 09',
+      distanceKm: 15.0,
+      tempsEstimeMin: 40,
+    ),
+    Livraison(
+      id: 'LIV004',
+      nomClient: 'Issouf Traoré',
+      adresseDepart: 'Zone du Bois, Ouagadougou',
+      adresseArrivee: 'Wemtenga, Ouagadougou',
+      natureColis: 'Matériel informatique',
+      urgence: 'pas_presse',
+      statut: 'termine',
+      montant: 4000,
+      date: 'Hier',
+      heure: '14:30',
+      telephone: '+226 71 11 22 33',
+      distanceKm: 6.8,
+      tempsEstimeMin: 20,
+    ),
+    Livraison(
+      id: 'LIV005',
+      nomClient: 'Mariam Compaoré',
+      adresseDepart: 'Dassasgho, Ouagadougou',
+      adresseArrivee: 'Tampouy, Ouagadougou',
+      natureColis: 'Produits alimentaires',
+      urgence: 'normal',
+      statut: 'annule',
+      montant: 2000,
+      date: 'Hier',
+      heure: '16:45',
+      telephone: '+226 79 55 66 77',
+      distanceKm: 12.3,
+      tempsEstimeMin: 35,
+    ),
+  ];
 
   @override
   void initState() {
@@ -728,7 +806,9 @@ class _LivraisonScreenState extends State<LivraisonScreen>
           if (!widget.hideHeaders) _buildStatsRapides(),
           if (!widget.hideHeaders) _buildFiltres(),
           Expanded(
-            child: _livraisonsFiltrees.isEmpty
+            child: _isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : _livraisonsFiltrees.isEmpty
                 ? _buildEmpty()
                 : ListView.builder(
                     padding: const EdgeInsets.all(16),
