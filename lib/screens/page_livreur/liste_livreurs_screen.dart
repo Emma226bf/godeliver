@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import '../../services/supabase_service.dart';
+import '../../Backend/notification_triggers.dart';
 
 class Livreur {
   final String id;
@@ -396,8 +397,32 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
       ),
     );
 
-    // Attendre 1.5 seconde juste pour l'animation d'envoi
-    await Future.delayed(const Duration(milliseconds: 1500));
+    try {
+      final result = await SupabaseService.createOrder({
+        'livreur_id': livreur.id,
+        'livreur_nom': livreur.nom,
+        'nature_colis': _preoccupationsController.text.isNotEmpty
+            ? _preoccupationsController.text
+            : 'Demande de livraison directe',
+        'montant': 1500,
+        'frais_livraison': 1500,
+        'adresse_arrivee': 'Ouagadougou',
+        'statut': 'en_attente',
+      });
+
+      final orderId = result['id'] as String? ?? '';
+      if (orderId.isNotEmpty) {
+        await NotificationTriggers.demandeDirecte(
+          orderId: orderId,
+          livreurId: livreur.id,
+          adresse: 'Ouagadougou',
+          montant: '1500',
+        );
+      }
+    } catch (e) {
+      debugPrint('Erreur création commande dans ListeLivreursScreen: $e');
+    }
+
     if (!mounted) return;
     Navigator.pop(context); // Ferme le dialog d'envoi
 

@@ -284,6 +284,110 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
     }
   }
 
+  void _showWalletDetails() {
+    final balance = (_profileData?['wallet_balance'] as num?)?.toInt() ?? 0;
+    
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF1E293B), // Fond Slate 800
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) {
+        return Padding(
+          padding: const EdgeInsets.all(24.0),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Détails du Solde',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 20),
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0F172A),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFF334155)),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Solde disponible',
+                          style: TextStyle(
+                            color: Color(0xFF94A3B8),
+                            fontSize: 14,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          '$balance FCFA',
+                          style: const TextStyle(
+                            color: _blue,
+                            fontSize: 28,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: _blue.withOpacity(0.1),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Icons.account_balance_wallet, color: _blue, size: 32),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 24),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: () {
+                    Navigator.pop(context);
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => const TransfertArgentScreen()));
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _blue,
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  child: const Text('Retirer des fonds', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white)),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Center(
+                child: TextButton(
+                  onPressed: () {
+                    Navigator.pop(context);
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => HistoriquePaiementsScreen()));
+                  },
+                  child: const Text(
+                    'Voir l\'historique des transactions',
+                    style: TextStyle(color: Color(0xFF94A3B8)),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   Future<void> _pickAndUploadAvatar() async {
     final picker = ImagePicker();
     final pickedFile = await picker.pickImage(source: ImageSource.gallery);
@@ -984,12 +1088,9 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                 _buildMenuItem(
                   icon: Icons.account_balance_wallet_outlined,
                   label: 'Solde',
-                  trailing: Text('${_solde.toStringAsFixed(0)} FCFA', style: const TextStyle(color: _blue, fontWeight: FontWeight.bold)),
-                  onTap: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Détails du solde bientôt disponibles')),
-                    );
-                  },
+                  trailing: Text('${(_profileData?['wallet_balance'] as num?)?.toInt() ?? 0} FCFA', 
+                               style: const TextStyle(color: _blue, fontWeight: FontWeight.bold)),
+                  onTap: _showWalletDetails,
                 ),
                 _buildMenuItem(
                   icon: Icons.history,
