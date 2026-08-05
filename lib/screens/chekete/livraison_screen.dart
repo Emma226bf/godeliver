@@ -52,7 +52,8 @@ class Livraison {
 
 class LivraisonScreen extends StatefulWidget {
   final int ongletInitial;
-  const LivraisonScreen({super.key, this.ongletInitial = 0});
+  final bool hideHeaders;
+  const LivraisonScreen({super.key, this.ongletInitial = 0, this.hideHeaders = false});
 
   @override
   State<LivraisonScreen> createState() => _LivraisonScreenState();
@@ -644,15 +645,15 @@ class _LivraisonScreenState extends State<LivraisonScreen>
           ),
           onPressed: () => Navigator.maybePop(context),
         ),
-        title: const Text(
-          'Mes Livraisons',
-          style: TextStyle(
+        title: Text(
+          widget.hideHeaders ? 'Livraisons en cours' : 'Mes Livraisons',
+          style: const TextStyle(
             color: Colors.white,
             fontWeight: FontWeight.bold,
             fontSize: 17,
           ),
         ),
-        bottom: TabBar(
+        bottom: widget.hideHeaders ? null : TabBar(
           controller: _tabController,
           indicatorColor: Colors.white,
           labelColor: Colors.white,
@@ -724,8 +725,8 @@ class _LivraisonScreenState extends State<LivraisonScreen>
       ),
       body: Column(
         children: [
-          _buildStatsRapides(),
-          _buildFiltres(),
+          if (!widget.hideHeaders) _buildStatsRapides(),
+          if (!widget.hideHeaders) _buildFiltres(),
           Expanded(
             child: _livraisonsFiltrees.isEmpty
                 ? _buildEmpty()

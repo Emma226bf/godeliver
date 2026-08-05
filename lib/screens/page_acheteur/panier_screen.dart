@@ -4,7 +4,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'checkout_screen.dart';
 import '../chat_screen.dart';
-import '../../services/godeliver_state.dart';
+
 import '../../services/supabase_service.dart';
 
 // ─── Palette GoDeliver Premium ────────────────────────────────────────────────
@@ -349,15 +349,9 @@ class _PanierScreenState extends State<PanierScreen> {
 
   void _confirmer(Map<String, String> infos) {
     _dernieresInfos = infos;
-    goDeliverState.envoyerDemande(
-      livreurId: _livreur!.id,
-      livreurNom: _livreur!.nom,
-      articles: _items.map((i) => '${i.name} x${i.quantity}').toList(),
-      montantTotal: _total,
-      fraisLivraison: _livreur!.prixLivraison,
-      adresseLivraison: infos['adresse'] ?? 'Ouagadougou',
-      acheteurNom: infos['acheteurNom'] ?? 'Vous',
-    );
+    // ⚠️ NE PAS appeler envoyerDemande() ici.
+    // La commande est insérée dans Supabase dans CheckoutScreen._placeOrder()
+    // lors de la confirmation réelle du paiement par l'acheteur.
     Navigator.push(
       context,
       MaterialPageRoute(
