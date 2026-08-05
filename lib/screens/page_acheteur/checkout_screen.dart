@@ -338,34 +338,37 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   Future<void> _placeOrder() async {
     setState(() => _isPlacingOrder = true);
+    bool success = false;
+    String? errorMessage;
     try {
       final userId = Supabase.instance.client.auth.currentUser?.id;
       final livreurCible = _selectedLivreurId ?? widget.livreurId;
       debugPrint('🛒 _placeOrder (livraison directe) → userId=$userId, livreurId=$livreurCible');
 
-      if (userId != null) {
-        // ─── Insertion DIRECTE dans la table 'livraisons' ─────────────────────
-        // Le livreur_id est renseigné dès la création → Supabase Realtime
-        // déclenche instantanément la demande chez le livreur choisi.
-        final result = await SupabaseService.createOrder({
-          'acheteur_id': userId,
-          'livreur_id': livreurCible,
-          'livreur_nom': widget.livreurNom,
-          'acheteur_nom': widget.acheteurNom ?? 'Acheteur',
-          'acheteur_tel': widget.acheteurTel ?? widget.telRecepteur ?? 'Non renseigné',
-          'nature_colis': widget.items.map((i) => i.name).join(', '),
-          'montant': _grandTotal,
-          'frais_livraison': _deliveryFee,
-          'adresse_depart': widget.adresseDepart ?? 'Non spécifiée',
-          'adresse_arrivee': widget.adresseLivraison ?? 'Ouagadougou',
-          if (widget.distanceKm != null) 'distance_km': widget.distanceKm,
-          'statut': 'en_attente',
-          if (widget.shopId != null) 'nom_boutique': widget.shopId,
-        });
-        final orderId = result['id'] as String;
-        debugPrint('✅ Livraison créée directement: $orderId — livreur ciblé: $livreurCible');
+      if (userId == null) {
+        throw Exception('Vous devez être connecté pour passer une commande.');
+      }
 
-        // Notifier le livreur sélectionné (ou tous si aucun sélectionné)
+      // ─── Insertion DIRECTE dans la table 'livraisons' ─────────────────────
+      final result = await SupabaseService.createOrder({
+        'acheteur_id': userId,
+        'livreur_id': livreurCible,
+        'livreur_nom': widget.livreurNom,
+        'acheteur_nom': widget.acheteurNom ?? 'Acheteur',
+        'acheteur_tel': widget.acheteurTel ?? widget.telRecepteur ?? '',
+        'nature_colis': widget.items.map((i) => i.name).join(', '),
+        'montant': _grandTotal,
+        'frais_livraison': _deliveryFee,
+        'adresse_depart': widget.adresseDepart ?? '',
+        'adresse_arrivee': widget.adresseLivraison ?? 'Ouagadougou',
+        if (widget.distanceKm != null) 'distance_km': widget.distanceKm,
+        'statut': 'en_attente',
+        if (widget.shopId != null) 'nom_boutique': widget.shopId,
+      });
+      final orderId = result['id'] as String;
+      debugPrint('✅ Livraison créée: $orderId — livreur ciblé: $livreurCible');
+
+      // Notifier le livreur sélectionné (ou tous si aucun sélectionné)
       if (_selectedLivreurId != null) {
         await NotificationRepository.envoyer(
           userId: _selectedLivreurId!,
@@ -375,14 +378,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           referenceId: orderId,
         );
       } else {
-        // Notifier tous les livreurs
         await NotificationTriggers.nouvelleDemande(
           orderId: orderId,
           adresse: widget.adresseLivraison ?? 'Ouagadougou',
           montant: _grandTotal.toString(),
           vendeurId: null,
         );
-      }
       }
 
       // ─── Décrémenter le stock si applicable ──────────────────────────────
@@ -398,12 +399,29 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
       // ─── Vider le panier ─────────────────────────────────────────────────
       globalCartItems.clear();
+      success = true;
     } catch (e) {
       debugPrint('❌ Erreur _placeOrder: $e');
+      errorMessage = e.toString();
     }
     setState(() => _isPlacingOrder = false);
-    if (mounted) {
-      final receipt = ReceiptData(
+
+    if (!mounted) return;
+
+    if (!success) {
+      // Afficher l'erreur réelle à l'utilisateur
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Erreur lors de la commande: $errorMessage'),
+          backgroundColor: Colors.red.shade700,
+          duration: const Duration(seconds: 8),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    final receipt = ReceiptData(
         numeroCommande: ReceiptData.genererNumero(),
         codePIN: ReceiptData.genererPIN(),
         heuresPaiement: DateTime.now(),
@@ -432,11 +450,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         fraisLivraison: _deliveryFee,
         total: _grandTotal,
       );
+
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(builder: (_) => ReceiptScreen(data: receipt)),
       );
-    }
   }
 
   void _showSuccessDialog() {

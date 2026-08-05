@@ -6,6 +6,7 @@ import '../chekete/historique_livraison_screen.dart';
 import '../chekete/livraison_screen.dart';
 import 'demandes_livraison_screen.dart';
 import 'acceptation_livraison_screen.dart';
+import 'demandes_acceptees_screen.dart';
 import '../../services/godeliver_state.dart';
 import '../../services/supabase_service.dart';
 import '../../services/greeting_helper.dart';
@@ -121,7 +122,7 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (_) => const LivraisonScreen(ongletInitial: 2), // onglet 'En cours'
+                  builder: (_) => const LivraisonScreen(ongletInitial: 2, hideHeaders: true), // onglet 'En cours'
                 ),
               );
             }
@@ -1395,7 +1396,7 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                                           ),
                                         ),
                                       ),
-                                      const SizedBox(width: 8),
+                                      const SizedBox(width: 6),
                                       // Cadeaux
                                       Flexible(
                                         child: GestureDetector(
@@ -1722,7 +1723,7 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                                             Navigator.push(
                                               context,
                                               MaterialPageRoute(
-                                                builder: (_) => const LivraisonScreen(ongletInitial: 2),
+                                                builder: (_) => const LivraisonScreen(ongletInitial: 2, hideHeaders: true),
                                               ),
                                             );
                                             ScaffoldMessenger.of(context).showSnackBar(
@@ -1861,18 +1862,19 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                                     MaterialPageRoute(
                                       builder: (_) => const LivraisonScreen(
                                         ongletInitial: 2,
+                                        hideHeaders: true,
                                       ),
                                     ),
                                   ),
                                 ),
                                 _buildActionButton(
                                   Icons.task_alt_rounded,
-                                  'Demandes',
+                                  'Acceptées',
                                   onTap: () => Navigator.push(
                                     context,
                                     MaterialPageRoute(
                                       builder: (_) =>
-                                          const LivraisonScreen(ongletInitial: 1),
+                                          const DemandesAccepteesScreen(),
                                     ),
                                   ),
                                 ),
