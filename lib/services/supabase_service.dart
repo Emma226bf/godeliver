@@ -156,7 +156,7 @@ class SupabaseService {
         .select()
         .eq('driver_id', userId)
         .limit(1);
-    
+
     if (result.isNotEmpty) {
       return result.first as Map<String, dynamic>;
     }
@@ -171,10 +171,7 @@ class SupabaseService {
     if (userId == null) throw Exception("Non authentifié");
     final existing = await getVehicle();
     if (existing != null) {
-      await client
-          .from('vehicles')
-          .update(data)
-          .eq('driver_id', userId);
+      await client.from('vehicles').update(data).eq('driver_id', userId);
     } else {
       await client.from('vehicles').insert({...data, 'driver_id': userId});
     }
@@ -476,17 +473,28 @@ class SupabaseService {
   }
 
   /// Définit si un livreur doit vérifier son identité (selfie)
-  static Future<void> setRequireIdentityVerification(String userId, bool value) async {
-    await client.from('profiles').update({'requires_identity_verification': value}).eq('id', userId);
+  static Future<void> setRequireIdentityVerification(
+    String userId,
+    bool value,
+  ) async {
+    await client
+        .from('profiles')
+        .update({'requires_identity_verification': value})
+        .eq('id', userId);
   }
 
   /// Définit le besoin de vérification d'identité pour TOUS les livreurs
-  static Future<void> setRequireIdentityVerificationForAllDrivers(bool value) async {
+  static Future<void> setRequireIdentityVerificationForAllDrivers(
+    bool value,
+  ) async {
     // Utiliser la fonction RPC pour contourner la politique RLS
     if (value) {
       await client.rpc('require_identity_for_all_drivers');
     } else {
-      await client.from('profiles').update({'requires_identity_verification': value}).eq('role', 'livreur');
+      await client
+          .from('profiles')
+          .update({'requires_identity_verification': value})
+          .eq('role', 'livreur');
     }
   }
 
@@ -732,26 +740,26 @@ class SupabaseService {
         await NotificationService.messageAdminParRole(
           role: 'admin1',
           titre: 'Nouvelle annonce en attente',
-          corps: 'Une nouvelle annonce a été soumise et nécessite votre approbation.',
-
+          corps:
+              'Une nouvelle annonce a été soumise et nécessite votre approbation.',
         );
         await NotificationService.messageAdminParRole(
           role: 'admin2',
           titre: 'Nouvelle annonce en attente',
-          corps: 'Une nouvelle annonce a été soumise et nécessite votre approbation.',
-
+          corps:
+              'Une nouvelle annonce a été soumise et nécessite votre approbation.',
         );
         await NotificationService.messageAdminParRole(
           role: 'admin3',
           titre: 'Nouvelle annonce en attente',
-          corps: 'Une nouvelle annonce a été soumise et nécessite votre approbation.',
-
+          corps:
+              'Une nouvelle annonce a été soumise et nécessite votre approbation.',
         );
         await NotificationService.messageAdminParRole(
           role: 'superadmin',
           titre: 'Nouvelle annonce en attente',
-          corps: 'Une nouvelle annonce a été soumise et nécessite votre approbation.',
-
+          corps:
+              'Une nouvelle annonce a été soumise et nécessite votre approbation.',
         );
       } catch (e) {
         print('Erreur notification admin lors de l\'ajout d\'annonce: $e');
@@ -761,6 +769,7 @@ class SupabaseService {
       throw Exception("Erreur d'insertion de l'annonce : $e");
     }
   }
+
   /// Supprime une annonce (utilisé pour le refus)
   static Future<void> deleteAnnonce(String annonceId) async {
     try {
@@ -804,14 +813,18 @@ class SupabaseService {
       'description': annonce['description'],
       'shop_id': annonce['shop_id'],
       if (annonce['image_url'] != null) 'image_url': annonce['image_url'],
-      if (annonce['images_supplementaires'] != null) 'images_supplementaires': annonce['images_supplementaires'],
+      if (annonce['images_supplementaires'] != null)
+        'images_supplementaires': annonce['images_supplementaires'],
       'is_published': true,
     };
 
     await client.from('products').insert(productPayload);
 
     // Marquer l'annonce comme approuvée
-    await client.from('annonces').update({'is_approved': true}).eq('id', annonceId);
+    await client
+        .from('annonces')
+        .update({'is_approved': true})
+        .eq('id', annonceId);
   }
 
   /// Récupère les annonces en attente d'approbation
@@ -824,7 +837,6 @@ class SupabaseService {
   }
 
   // --- ADMIN : GESTION COMMANDES ---
-
 
   // --- ADMIN : GESTION COMMANDES ---
 
@@ -1160,8 +1172,7 @@ class SupabaseService {
         final rid = r['livreur_id']?.toString();
         final statut = r['statut']?.toString() ?? '';
         // Montrer : commandes assignées à CE livreur OU commandes ouvertes en attente
-        return rid == livreurId ||
-            (rid == null && statut == 'en_attente');
+        return rid == livreurId || (rid == null && statut == 'en_attente');
       }).toList();
     });
   }

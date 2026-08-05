@@ -40,6 +40,8 @@ class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
   Map<String, dynamic>? _shopDetails;
   List<Map<String, dynamic>> _produits = [];
   List<Map<String, dynamic>> _commandes = [];
+  // Livraisons réelles (checkout → table livraisons)
+  List<Map<String, dynamic>> _livraisons = [];
   List<Map<String, dynamic>> _promos = [];
   String _rechercheProduit = '';
   List<Map<String, dynamic>> _shopRatings = [];
@@ -76,6 +78,7 @@ class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
     Map<String, dynamic>? tempShopDetails;
     List<Map<String, dynamic>> tempProduits = [];
     List<Map<String, dynamic>> tempCommandes = [];
+    List<Map<String, dynamic>> tempLivraisons = [];
     List<Map<String, dynamic>> tempPromos = [];
     List<Map<String, dynamic>> tempRatings = [];
 
@@ -120,9 +123,22 @@ class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
             .select()
             .eq('shop_id', tempShopId)
             .order('created_at', ascending: false);
-        print('  ✓ ${tempCommandes.length} commande(s)');
+        print('  ✓ ${tempCommandes.length} commande(s) dans orders');
       } catch (e) {
-        print('  ❌ Erreur commandes (table orders manquante ou shop_id absent?): $e');
+        print('  ❌ Erreur commandes (table orders): $e');
+      }
+
+      // ─── Charger les livraisons réelles (achats via checkout) ───
+      // nom_boutique stocke le shop_id dans la table livraisons
+      try {
+        tempLivraisons = await SupabaseService.client
+            .from('livraisons')
+            .select('id, montant, nature_colis, statut, created_at')
+            .eq('nom_boutique', tempShopId)
+            .order('created_at', ascending: false);
+        print('  ✓ ${tempLivraisons.length} livraison(s) pour cette boutique');
+      } catch (e) {
+        print('  ❌ Erreur livraisons boutique: $e');
       }
 
       try {
@@ -164,6 +180,7 @@ class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
         _shopDetails = tempShopDetails;
         _produits = tempProduits;
         _commandes = tempCommandes;
+        _livraisons = tempLivraisons;
         _promos = tempPromos;
         _shopRatings = tempRatings;
         _isLoading = false;
@@ -321,13 +338,38 @@ class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
   // ══════════════════════════════════════════════════════════════
   Widget _buildTableau() {
     // ── Calculs réels depuis les données ──
-    final int ca = _commandes.fold(0, (sum, c) => sum + ((c['montant_total'] as num?)?.toInt() ?? 0));
-    final int nbTotal      = _commandes.length;
-    final int nbEnAttente  = _commandes.where((c) => c['statut'] == 'enAttente').length;
-    final int nbAcceptees  = _commandes.where((c) => c['statut'] == 'acceptee').length;
-    final int nbTerminees  = _commandes.where((c) => (c['statut'] == 'terminee' || c['statut'] == 'livre')).length;
-    final int nbRefusees   = _commandes.where((c) => (c['statut'] == 'refusee' || c['statut'] == 'annulee')).length;
+
+    // CA depuis les stocks (méthode la plus fiable : initial_stock - stock) * prix
+    int caStock = 0;
+    for (final prod in _produits) {
+      final int initStock = (prod['initial_stock'] as num?)?.toInt() ?? 0;
+      final int curStock  = (prod['stock'] as num?)?.toInt() ?? 0;
+      final int prix      = (prod['price'] as num?)?.toInt() ?? 0;
+      final int vendu     = (initStock > 0) ? (initStock - curStock).clamp(0, initStock) : 0;
+      caStock += vendu * prix;
+    }
+
+    // CA depuis livraisons (achats réels via checkout)
+    final int caLivraisons = _livraisons
+        .fold(0, (sum, l) => sum + ((l['montant'] as num?)?.toInt() ?? 0));
+
+    // CA depuis orders (commandes avec articles JSON)
+    final int caOrders = _commandes.fold(0, (sum, c) => sum + ((c['montant_total'] as num?)?.toInt() ?? 0));
+
+    // Prendre le CA le plus élevé (évite les doublons de comptage)
+    final int ca = [caStock, caLivraisons + caOrders].reduce((a, b) => a > b ? a : b);
+
+    final int nbTotal      = _commandes.length + _livraisons.length;
+    final int nbEnAttente  = _commandes.where((c) => c['statut'] == 'enAttente').length
+                           + _livraisons.where((l) => l['statut'] == 'en_attente').length;
+    final int nbAcceptees  = _commandes.where((c) => c['statut'] == 'acceptee').length
+                           + _livraisons.where((l) => l['statut'] == 'en_cours').length;
+    final int nbTerminees  = _commandes.where((c) => (c['statut'] == 'terminee' || c['statut'] == 'livre')).length
+                           + _livraisons.where((l) => l['statut'] == 'livre').length;
+    final int nbRefusees   = _commandes.where((c) => (c['statut'] == 'refusee' || c['statut'] == 'annulee')).length
+                           + _livraisons.where((l) => (l['statut'] == 'annule' || l['statut'] == 'refuse')).length;
     final double tauxAccept = nbTotal > 0 ? (nbAcceptees + nbTerminees) / nbTotal : 0.0;
+
 
     // ── Calcul note moyenne boutique ──
     double noteMoyenne = 0.0;
@@ -339,8 +381,26 @@ class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
       noteMoyenne = (_shopDetails?['rating'] as num?)?.toDouble() ?? 0.0;
     }
 
-    // ── Produit le plus vendu (depuis articles JSON des commandes) ──
-    final Map<String, int> ventes = {};
+    // ── Produit le plus vendu : méthode 1 = différence de stock (la plus fiable) ──
+    final Map<String, int> ventesParProduit = {};
+    for (final prod in _produits) {
+      final nom = prod['name']?.toString() ?? 'Inconnu';
+      final int initStock = (prod['initial_stock'] as num?)?.toInt() ?? 0;
+      final int curStock  = (prod['stock'] as num?)?.toInt() ?? 0;
+      final int vendu = (initStock > 0) ? (initStock - curStock).clamp(0, initStock) : 0;
+      if (vendu > 0) ventesParProduit[nom] = vendu;
+    }
+    // Méthode 2 = livraisons (si stock non disponible)
+    for (final l in _livraisons) {
+      final natureColis = (l['nature_colis'] ?? '').toString();
+      for (final prod in _produits) {
+        final nom = prod['name']?.toString() ?? '';
+        if (nom.isNotEmpty && natureColis.contains(nom)) {
+          ventesParProduit[nom] = (ventesParProduit[nom] ?? 0) + 1;
+        }
+      }
+    }
+    // Méthode 3 = articles JSON des commandes orders (fallback)
     for (final c in _commandes) {
       final articles = c['articles'] as List<dynamic>?;
       if (articles != null) {
@@ -348,14 +408,14 @@ class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
           if (a is Map) {
             final nom = a['name']?.toString() ?? 'Inconnu';
             final qty = (a['quantity'] as num?)?.toInt() ?? 1;
-            ventes[nom] = (ventes[nom] ?? 0) + qty;
+            ventesParProduit[nom] = (ventesParProduit[nom] ?? 0) + qty;
           }
         }
       }
     }
-    final topProduit = ventes.isEmpty
+    final topProduit = ventesParProduit.isEmpty
         ? 'Aucune vente'
-        : ventes.entries.reduce((a, b) => a.value > b.value ? a : b).key;
+        : ventesParProduit.entries.reduce((a, b) => a.value > b.value ? a : b).key;
 
     return Column(
       children: [
@@ -905,37 +965,103 @@ class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
     );
   }
 
-  void _voirStatsProduit(Map<String, dynamic> p) {
+  Future<void> _voirStatsProduit(Map<String, dynamic> p) async {
     final String productId = p['id'].toString();
-    final String nom = p['name'] ?? 'Sans nom';
-    final String priceStr = '${p['price'] ?? 0}';
-    final String category = p['category'] ?? 'Autre';
+    final String nom       = p['name'] ?? 'Sans nom';
+    final String priceStr  = '${p['price'] ?? 0}';
+    final String category  = p['category'] ?? 'Autre';
     final String description = p['description'] ?? 'Aucune description fournie.';
-    final int views = (p['views_count'] as num?)?.toInt() ?? 0;
-    final int interets = (p['interets_count'] as num?)?.toInt() ?? 0;
-    final String imageUrl = p['image_url'] ?? p['photo_url'] ?? '';
+    final String imageUrl  = p['image_url'] ?? p['photo_url'] ?? '';
 
-    // ─── Calculer les statistiques réelles depuis les commandes ───
+    // Afficher un indicateur de chargement
+    if (!mounted) return;
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(child: CircularProgressIndicator(color: _teal)),
+    );
+
+    // ─── Requête directe Supabase pour données fraîches ───────────────────────
+    int views    = 0;
+    int interets = 0;
     int quantiteVendue = 0;
     int caGenere = 0;
 
-    for (final c in _commandes) {
-      final statut = c['statut'] ?? '';
-      if (statut == 'terminee' || statut == 'livre' || statut == 'acceptee') {
-        final articles = c['articles'] as List<dynamic>?;
-        if (articles != null) {
-          for (final a in articles) {
-            if (a is Map && (a['name'] == nom || a['nom'] == nom)) {
-              final int qty = int.tryParse(a['quantity']?.toString() ?? '')
-                  ?? int.tryParse(a['quantite']?.toString() ?? '')
-                  ?? 1;
-              quantiteVendue += qty;
+    try {
+      // 1. Récupérer le produit frais (avec tous les champs à jour)
+      final prodFrais = await SupabaseService.client
+          .from('products')
+          .select('views_count, likes_count, stock, initial_stock, price')
+          .eq('id', productId)
+          .maybeSingle();
+
+      if (prodFrais != null) {
+        views    = (prodFrais['views_count']  as num?)?.toInt() ?? 0;
+        interets = (prodFrais['likes_count']  as num?)?.toInt() ?? 0;
+
+        final int prix       = (prodFrais['price']         as num?)?.toInt() ?? 0;
+        final int initStock  = (prodFrais['initial_stock'] as num?)?.toInt() ?? 0;
+        final int curStock   = (prodFrais['stock']         as num?)?.toInt() ?? 0;
+
+        print('🔍 Produit $nom → price=$prix initStock=$initStock curStock=$curStock likes=$interets views=$views');
+
+        // Ventes = unités vendues depuis la création (méthode stock)
+        if (initStock > 0) {
+          quantiteVendue = (initStock - curStock).clamp(0, initStock);
+          caGenere = quantiteVendue * prix;
+          print('  → venteStock=$quantiteVendue caGenere=$caGenere');
+        }
+      }
+
+      // 2. Si stock non disponible, chercher dans product_views (nombre de vues uniques)
+      //    ET chercher dans livraisons par nom produit
+      if (quantiteVendue == 0) {
+        // Chercher toutes les livraisons livrées contenant ce produit
+        final List<dynamic> livs = await SupabaseService.client
+            .from('livraisons')
+            .select('montant, nature_colis, statut')
+            .neq('statut', 'annule');
+
+        for (final l in livs) {
+          final nature = (l['nature_colis'] ?? '').toString();
+          if (nature.contains(nom)) {
+            quantiteVendue += 1;
+            caGenere += (l['montant'] as num?)?.toInt() ?? 0;
+            print('  → livraison trouvée: nature_colis=$nature montant=${l['montant']}');
+          }
+        }
+        print('  → ventesLivraisons=$quantiteVendue');
+      }
+
+      // 3. Fallback orders
+      if (quantiteVendue == 0) {
+        for (final c in _commandes) {
+          final statut = c['statut'] ?? '';
+          if (statut == 'terminee' || statut == 'livre' || statut == 'acceptee') {
+            final articles = c['articles'] as List<dynamic>?;
+            if (articles != null) {
+              for (final a in articles) {
+                if (a is Map && (a['name'] == nom || a['nom'] == nom)) {
+                  final int qty = int.tryParse(a['quantity']?.toString() ?? '')
+                      ?? int.tryParse(a['quantite']?.toString() ?? '') ?? 1;
+                  quantiteVendue += qty;
+                }
+              }
             }
           }
         }
+        if (quantiteVendue > 0) {
+          caGenere = quantiteVendue * ((p['price'] as num?)?.toInt() ?? 0);
+          print('  → ventesOrders=$quantiteVendue');
+        }
       }
+    } catch (e) {
+      print('❌ Erreur _voirStatsProduit: $e');
     }
-    caGenere = quantiteVendue * ((p['price'] as num?)?.toInt() ?? 0);
+
+    // Fermer l'indicateur de chargement
+    if (mounted) Navigator.of(context, rootNavigator: true).pop();
+
 
     showDialog(
       context: context,

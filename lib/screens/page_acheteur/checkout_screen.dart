@@ -17,7 +17,7 @@ class CheckoutItem {
   final int price;
   final int quantity;
   final IconData icon;
-  final String? productId;  // ID Supabase pour décrémenter le stock
+  final String? productId; // ID Supabase pour décrémenter le stock
 
   const CheckoutItem({
     required this.name,
@@ -337,7 +337,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     try {
       final userId = Supabase.instance.client.auth.currentUser?.id;
       final livreurCible = _selectedLivreurId ?? widget.livreurId;
-      debugPrint('🛒 _placeOrder (livraison directe) → userId=$userId, livreurId=$livreurCible');
+      debugPrint(
+        '🛒 _placeOrder (livraison directe) → userId=$userId, livreurId=$livreurCible',
+      );
 
       if (userId != null) {
         // ─── Insertion DIRECTE dans la table 'livraisons' ─────────────────────
@@ -346,36 +348,37 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         final result = await SupabaseService.createOrder({
           'acheteur_id': userId,
           'livreur_id': livreurCible,
-          'livreur_nom': widget.livreurNom,
-          'acheteur_nom': widget.acheteurNom ?? 'Acheteur',
           'nature_colis': widget.items.map((i) => i.name).join(', '),
           'montant': _grandTotal,
-          'frais_livraison': _deliveryFee,
+          'adresse_depart': 'Point de départ non spécifié',
           'adresse_arrivee': widget.adresseLivraison ?? 'Ouagadougou',
           'statut': 'en_attente',
           if (widget.shopId != null) 'nom_boutique': widget.shopId,
         });
         final orderId = result['id'] as String;
-        debugPrint('✅ Livraison créée directement: $orderId — livreur ciblé: $livreurCible');
+        debugPrint(
+          '✅ Livraison créée directement: $orderId — livreur ciblé: $livreurCible',
+        );
 
         // Notifier le livreur sélectionné (ou tous si aucun sélectionné)
-      if (_selectedLivreurId != null) {
-        await NotificationRepository.envoyer(
-          userId: _selectedLivreurId!,
-          titre: 'Nouvelle demande de livraison 📦',
-          corps: 'Une nouvelle demande vous a été assignée. Adresse: ${widget.adresseLivraison ?? 'Non spécifiée'}',
-          type: NotifType.nouvelleDemande,
-          referenceId: orderId,
-        );
-      } else {
-        // Notifier tous les livreurs
-        await NotificationTriggers.nouvelleDemande(
-          orderId: orderId,
-          adresse: widget.adresseLivraison ?? 'Ouagadougou',
-          montant: _grandTotal.toString(),
-          vendeurId: null,
-        );
-      }
+        if (_selectedLivreurId != null) {
+          await NotificationRepository.envoyer(
+            userId: _selectedLivreurId!,
+            titre: 'Nouvelle demande de livraison 📦',
+            corps:
+                'Une nouvelle demande vous a été assignée. Adresse: ${widget.adresseLivraison ?? 'Non spécifiée'}',
+            type: NotifType.nouvelleDemande,
+            referenceId: orderId,
+          );
+        } else {
+          // Notifier tous les livreurs
+          await NotificationTriggers.nouvelleDemande(
+            orderId: orderId,
+            adresse: widget.adresseLivraison ?? 'Ouagadougou',
+            montant: _grandTotal.toString(),
+            vendeurId: null,
+          );
+        }
       }
 
       // ─── Décrémenter le stock si applicable ──────────────────────────────

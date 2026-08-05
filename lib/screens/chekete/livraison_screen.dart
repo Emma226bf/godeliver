@@ -4,6 +4,7 @@ import 'detail_livraison_screen.dart';
 import 'accepter_livraison_screen.dart';
 import 'refuser_livraison_screen.dart';
 import '../page_livreur/confirmation_flow.dart';
+import '../../services/supabase_service.dart';
 
 class Livraison {
   final String id;
@@ -62,88 +63,68 @@ class _LivraisonScreenState extends State<LivraisonScreen>
   String _filtreUrgence = 'Tous';
   String _filtreDistance = 'Tous';
 
-  final List<Livraison> _livraisons = [
-    Livraison(
-      id: 'LIV001',
-      nomClient: 'Aminata Ouédraogo',
-      adresseDepart: 'Secteur 15, Ouagadougou',
-      adresseArrivee: 'SIAO, Ouagadougou',
-      natureColis: 'Documents administratifs',
-      urgence: 'urgent',
-      statut: 'en_attente',
-      montant: 2500,
-      date: 'Aujourd\'hui',
-      heure: '10:30',
-      telephone: '+226 70 12 34 56',
-      distanceKm: 3.5,
-      tempsEstimeMin: 12,
-    ),
-    Livraison(
-      id: 'LIV002',
-      nomClient: 'Boureima Sawadogo',
-      adresseDepart: 'Patte d\'Oie, Ouagadougou',
-      adresseArrivee: 'Pissy, Ouagadougou',
-      natureColis: 'Médicaments fragiles',
-      urgence: 'urgent',
-      statut: 'en_cours',
-      montant: 3000,
-      date: 'Aujourd\'hui',
-      heure: '09:15',
-      telephone: '+226 76 98 76 54',
-      distanceKm: 8.2,
-      tempsEstimeMin: 25,
-      codeConfirmation: '54321',
-    ),
-    Livraison(
-      id: 'LIV003',
-      nomClient: 'Fatimata Kaboré',
-      adresseDepart: 'Gounghin, Ouagadougou',
-      adresseArrivee: 'Ouaga 2000, Ouagadougou',
-      natureColis: 'Vêtements et chaussures',
-      urgence: 'normal',
-      statut: 'en_attente',
-      montant: 1500,
-      date: 'Aujourd\'hui',
-      heure: '11:00',
-      telephone: '+226 65 43 21 09',
-      distanceKm: 15.0,
-      tempsEstimeMin: 40,
-    ),
-    Livraison(
-      id: 'LIV004',
-      nomClient: 'Issouf Traoré',
-      adresseDepart: 'Zone du Bois, Ouagadougou',
-      adresseArrivee: 'Wemtenga, Ouagadougou',
-      natureColis: 'Matériel informatique',
-      urgence: 'pas_presse',
-      statut: 'termine',
-      montant: 4000,
-      date: 'Hier',
-      heure: '14:30',
-      telephone: '+226 71 11 22 33',
-      distanceKm: 6.8,
-      tempsEstimeMin: 20,
-    ),
-    Livraison(
-      id: 'LIV005',
-      nomClient: 'Mariam Compaoré',
-      adresseDepart: 'Dassasgho, Ouagadougou',
-      adresseArrivee: 'Tampouy, Ouagadougou',
-      natureColis: 'Produits alimentaires',
-      urgence: 'normal',
-      statut: 'annule',
-      montant: 2000,
-      date: 'Hier',
-      heure: '16:45',
-      telephone: '+226 79 55 66 77',
-      distanceKm: 12.3,
-      tempsEstimeMin: 35,
-    ),
-  ];
+  List<Livraison> _livraisons = [];
+  bool _isLoading = true;
+
+  Future<void> _chargerLivraisons() async {
+    setState(() => _isLoading = true);
+    try {
+      final demandes = await SupabaseService.fetchDemandesLivreur();
+      final historique = await SupabaseService.fetchHistoriqueLivreur();
+      
+      final toutes = [...demandes, ...historique];
+      final Map<String, Map<String, dynamic>> map = {};
+      for (var d in toutes) {
+        map[d['id'].toString()] = d;
+      }
+      
+      final List<Livraison> nouvellesLivraisons = [];
+      for (var d in map.values) {
+        final acheteur = d['acheteur'] ?? {};
+        final nomClient = acheteur is Map 
+            ? '${acheteur['first_name'] ?? ''} ${acheteur['last_name'] ?? ''}'.trim()
+            : 'Client inconnu';
+
+        nouvellesLivraisons.add(Livraison(
+          id: d['id'].toString(),
+          nomClient: nomClient.isEmpty ? 'Client inconnu' : nomClient,
+          adresseDepart: d['adresse_depart'] ?? d['origine_name'] ?? '',
+          adresseArrivee: d['adresse_livraison'] ?? '',
+          natureColis: d['nature_colis'] ?? d['articles']?.toString() ?? 'Colis',
+          urgence: d['urgence'] ?? 'normal',
+          statut: d['statut'] ?? 'en_attente',
+          montant: double.tryParse(d['frais_livraison']?.toString() ?? '0') ?? 0.0,
+          date: d['created_at'] != null 
+              ? DateTime.tryParse(d['created_at'])?.toString().split(' ')[0] ?? '' 
+              : '',
+          heure: d['created_at'] != null 
+              ? DateTime.tryParse(d['created_at'])?.toString().split(' ')[1].substring(0, 5) ?? '' 
+              : '',
+          telephone: d['telephone_livraison'] ?? '',
+          distanceKm: double.tryParse(d['distance_km']?.toString() ?? '0') ?? 0.0,
+          tempsEstimeMin: int.tryParse(d['temps_estime_min']?.toString() ?? '0') ?? 0,
+          codeConfirmation: d['code_confirmation']?.toString(),
+        ));
+      }
+      
+      if (mounted) {
+        setState(() {
+          _livraisons = nouvellesLivraisons;
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      print('Erreur fetch livraisons: $e');
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
 
   @override
   void initState() {
     super.initState();
+    _chargerLivraisons();
     _tabController = TabController(
       length: 4,
       vsync: this,
@@ -734,7 +715,9 @@ class _LivraisonScreenState extends State<LivraisonScreen>
           _buildStatsRapides(),
           _buildFiltres(),
           Expanded(
-            child: _livraisonsFiltrees.isEmpty
+            child: _isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : _livraisonsFiltrees.isEmpty
                 ? _buildEmpty()
                 : ListView.builder(
                     padding: const EdgeInsets.all(16),
