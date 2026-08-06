@@ -16,6 +16,7 @@ class DetailProduitScreen extends StatefulWidget {
   final String? imagesSupplementaires;
   final String? shopId;
   final String? productId; // ID du produit dans Supabase
+  final int? discountPercent; // % de réduction (promo active)
 
   const DetailProduitScreen({
     super.key,
@@ -27,6 +28,7 @@ class DetailProduitScreen extends StatefulWidget {
     this.imagesSupplementaires,
     this.shopId,
     this.productId,
+    this.discountPercent,
   });
 
   @override
@@ -227,7 +229,7 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
   // Position boutique simulée (Ouagadougou)
   final LatLng _positionBoutique = const LatLng(12.3714, -1.5197);
 
-  String _formatPrice(String price) => price;
+
 
   @override
   Widget build(BuildContext context) {
@@ -340,6 +342,90 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  /// Section prix : barré si promo, réduit en rouge, sinon prix normal
+  Widget _buildPrixSection() {
+    final hasPromo = widget.discountPercent != null && widget.discountPercent! > 0;
+    final rawPrice = int.tryParse(widget.productPrice.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+    final discountedInt = hasPromo
+        ? (rawPrice * (1 - widget.discountPercent! / 100)).round()
+        : rawPrice;
+
+    String _formatInt(int val) {
+      return val.toString().replaceAllMapped(
+            RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
+            (m) => '${m[1]} ',
+          ) +
+          ' FCFA';
+    }
+
+    if (!hasPromo) {
+      return Text(
+        _formatInt(rawPrice),
+        style: const TextStyle(
+          fontSize: 26,
+          fontWeight: FontWeight.bold,
+          color: Color(0xFFDC2626),
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Badge promo
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFFDC2626), Color(0xFFEA580C)],
+            ),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Text(
+            '🔥 PROMO -${widget.discountPercent}%',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.5,
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
+        // Prix barré
+        Text(
+          _formatInt(rawPrice),
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w500,
+            color: Color(0xFF9CA3AF),
+            decoration: TextDecoration.lineThrough,
+            decorationColor: Color(0xFFDC2626),
+            decorationThickness: 2.0,
+          ),
+        ),
+        // Prix réduit
+        Text(
+          _formatInt(discountedInt),
+          style: const TextStyle(
+            fontSize: 28,
+            fontWeight: FontWeight.bold,
+            color: Color(0xFFDC2626),
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          'Économisez ${_formatInt(rawPrice - discountedInt)}',
+          style: const TextStyle(
+            fontSize: 11,
+            color: Color(0xFF16A34A),
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
     );
   }
 
@@ -550,14 +636,7 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
               const SizedBox(height: 12),
 
               // Prix
-              Text(
-                _formatPrice(widget.productPrice),
-                style: const TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFFDC2626),
-                ),
-              ),
+              _buildPrixSection(),
               const Text(
                 'Prix négociable',
                 style: TextStyle(fontSize: 11, color: _textGrey),

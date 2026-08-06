@@ -340,6 +340,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     setState(() => _isPlacingOrder = true);
     bool success = false;
     String? errorMessage;
+    final codePin = ReceiptData.genererPIN();
     try {
       final userId = Supabase.instance.client.auth.currentUser?.id;
       final livreurCible = _selectedLivreurId ?? widget.livreurId;
@@ -349,16 +350,29 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
       if (userId != null) {
         // ─── Insertion DIRECTE dans la table 'livraisons' ─────────────────────
-        // Le livreur_id est renseigné dès la création → Supabase Realtime
-        // déclenche instantanément la demande chez le livreur choisi.
         final result = await SupabaseService.createOrder({
           'acheteur_id': userId,
+          'acheteur_nom': widget.acheteurNom ?? 'Acheteur',
           'livreur_id': livreurCible,
-          'nature_colis': widget.items.map((i) => i.name).join(', '),
+          'livreur_nom': widget.livreurNom ?? 'Livreur',
+          'nature_colis': widget.items
+              .map((i) => '${i.quantity}x ${i.name}')
+              .join(', '),
+          'articles': widget.items
+              .map((i) => {
+                    'name': i.name,
+                    'quantity': i.quantity,
+                    'price': i.price,
+                  })
+              .toList(),
           'montant': _grandTotal,
+          'montant_total': _grandTotal,
+          'frais_livraison': _deliveryFee,
           'adresse_depart': 'Point de départ non spécifié',
           'adresse_arrivee': widget.adresseLivraison ?? 'Ouagadougou',
           'statut': 'en_attente',
+          'code_pin': codePin,
+          'code_confirmation': codePin,
           if (widget.shopId != null) 'nom_boutique': widget.shopId,
         });
         final orderId = result['id'] as String;
@@ -377,7 +391,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             referenceId: orderId,
           );
         } else {
-          // Notifier tous les livreurs
+          // Notifier tous les livreurs disponibles
           await NotificationTriggers.nouvelleDemande(
             orderId: orderId,
             adresse: widget.adresseLivraison ?? 'Ouagadougou',
@@ -385,35 +399,27 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             vendeurId: null,
           );
         }
-          titre: 'Nouvelle demande de livraison 📦',
-          corps: 'Une nouvelle demande vous a été assignée. Adresse: ${widget.adresseLivraison ?? 'Non spécifiée'}',
-          type: NotifType.nouvelleDemande,
-          referenceId: orderId,
-        );
-      } else {
-        await NotificationTriggers.nouvelleDemande(
-          orderId: orderId,
-          adresse: widget.adresseLivraison ?? 'Ouagadougou',
-          montant: _grandTotal.toString(),
-          vendeurId: null,
-        );
->>>>>>> f811059bf47d1d91735f916cbca6c3008fe02016
-      }
 
-      // ─── Décrémenter le stock si applicable ──────────────────────────────
-      for (final item in widget.items) {
-        if (item.productId != null) {
-          debugPrint('📦 Décrément stock: ${item.productId} -${item.quantity}');
-          await SupabaseService.decrementStock(item.productId!, item.quantity);
-          debugPrint('✅ Stock décrémenté pour ${item.name}');
-        } else {
-          debugPrint('⚠️ productId NULL pour ${item.name} — décrément ignoré');
+        // ─── Décrémenter le stock si applicable ──────────────────────────────
+        for (final item in widget.items) {
+          if (item.productId != null) {
+            debugPrint('📦 Décrément stock: ${item.productId} -${item.quantity}');
+            await SupabaseService.decrementStock(item.productId!, item.quantity);
+            debugPrint('✅ Stock décrémenté pour ${item.name}');
+          } else {
+            debugPrint('⚠️ productId NULL pour ${item.name} — décrément ignoré');
+          }
         }
-      }
 
-      // ─── Vider le panier ─────────────────────────────────────────────────
-      globalCartItems.clear();
-      success = true;
+        // Note: total_sales est incrémenté automatiquement par le trigger
+        // Supabase "on_livraison_created_increment_sales" sur la table livraisons.
+
+        // ─── Vider le panier ─────────────────────────────────────────────────
+        globalCartItems.clear();
+        success = true;
+      } else {
+        throw Exception('Utilisateur non authentifié. Veuillez vous reconnecter.');
+      }
     } catch (e) {
       debugPrint('❌ Erreur _placeOrder: $e');
       errorMessage = e.toString();
@@ -436,39 +442,39 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     }
 
     final receipt = ReceiptData(
-        numeroCommande: ReceiptData.genererNumero(),
-        codePIN: ReceiptData.genererPIN(),
-        heuresPaiement: DateTime.now(),
-        acheteurNom: widget.acheteurNom ?? 'Acheteur',
-        acheteurTel: widget.acheteurTel ?? '-',
-        boutique: 'Boutique GoDeliver',
-        livreurNom: widget.livreurNom ?? 'Livreur assigné',
-        adresseLivraison: widget.adresseLivraison ?? 'Ouagadougou',
-        modePaiement: [
-          'Mobile Money',
-          'Carte bancaire',
-          'Espèces à la livraison',
-        ][_selectedPayment],
-        articles: widget.items
-            .map(
-              (i) => ReceiptItem(
-                nom: i.name,
-                detail: i.detail,
-                prix: i.price,
-                quantite: i.quantity,
-              ),
-            )
-            .toList(),
-        sousTotal: widget.subTotal,
-        remise: widget.discount,
-        fraisLivraison: _deliveryFee,
-        total: _grandTotal,
-      );
+      numeroCommande: ReceiptData.genererNumero(),
+      codePIN: codePin,
+      heuresPaiement: DateTime.now(),
+      acheteurNom: widget.acheteurNom ?? 'Acheteur',
+      acheteurTel: widget.acheteurTel ?? '-',
+      boutique: 'Boutique GoDeliver',
+      livreurNom: widget.livreurNom ?? 'Livreur assigné',
+      adresseLivraison: widget.adresseLivraison ?? 'Ouagadougou',
+      modePaiement: [
+        'Mobile Money',
+        'Carte bancaire',
+        'Espèces à la livraison',
+      ][_selectedPayment],
+      articles: widget.items
+          .map(
+            (i) => ReceiptItem(
+              nom: i.name,
+              detail: i.detail,
+              prix: i.price,
+              quantite: i.quantity,
+            ),
+          )
+          .toList(),
+      sousTotal: widget.subTotal,
+      remise: widget.discount,
+      fraisLivraison: _deliveryFee,
+      total: _grandTotal,
+    );
 
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => ReceiptScreen(data: receipt)),
-      );
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(builder: (_) => ReceiptScreen(data: receipt)),
+    );
   }
 
   void _showSuccessDialog() {

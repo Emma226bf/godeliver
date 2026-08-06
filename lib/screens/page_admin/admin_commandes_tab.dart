@@ -166,7 +166,7 @@ extension _AdminCommandesTab on _AdminDashboardScreenState {
                 children: filtrees.map((cmd) {
                   final statutNom = getStatut(cmd);
                   final montant   = cmd['montant_total'] ?? cmd['montant'] ?? 0;
-                  final adresse   = cmd['adresse_livraison'] ?? cmd['adresse'] ?? 'Non renseignée';
+                  final adresse   = cmd['adresse_arrivee'] ?? cmd['adresse_livraison'] ?? cmd['adresse'] ?? 'Non renseignée';
                   final shortId   = cmd['id'].toString().length > 12
                       ? '#${cmd['id'].toString().substring(0, 12)}...'
                       : '#${cmd['id']}';
@@ -267,51 +267,156 @@ extension _AdminCommandesTab on _AdminDashboardScreenState {
 
   // ── Dialog détails ──
   void _showCommandeDetails(Map<String, dynamic> cmd) {
+    final rawAcheteur = cmd['acheteur_nom']?.toString();
+    final acheteurId  = cmd['acheteur_id']?.toString();
+    final rawLivreur  = cmd['livreur_nom']?.toString();
+    final livreurId   = cmd['livreur_id']?.toString();
+
+    Future<Map<String, String>> loadNames() async {
+      String acheteurNom = rawAcheteur ?? 'Inconnu';
+      if ((rawAcheteur == null || rawAcheteur == acheteurId) && acheteurId != null) {
+        try {
+          final res = await SupabaseService.client
+              .from('profiles')
+              .select('first_name, last_name')
+              .eq('id', acheteurId)
+              .maybeSingle();
+          if (res != null) {
+            acheteurNom = '${res['first_name'] ?? ''} ${res['last_name'] ?? ''}'.trim();
+            if (acheteurNom.isEmpty) acheteurNom = acheteurId;
+          }
+        } catch (_) {}
+      }
+
+      String livreurNom = rawLivreur ?? 'Aucun livreur assigné';
+      if ((rawLivreur == null || rawLivreur == livreurId) && livreurId != null) {
+        try {
+          final res = await SupabaseService.client
+              .from('profiles')
+              .select('first_name, last_name')
+              .eq('id', livreurId)
+              .maybeSingle();
+          if (res != null) {
+            livreurNom = '${res['first_name'] ?? ''} ${res['last_name'] ?? ''}'.trim();
+            if (livreurNom.isEmpty) livreurNom = livreurId;
+          }
+        } catch (_) {}
+      }
+
+      return {'acheteur': acheteurNom, 'livreur': livreurNom};
+    }
+
     showDialog(
       context: context,
       builder: (context) {
         final articlesRaw = cmd['articles'];
         List<dynamic> articlesList = articlesRaw is List ? articlesRaw : [];
+        final natureColis = cmd['nature_colis'] as String?;
         final montant  = cmd['montant_total'] ?? cmd['montant'] ?? 0;
-        final frais    = cmd['frais_livraison'] ?? 0;
-        final acheteur = cmd['acheteur_nom'] ?? cmd['client'] ?? 'Inconnu';
-        final adresse  = cmd['adresse_livraison'] ?? cmd['adresse'] ?? 'Non spécifiée';
-        final livreur  = cmd['livreur_nom'] ?? 'Aucun livreur assigné';
+        final frais    = cmd['frais_livraison'] ?? cmd['frais'] ?? 0;
+        final adresse  = cmd['adresse_arrivee'] ?? cmd['adresse_livraison'] ?? cmd['adresse'] ?? 'Non spécifiée';
 
-        return AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: Text('Commande #${cmd['id'].toString().substring(0, 8)}...',
-              style: const TextStyle(fontWeight: FontWeight.bold)),
-          content: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _detailRow2('Acheteur', acheteur),
-                _detailRow2('Adresse', adresse),
-                _detailRow2('Livreur', livreur),
+        return FutureBuilder<Map<String, String>>(
+          future: loadNames(),
+          builder: (context, snapshot) {
+            final names = snapshot.data ?? {
+              'acheteur': rawAcheteur ?? acheteurId ?? 'Inconnu',
+              'livreur': rawLivreur ?? livreurId ?? 'Aucun livreur assigné',
+            };
+
+            return AlertDialog(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              title: Text('Commande #${cmd['id'].toString().substring(0, 8)}...',
+                  style: const TextStyle(fontWeight: FontWeight.bold)),
+              content: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _detailRow2('Acheteur', names['acheteur']!),
+                    _detailRow2('Adresse', adresse),
+                    _detailRow2('Livreur', names['livreur']!),
                 const Divider(height: 24),
                 const Text('Articles :', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
                 const SizedBox(height: 8),
-                ...articlesList.map((a) {
-                  if (a is Map) {
-                    final nom  = a['name'] ?? a['nom'] ?? 'Article';
-                    final qty  = a['quantity'] ?? a['quantite'] ?? 1;
-                    final prix = a['price'] ?? a['prix'] ?? 0;
+                if (articlesList.isNotEmpty)
+                  ...articlesList.map((a) {
+                    if (a is Map) {
+                      final nom  = a['name'] ?? a['nom'] ?? 'Article';
+                      final qty  = a['quantity'] ?? a['quantite'] ?? 1;
+                      final prix = a['price'] ?? a['prix'] ?? 0;
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: _bleu.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                '${qty}x',
+                                style: const TextStyle(
+                                  color: _bleu,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                '$nom',
+                                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: _darkText),
+                              ),
+                            ),
+                            if (prix > 0)
+                              Text('${(prix * qty)} FCFA', style: const TextStyle(color: _greyText, fontSize: 12)),
+                          ],
+                        ),
+                      );
+                    }
+                    return Text(a.toString());
+                  })
+                else if (natureColis != null && natureColis.isNotEmpty)
+                  ...natureColis.split(',').map((item) {
+                    final cleanItem = item.trim();
+                    final match = RegExp(r'^(\d+x)\s*(.*)$').firstMatch(cleanItem);
+                    final qtyStr = match != null ? match.group(1)! : '1x';
+                    final nameStr = match != null ? match.group(2)! : cleanItem;
+
                     return Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
+                      padding: const EdgeInsets.only(bottom: 8),
                       child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text('${qty}x $nom', style: const TextStyle(fontWeight: FontWeight.w500)),
-                          Text('${(prix * qty)} FCFA', style: const TextStyle(color: _greyText)),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: _bleu.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              qtyStr,
+                              style: const TextStyle(
+                                color: _bleu,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              nameStr.isNotEmpty ? nameStr : cleanItem,
+                              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: _darkText),
+                            ),
+                          ),
                         ],
                       ),
                     );
-                  }
-                  return Text(a.toString());
-                }),
-                if (articlesList.isEmpty)
+                  })
+                else
                   const Text('Aucun article', style: TextStyle(color: _greyText)),
                 const Divider(height: 24),
                 Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
@@ -329,6 +434,8 @@ extension _AdminCommandesTab on _AdminDashboardScreenState {
           actions: [
             TextButton(onPressed: () => Navigator.pop(context), child: const Text('Fermer')),
           ],
+        );
+          },
         );
       },
     );
