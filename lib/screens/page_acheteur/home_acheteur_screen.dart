@@ -322,6 +322,10 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
             initialStock: (p['initial_stock'] as num?)?.toInt() ?? (currentStock > 0 ? currentStock * 2 : 100),
             description: p['description'] as String?,
             productId: p['id']?.toString(),
+            // ── Promo : récupéré depuis la base de données ──
+            discountPercent: p['discount_percent'] != null
+                ? (p['discount_percent'] as num).toInt()
+                : null,
           );
         }).toList();
 
@@ -1197,6 +1201,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
             imagesSupplementaires: p.imagesSupplementaires,
             productId: p.productId,
             shopId: p.shopId,
+            discountPercent: p.discountPercent,
           ),
         ),
       ).then((_) => setState(() {})),
@@ -1260,7 +1265,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          if (p.isNew || p.discountPercent != null)
+                          if (p.isNew || p.hasPromo)
                             Container(
                               margin: const EdgeInsets.only(bottom: 4),
                               padding: const EdgeInsets.symmetric(
@@ -1268,19 +1273,34 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                                 vertical: 3,
                               ),
                               decoration: BoxDecoration(
-                                color: p.isNew
-                                    ? const Color(0xFF16A34A)
-                                    : const Color(0xFFDC2626),
+                                gradient: p.isNew
+                                    ? const LinearGradient(
+                                        colors: [Color(0xFF16A34A), Color(0xFF059669)],
+                                      )
+                                    : const LinearGradient(
+                                        colors: [Color(0xFFDC2626), Color(0xFFEA580C)],
+                                      ),
                                 borderRadius: BorderRadius.circular(6),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: (p.isNew
+                                            ? const Color(0xFF16A34A)
+                                            : const Color(0xFFDC2626))
+                                        .withValues(alpha: 0.4),
+                                    blurRadius: 6,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ],
                               ),
                               child: Text(
                                 p.isNew
-                                    ? 'Nouveau'
-                                    : '-${p.discountPercent}%',
+                                    ? '✨ Nouveau'
+                                    : '🔥 -${p.discountPercent}%',
                                 style: const TextStyle(
                                   fontSize: 9,
                                   color: _white,
-                                  fontWeight: FontWeight.w700,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 0.3,
                                 ),
                               ),
                             ),
@@ -1467,29 +1487,48 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                   // Prix + bouton panier
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Expanded(
-                        child: Text(
-                          p.price,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w800,
-                            color: _blue,
-                          ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            // Prix barré si promo
+                            if (p.hasPromo)
+                              Text(
+                                p.price,
+                                style: const TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w500,
+                                  color: _grey,
+                                  decoration: TextDecoration.lineThrough,
+                                  decorationColor: Color(0xFFDC2626),
+                                  decorationThickness: 1.8,
+                                ),
+                              ),
+                            // Prix final (réduit si promo, normal sinon)
+                            Text(
+                              p.hasPromo ? p.discountedPrice : p.price,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
+                                color: p.hasPromo
+                                    ? const Color(0xFFDC2626)
+                                    : _blue,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                       // Bouton Panier avec texte
                       GestureDetector(
                         onTap: p.stock > 0
                             ? () {
-                                final price =
-                                    int.tryParse(
-                                      p.price.replaceAll(
-                                        RegExp(r'[^0-9]'),
-                                        '',
-                                      ),
-                                    ) ??
-                                    0;
+                                // Utilise le prix réduit si promo active
+                                final price = p.hasPromo
+                                    ? p.discountedPriceInt
+                                    : p.priceInt;
                                 globalCartItems.add(
                                   CartItem(
                                     name: p.name,

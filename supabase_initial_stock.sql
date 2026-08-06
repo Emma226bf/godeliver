@@ -91,3 +91,40 @@ SELECT id, name, stock, initial_stock
 FROM products
 ORDER BY created_at DESC
 LIMIT 10;
+
+-- -----------------------------------------------------------------------
+-- PARTIE 4 : Fonction RPC pour incrémenter total_sales dans shops
+-- -----------------------------------------------------------------------
+
+DROP FUNCTION IF EXISTS increment_shop_sales(UUID, INTEGER);
+
+-- SECURITY DEFINER : exécute avec les droits du propriétaire => bypasse la RLS
+CREATE OR REPLACE FUNCTION increment_shop_sales(
+  p_shop_id UUID,
+  p_quantity INTEGER
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  UPDATE shops
+  SET total_sales = COALESCE(total_sales, 0) + p_quantity
+  WHERE id = p_shop_id;
+END;
+$$;
+
+-- Accorder l'exécution aux utilisateurs authentifiés
+GRANT EXECUTE ON FUNCTION increment_shop_sales(UUID, INTEGER) TO authenticated;
+GRANT EXECUTE ON FUNCTION increment_shop_sales(UUID, INTEGER) TO anon;
+
+-- S'assurer que la colonne total_sales existe dans shops
+ALTER TABLE shops
+ADD COLUMN IF NOT EXISTS total_sales INTEGER DEFAULT 0;
+
+-- Vérification
+SELECT id, name, total_sales
+FROM shops
+ORDER BY created_at DESC
+LIMIT 10;

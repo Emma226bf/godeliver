@@ -840,12 +840,29 @@ class SupabaseService {
 
   // --- ADMIN : GESTION COMMANDES ---
 
-  /// Récupère toutes les commandes
+  /// Récupère toutes les commandes/livraisons pour le dashboard Admin
   static Future<List<Map<String, dynamic>>> fetchOrders() async {
-    return await client
-        .from('orders')
-        .select('*')
-        .order('created_at', ascending: false);
+    try {
+      final livraisons = await client
+          .from('livraisons')
+          .select('*')
+          .order('created_at', ascending: false);
+      if (livraisons.isNotEmpty) {
+        return List<Map<String, dynamic>>.from(livraisons);
+      }
+    } catch (e) {
+      debugPrint('⚠️ Erreur lecture livraisons: $e — tentative table orders');
+    }
+    try {
+      final orders = await client
+          .from('orders')
+          .select('*')
+          .order('created_at', ascending: false);
+      return List<Map<String, dynamic>>.from(orders);
+    } catch (e) {
+      debugPrint('❌ Erreur lecture orders: $e');
+      return [];
+    }
   }
 
   // --- ADMIN : GESTION TRANSACTIONS ---
@@ -1509,6 +1526,41 @@ class SupabaseService {
       debugPrint('✅ Update direct réussi');
     } catch (e2) {
       debugPrint('❌ Update direct échoué aussi: $e2');
+    }
+  }
+
+  /// Incrémente le compteur total_sales d'une boutique après une commande.
+  /// [shopId]   : ID de la boutique dans la table 'shops'
+  /// [quantity] : nombre d'unités vendues dans la commande
+  static Future<void> incrementShopSales(String shopId, int quantity) async {
+    debugPrint('🛍️ incrementShopSales: shopId=$shopId qty=$quantity');
+    // Tentative 1 : via RPC (contourne la RLS)
+    try {
+      await client.rpc(
+        'increment_shop_sales',
+        params: {'p_shop_id': shopId, 'p_quantity': quantity},
+      );
+      debugPrint('✅ RPC increment_shop_sales réussi');
+      return;
+    } catch (e) {
+      debugPrint('⚠️ RPC increment_shop_sales échoué: $e — tentative update direct...');
+    }
+    // Tentative 2 : lecture puis update direct
+    try {
+      final row = await client
+          .from('shops')
+          .select('total_sales')
+          .eq('id', shopId)
+          .single();
+      final current = (row['total_sales'] as num?)?.toInt() ?? 0;
+      final updated = current + quantity;
+      await client
+          .from('shops')
+          .update({'total_sales': updated})
+          .eq('id', shopId);
+      debugPrint('✅ total_sales mis à jour: $current → $updated');
+    } catch (e2) {
+      debugPrint('❌ Incrément total_sales échoué: $e2');
     }
   }
 

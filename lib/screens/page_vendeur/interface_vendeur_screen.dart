@@ -149,7 +149,8 @@ class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
             .order('created_at', ascending: false);
         print('  ✓ ${tempPromos.length} promo(s)');
       } catch (e) {
-        print('  ❌ Erreur promos (table promos manquante?): $e');
+        tempPromos = [];
+        print('  ⚠️ Table promos indisponible ($e). Créez la table avec le script SQL.');
       }
 
       try {
@@ -1390,49 +1391,175 @@ class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
   // ONGLET 4 — PROMOTIONS
   // ══════════════════════════════════════════════════════════════
   Widget _buildPromos() {
-    return _card(
-      titre: 'Promotions (${_promos.length})',
-      action: _boutonAjouter('Créer', () => _dialogCreerPromo()),
-      child: Column(
-        children: _promos.map((p) => _lignePromo(p)).toList(),
-      ),
+    if (_produits.isEmpty) {
+      return _card(
+        titre: 'Promotions sur vos produits',
+        child: Center(
+          child: Column(
+            children: [
+              const SizedBox(height: 24),
+              Icon(Icons.local_offer_outlined, size: 48, color: Colors.grey.shade300),
+              const SizedBox(height: 12),
+              const Text('Aucun produit trouvé.\nAjoutez des produits pour leur appliquer des promos.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.grey, fontSize: 13)),
+              const SizedBox(height: 24),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final avecPromo = _produits.where((p) {
+      final d = p['discount_percent'];
+      return d != null && (d as num) > 0;
+    }).length;
+
+    return Column(
+      children: [
+        // Bannière informative
+        Container(
+          width: double.infinity,
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFFDC2626), Color(0xFFEA580C)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            children: [
+              const Text('🔥', style: TextStyle(fontSize: 28)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Gérer vos promotions', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
+                    Text('$avecPromo produit(s) en promo sur ${_produits.length}',
+                        style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        // Liste des produits
+        _card(
+          titre: 'Vos produits (${_produits.length})',
+          child: Column(
+            children: _produits.map((p) => _lignePromoSurProduit(p)).toList(),
+          ),
+        ),
+      ],
     );
   }
 
-  Widget _lignePromo(Map<String, dynamic> p) {
-    String id = p['id'].toString();
-    String titre = p['titre'] ?? '';
-    String description = p['description'] ?? '';
-    bool active = p['active'] ?? true;
+  Widget _lignePromoSurProduit(Map<String, dynamic> p) {
+    final String productId = p['id']?.toString() ?? '';
+    final String nom = p['name'] ?? 'Produit sans nom';
+    final int prix = (p['price'] as num?)?.toInt() ?? 0;
+    final int? discountPercent = p['discount_percent'] != null
+        ? (p['discount_percent'] as num).toInt()
+        : null;
+    final bool hasPromo = discountPercent != null && discountPercent > 0;
+    final int prixReduit = hasPromo
+        ? (prix * (1 - discountPercent / 100)).round()
+        : prix;
+    final String? imageUrl = p['image_url'];
 
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Colors.grey.shade100))),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(titre, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 2),
-                Text(description, style: TextStyle(fontSize: 11, color: Colors.grey[600])),
-              ],
+    return GestureDetector(
+      onTap: () => _dialogPromoSurProduit(p),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: hasPromo ? const Color(0xFFFFF7F7) : const Color(0xFFF9FAFB),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: hasPromo ? const Color(0xFFDC2626).withValues(alpha: 0.3) : Colors.grey.shade200,
+            width: hasPromo ? 1.5 : 1,
+          ),
+        ),
+        child: Row(
+          children: [
+            // Image produit
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: SizedBox(
+                width: 52, height: 52,
+                child: imageUrl != null && imageUrl.isNotEmpty
+                    ? Image.network(imageUrl, fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => Container(
+                          color: Colors.grey.shade100,
+                          child: const Icon(Icons.shopping_bag_outlined, color: Colors.grey, size: 24),
+                        ))
+                    : Container(
+                        color: Colors.grey.shade100,
+                        child: const Icon(Icons.shopping_bag_outlined, color: Colors.grey, size: 24),
+                      ),
+              ),
             ),
-          ),
-          Switch(
-            value: active,
-            activeColor: _teal,
-            onChanged: (val) async {
-              await SupabaseService.updatePromo(id, {'active': val});
-              _loadData();
-            },
-          ),
-          IconButton(
-            icon: const Icon(Icons.delete, color: Colors.red, size: 18),
-            onPressed: () => _confirmerSuppression(id, titre, 'promos'),
-          )
-        ],
+            const SizedBox(width: 12),
+
+            // Infos produit
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(nom, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                      maxLines: 1, overflow: TextOverflow.ellipsis),
+                  const SizedBox(height: 4),
+                  if (hasPromo) ...
+[
+                    Row(
+                      children: [
+                        Text('$prix FCFA',
+                            style: const TextStyle(
+                              fontSize: 11, color: Colors.grey,
+                              decoration: TextDecoration.lineThrough,
+                              decorationColor: Color(0xFFDC2626),
+                            )),
+                        const SizedBox(width: 6),
+                        Text('$prixReduit FCFA',
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFFDC2626))),
+                      ],
+                    ),
+                  ] else
+                    Text('$prix FCFA', style: const TextStyle(fontSize: 12, color: _blue, fontWeight: FontWeight.w600)),
+                ],
+              ),
+            ),
+
+            // Badge promo ou bouton
+            if (hasPromo)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(colors: [Color(0xFFDC2626), Color(0xFFEA580C)]),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text('-$discountPercent%',
+                    style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+              )
+            else
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade100,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Text('+ Promo',
+                    style: TextStyle(color: Colors.grey, fontSize: 11, fontWeight: FontWeight.w600)),
+              ),
+            const SizedBox(width: 4),
+            const Icon(Icons.chevron_right, color: Colors.grey, size: 16),
+          ],
+        ),
       ),
     );
   }
@@ -1806,45 +1933,206 @@ class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
     );
   }
 
-  void _dialogCreerPromo() {
-    final titreCtrl = TextEditingController();
-    final descCtrl  = TextEditingController();
+  /// Dialog pour appliquer ou modifier une promo sur UN produit spécifique
+  void _dialogPromoSurProduit(Map<String, dynamic> produit) {
+    final String productId = produit['id']?.toString() ?? '';
+    final String nom = produit['name'] ?? 'Produit';
+    final int prix = (produit['price'] as num?)?.toInt() ?? 0;
+    final int currentDiscount = produit['discount_percent'] != null
+        ? (produit['discount_percent'] as num).toInt()
+        : 0;
+    final bool hasPromo = currentDiscount > 0;
 
-    showDialog(
+    final discountCtrl = TextEditingController(
+        text: hasPromo ? currentDiscount.toString() : '');
+    int previewDiscount = currentDiscount;
+
+    showModalBottomSheet(
       context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Nouvelle promotion', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _dialogField(titreCtrl, 'Titre (ex: -20% Textile)'),
-            const SizedBox(height: 10),
-            _dialogField(descCtrl, 'Description'),
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: _teal),
-            onPressed: () async {
-              if (titreCtrl.text.isNotEmpty) {
-                Navigator.pop(context);
-                setState(() => _isLoading = true);
-                await SupabaseService.addPromo({
-                  'shop_id': _shopId,
-                  'titre': titreCtrl.text,
-                  'description': descCtrl.text,
-                  'active': true,
-                });
-                _snack('Promotion créée !', _green);
-                _loadData();
-              }
-            },
-            child: const Text('Créer', style: TextStyle(color: Colors.white)),
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModal) => Container(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
+            top: 24, left: 24, right: 24,
           ),
-        ],
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Handle
+              Center(
+                child: Container(
+                  width: 40, height: 4,
+                  decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2)),
+                ),
+              ),
+              const SizedBox(height: 20),
+
+              // Titre
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(colors: [Color(0xFFDC2626), Color(0xFFEA580C)]),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Text('🔥', style: TextStyle(fontSize: 18)),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Promo sur ce produit',
+                            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: _blue)),
+                        Text(nom, style: const TextStyle(fontSize: 12, color: Colors.grey),
+                            maxLines: 1, overflow: TextOverflow.ellipsis),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+
+              // Prévisualisation du prix
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: previewDiscount > 0 ? const Color(0xFFFFF7F7) : const Color(0xFFF0F4FF),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: previewDiscount > 0 ? const Color(0xFFDC2626).withValues(alpha: 0.3) : const Color(0xFF1A56DB).withValues(alpha: 0.2),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Aperçu du prix', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                          const SizedBox(height: 4),
+                          if (previewDiscount > 0) ...
+[
+                            Text('$prix FCFA',
+                                style: const TextStyle(
+                                  fontSize: 13, color: Colors.grey,
+                                  decoration: TextDecoration.lineThrough,
+                                  decorationColor: Color(0xFFDC2626),
+                                )),
+                            Text('${(prix * (1 - previewDiscount / 100)).round()} FCFA',
+                                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFFDC2626))),
+                            Text('Vous économisez : ${prix - (prix * (1 - previewDiscount / 100)).round()} FCFA (-$previewDiscount%)',
+                                style: const TextStyle(fontSize: 11, color: Color(0xFF16A34A), fontWeight: FontWeight.w600)),
+                          ] else
+                            Text('$prix FCFA', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: _blue)),
+                        ],
+                      ),
+                    ),
+                    if (previewDiscount > 0)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(colors: [Color(0xFFDC2626), Color(0xFFEA580C)]),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text('-$previewDiscount%',
+                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // Champ % réduction
+              const Text('«Taux de réduction (%)»', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _blue)),
+              const SizedBox(height: 8),
+              TextField(
+                controller: discountCtrl,
+                keyboardType: TextInputType.number,
+                decoration: _inputDeco('Ex: 15 pour une réduction de -15%').copyWith(
+                  prefixIcon: const Icon(Icons.percent, color: Color(0xFFDC2626), size: 18),
+                  suffixText: '%',
+                ),
+                onChanged: (val) {
+                  final v = int.tryParse(val) ?? 0;
+                  setModal(() => previewDiscount = v.clamp(0, 100));
+                },
+              ),
+              const SizedBox(height: 6),
+              const Text('Laissez vide ou mettez 0 pour supprimer la promo.',
+                  style: TextStyle(fontSize: 11, color: Colors.grey)),
+              const SizedBox(height: 20),
+
+              // Boutons
+              Row(
+                children: [
+                  if (hasPromo)
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        icon: const Icon(Icons.delete_outline, size: 16, color: Colors.red),
+                        label: const Text('Supprimer promo', style: TextStyle(color: Colors.red, fontSize: 12)),
+                        style: OutlinedButton.styleFrom(side: const BorderSide(color: Colors.red)),
+                        onPressed: () async {
+                          Navigator.pop(ctx);
+                          await _appliquerPromoSurProduit(productId, null);
+                        },
+                      ),
+                    ),
+                  if (hasPromo) const SizedBox(width: 10),
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      icon: const Icon(Icons.check, size: 16),
+                      label: const Text('Appliquer', style: TextStyle(fontSize: 13)),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFFDC2626),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
+                      onPressed: () async {
+                        final v = int.tryParse(discountCtrl.text);
+                        Navigator.pop(ctx);
+                        await _appliquerPromoSurProduit(
+                          productId,
+                          (v != null && v > 0 && v <= 100) ? v : null,
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
     );
+  }
+
+  /// Met à jour discount_percent dans la table products
+  Future<void> _appliquerPromoSurProduit(String productId, int? percent) async {
+    try {
+      await SupabaseService.client
+          .from('products')
+          .update({'discount_percent': percent})
+          .eq('id', productId);
+      _snack(
+        percent != null && percent > 0
+            ? 'Promo de -$percent% appliquée !' 
+            : 'Promo supprimée.',
+        percent != null && percent > 0 ? const Color(0xFFDC2626) : _green,
+      );
+      _loadData();
+    } catch (e) {
+      _snack('Erreur : $e', _red);
+    }
   }
 
   // ══════════════════════════════════════════════════════════════
