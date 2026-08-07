@@ -4,8 +4,11 @@ import 'notification_livreur_screen.dart';
 import 'cadeaux_screen.dart';
 import '../chekete/historique_livraison_screen.dart';
 import '../chekete/livraison_screen.dart';
+import '../chekete/stats_livreur_screen.dart';
 import 'demandes_livraison_screen.dart';
 import 'acceptation_livraison_screen.dart';
+import 'zone_livraison_screen.dart';
+import '../chat_screen.dart';
 import '../../services/godeliver_state.dart';
 import '../../services/supabase_service.dart';
 import '../../services/greeting_helper.dart';
@@ -36,6 +39,11 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
   Map<String, dynamic>? _livreurProfile;
   bool _isLoadingProfile = true;
 
+  // ── Historique réel des livraisons terminées ──
+  // Remplace la liste factice codée en dur précédemment affichée ici.
+  List<Map<String, dynamic>> _historiques = [];
+  bool _isLoadingHistorique = true;
+
   int get _solde => (_livreurProfile?['wallet_balance'] as num?)?.toInt() ?? 0;
 
   Future<void> _fetchProfile() async {
@@ -57,10 +65,30 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
     }
   }
 
+  Future<void> _fetchHistorique() async {
+    try {
+      final data = await SupabaseService.fetchHistoriqueLivreur(limit: 3);
+      if (mounted) {
+        setState(() {
+          _historiques = data;
+          _isLoadingHistorique = false;
+        });
+      }
+    } catch (e) {
+      print('Erreur fetchHistorique: $e');
+      if (mounted) {
+        setState(() {
+          _isLoadingHistorique = false;
+        });
+      }
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     _fetchProfile();
+    _fetchHistorique();
     // ── Réinitialiser le stream Supabase Realtime filtré sur ce livreur ──
     // Doit être appelé ici (après authentification) et non dans le constructeur
     // du singleton, pour garantir que le userId est bien disponible.
@@ -416,7 +444,7 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            'Vers Orange Money',
+                            'Vers mobile money',
                             style: TextStyle(
                               color: Colors.white.withValues(alpha: 0.8),
                               fontSize: 11,
@@ -607,181 +635,312 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
     );
   }
 
+  // ── Liste des opérateurs mobile money proposés au retrait ──
+  static const List<Map<String, String>> _operateursMobileMoney = [
+    {'value': 'orange_money', 'label': 'Orange Money'},
+    {'value': 'moov_money', 'label': 'Moov Money'},
+    {'value': 'telecel_money', 'label': 'Télécel Money'},
+    {'value': 'wave', 'label': 'Wave'},
+    {'value': 'sank_money', 'label': 'Sank Money'},
+    {'value': 'coris_money', 'label': 'Coris Money'},
+  ];
+
+  // ── "Retirer" — corrigé : formulaire réel avec choix de l'opérateur,
+  // numéro pré-rempli (modifiable) et enregistrement d'une vraie demande
+  // de retrait via SupabaseService.createWithdrawalRequest(). ──
   void _ouvrirRetrait() {
     final TextEditingController montantCtrl = TextEditingController();
+    final TextEditingController numeroCtrl = TextEditingController(
+      text: (_livreurProfile?['phone'] as String?) ?? '',
+    );
+    String operateurSelectionne = _operateursMobileMoney.first['value']!;
+    bool isSubmitting = false;
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) => Padding(
-        padding: EdgeInsets.only(
-          left: 24,
-          right: 24,
-          top: 24,
-          bottom: MediaQuery.of(context).viewInsets.bottom + 24,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade300,
-                  borderRadius: BorderRadius.circular(2),
-                ),
+      builder: (sheetCtx) {
+        return StatefulBuilder(
+          builder: (sheetCtx, setModalState) {
+            Future<void> soumettre() async {
+              final montant = double.tryParse(montantCtrl.text.trim());
+              final numero = numeroCtrl.text.trim();
+
+              if (montant == null || montant <= 0) {
+                ScaffoldMessenger.of(sheetCtx).showSnackBar(
+                  const SnackBar(
+                    content: Text('Veuillez saisir un montant valide'),
+                    backgroundColor: Colors.red,
+                  ),
+                );
+                return;
+              }
+              if (montant > _solde) {
+                ScaffoldMessenger.of(sheetCtx).showSnackBar(
+                  const SnackBar(
+                    content: Text('Montant supérieur au solde disponible'),
+                    backgroundColor: Colors.red,
+                  ),
+                );
+                return;
+              }
+              if (numero.isEmpty) {
+                ScaffoldMessenger.of(sheetCtx).showSnackBar(
+                  const SnackBar(
+                    content: Text('Veuillez saisir un numéro de compte'),
+                    backgroundColor: Colors.red,
+                  ),
+                );
+                return;
+              }
+
+              setModalState(() => isSubmitting = true);
+              try {
+                await SupabaseService.createWithdrawalRequest(
+                  montant: montant,
+                  operateur: operateurSelectionne,
+                  numeroCompte: numero,
+                );
+                if (!sheetCtx.mounted) return;
+                Navigator.pop(sheetCtx);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('✅ Demande de retrait envoyée !'),
+                    backgroundColor: Color(0xFF2196F3),
+                    behavior: SnackBarBehavior.floating,
+                  ),
+                );
+              } catch (e) {
+                setModalState(() => isSubmitting = false);
+                ScaffoldMessenger.of(sheetCtx).showSnackBar(
+                  SnackBar(
+                    content: Text('Erreur lors de la demande : $e'),
+                    backgroundColor: Colors.red,
+                  ),
+                );
+              }
+            }
+
+            return Padding(
+              padding: EdgeInsets.only(
+                left: 24,
+                right: 24,
+                top: 24,
+                bottom: MediaQuery.of(sheetCtx).viewInsets.bottom + 24,
               ),
-            ),
-            const SizedBox(height: 20),
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF2196F3), Color(0xFF00BFA5)],
-                    ),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(
-                    Icons.account_balance_wallet_rounded,
-                    color: Colors.white,
-                    size: 20,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                const Text(
-                  'Retirer des fonds',
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF1A1A2E),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Solde disponible : $_solde FCFA',
-              style: const TextStyle(fontSize: 13, color: Color(0xFF6B7280)),
-            ),
-            const SizedBox(height: 20),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF4F7FB),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFD1D5DB)),
-              ),
-              child: Row(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: Colors.orange.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Icon(
-                      Icons.phone_android_rounded,
-                      color: Colors.orange,
-                      size: 20,
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade300,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  const Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  const SizedBox(height: 20),
+                  Row(
                     children: [
-                      Text(
-                        'Orange Money',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
-                          color: Color(0xFF1A1A2E),
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFF2196F3), Color(0xFF00BFA5)],
+                          ),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(
+                          Icons.account_balance_wallet_rounded,
+                          color: Colors.white,
+                          size: 20,
                         ),
                       ),
-                      Text(
-                        '56891214',
+                      const SizedBox(width: 12),
+                      const Text(
+                        'Retirer des fonds',
                         style: TextStyle(
-                          fontSize: 12,
-                          color: Color(0xFF6B7280),
+                          fontSize: 17,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF1A1A2E),
                         ),
                       ),
                     ],
                   ),
-                  const Spacer(),
-                  const Icon(
-                    Icons.check_circle_rounded,
-                    color: Colors.orange,
-                    size: 20,
+                  const SizedBox(height: 6),
+                  Text(
+                    'Solde disponible : $_solde FCFA',
+                    style: const TextStyle(fontSize: 13, color: Color(0xFF6B7280)),
+                  ),
+                  const SizedBox(height: 20),
+
+                  // ── Sélecteur d'opérateur mobile money ──
+                  const Text(
+                    'Opérateur mobile money',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                      color: Color(0xFF1A1A2E),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF4F7FB),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFD1D5DB)),
+                    ),
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<String>(
+                        value: operateurSelectionne,
+                        isExpanded: true,
+                        icon: const Icon(Icons.keyboard_arrow_down_rounded),
+                        items: _operateursMobileMoney
+                            .map(
+                              (op) => DropdownMenuItem<String>(
+                                value: op['value'],
+                                child: Text(
+                                  op['label']!,
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    color: Color(0xFF1A1A2E),
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (val) {
+                          if (val != null) {
+                            setModalState(() => operateurSelectionne = val);
+                          }
+                        },
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // ── Numéro de compte (pré-rempli, modifiable) ──
+                  const Text(
+                    'Numéro de compte',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                      color: Color(0xFF1A1A2E),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: numeroCtrl,
+                    keyboardType: TextInputType.phone,
+                    decoration: InputDecoration(
+                      hintText: 'Numéro mobile money',
+                      hintStyle: const TextStyle(color: Color(0xFF9CA3AF)),
+                      prefixIcon: const Icon(
+                        Icons.phone_android_rounded,
+                        color: Colors.orange,
+                      ),
+                      filled: true,
+                      fillColor: const Color(0xFFF4F7FB),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide.none,
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(
+                          color: Color(0xFF2196F3),
+                          width: 1.5,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Pré-rempli avec votre numéro de profil — modifiable si vous souhaitez retirer vers un autre compte.',
+                    style: TextStyle(fontSize: 11, color: Color(0xFF9CA3AF)),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // ── Montant ──
+                  const Text(
+                    'Montant',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                      color: Color(0xFF1A1A2E),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: montantCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                      hintText: 'Montant à retirer (FCFA)',
+                      hintStyle: const TextStyle(color: Color(0xFF9CA3AF)),
+                      prefixIcon: const Icon(
+                        Icons.attach_money_rounded,
+                        color: Color(0xFF2196F3),
+                      ),
+                      filled: true,
+                      fillColor: const Color(0xFFF4F7FB),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide.none,
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(
+                          color: Color(0xFF2196F3),
+                          width: 1.5,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: isSubmitting ? null : soumettre,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF2196F3),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      child: isSubmitting
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Text(
+                              'Confirmer le retrait',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 15,
+                              ),
+                            ),
+                    ),
                   ),
                 ],
               ),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: montantCtrl,
-              keyboardType: TextInputType.number,
-              decoration: InputDecoration(
-                hintText: 'Montant à retirer (FCFA)',
-                hintStyle: const TextStyle(color: Color(0xFF9CA3AF)),
-                prefixIcon: const Icon(
-                  Icons.attach_money_rounded,
-                  color: Color(0xFF2196F3),
-                ),
-                filled: true,
-                fillColor: const Color(0xFFF4F7FB),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(
-                    color: Color(0xFF2196F3),
-                    width: 1.5,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () {
-                  Navigator.pop(context);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: const Text('✅ Demande de retrait envoyée !'),
-                      backgroundColor: const Color(0xFF2196F3),
-                      behavior: SnackBarBehavior.floating,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                  );
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF2196F3),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                child: const Text(
-                  'Confirmer le retrait',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+            );
+          },
+        );
+      },
     );
   }
 
@@ -822,28 +981,65 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
               'Carte GPS',
               'Voir les zones de livraison',
               const Color(0xFF2196F3),
-              () => Navigator.pop(context),
+              () {
+                Navigator.pop(context);
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const ZoneLivraisonScreen(),
+                  ),
+                );
+              },
             ),
             _optionItem(
               Icons.bar_chart_rounded,
               'Statistiques',
               'Vos performances du mois',
               const Color(0xFF7C4DFF),
-              () => Navigator.pop(context),
+              () {
+                Navigator.pop(context);
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const StatsLivreurScreen(),
+                  ),
+                );
+              },
             ),
             _optionItem(
               Icons.support_agent_rounded,
               'Support',
               'Contacter l\'assistance GoDeliver',
               const Color(0xFF00BFA5),
-              () => Navigator.pop(context),
+              () {
+                Navigator.pop(context);
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const ChatScreen(
+                      nomInterlocuteur: 'Support GoDeliver',
+                      interlocuteurDisponible: true,
+                      interlocuteurId: null, // null = conversation admin
+                      roleInterlocuteur: 'Assistance',
+                    ),
+                  ),
+                );
+              },
             ),
             _optionItem(
               Icons.settings_rounded,
               'Paramètres',
               'Gérer votre compte',
               const Color(0xFF9CA3AF),
-              () => Navigator.pop(context),
+              () {
+                Navigator.pop(context);
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const ProfilLivreurScreen(),
+                  ),
+                );
+              },
             ),
             const SizedBox(height: 8),
           ],
@@ -1129,27 +1325,6 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
     return AnimatedBuilder(
       animation: goDeliverState,
       builder: (context, _) {
-        final List<Map<String, dynamic>> historiques = [
-          {
-            'titre': 'Livraison SIAO',
-            'date': 'Hier  10:35',
-            'montant': '+2500',
-            'statut': 'Payé',
-          },
-          {
-            'titre': 'Livraison SAABA',
-            'date': 'Hier  9:30',
-            'montant': '+3500',
-            'statut': 'Payé',
-          },
-          {
-            'titre': 'Livraison ZAD',
-            'date': 'Jeudi  8:15',
-            'montant': '+1500',
-            'statut': 'Payé',
-          },
-        ];
-
         return Scaffold(
           bottomNavigationBar: BottomAppBar(
             color: Colors.white.withValues(alpha: 0.92),
@@ -1889,7 +2064,7 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
 
                             const SizedBox(height: 28),
 
-                            // ── Historiques ──
+                            // ── Historiques (données réelles) ──
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
@@ -1920,9 +2095,33 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                               ],
                             ),
                             const SizedBox(height: 8),
-                            ...historiques
-                                .map((item) => _buildHistoriqueItem(item))
-                                .toList(),
+                            if (_isLoadingHistorique)
+                              const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 24),
+                                child: Center(
+                                  child: CircularProgressIndicator(),
+                                ),
+                              )
+                            else if (_historiques.isEmpty)
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 24,
+                                ),
+                                child: const Center(
+                                  child: Text(
+                                    'Aucune livraison terminée pour le moment',
+                                    style: TextStyle(
+                                      color: Color(0xFF6B7280),
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                ),
+                              )
+                            else
+                              ..._historiques
+                                  .map((item) => _buildHistoriqueItem(item))
+                                  .toList(),
                           ],
                         ),
                       ),
@@ -1972,7 +2171,50 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
     );
   }
 
+  // ── Extraction du montant réel de la livraison (Supabase) ──
+  String _formatMontantHistorique(dynamic rawMontant) {
+    final num? montant = rawMontant is num
+        ? rawMontant
+        : num.tryParse(rawMontant?.toString() ?? '');
+    if (montant == null) return '+0';
+    return '+${montant.toInt()}';
+  }
+
+  // ── Formatage de la date de livraison réelle ──
+  String _formatDateHistorique(Map<String, dynamic> item) {
+    final raw = item['date_livraison'] ?? item['created_at'];
+    if (raw == null) return '';
+    try {
+      final dt = DateTime.parse(raw.toString()).toLocal();
+      final h = dt.hour.toString().padLeft(2, '0');
+      final m = dt.minute.toString().padLeft(2, '0');
+      return '${dt.day.toString().padLeft(2, '0')}/${dt.month.toString().padLeft(2, '0')}  $h:$m';
+    } catch (_) {
+      return raw.toString();
+    }
+  }
+
+  // ── Corrigé : affiche maintenant une vraie ligne de livraison venant
+  // de Supabase (via fetchHistoriqueLivreur) au lieu des données factices
+  // codées en dur. ⚠️ Les noms de colonnes utilisés ici (nature_colis,
+  // montant, statut, date_livraison/created_at, acheteur) sont une
+  // meilleure estimation basée sur le reste du code — à ajuster si le
+  // schéma réel de la table `livraisons` diffère. ──
   Widget _buildHistoriqueItem(Map<String, dynamic> item) {
+    final acheteur = item['acheteur'] as Map<String, dynamic>?;
+    final nomAcheteur = acheteur != null
+        ? '${acheteur['first_name'] ?? ''} ${acheteur['last_name'] ?? ''}'
+            .trim()
+        : '';
+    final natureColis = item['nature_colis'] as String?;
+    final titre = (natureColis != null && natureColis.isNotEmpty)
+        ? natureColis
+        : (nomAcheteur.isNotEmpty ? 'Livraison • $nomAcheteur' : 'Livraison');
+
+    final statutBrut = item['statut']?.toString() ?? '';
+    final statutLabel =
+        (statutBrut == 'termine' || statutBrut == 'livre') ? 'Payé' : statutBrut;
+
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -2008,7 +2250,7 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  item['titre'],
+                  titre,
                   style: const TextStyle(
                     fontWeight: FontWeight.w600,
                     fontSize: 14,
@@ -2017,7 +2259,7 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  item['date'],
+                  _formatDateHistorique(item),
                   style: const TextStyle(
                     fontSize: 12,
                     color: Color(0xFF6B7280),
@@ -2030,7 +2272,7 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                item['montant'],
+                _formatMontantHistorique(item['montant']),
                 style: const TextStyle(
                   color: Color(0xFF00BFA5),
                   fontWeight: FontWeight.bold,
@@ -2039,7 +2281,7 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
               ),
               const SizedBox(height: 3),
               Text(
-                item['statut'],
+                statutLabel,
                 style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280)),
               ),
             ],
@@ -2082,9 +2324,7 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
             label,
             style: TextStyle(
               fontSize: 11,
-              color: isActive
-                  ? const Color(0xFF2196F3)
-                  : const Color(0xFF9CA3AF),
+              color: isActive ? const Color(0xFF2196F3) : const Color(0xFF9CA3AF),
               fontWeight: isActive ? FontWeight.w600 : FontWeight.normal,
             ),
           ),

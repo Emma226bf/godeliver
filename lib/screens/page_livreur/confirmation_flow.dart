@@ -186,17 +186,21 @@ class LivreurCodeScreen extends StatefulWidget {
 }
 
 class _LivreurCodeScreenState extends State<LivreurCodeScreen> {
+  // ── Longueur du code de confirmation ──
+  // Corrigé : le code fourni après commande comporte 6 chiffres, pas 5.
+  static const int _codeLength = 6;
+
   String _inputCode = '';
   bool _isError = false;
 
   void _onKeyPress(String value) {
-    if (_inputCode.length < 5) {
+    if (_inputCode.length < _codeLength) {
       setState(() {
         _inputCode += value;
         _isError = false;
       });
 
-      if (_inputCode.length == 5) {
+      if (_inputCode.length == _codeLength) {
         _verifyCode();
       }
     }
@@ -307,7 +311,7 @@ class _LivreurCodeScreenState extends State<LivreurCodeScreen> {
                     ),
                     const SizedBox(height: 10),
                     const Text(
-                      'Veuillez saisir le code à 5 chiffres\nfourni par le client.',
+                      'Veuillez saisir le code à 6 chiffres\nfourni par le client.',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: Colors.white60, fontSize: 16),
                     ),
@@ -317,7 +321,7 @@ class _LivreurCodeScreenState extends State<LivreurCodeScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: List.generate(
-                        5,
+                        _codeLength,
                         (index) => _buildDigitBox(index),
                       ),
                     ),

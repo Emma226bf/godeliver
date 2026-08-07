@@ -17,28 +17,30 @@ class Livraison {
   final double distanceKm;
   final int tempsEstimeMin;
   String? codeConfirmation;
+  final String clientId;
 
   Livraison({
-    required this.id,
-    required this.nomClient,
-    required this.adresseDepart,
-    required this.adresseArrivee,
-    required this.natureColis,
-    required this.urgence,
-    required this.statut,
-    required this.montant,
-    required this.date,
-    required this.heure,
-    required this.telephone,
-    required this.distanceKm,
-    required this.tempsEstimeMin,
-    this.codeConfirmation,
-  });
+  required this.id,
+  required this.clientId,
+  required this.nomClient,
+  required this.adresseDepart,
+  required this.adresseArrivee,
+  required this.natureColis,
+  required this.urgence,
+  required this.statut,
+  required this.montant,
+  required this.date,
+  required this.heure,
+  required this.telephone,
+  required this.distanceKm,
+  required this.tempsEstimeMin,
+  this.codeConfirmation,
+});
 
-  /// Génère un code de confirmation aléatoire à 5 chiffres
+  /// Génère un code de confirmation aléatoire à 6 chiffres
   static String genererCode() {
     final random = Random();
-    return (10000 + random.nextInt(90000)).toString();
+    return (100000 + random.nextInt(900000)).toString();
   }
 }
 
@@ -58,6 +60,7 @@ class _LivraisonScreenState extends State<LivraisonScreen>
   final List<Livraison> _livraisons = [
     Livraison(
       id: 'LIV001',
+      clientId: 'CLIENT001',
       nomClient: 'Aminata Ouédraogo',
       adresseDepart: 'Secteur 15, Ouagadougou',
       adresseArrivee: 'SIAO, Ouagadougou',
@@ -73,6 +76,7 @@ class _LivraisonScreenState extends State<LivraisonScreen>
     ),
     Livraison(
       id: 'LIV002',
+      clientId: 'CLIENT002',
       nomClient: 'Boureima Sawadogo',
       adresseDepart: 'Patte d\'Oie, Ouagadougou',
       adresseArrivee: 'Pissy, Ouagadougou',
@@ -85,10 +89,11 @@ class _LivraisonScreenState extends State<LivraisonScreen>
       telephone: '+226 76 98 76 54',
       distanceKm: 8.2,
       tempsEstimeMin: 25,
-      codeConfirmation: '54321',
+      codeConfirmation: '543210',
     ),
     Livraison(
       id: 'LIV003',
+      clientId: 'CLIENT003',
       nomClient: 'Fatimata Kaboré',
       adresseDepart: 'Gounghin, Ouagadougou',
       adresseArrivee: 'Ouaga 2000, Ouagadougou',
@@ -104,6 +109,7 @@ class _LivraisonScreenState extends State<LivraisonScreen>
     ),
     Livraison(
       id: 'LIV004',
+      clientId: 'CLIENT004',
       nomClient: 'Issouf Traoré',
       adresseDepart: 'Zone du Bois, Ouagadougou',
       adresseArrivee: 'Wemtenga, Ouagadougou',
@@ -119,6 +125,7 @@ class _LivraisonScreenState extends State<LivraisonScreen>
     ),
     Livraison(
       id: 'LIV005',
+      clientId: 'CLIENT005',
       nomClient: 'Mariam Compaoré',
       adresseDepart: 'Dassasgho, Ouagadougou',
       adresseArrivee: 'Tampouy, Ouagadougou',

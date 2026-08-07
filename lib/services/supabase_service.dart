@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:image_picker/image_picker.dart';
@@ -862,6 +863,83 @@ class SupabaseService {
     }
   }
 
+  /// Récupère tous les messages échangés avec un utilisateur précis
+  /// (conversation privée, ex: livreur ↔ client).
+  static Future<List<Map<String, dynamic>>> fetchConversationMessages(
+    String otherUserId,
+  ) async {
+    final myId = client.auth.currentUser?.id;
+    if (myId == null) return [];
+    try {
+      final result = await client
+          .from('messages')
+          .select()
+          .or(
+            'and(sender_id.eq.$myId,receiver_id.eq.$otherUserId),and(sender_id.eq.$otherUserId,receiver_id.eq.$myId)',
+          )
+          .order('created_at', ascending: true);
+      return List<Map<String, dynamic>>.from(result);
+    } catch (e) {
+      debugPrint('fetchConversationMessages error: $e');
+      return [];
+    }
+  }
+
+  /// Récupère la conversation "Support" avec l'admin : mes messages envoyés
+  /// sans destinataire précis (receiver_id null = adressés à l'admin) plus
+  /// les réponses reçues d'un compte présent dans la table `admins`.
+  static Future<List<Map<String, dynamic>>> fetchAdminConversationMessages() async {
+    final myId = client.auth.currentUser?.id;
+    if (myId == null) return [];
+    try {
+      final admins = await client.from('admins').select('id');
+      final adminIds = admins.map((a) => a['id'].toString()).toList();
+
+      final outgoing = await client
+          .from('messages')
+          .select()
+          .eq('sender_id', myId)
+          .filter('receiver_id', 'is', null);
+
+      List<dynamic> incoming = [];
+      if (adminIds.isNotEmpty) {
+        incoming = await client
+            .from('messages')
+            .select()
+            .eq('receiver_id', myId)
+            .inFilter('sender_id', adminIds);
+      }
+
+      final all = [...outgoing, ...incoming];
+      all.sort(
+        (a, b) => (a['created_at'] as String).compareTo(b['created_at'] as String),
+      );
+      return List<Map<String, dynamic>>.from(all);
+    } catch (e) {
+      debugPrint('fetchAdminConversationMessages error: $e');
+      return [];
+    }
+  }
+
+  /// Stream d'une conversation (privée si [otherUserId] fourni, sinon
+  /// conversation Support/admin). Écoute le flux brut de la table
+  /// `messages` uniquement pour détecter un changement, puis relit la
+  /// conversation filtrée à chaque événement — plus fiable que de filtrer
+  /// le flux brut côté client vu la complexité du filtrage "conversation
+  /// admin" (nécessite de croiser avec la table `admins`).
+  static Stream<List<Map<String, dynamic>>> getConversationStream({
+    String? otherUserId,
+  }) async* {
+    Future<List<Map<String, dynamic>>> charger() => otherUserId != null
+        ? fetchConversationMessages(otherUserId)
+        : fetchAdminConversationMessages();
+
+    yield await charger();
+    await for (final _ in client.from('messages').stream(primaryKey: ['id'])) {
+      yield await charger();
+    }
+  }
+
   /// Récupère la liste des conversations de l'utilisateur actuel.
   /// Retourne les profils des interlocuteurs avec le dernier message et
   /// le nombre de messages non lus.
@@ -996,6 +1074,61 @@ class SupabaseService {
     return response;
   }
 
+  /// Récupère l'historique des livraisons TERMINÉES du livreur connecté.
+  /// Ajouté pour remplacer les données factices codées en dur dans
+  /// HomeLivreurScreen. Gère les deux libellés de statut rencontrés dans
+  /// le code ('termine' et 'livre') tant que le nommage n'a pas été
+  /// harmonisé côté base de données.
+  static Future<List<Map<String, dynamic>>> fetchHistoriqueLivreur({
+    int? limit,
+  }) async {
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) return [];
+    try {
+      var query = client
+          .from('livraisons')
+          .select('*, acheteur:profiles!acheteur_id(first_name, last_name)')
+          .eq('livreur_id', userId)
+          .inFilter('statut', ['termine', 'livre'])
+          .order('created_at', ascending: false);
+
+      final response = limit != null
+          ? await query.limit(limit)
+          : await query;
+      return List<Map<String, dynamic>>.from(response);
+    } catch (e) {
+      debugPrint('fetchHistoriqueLivreur error: $e');
+      return [];
+    }
+  }
+
+  /// Récupère l'historique COMPLET du livreur connecté : terminées ET
+  /// annulées/refusées. Ajouté pour HistoriqueLivraisonScreen, qui affiche
+  /// les deux (contrairement à fetchHistoriqueLivreur qui ne montre que
+  /// les livraisons terminées pour la section résumée de l'accueil).
+  static Future<List<Map<String, dynamic>>> fetchHistoriqueComplet({
+    int? limit,
+  }) async {
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) return [];
+    try {
+      var query = client
+          .from('livraisons')
+          .select('*, acheteur:profiles!acheteur_id(first_name, last_name)')
+          .eq('livreur_id', userId)
+          .inFilter('statut', ['termine', 'livre', 'annule', 'refuse'])
+          .order('created_at', ascending: false);
+
+      final response = limit != null
+          ? await query.limit(limit)
+          : await query;
+      return List<Map<String, dynamic>>.from(response);
+    } catch (e) {
+      debugPrint('fetchHistoriqueComplet error: $e');
+      return [];
+    }
+  }
+
   /// Stream Supabase Realtime sur la table `livraisons`.
   /// Si [livreurId] est fourni, filtre côté Flutter pour ne retourner que :
   ///   - les livraisons assignées à ce livreur (livreur_id = userId)
@@ -1104,6 +1237,55 @@ class SupabaseService {
         .eq('id', orderId);
   }
 
+  // --- PORTEFEUILLE : DEMANDES DE RETRAIT ---
+  //
+  // Le retrait n'est pas traité comme un virement automatique instantané
+  // (CinetPay est prévu pour l'ENCAISSEMENT côté client, pas pour les
+  // paiements sortants vers les livreurs). À la place, on enregistre une
+  // demande de retrait que l'admin traite manuellement (comme le font de
+  // nombreuses apps de livraison au démarrage). Cela nécessite une table
+  // `withdrawal_requests` dans Supabase avec au minimum les colonnes :
+  // id, user_id, montant, operateur, numero_compte, statut, created_at.
+
+  /// Crée une demande de retrait pour le livreur connecté.
+  /// [operateur] : ex. 'orange_money', 'moov_money', 'mobicash'
+  /// [numeroCompte] : numéro du compte mobile money du livreur
+  static Future<void> createWithdrawalRequest({
+    required double montant,
+    required String operateur,
+    required String numeroCompte,
+  }) async {
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) throw Exception("Non authentifié");
+    if (montant <= 0) {
+      throw Exception("Le montant doit être supérieur à 0");
+    }
+    await client.from('withdrawal_requests').insert({
+      'user_id': userId,
+      'montant': montant,
+      'operateur': operateur,
+      'numero_compte': numeroCompte,
+      'statut': 'en_attente',
+    });
+  }
+
+  /// Récupère l'historique des demandes de retrait du livreur connecté
+  static Future<List<Map<String, dynamic>>> fetchWithdrawalRequests() async {
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) return [];
+    try {
+      final response = await client
+          .from('withdrawal_requests')
+          .select('*')
+          .eq('user_id', userId)
+          .order('created_at', ascending: false);
+      return List<Map<String, dynamic>>.from(response);
+    } catch (e) {
+      debugPrint('fetchWithdrawalRequests error: $e');
+      return [];
+    }
+  }
+
   // --- STORAGE ---
 
   /// Nettoie un nom pour l'utiliser dans un chemin de fichier
@@ -1187,10 +1369,13 @@ class SupabaseService {
 
   // --- CODE DE CONFIRMATION LIVRAISON ---
 
-  /// Génère et stocke un code de confirmation pour une livraison acceptée
+  /// Génère et stocke un code de confirmation à 6 chiffres pour une livraison acceptée
+  /// Corrigé : générait auparavant un code à 5 chiffres (10000-99999) basé sur
+  /// l'horloge système, incohérent avec l'écran de saisie livreur qui attend
+  /// 6 chiffres. Utilise maintenant Random() pour un vrai tirage aléatoire.
   static Future<String> genererCodeConfirmation(String livraisonId) async {
-    final random = DateTime.now().millisecondsSinceEpoch;
-    final code = ((random % 90000) + 10000).toString();
+    final random = Random();
+    final code = (100000 + random.nextInt(900000)).toString();
 
     await client
         .from('livraisons')
