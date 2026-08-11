@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'chat_screen.dart';
 import 'livraison_screen.dart';
 import 'accepter_livraison_screen.dart';
 import 'refuser_livraison_screen.dart';
@@ -70,6 +72,19 @@ class _DetailLivraisonScreenState extends State<DetailLivraisonScreen> {
     }
   }
 
+  // ── Appel réel du client — corrigé, était vide (onPressed: () {}) ──
+  Future<void> _appelerClient() async {
+    final Uri uri = Uri(scheme: 'tel', path: widget.livraison.telephone);
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri);
+    } else {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Impossible d'effectuer l'appel")),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -137,7 +152,7 @@ class _DetailLivraisonScreenState extends State<DetailLivraisonScreen> {
                     children: [
                       Expanded(
                         child: ElevatedButton.icon(
-                          onPressed: () {},
+                          onPressed: _appelerClient,
                           icon: const Icon(Icons.phone, size: 16),
                           label: const Text(
                             'Appeler',
@@ -156,7 +171,19 @@ class _DetailLivraisonScreenState extends State<DetailLivraisonScreen> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: ElevatedButton.icon(
-                          onPressed: () {},
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => ChatScreen(
+                                  nomInterlocuteur: widget.livraison.nomClient,
+                                  interlocuteurDisponible: true,
+                                  interlocuteurId: widget.livraison.acheteurId,
+                                  roleInterlocuteur: 'Acheteur',
+                                ),
+                              ),
+                            );
+                          },
                           icon: const Icon(Icons.chat_bubble_outline, size: 16),
                           label: const Text(
                             'Chat',
@@ -466,7 +493,7 @@ class _DetailLivraisonScreenState extends State<DetailLivraisonScreen> {
                       MaterialPageRoute(
                         builder: (context) => LivreurCodeScreen(
                           codeAttendu:
-                              widget.livraison.codeConfirmation ?? '12345',
+                              widget.livraison.codeConfirmation ?? '123456',
                           onValidated: () {
                             setState(() {
                               _statut = 'termine';
