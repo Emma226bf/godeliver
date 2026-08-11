@@ -7,6 +7,9 @@ import 'accepter_livraison_screen.dart';
 import 'refuser_livraison_screen.dart';
 import '../page_livreur/confirmation_flow.dart';
 import '../chat_screen.dart';
+import '../../services/supabase_service.dart';
+import '../../services/godeliver_state.dart';
+import '../../services/supabase_service.dart';
 
 class Livraison {
   final String id;
@@ -62,7 +65,8 @@ class Livraison {
 
 class LivraisonScreen extends StatefulWidget {
   final int ongletInitial;
-  const LivraisonScreen({super.key, this.ongletInitial = 0});
+  final bool hideHeaders;
+  const LivraisonScreen({super.key, this.ongletInitial = 0, this.hideHeaders = false});
 
   @override
   State<LivraisonScreen> createState() => _LivraisonScreenState();
@@ -74,7 +78,8 @@ class _LivraisonScreenState extends State<LivraisonScreen>
   String _filtreUrgence = 'Tous';
   String _filtreDistance = 'Tous';
 
-  final List<Livraison> _livraisons = [
+  bool _isLoading = true;
+  List<Livraison> _livraisons = [
     Livraison(
       id: 'LIV001',
       nomClient: 'Aminata Ouédraogo',
@@ -166,13 +171,74 @@ class _LivraisonScreenState extends State<LivraisonScreen>
     _tabController.addListener(() {
       setState(() {});
     });
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      setState(() {});
-    });
+    _chargerLivraisonsReal();
+    goDeliverState.addListener(_onStateChanged);
+  }
+
+  void _onStateChanged() {
+    if (mounted) _chargerLivraisonsReal();
+  }
+
+  Future<void> _chargerLivraisonsReal() async {
+    try {
+      final rows = await SupabaseService.fetchDemandesLivreur();
+      final List<Livraison> loaded = [];
+      for (final row in rows) {
+        final buyer = row['acheteur'] as Map<String, dynamic>?;
+        final first = buyer?['first_name'] as String? ?? '';
+        final last = buyer?['last_name'] as String? ?? '';
+        final fullName = '$first $last'.trim();
+        final nomClient = fullName.isNotEmpty
+            ? fullName
+            : (row['acheteur_nom'] as String? ?? row['client'] as String? ?? 'Client');
+
+        final createdAtStr = row['created_at']?.toString();
+        DateTime? dt = createdAtStr != null ? DateTime.tryParse(createdAtStr) : null;
+        String dateStr = 'Aujourd\'hui';
+        String heureStr = '10:00';
+        if (dt != null) {
+          final local = dt.toLocal();
+          dateStr = '${local.day.toString().padLeft(2, '0')}/${local.month.toString().padLeft(2, '0')}/${local.year}';
+          heureStr = '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
+        }
+
+        loaded.add(
+          Livraison(
+            id: row['id']?.toString() ?? '',
+            nomClient: nomClient,
+            adresseDepart: row['adresse_depart']?.toString() ?? 'Point de départ',
+            adresseArrivee: row['adresse_arrivee']?.toString() ?? row['adresse']?.toString() ?? 'Ouagadougou',
+            natureColis: row['nature_colis']?.toString() ?? row['articles']?.toString() ?? 'Colis',
+            urgence: row['urgence']?.toString() ?? 'normal',
+            statut: row['statut']?.toString() ?? 'en_attente',
+            montant: (row['montant'] as num?)?.toDouble() ?? (row['frais_livraison'] as num?)?.toDouble() ?? 1500.0,
+            date: dateStr,
+            heure: heureStr,
+            telephone: row['telephone']?.toString() ?? row['acheteur_tel']?.toString() ?? '+226 70 00 00 00',
+            distanceKm: (row['distance_km'] as num?)?.toDouble() ?? 2.5,
+            tempsEstimeMin: (row['temps_estime_min'] as num?)?.toInt() ?? 15,
+            arriveeConfirmee: row['arrivee_confirmee'] as bool? ?? false,
+            codeConfirmation: row['code_pin']?.toString() ?? row['code_confirmation']?.toString() ?? '12345',
+          ),
+        );
+      }
+      if (mounted) {
+        setState(() {
+          _livraisons = loaded;
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      debugPrint('Erreur chargement livraisons Supabase: $e');
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
   }
 
   @override
   void dispose() {
+    goDeliverState.removeListener(_onStateChanged);
     _tabController.dispose();
     super.dispose();
   }
@@ -229,8 +295,10 @@ class _LivraisonScreenState extends State<LivraisonScreen>
       setState(() => livraison.statut = 'en_cours');
       _tabController.animateTo(2);
       try {
+        await SupabaseService.accepterCommande(livraison.id);
         await NotificationTriggers.livreurAccepte(livraison.id);
       } catch (_) {}
+      _chargerLivraisonsReal();
     }
   }
 
@@ -245,11 +313,13 @@ class _LivraisonScreenState extends State<LivraisonScreen>
     if (result == true) {
       setState(() => livraison.statut = 'annule');
       try {
+        await SupabaseService.refuserCommande(livraison.id, message: 'Refusé par le livreur');
         await NotificationTriggers.livreurRefuse(
           livraison.id,
           raison: 'Refusé par le livreur',
         );
       } catch (_) {}
+      _chargerLivraisonsReal();
     }
   }
 
@@ -264,9 +334,12 @@ class _LivraisonScreenState extends State<LivraisonScreen>
           // codeConfirmation est toujours défini à l'acceptation.
           codeAttendu: livraison.codeConfirmation ?? '123456',
           onValidated: () {
+          codeAttendu: livraison.codeConfirmation ?? '12345',
+          onValidated: () async {
             setState(() => livraison.statut = 'termine');
             try {
-              NotificationTriggers.livraisonTerminee(livraison.id);
+              await SupabaseService.updateOrderStatus(livraison.id, 'livre');
+              await NotificationTriggers.livraisonTerminee(livraison.id);
             } catch (_) {}
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
@@ -289,6 +362,7 @@ class _LivraisonScreenState extends State<LivraisonScreen>
               ),
             );
             _tabController.animateTo(3);
+            _chargerLivraisonsReal();
           },
         ),
       ),
@@ -697,15 +771,15 @@ class _LivraisonScreenState extends State<LivraisonScreen>
           ),
           onPressed: () => Navigator.maybePop(context),
         ),
-        title: const Text(
-          'Mes Livraisons',
-          style: TextStyle(
+        title: Text(
+          widget.hideHeaders ? 'Livraisons en cours' : 'Mes Livraisons',
+          style: const TextStyle(
             color: Colors.white,
             fontWeight: FontWeight.bold,
             fontSize: 17,
           ),
         ),
-        bottom: TabBar(
+        bottom: widget.hideHeaders ? null : TabBar(
           controller: _tabController,
           indicatorColor: Colors.white,
           labelColor: Colors.white,
@@ -777,10 +851,12 @@ class _LivraisonScreenState extends State<LivraisonScreen>
       ),
       body: Column(
         children: [
-          _buildStatsRapides(),
-          _buildFiltres(),
+          if (!widget.hideHeaders) _buildStatsRapides(),
+          if (!widget.hideHeaders) _buildFiltres(),
           Expanded(
-            child: _livraisonsFiltrees.isEmpty
+            child: _isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : _livraisonsFiltrees.isEmpty
                 ? _buildEmpty()
                 : ListView.builder(
                     padding: const EdgeInsets.all(16),

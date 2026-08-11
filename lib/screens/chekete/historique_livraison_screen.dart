@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import '../../services/supabase_service.dart';
 import 'package:godeliver_2026/screens/chekete/carte_trajet_screen.dart';
 import '../../services/supabase_service.dart';
 
@@ -125,6 +127,8 @@ class _HistoriqueLivraisonScreenState extends State<HistoriqueLivraisonScreen> {
   List<HistoriqueLivraison> _historique = [];
   bool _isLoading = true;
   String? _errorMessage;
+  List<HistoriqueLivraison> _historique = [];
+  bool _isLoading = true;
 
   @override
   void initState() {
@@ -152,6 +156,49 @@ class _HistoriqueLivraisonScreenState extends State<HistoriqueLivraisonScreen> {
         _errorMessage = e.toString();
         _isLoading = false;
       });
+    _loadHistory();
+  }
+
+  Future<void> _loadHistory() async {
+    try {
+      final data = await SupabaseService.fetchHistoriqueLivreur();
+      final List<HistoriqueLivraison> loaded = data.map((json) {
+        final acheteur = json['acheteur'] ?? {};
+        final nomClient = '${acheteur['first_name'] ?? ''} ${acheteur['last_name'] ?? ''}'.trim();
+        final addrDepart = json['adresse_depart'] ?? 'Inconnu';
+        final addrArrivee = json['adresse_arrivee'] ?? 'Inconnu';
+        final createdAt = DateTime.tryParse(json['created_at'] ?? '') ?? DateTime.now();
+
+        return HistoriqueLivraison(
+          id: (json['id'] ?? '').toString().length >= 6 ? (json['id'] ?? '').toString().substring(0, 6).toUpperCase() : 'LIV',
+          nomClient: nomClient.isEmpty ? 'Client inconnu' : nomClient,
+          adresseDepart: addrDepart,
+          adresseArrivee: addrArrivee,
+          trajetComplet: '$addrDepart → $addrArrivee',
+          montant: (json['frais_livraison'] as num?)?.toDouble() ?? (json['montant'] as num?)?.toDouble() ?? 0.0,
+          distanceKm: (json['distance_km'] as num?)?.toDouble() ?? 0.0,
+          statut: json['statut'] ?? 'inconnu',
+          date: DateFormat('dd/MM/yyyy').format(createdAt),
+          heure: DateFormat('HH:mm').format(createdAt),
+          duree: '—',
+        );
+      }).toList();
+
+      if (mounted) {
+        setState(() {
+          _historique = loaded;
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erreur: $e')),
+        );
+      }
     }
   }
 
@@ -161,15 +208,15 @@ class _HistoriqueLivraisonScreenState extends State<HistoriqueLivraisonScreen> {
   }
 
   double get _totalGains => _livraisonsFiltrees
-      .where((l) => l.statut == 'termine')
+      .where((l) => l.statut == 'termine' || l.statut == 'livre')
       .fold(0.0, (sum, l) => sum + l.montant);
 
   double get _totalKm => _livraisonsFiltrees
-      .where((l) => l.statut == 'termine')
+      .where((l) => l.statut == 'termine' || l.statut == 'livre')
       .fold(0.0, (sum, l) => sum + l.distanceKm);
 
   int get _totalTerminees =>
-      _livraisonsFiltrees.where((l) => l.statut == 'termine').length;
+      _livraisonsFiltrees.where((l) => l.statut == 'termine' || l.statut == 'livre').length;
 
   @override
   Widget build(BuildContext context) {
@@ -194,6 +241,28 @@ class _HistoriqueLivraisonScreenState extends State<HistoriqueLivraisonScreen> {
           IconButton(
             icon: const Icon(Icons.refresh, color: Colors.white),
             onPressed: _fetchHistorique,
+      ),
+      body: Column(
+        children: [
+          // ── Résumé en haut ──
+          _buildResume(),
+
+          // ── Filtre période ──
+          _buildFiltrePeriode(),
+
+          // ── Liste ──
+          Expanded(
+            child: _isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : _livraisonsFiltrees.isEmpty
+                    ? _buildEmpty()
+                    : ListView.builder(
+                        padding: const EdgeInsets.all(16),
+                        itemCount: _livraisonsFiltrees.length,
+                        itemBuilder: (context, index) {
+                          return _buildCarteHistorique(_livraisonsFiltrees[index]);
+                        },
+                      ),
           ),
         ],
       ),
@@ -363,7 +432,7 @@ class _HistoriqueLivraisonScreenState extends State<HistoriqueLivraisonScreen> {
   }
 
   Widget _buildCarteHistorique(HistoriqueLivraison livraison) {
-    final bool estTerminee = livraison.statut == 'termine';
+    final bool estTerminee = livraison.statut == 'termine' || livraison.statut == 'livre';
     final Color couleurStatut = estTerminee
         ? const Color(0xFF43A047)
         : Colors.red;

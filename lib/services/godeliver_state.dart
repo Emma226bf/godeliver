@@ -145,6 +145,34 @@ class GoDeliverState extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ─── Préférences locales (Thème et Langue) ──────────────────────────────
+  String _selectedTheme = 'Clair';
+  String get selectedTheme => _selectedTheme;
+  void setTheme(String theme) async {
+    _selectedTheme = theme;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('selected_theme', theme);
+  }
+
+  String _selectedLanguage = 'Français';
+  String get selectedLanguage => _selectedLanguage;
+  void setLanguage(String lang) async {
+    _selectedLanguage = lang;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('selected_language', lang);
+  }
+
+  String _selectedPaymentMethod = 'Orange Money';
+  String get selectedPaymentMethod => _selectedPaymentMethod;
+  void setPaymentMethod(String method) async {
+    _selectedPaymentMethod = method;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('selected_payment_method', method);
+  }
+
   // ─── Utilisateur simulé persistant ───────────────────────────────────────────────
   String? currentUserFullName;
   String? currentUserEmail;
@@ -160,6 +188,10 @@ class GoDeliverState extends ChangeNotifier {
     currentUserPhone = prefs.getString('user_phone');
     currentUserAddress = prefs.getString('user_address');
     currentUserAvatarBase64 = prefs.getString('user_avatar');
+    
+    _selectedTheme = prefs.getString('selected_theme') ?? 'Clair';
+    _selectedLanguage = prefs.getString('selected_language') ?? 'Français';
+    _selectedPaymentMethod = prefs.getString('selected_payment_method') ?? 'Orange Money';
     notifyListeners();
   }
 
@@ -200,13 +232,12 @@ class GoDeliverState extends ChangeNotifier {
   // ─── Liste des demandes en mémoire (synchro avec Supabase) ───────────────
   List<DemandeLivraison> _demandes = [];
   RealtimeChannel? _ordersChannel;
+  Timer? _pollingTimer;
+  RealtimeSubscribeStatus? _lastRealtimeStatus;
 
   /// Initialise l'écoute en temps réel des commandes.
   /// Si [livreurId] est fourni, on filtre uniquement sur
   /// les commandes assignées à ce livreur ou celles ouvertes.
-  /// Au lieu d'utiliser le .stream() qui peut bloquer, on utilise
-  /// un abonnement bas niveau au channel et on fait un SELECT manuel
-  /// pour garantir l'affichage immédiat de l'alerte.
   void initRealtimeOrders({String? livreurId}) {
     // 1. Fermer le channel existant pour éviter les doublons
     if (_ordersChannel != null) {
@@ -214,11 +245,20 @@ class GoDeliverState extends ChangeNotifier {
       _ordersChannel = null;
     }
 
+    // 2. Annuler le timer existant
+    _pollingTimer?.cancel();
+    _lastRealtimeStatus = null;
+
     try {
-      // 2. Chargement initial manuel
+      // 3. Chargement initial manuel
       _fetchAndFilterOrders(livreurId);
 
-      // 3. Abonnement manuel aux événements de la table 'livraisons'
+      // 4. Lancer le mode de secours par rafraîchissement périodique (toutes les 4 secondes)
+      _pollingTimer = Timer.periodic(const Duration(seconds: 4), (timer) {
+        _fetchAndFilterOrders(livreurId);
+      });
+
+      // 5. Abonnement manuel aux événements de la table 'livraisons'
       _ordersChannel = SupabaseService.client
           .channel('public:livraisons')
           .onPostgresChanges(
@@ -226,16 +266,23 @@ class GoDeliverState extends ChangeNotifier {
             schema: 'public',
             table: 'livraisons',
             callback: (payload) {
-              print("🟢 [REALTIME CHANNEL] Changement détecté : ${payload.eventType}");
-              // Dès qu'on détecte un changement, on rafraîchit la liste
+              debugPrint("🟢 [REALTIME CHANNEL] Changement détecté : ${payload.eventType}");
               _fetchAndFilterOrders(livreurId);
             },
           )
           .subscribe((status, [error]) {
-            print("🟢 [REALTIME STATUS] Statut de connexion: $status");
+            // Évite le flood de logs si le canal est en erreur en vérifiant si le statut a changé
+            if (_lastRealtimeStatus != status) {
+              _lastRealtimeStatus = status;
+              if (status == RealtimeSubscribeStatus.channelError) {
+                debugPrint("🟢 [REALTIME STATUS] Mode de secours actif (Erreur de connexion websocket, rafraîchissement automatique actif)");
+              } else {
+                debugPrint("🟢 [REALTIME STATUS] Statut : $status");
+              }
+            }
           });
     } catch (e) {
-      print("🔴 [REALTIME ERROR] Erreur initialisation realtime orders: $e");
+      debugPrint("🔴 [REALTIME ERROR] Erreur initialisation: $e");
     }
   }
 
@@ -255,11 +302,17 @@ class GoDeliverState extends ChangeNotifier {
         return rid == livreurId || (rid == null && statut == 'en_attente');
       }).toList();
 
+      final oldIds = _demandes.map((e) => '${e.id}_${e.statut}').join(',');
       _demandes = filteredRows.map((e) => DemandeLivraison.fromMap(e)).toList();
-      print("🟢 [REALTIME FETCH] Commandes en attente après filtrage : ${demandesEnAttente.length}");
-      notifyListeners();
+      final newIds = _demandes.map((e) => '${e.id}_${e.statut}').join(',');
+      
+      // On ne loggue et notifie que si les données ont changé pour économiser les ressources
+      if (oldIds != newIds) {
+        debugPrint("🟢 [FETCH] Commandes en attente après filtrage : ${demandesEnAttente.length}");
+        notifyListeners();
+      }
     } catch (e) {
-      print("🔴 [REALTIME FETCH ERROR] Erreur lors du rafraîchissement des commandes: $e");
+      debugPrint("🔴 [FETCH ERROR] Erreur lors du rafraîchissement des commandes: $e");
     }
   }
 
@@ -274,6 +327,7 @@ class GoDeliverState extends ChangeNotifier {
 
   @override
   void dispose() {
+    _pollingTimer?.cancel();
     if (_ordersChannel != null) {
       SupabaseService.client.removeChannel(_ordersChannel!);
     }

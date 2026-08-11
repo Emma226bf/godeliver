@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../services/godeliver_state.dart';
 
 class StatsLivreurScreen extends StatefulWidget {
   const StatsLivreurScreen({super.key});
@@ -80,7 +81,27 @@ class _StatsLivreurScreenState extends State<StatsLivreurScreen> {
   };
 
   @override
+  void initState() {
+    super.initState();
+    goDeliverState.addListener(_onStateChanged);
+  }
+
+  void _onStateChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    goDeliverState.removeListener(_onStateChanged);
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final completedLivraisons = goDeliverState.demandes.where((d) => d.statut == StatutDemande.terminee).toList();
+    final totalCount = completedLivraisons.length;
+    final estimatedDistance = totalCount * 5; // Estimation de 5km par livraison
+
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FA),
       appBar: AppBar(
@@ -140,7 +161,7 @@ class _StatsLivreurScreenState extends State<StatsLivreurScreen> {
             const SizedBox(height: 14),
 
             // ── Résumé général ──
-            _buildResumeGeneral(),
+            _buildResumeGeneral(totalCount, estimatedDistance),
 
             const SizedBox(height: 30),
           ],
@@ -448,7 +469,7 @@ class _StatsLivreurScreenState extends State<StatsLivreurScreen> {
     );
   }
 
-  Widget _buildResumeGeneral() {
+  Widget _buildResumeGeneral(int totalCount, int distance) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -473,9 +494,9 @@ class _StatsLivreurScreenState extends State<StatsLivreurScreen> {
           const SizedBox(height: 16),
           Row(
             children: [
-              _buildResumeItem('47', 'Livraisons\ntotales'),
-              _buildResumeItem('320 km', 'Distance\ntotale'),
-              _buildResumeItem('92.5%', 'Satisfaction\nclient'),
+              _buildResumeItem('$totalCount', 'Livraisons\ntotales'),
+              _buildResumeItem('$distance km', 'Distance\ntotale'),
+              _buildResumeItem('100%', 'Satisfaction\nclient'),
             ],
           ),
         ],

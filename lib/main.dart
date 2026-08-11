@@ -1,6 +1,7 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
+import 'firebase_options.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'firebase_options.dart';
 import 'screens/page_connexion/welcome_screen.dart';
@@ -8,6 +9,7 @@ import 'services/godeliver_state.dart';
 import 'services/supabase_service.dart';
 import 'services/notification_service.dart';
 import 'theme/app_theme.dart';
+import 'screens/page_connexion/update_password_screen.dart' as update_password;
 
 /// RouteObserver global — utilisé par HomeAcheteurScreen pour détecter le retour
 final RouteObserver<ModalRoute<void>> routeObserver =
@@ -22,6 +24,15 @@ Future<void> main() async {
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
+  try {
+    if (Firebase.apps.isEmpty) {
+      await Firebase.initializeApp(
+        options: DefaultFirebaseOptions.currentPlatform,
+      );
+    }
+  } catch (e) {
+    debugPrint("Firebase initialization warning: $e");
+  }
 
   // 2. Enregistrer le handler background FCM
   //    (doit être appelé avant tout autre code Firebase)
@@ -35,22 +46,45 @@ Future<void> main() async {
 
   // 4. Charger le profil local
   await goDeliverState.loadProfileFromPrefs();
-
   // 5. Initialiser l'écouteur d'authentification
   SupabaseService.initAuthListener();
-
   // 6. Initialiser les notifications push (FCM + local)
   await NotificationService.initialize();
-
+  // 7. Lancer l'application
   runApp(const MyApp());
 }
 
-class MyApp extends StatelessWidget {
+final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
+
+class MyApp extends StatefulWidget {
   const MyApp({super.key});
+
+  @override
+  State<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends State<MyApp> {
+  @override
+  void initState() {
+    super.initState();
+    // Écoute des événements d'authentification pour intercepter le Deep Link
+    Supabase.instance.client.auth.onAuthStateChange.listen((data) {
+      if (data.event == AuthChangeEvent.passwordRecovery) {
+        // Redirige vers l'écran de mise à jour du mot de passe
+        navigatorKey.currentState?.push(
+          MaterialPageRoute(
+            builder: (_) => const update_password.UpdatePasswordScreen(),
+          ),
+        );
+      }
+      // Note : les événements signedIn OAuth sont gérés dans login_screen.dart
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: navigatorKey, // Assigne la clé globale pour la navigation
       debugShowCheckedModeBanner: false,
       title: 'GoDeliver',
       theme: AppTheme.lightTheme,

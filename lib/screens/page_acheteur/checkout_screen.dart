@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../Backend/notification_repository.dart';
 import '../../Backend/notification_triggers.dart';
+import '../../Backend/notification_model.dart';
 import '../../services/supabase_service.dart';
 import 'panier_screen.dart' show globalCartItems;
 import 'receipt_screen.dart';
@@ -15,7 +17,7 @@ class CheckoutItem {
   final int price;
   final int quantity;
   final IconData icon;
-  final String? productId;  // ID Supabase pour décrémenter le stock
+  final String? productId; // ID Supabase pour décrémenter le stock
 
   const CheckoutItem({
     required this.name,
@@ -76,6 +78,8 @@ class CheckoutScreen extends StatefulWidget {
   final String? acheteurNom;
   final String? acheteurTel;
   final String? shopId;
+  final String? adresseDepart;
+  final double? distanceKm;
 
   const CheckoutScreen({
     super.key,
@@ -91,6 +95,8 @@ class CheckoutScreen extends StatefulWidget {
     this.acheteurNom,
     this.acheteurTel,
     this.shopId,
+    this.adresseDepart,
+    this.distanceKm,
   });
 
   @override
@@ -332,96 +338,143 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   Future<void> _placeOrder() async {
     setState(() => _isPlacingOrder = true);
+    bool success = false;
+    String? errorMessage;
+    final codePin = ReceiptData.genererPIN();
     try {
       final userId = Supabase.instance.client.auth.currentUser?.id;
-      debugPrint('🛒 _placeOrder → userId=$userId');
-      debugPrint('🛒 items count=${widget.items.length}');
-      for (final item in widget.items) {
-        debugPrint('  • ${item.name} x${item.quantity} productId=${item.productId}');
-      }
+      final livreurCible = _selectedLivreurId ?? widget.livreurId;
+      debugPrint(
+        '🛒 _placeOrder (livraison directe) → userId=$userId, livreurId=$livreurCible',
+      );
 
       if (userId != null) {
-        // Insertion dans la table 'orders' (schéma correct)
-        final result = await Supabase.instance.client
-            .from('orders')
-            .insert({
-              'acheteur_nom': widget.acheteurNom ?? 'Acheteur',
-              'buyer_id': userId, // Stocker l'ID de l'acheteur pour les notifications de suivi
-              'livreur_id': _selectedLivreurId ?? widget.livreurId,
-              'livreur_nom': widget.livreurNom,
-              'articles': widget.items.map((i) => i.name).toList(),
-              'montant_total': _grandTotal,
-              'frais_livraison': _deliveryFee,
-              'adresse_livraison': widget.adresseLivraison ?? 'Ouagadougou',
-              'statut': 'enAttente',
-              if (widget.shopId != null) 'shop_id': widget.shopId,
-            })
-            .select('id')
-            .single();
+        // ─── Insertion DIRECTE dans la table 'livraisons' ─────────────────────
+        final result = await SupabaseService.createOrder({
+          'acheteur_id': userId,
+          'acheteur_nom': widget.acheteurNom ?? 'Acheteur',
+          'livreur_id': livreurCible,
+          'livreur_nom': widget.livreurNom ?? 'Livreur',
+          'nature_colis': widget.items
+              .map((i) => '${i.quantity}x ${i.name}')
+              .join(', '),
+          'articles': widget.items
+              .map((i) => {
+                    'name': i.name,
+                    'quantity': i.quantity,
+                    'price': i.price,
+                  })
+              .toList(),
+          'montant': _grandTotal,
+          'montant_total': _grandTotal,
+          'frais_livraison': _deliveryFee,
+          'adresse_depart': 'Point de départ non spécifié',
+          'adresse_arrivee': widget.adresseLivraison ?? 'Ouagadougou',
+          'statut': 'en_attente',
+          'code_pin': codePin,
+          'code_confirmation': codePin,
+          if (widget.shopId != null) 'nom_boutique': widget.shopId,
+        });
         final orderId = result['id'] as String;
-        debugPrint('✅ Commande créée: $orderId — livreur: ${_selectedLivreurId ?? widget.livreurId}');
-
-        // Notifier UNIQUEMENT le livreur choisi par l'acheteur
-        await NotificationTriggers.nouvelleDemande(
-          orderId: orderId,
-          adresse: widget.adresseLivraison ?? 'Ouagadougou',
-          montant: _grandTotal.toStringAsFixed(0),
-          vendeurId: _selectedLivreurId ?? widget.livreurId, // cible le livreur spécifique
+        debugPrint(
+          '✅ Livraison créée directement: $orderId — livreur ciblé: $livreurCible',
         );
-      }
 
-      // Décrémenter le stock — exécuté même si l'insertion a échoué partiellement
-      for (final item in widget.items) {
-        if (item.productId != null) {
-          debugPrint('📦 Décrément stock: ${item.productId} -${item.quantity}');
-          await SupabaseService.decrementStock(item.productId!, item.quantity);
-          debugPrint('✅ Stock décrémenté pour ${item.name}');
+        // Notifier le livreur sélectionné (ou tous si aucun sélectionné)
+        if (_selectedLivreurId != null) {
+          await NotificationRepository.envoyer(
+            userId: _selectedLivreurId!,
+            titre: 'Nouvelle demande de livraison 📦',
+            corps:
+                'Une nouvelle demande vous a été assignée. Adresse: ${widget.adresseLivraison ?? 'Non spécifiée'}',
+            type: NotifType.nouvelleDemande,
+            referenceId: orderId,
+          );
         } else {
-          debugPrint('⚠️ productId NULL pour ${item.name} — décrément ignoré');
+          // Notifier tous les livreurs disponibles
+          await NotificationTriggers.nouvelleDemande(
+            orderId: orderId,
+            adresse: widget.adresseLivraison ?? 'Ouagadougou',
+            montant: _grandTotal.toString(),
+            vendeurId: null,
+          );
         }
-      }
 
-      // Vider le panier après la commande
-      globalCartItems.clear();
+        // ─── Décrémenter le stock si applicable ──────────────────────────────
+        for (final item in widget.items) {
+          if (item.productId != null) {
+            debugPrint('📦 Décrément stock: ${item.productId} -${item.quantity}');
+            await SupabaseService.decrementStock(item.productId!, item.quantity);
+            debugPrint('✅ Stock décrémenté pour ${item.name}');
+          } else {
+            debugPrint('⚠️ productId NULL pour ${item.name} — décrément ignoré');
+          }
+        }
+
+        // Note: total_sales est incrémenté automatiquement par le trigger
+        // Supabase "on_livraison_created_increment_sales" sur la table livraisons.
+
+        // ─── Vider le panier ─────────────────────────────────────────────────
+        globalCartItems.clear();
+        success = true;
+      } else {
+        throw Exception('Utilisateur non authentifié. Veuillez vous reconnecter.');
+      }
     } catch (e) {
       debugPrint('❌ Erreur _placeOrder: $e');
+      errorMessage = e.toString();
     }
     setState(() => _isPlacingOrder = false);
-    if (mounted) {
-      final receipt = ReceiptData(
-        numeroCommande: ReceiptData.genererNumero(),
-        codePIN: ReceiptData.genererPIN(),
-        heuresPaiement: DateTime.now(),
-        acheteurNom: widget.acheteurNom ?? 'Acheteur',
-        acheteurTel: widget.acheteurTel ?? '-',
-        boutique: 'Boutique GoDeliver',
-        livreurNom: widget.livreurNom ?? 'Livreur assigné',
-        adresseLivraison: widget.adresseLivraison ?? 'Ouagadougou',
-        modePaiement: [
-          'Mobile Money',
-          'Carte bancaire',
-          'Espèces à la livraison',
-        ][_selectedPayment],
-        articles: widget.items
-            .map(
-              (i) => ReceiptItem(
-                nom: i.name,
-                detail: i.detail,
-                prix: i.price,
-                quantite: i.quantity,
-              ),
-            )
-            .toList(),
-        sousTotal: widget.subTotal,
-        remise: widget.discount,
-        fraisLivraison: _deliveryFee,
-        total: _grandTotal,
+
+    if (!mounted) return;
+
+    if (!success) {
+      // Afficher l'erreur réelle à l'utilisateur
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Erreur lors de la commande: $errorMessage'),
+          backgroundColor: Colors.red.shade700,
+          duration: const Duration(seconds: 8),
+          behavior: SnackBarBehavior.floating,
+        ),
       );
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => ReceiptScreen(data: receipt)),
-      );
+      return;
     }
+
+    final receipt = ReceiptData(
+      numeroCommande: ReceiptData.genererNumero(),
+      codePIN: codePin,
+      heuresPaiement: DateTime.now(),
+      acheteurNom: widget.acheteurNom ?? 'Acheteur',
+      acheteurTel: widget.acheteurTel ?? '-',
+      boutique: 'Boutique GoDeliver',
+      livreurNom: widget.livreurNom ?? 'Livreur assigné',
+      adresseLivraison: widget.adresseLivraison ?? 'Ouagadougou',
+      modePaiement: [
+        'Mobile Money',
+        'Carte bancaire',
+        'Espèces à la livraison',
+      ][_selectedPayment],
+      articles: widget.items
+          .map(
+            (i) => ReceiptItem(
+              nom: i.name,
+              detail: i.detail,
+              prix: i.price,
+              quantite: i.quantity,
+            ),
+          )
+          .toList(),
+      sousTotal: widget.subTotal,
+      remise: widget.discount,
+      fraisLivraison: _deliveryFee,
+      total: _grandTotal,
+    );
+
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(builder: (_) => ReceiptScreen(data: receipt)),
+    );
   }
 
   void _showSuccessDialog() {

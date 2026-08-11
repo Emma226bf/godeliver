@@ -14,6 +14,8 @@ import '../page_connexion/inscription_vendeur_screen.dart';
 import 'historique_achats_screen.dart';
 import 'abonnements_acheteur_screen.dart';
 import 'abonnement_invite_screen.dart';
+import '../historique_paiements_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../services/godeliver_state.dart';
 import 'dart:convert';
@@ -71,6 +73,7 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
   void initState() {
     super.initState();
     _loadProfile();
+    _loadNotificationSetting();
 
     // Initialiser les contrôleurs
     _nomController = TextEditingController(text: '');
@@ -221,30 +224,63 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
     }
   }
 
+  bool _isUploadingCover = false;
+
   Future<void> _pickAndUploadAvatar() async {
     final picker = ImagePicker();
-    final pickedFile = await picker.pickImage(source: ImageSource.gallery);
+    final pickedFile = await picker.pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 800,
+      maxHeight: 800,
+      imageQuality: 85,
+    );
 
     if (pickedFile != null) {
       setState(() => _isUploadingAvatar = true);
       try {
-        final url = await SupabaseService.uploadImage(
-          pickedFile,
-          'avatars',
-          'profile_${DateTime.now().millisecondsSinceEpoch}.jpg',
-        );
-        await SupabaseService.updateProfile({'avatar_url': url});
+        final bytes = await pickedFile.readAsBytes();
+        final base64String = base64Encode(bytes);
+        final dataUri = 'data:image/jpeg;base64,$base64String';
+
+        String avatarUrl = dataUri;
+
+        try {
+          final uploadedUrl = await SupabaseService.uploadImage(
+            pickedFile,
+            'avatars',
+            'profile_${DateTime.now().millisecondsSinceEpoch}.jpg',
+          );
+          if (uploadedUrl.isNotEmpty) {
+            avatarUrl = uploadedUrl;
+          }
+        } catch (_) {
+          // Utiliser dataUri (base64) si le bucket n'existe pas ou échoue
+        }
+
+        await SupabaseService.updateProfile({'avatar_url': avatarUrl});
+        await goDeliverState.saveProfileToPrefs(avatarBase64: base64String);
 
         setState(() {
-          if (_profileData != null) {
-            _profileData!['avatar_url'] = url;
-          }
+          _profileData ??= {};
+          _profileData!['avatar_url'] = avatarUrl;
         });
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('✓ Photo de profil mise à jour !'),
+              backgroundColor: Color(0xFF00BFA5),
+            ),
+          );
+        }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text('Erreur: $e')));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Erreur lors du changement de photo: $e'),
+              backgroundColor: Colors.red,
+            ),
+          );
         }
       } finally {
         if (mounted) {
@@ -254,30 +290,65 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
     }
   }
 
-  Future<void> _pickAvatar() async {
+  Future<void> _pickAndUploadCover() async {
     final picker = ImagePicker();
-    final pickedFile = await picker.pickImage(source: ImageSource.gallery);
+    final pickedFile = await picker.pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1200,
+      maxHeight: 800,
+      imageQuality: 85,
+    );
+
     if (pickedFile != null) {
-      setState(() => _isUploadingAvatar = true);
+      setState(() => _isUploadingCover = true);
       try {
         final bytes = await pickedFile.readAsBytes();
-        await goDeliverState.saveProfileToPrefs(
-          avatarBase64: base64Encode(bytes),
-        );
-        setState(() {});
+        final base64String = base64Encode(bytes);
+        final dataUri = 'data:image/jpeg;base64,$base64String';
+
+        String coverUrl = dataUri;
+
+        try {
+          final uploadedUrl = await SupabaseService.uploadImage(
+            pickedFile,
+            'avatars',
+            'cover_${DateTime.now().millisecondsSinceEpoch}.jpg',
+          );
+          if (uploadedUrl.isNotEmpty) {
+            coverUrl = uploadedUrl;
+          }
+        } catch (_) {
+          // Utiliser dataUri (base64) si le bucket ou upload réseau échoue
+        }
+
+        await SupabaseService.updateProfile({'cover_url': coverUrl});
+
+        setState(() {
+          _profileData ??= {};
+          _profileData!['cover_url'] = coverUrl;
+        });
+
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Photo de profil mise à jour !')),
+            const SnackBar(
+              content: Text('✓ Photo de couverture mise à jour !'),
+              backgroundColor: Color(0xFF00BFA5),
+            ),
           );
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text('Erreur: $e')));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Erreur lors du changement de couverture: $e'),
+              backgroundColor: Colors.red,
+            ),
+          );
         }
       } finally {
-        if (mounted) setState(() => _isUploadingAvatar = false);
+        if (mounted) {
+          setState(() => _isUploadingCover = false);
+        }
       }
     }
   }
@@ -420,9 +491,51 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: ElevatedButton(
-                      onPressed: () {
-                        Navigator.pop(context);
-                        // Auto-save sera déclenché par les listeners
+                      onPressed: () async {
+                        final navigator = Navigator.of(context);
+                        final messenger = ScaffoldMessenger.of(context);
+
+                        final parts = _nomController.text.trim().split(' ');
+                        final firstName = parts.isNotEmpty ? parts.first : '';
+                        final lastName = parts.length > 1 ? parts.skip(1).join(' ') : '';
+
+                        final updatedData = {
+                          'first_name': firstName,
+                          'last_name': lastName,
+                          'phone': _telephoneController.text.trim(),
+                          'city': _adresseController.text.trim(),
+                        };
+
+                        if (mounted) {
+                          setState(() {
+                            _profileData = {...?_profileData, ...updatedData};
+                            _lastSavedData = Map.from(updatedData);
+                          });
+                        }
+
+                        navigator.pop();
+
+                        try {
+                          await SupabaseService.updateProfile(updatedData);
+                          if (mounted) {
+                            messenger.showSnackBar(
+                              const SnackBar(
+                                content: Text('✓ Profil mis à jour avec succès'),
+                                backgroundColor: Color(0xFF00BFA5),
+                                duration: Duration(seconds: 2),
+                              ),
+                            );
+                          }
+                        } catch (e) {
+                          if (mounted) {
+                            messenger.showSnackBar(
+                              SnackBar(
+                                content: Text('Erreur lors de la mise à jour : $e'),
+                                backgroundColor: Colors.red,
+                              ),
+                            );
+                          }
+                        }
                       },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: _primaryColor,
@@ -482,24 +595,24 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
               icon: Icons.chat_rounded,
               color: const Color(0xFF25D366),
               title: 'WhatsApp Support',
-              subtitle: 'Discutez avec nous en direct',
-              onTap: () => _launchURL('https://wa.me/22600000000'),
+              subtitle: '+226 78 40 21 50 — Discutez avec nous',
+              onTap: () => _launchURL('https://wa.me/22678402150'),
             ),
             const SizedBox(height: 12),
             _buildSupportOption(
               icon: Icons.phone_in_talk_rounded,
               color: _primaryColor,
               title: 'Appeler le Support',
-              subtitle: 'Disponible 24h/24 et 7j/7',
-              onTap: () => _launchURL('tel:+22600000000'),
+              subtitle: '+226 78 40 21 50 — Disponible 7j/7',
+              onTap: () => _launchURL('tel:+22678402150'),
             ),
             const SizedBox(height: 12),
             _buildSupportOption(
               icon: Icons.mail_outline_rounded,
               color: Colors.orange,
               title: 'Envoyer un Email',
-              subtitle: 'Réponse sous 24h',
-              onTap: () => _launchURL('mailto:support@godeliver.com'),
+              subtitle: 'godeliver2026@gmail.com',
+              onTap: () => _launchURL('mailto:godeliver2026@gmail.com'),
             ),
             const SizedBox(height: 12),
             _buildSupportOption(
@@ -853,129 +966,181 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
           clipBehavior: Clip.none,
           alignment: Alignment.bottomCenter,
           children: [
-            // Fond dégradé avec vague en bas
+            // Fond dégradé ou image de couverture avec vague en bas
             ClipPath(
               clipper: _ProfileWaveClipper(),
-              child: Container(
-                height: 220,
-                width: double.infinity,
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      Color(0xFF2196F3),
-                      Color(0xFF1565C0),
-                      Color(0xFF0D47A1),
-                    ],
-                    stops: [0.0, 0.55, 1.0],
+              child: GestureDetector(
+                onTap: _pickAndUploadCover,
+                child: Container(
+                  height: 220,
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    gradient: _profileData?['cover_url'] == null
+                        ? const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              Color(0xFF2196F3),
+                              Color(0xFF1565C0),
+                              Color(0xFF0D47A1),
+                            ],
+                            stops: [0.0, 0.55, 1.0],
+                          )
+                        : null,
+                    image: _profileData?['cover_url'] != null
+                        ? DecorationImage(
+                            image: NetworkImage(_profileData!['cover_url']),
+                            fit: BoxFit.cover,
+                          )
+                        : null,
                   ),
-                ),
-                child: Stack(
-                  children: [
-                    // Cercles décoratifs subtils
-                    Positioned(
-                      top: -30,
-                      right: -30,
-                      child: Container(
-                        width: 140,
-                        height: 140,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: Colors.white.withValues(alpha: 0.07),
+                  child: Stack(
+                    children: [
+                      // Overlay sombre si image de couverture
+                      if (_profileData?['cover_url'] != null)
+                        Container(
+                          color: Colors.black.withValues(alpha: 0.3),
                         ),
-                      ),
-                    ),
-                    Positioned(
-                      top: 30,
-                      left: -20,
-                      child: Container(
-                        width: 90,
-                        height: 90,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: Colors.white.withValues(alpha: 0.05),
-                        ),
-                      ),
-                    ),
-                    // Titre centré
-                    Positioned(
-                      top: 52,
-                      left: 0,
-                      right: 0,
-                      child: Center(
-                        child: Text(
-                          'Mon Profil',
-                          style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.9),
-                            fontSize: 17,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.5,
-                          ),
-                        ),
-                      ),
-                    ),
-                    // Bouton retour
-                    Positioned(
-                      top: 44,
-                      left: 4,
-                      child: IconButton(
-                        icon: const Icon(
-                          Icons.arrow_back_ios_new_rounded,
-                          color: Colors.white,
-                          size: 20,
-                        ),
-                        onPressed: () => Navigator.pushReplacement(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const HomeAcheteurScreen(),
-                          ),
-                        ),
-                      ),
-                    ),
-                    // Badge "Multi-comptes" — visible uniquement si
-                    // l'utilisateur a réellement plus d'un rôle actif.
-                    if (_hasMultipleAccounts)
-                      Positioned(
-                        top: 54,
-                        right: 16,
-                        child: GestureDetector(
-                          onTap: _ouvrirChangerCompte,
+                      // Cercles décoratifs subtils si pas de couverture
+                      if (_profileData?['cover_url'] == null) ...[
+                        Positioned(
+                          top: -30,
+                          right: -30,
                           child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 6,
-                            ),
+                            width: 140,
+                            height: 140,
                             decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.18),
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.35),
+                              shape: BoxShape.circle,
+                              color: Colors.white.withValues(alpha: 0.07),
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          top: 30,
+                          left: -20,
+                          child: Container(
+                            width: 90,
+                            height: 90,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Colors.white.withValues(alpha: 0.05),
+                            ),
+                          ),
+                        ),
+                      ],
+                      // Bouton changer la photo de couverture (caméra)
+                      Positioned(
+                        bottom: 45,
+                        right: 16,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.5),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: Colors.white.withValues(alpha: 0.5)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (_isUploadingCover)
+                                const SizedBox(
+                                  width: 12,
+                                  height: 12,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              else
+                                const Icon(Icons.camera_alt_rounded, color: Colors.white, size: 14),
+                              const SizedBox(width: 4),
+                              const Text(
+                                'Couverture',
+                                style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      // Titre centré
+                      Positioned(
+                        top: 52,
+                        left: 0,
+                        right: 0,
+                        child: Center(
+                          child: Text(
+                            'Mon Profil',
+                            style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.9),
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                        ),
+                      ),
+                      // Bouton retour
+                      Positioned(
+                        top: 44,
+                        left: 4,
+                        child: IconButton(
+                          icon: const Icon(
+                            Icons.arrow_back_ios_new_rounded,
+                            color: Colors.white,
+                            size: 20,
+                          ),
+                          onPressed: () => Navigator.pushReplacement(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const HomeAcheteurScreen(),
+                            ),
+                          ),
+                        ),
+                      ),
+                      // Badge "Multi-comptes" — visible uniquement si
+                      // l'utilisateur a réellement plus d'un rôle actif.
+                      if (_hasMultipleAccounts)
+                        Positioned(
+                          top: 54,
+                          right: 16,
+                          child: GestureDetector(
+                            onTap: _ouvrirChangerCompte,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.18),
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.35),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.workspaces_outline,
+                                    color: Colors.white,
+                                    size: 14,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    '${_activeRoles.length} comptes',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(
-                                  Icons.workspaces_outline,
-                                  color: Colors.white,
-                                  size: 14,
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  '${_activeRoles.length} comptes',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
-                            ),
                           ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -1173,8 +1338,102 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
           child: _buildCircularButton(Icons.chat_bubble_rounded),
         ),
         const SizedBox(width: 20),
-        _buildCircularButton(Icons.more_horiz_rounded),
+        GestureDetector(
+          onTap: _ouvrirMenuOptions,
+          child: _buildCircularButton(Icons.more_horiz_rounded),
+        ),
       ],
+    );
+  }
+
+  void _ouvrirMenuOptions() {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade300,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
+            const Text(
+              'Options',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: _textDark,
+              ),
+            ),
+            const SizedBox(height: 16),
+            ListTile(
+              leading: const Icon(Icons.share_rounded, color: _primaryColor),
+              title: const Text('Partager le profil'),
+              onTap: () {
+                Navigator.pop(context);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Lien du profil copié !')),
+                );
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.qr_code_rounded, color: _primaryColor),
+              title: const Text('Mon QR Code'),
+              onTap: () {
+                Navigator.pop(context);
+                showDialog(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    title: const Text('Mon QR Code'),
+                    content: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.qr_code_2_rounded, size: 160, color: _primaryColor),
+                        const SizedBox(height: 12),
+                        Text(
+                          '${_profileData?['first_name'] ?? ''} ${_profileData?['last_name'] ?? ''}'.trim(),
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ],
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        child: const Text('Fermer'),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.help_outline_rounded, color: _primaryColor),
+              title: const Text('Aide et support'),
+              onTap: () {
+                Navigator.pop(context);
+                _ouvrirSupport();
+              },
+            ),
+            const SizedBox(height: 10),
+          ],
+        ),
+      ),
     );
   }
 
@@ -1480,6 +1739,35 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
     );
   }
 
+  Future<void> _loadNotificationSetting() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (mounted) {
+      setState(() {
+        _notificationsEnabled = prefs.getBool('notifications_enabled') ?? true;
+      });
+    }
+  }
+
+  Future<void> _setNotificationsEnabled(bool enabled) async {
+    setState(() => _notificationsEnabled = enabled);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('notifications_enabled', enabled);
+    if (mounted) {
+      ScaffoldMessenger.of(context).clearSnackBars();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            enabled
+                ? '✓ Notifications activées'
+                : '✕ Notifications désactivées',
+          ),
+          backgroundColor: enabled ? const Color(0xFF00BFA5) : Colors.grey.shade700,
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -1521,7 +1809,12 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
               _buildMenuItem(
                 icon: Icons.credit_card_rounded,
                 label: 'Paiements',
-                onTap: () {},
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const HistoriquePaiementsScreen(),
+                  ),
+                ),
               ),
               _buildMenuItem(
                 icon: Icons.history_rounded,
@@ -1548,9 +1841,8 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
                 label: 'Notifications',
                 trailing: Switch.adaptive(
                   value: _notificationsEnabled,
-                  activeColor: _accentColor,
-                  onChanged: (val) =>
-                      setState(() => _notificationsEnabled = val),
+                  activeTrackColor: _accentColor,
+                  onChanged: (val) => _setNotificationsEnabled(val),
                 ),
               ),
               _buildMenuItem(

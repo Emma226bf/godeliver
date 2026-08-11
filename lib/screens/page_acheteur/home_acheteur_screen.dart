@@ -322,6 +322,10 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
             initialStock: (p['initial_stock'] as num?)?.toInt() ?? (currentStock > 0 ? currentStock * 2 : 100),
             description: p['description'] as String?,
             productId: p['id']?.toString(),
+            // ── Promo : récupéré depuis la base de données ──
+            discountPercent: p['discount_percent'] != null
+                ? (p['discount_percent'] as num).toInt()
+                : null,
           );
         }).toList();
 
@@ -399,6 +403,11 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
   // ── AppBar ───────────────────────────────────────────────────
   SliverAppBar _buildAppBar(double w) {
     final maxW = w > 900 ? 900.0 : w;
+    final showBrandText = w > 420;
+    final showPanierText = w > 375;
+    final showLocationText = w > 340;
+    final spacing = w > 360 ? 8.0 : 4.0;
+
     return SliverAppBar(
       pinned: true,
       floating: true,
@@ -421,22 +430,23 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                     height: 50,
                     fit: BoxFit.contain,
                   ),
-                  Padding(
-                    padding: const EdgeInsets.only(top: 14),
-                    child: ShaderMask(
-                      shaderCallback: (bounds) => const LinearGradient(
-                        colors: [Color(0xFF2196F3), Color(0xFF00BFA5)],
-                      ).createShader(bounds),
-                      child: const Text(
-                        'GoDeliver',
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
+                  if (showBrandText)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 14),
+                      child: ShaderMask(
+                        shaderCallback: (bounds) => const LinearGradient(
+                          colors: [Color(0xFF2196F3), Color(0xFF00BFA5)],
+                        ).createShader(bounds),
+                        child: const Text(
+                          'GoDeliver',
+                          style: TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
                         ),
                       ),
                     ),
-                  ),
                 ],
               ),
               const Spacer(),
@@ -481,6 +491,43 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                 ),
               ),
               const SizedBox(width: 4),
+              Container(
+                padding: EdgeInsets.symmetric(
+                  horizontal: showLocationText ? 10 : 8,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: _blue.withValues(alpha: 0.06),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.location_on_rounded,
+                      color: _blue,
+                      size: 14,
+                    ),
+                    if (showLocationText) ...[
+                      const SizedBox(width: 4),
+                      const Text(
+                        'Ouagadougou',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: _blue,
+                        ),
+                      ),
+                      const Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        color: _blue,
+                        size: 14,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              SizedBox(width: spacing),
               // Alertes / Notifications
               GestureDetector(
                 onTap: () => Navigator.push(
@@ -501,81 +548,78 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                   ),
                 ),
               ),
-              const SizedBox(width: 4),
+              SizedBox(width: spacing),
               // Panier avec badge + texte
-              Flexible(
-                child: GestureDetector(
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const PanierScreen()),
-                  ).then((_) {
-                    if (mounted) _loadCatalogue();
-                  }),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 7,
-                    ),
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(colors: [_blue, _teal]),
-                      borderRadius: BorderRadius.circular(20),
-                      boxShadow: [
-                        BoxShadow(
-                          color: _blue.withValues(alpha: 0.25),
-                          blurRadius: 8,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.shopping_basket_rounded,
-                          color: _white,
-                          size: 16,
-                        ),
+              GestureDetector(
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const PanierScreen()),
+                ).then((_) {
+                  if (mounted) _loadCatalogue();
+                }),
+                child: Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: showPanierText ? 12 : 8,
+                    vertical: 7,
+                  ),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(colors: [_blue, _teal]),
+                    borderRadius: BorderRadius.circular(20),
+                    boxShadow: [
+                      BoxShadow(
+                        color: _blue.withValues(alpha: 0.25),
+                        blurRadius: 8,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.shopping_basket_rounded,
+                        color: _white,
+                        size: 16,
+                      ),
+                      if (showPanierText) ...[
                         const SizedBox(width: 5),
-                        const Flexible(
-                          child: Text(
-                            'Panier',
-                            style: TextStyle(
-                              color: _white,
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                            ),
-                            overflow: TextOverflow.ellipsis,
+                        const Text(
+                          'Panier',
+                          style: TextStyle(
+                            color: _white,
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
                           ),
                         ),
-                        if (_cartCount > 0) ...[
-                          const SizedBox(width: 5),
-                          Container(
-                            width: 18,
-                            height: 18,
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              shape: BoxShape.circle,
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.15),
-                                  blurRadius: 4,
-                                ),
-                              ],
-                            ),
-                            child: Center(
-                              child: Text(
-                                '$_cartCount',
-                                style: const TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.bold,
-                                  color: _blue,
-                                ),
+                      ],
+                      if (_cartCount > 0) ...[
+                        const SizedBox(width: 5),
+                        Container(
+                          width: 18,
+                          height: 18,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.15),
+                                blurRadius: 4,
+                              ),
+                            ],
+                          ),
+                          child: Center(
+                            child: Text(
+                              '$_cartCount',
+                              style: const TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                                color: _blue,
                               ),
                             ),
                           ),
-                        ],
+                        ),
                       ],
-                    ),
+                    ],
                   ),
                 ),
               ),
@@ -1157,6 +1201,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
             imagesSupplementaires: p.imagesSupplementaires,
             productId: p.productId,
             shopId: p.shopId,
+            discountPercent: p.discountPercent,
           ),
         ),
       ).then((_) => setState(() {})),
@@ -1220,7 +1265,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          if (p.isNew || p.discountPercent != null)
+                          if (p.isNew || p.hasPromo)
                             Container(
                               margin: const EdgeInsets.only(bottom: 4),
                               padding: const EdgeInsets.symmetric(
@@ -1228,19 +1273,34 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                                 vertical: 3,
                               ),
                               decoration: BoxDecoration(
-                                color: p.isNew
-                                    ? const Color(0xFF16A34A)
-                                    : const Color(0xFFDC2626),
+                                gradient: p.isNew
+                                    ? const LinearGradient(
+                                        colors: [Color(0xFF16A34A), Color(0xFF059669)],
+                                      )
+                                    : const LinearGradient(
+                                        colors: [Color(0xFFDC2626), Color(0xFFEA580C)],
+                                      ),
                                 borderRadius: BorderRadius.circular(6),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: (p.isNew
+                                            ? const Color(0xFF16A34A)
+                                            : const Color(0xFFDC2626))
+                                        .withValues(alpha: 0.4),
+                                    blurRadius: 6,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ],
                               ),
                               child: Text(
                                 p.isNew
-                                    ? 'Nouveau'
-                                    : '-${p.discountPercent}%',
+                                    ? '✨ Nouveau'
+                                    : '🔥 -${p.discountPercent}%',
                                 style: const TextStyle(
                                   fontSize: 9,
                                   color: _white,
-                                  fontWeight: FontWeight.w700,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 0.3,
                                 ),
                               ),
                             ),
@@ -1427,29 +1487,48 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                   // Prix + bouton panier
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Expanded(
-                        child: Text(
-                          p.price,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w800,
-                            color: _blue,
-                          ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            // Prix barré si promo
+                            if (p.hasPromo)
+                              Text(
+                                p.price,
+                                style: const TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w500,
+                                  color: _grey,
+                                  decoration: TextDecoration.lineThrough,
+                                  decorationColor: Color(0xFFDC2626),
+                                  decorationThickness: 1.8,
+                                ),
+                              ),
+                            // Prix final (réduit si promo, normal sinon)
+                            Text(
+                              p.hasPromo ? p.discountedPrice : p.price,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
+                                color: p.hasPromo
+                                    ? const Color(0xFFDC2626)
+                                    : _blue,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                       // Bouton Panier avec texte
                       GestureDetector(
                         onTap: p.stock > 0
                             ? () {
-                                final price =
-                                    int.tryParse(
-                                      p.price.replaceAll(
-                                        RegExp(r'[^0-9]'),
-                                        '',
-                                      ),
-                                    ) ??
-                                    0;
+                                // Utilise le prix réduit si promo active
+                                final price = p.hasPromo
+                                    ? p.discountedPriceInt
+                                    : p.priceInt;
                                 globalCartItems.add(
                                   CartItem(
                                     name: p.name,

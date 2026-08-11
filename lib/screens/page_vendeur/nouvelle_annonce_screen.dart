@@ -21,6 +21,7 @@ class _NouvelleAnnonceScreenState extends State<NouvelleAnnonceScreen> {
   final TextEditingController _prixController = TextEditingController();
   final TextEditingController _descController = TextEditingController();
   final TextEditingController _stockController = TextEditingController(text: '1');
+  final TextEditingController _discountController = TextEditingController(); // % de réduction (optionnel)
 
   String? _selectedCategory;
   String? _selectedState;
@@ -36,6 +37,7 @@ class _NouvelleAnnonceScreenState extends State<NouvelleAnnonceScreen> {
     _prixController.dispose();
     _descController.dispose();
     _stockController.dispose();
+    _discountController.dispose();
     super.dispose();
   }
 
@@ -170,7 +172,8 @@ class _NouvelleAnnonceScreenState extends State<NouvelleAnnonceScreen> {
       }
 
       // 2. Insérer le produit
-      await SupabaseService.addProduct({
+      final discountVal = int.tryParse(_discountController.text);
+      await SupabaseService.addAnnonce({
         'name': _titreController.text,
         'price': int.parse(_prixController.text),
         'stock': int.parse(_stockController.text),
@@ -180,6 +183,9 @@ class _NouvelleAnnonceScreenState extends State<NouvelleAnnonceScreen> {
         'shop_id': shopId,
         if (imageUrl != null) 'image_url': imageUrl,
         if (additionalImages.isNotEmpty) 'images_supplementaires': additionalImages.join(','),
+        // Promo : stocker uniquement si un % valide est saisi
+        if (discountVal != null && discountVal > 0 && discountVal <= 100)
+          'discount_percent': discountVal,
       });
 
       if (mounted) {
@@ -289,6 +295,24 @@ class _NouvelleAnnonceScreenState extends State<NouvelleAnnonceScreen> {
                 const SizedBox(width: 12),
                 Expanded(child: _buildTextField(label: 'Stock', controller: _stockController, keyboardType: TextInputType.number)),
               ],
+            ),
+            const SizedBox(height: 12),
+            // Champ optionnel promo
+            Row(
+              children: [
+                const Icon(Icons.local_fire_department, color: Color(0xFFDC2626), size: 18),
+                const SizedBox(width: 6),
+                const Text(
+                  'Réduction promo (optionnel)',
+                  style: TextStyle(fontSize: 13, color: Color(0xFF6B7280)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            _buildTextField(
+              label: 'Réduction en % (ex: 10 pour -10%)',
+              controller: _discountController,
+              keyboardType: TextInputType.number,
             ),
             const SizedBox(height: 16),
             _buildDropdown(label: 'Catégorie', value: _selectedCategory, items: _categories, onChanged: (val) => setState(() => _selectedCategory = val)),

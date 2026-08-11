@@ -627,6 +627,9 @@ class _DetailBoutiqueScreenState extends State<DetailBoutiqueScreen> {
                                     product['shop_id']?.toString() ??
                                     widget.boutiqueId,
                                 productId: product['id']?.toString(),
+                                discountPercent: product['discount_percent'] != null
+                                    ? int.tryParse(product['discount_percent'].toString())
+                                    : null,
                               ),
                             ),
                           );
@@ -641,20 +644,50 @@ class _DetailBoutiqueScreenState extends State<DetailBoutiqueScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Expanded(
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                    borderRadius: const BorderRadius.vertical(
-                                      top: Radius.circular(12),
+                                child: Stack(
+                                  children: [
+                                    Container(
+                                      width: double.infinity,
+                                      decoration: BoxDecoration(
+                                        borderRadius: const BorderRadius.vertical(
+                                          top: Radius.circular(12),
+                                        ),
+                                        image: DecorationImage(
+                                          image: NetworkImage(image),
+                                          fit: BoxFit.cover,
+                                          onError: (_, __) {},
+                                        ),
+                                        color: Colors.grey.shade200,
+                                      ),
                                     ),
-                                    image: DecorationImage(
-                                      image: NetworkImage(image),
-                                      fit: BoxFit.cover,
-                                      onError: (_, __) {
-                                        // Fallback à une image de placeholder
-                                      },
-                                    ),
-                                    color: Colors.grey.shade200,
-                                  ),
+                                    // Badge promo
+                                    if (product['discount_percent'] != null &&
+                                        (product['discount_percent'] as num) > 0)
+                                      Positioned(
+                                        top: 6,
+                                        left: 6,
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 6,
+                                            vertical: 3,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            gradient: const LinearGradient(
+                                              colors: [Color(0xFFDC2626), Color(0xFFEA580C)],
+                                            ),
+                                            borderRadius: BorderRadius.circular(6),
+                                          ),
+                                          child: Text(
+                                            '🔥 -${product['discount_percent']}%',
+                                            style: const TextStyle(
+                                              fontSize: 9,
+                                              color: Colors.white,
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                  ],
                                 ),
                               ),
                               Padding(
@@ -672,13 +705,53 @@ class _DetailBoutiqueScreenState extends State<DetailBoutiqueScreen> {
                                       ),
                                     ),
                                     const SizedBox(height: 4),
-                                    Text(
-                                      '$price FCFA',
-                                      style: const TextStyle(
-                                        color: _blue,
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 12,
-                                      ),
+                                    // Prix avec promo si applicable
+                                    Builder(
+                                      builder: (_) {
+                                        final rawP = int.tryParse(price.toString().replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+                                        final discPct = product['discount_percent'] != null
+                                            ? (product['discount_percent'] as num).toInt()
+                                            : 0;
+                                        final hasDiscount = discPct > 0;
+                                        final discounted = hasDiscount
+                                            ? (rawP * (1 - discPct / 100)).round()
+                                            : rawP;
+
+                                        if (!hasDiscount) {
+                                          return Text(
+                                            '$price FCFA',
+                                            style: const TextStyle(
+                                              color: _blue,
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 12,
+                                            ),
+                                          );
+                                        }
+                                        return Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              '$price FCFA',
+                                              style: const TextStyle(
+                                                color: Color(0xFF9CA3AF),
+                                                fontWeight: FontWeight.w500,
+                                                fontSize: 10,
+                                                decoration: TextDecoration.lineThrough,
+                                                decorationColor: Color(0xFFDC2626),
+                                                decorationThickness: 1.6,
+                                              ),
+                                            ),
+                                            Text(
+                                              '$discounted FCFA',
+                                              style: const TextStyle(
+                                                color: Color(0xFFDC2626),
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 12,
+                                              ),
+                                            ),
+                                          ],
+                                        );
+                                      },
                                     ),
                                   ],
                                 ),

@@ -59,4 +59,29 @@ class Product {
     if (stockPercent > 0.2) return 'Stock limité ($pct%)';
     return 'Stock faible ($pct%)';
   }
+
+  /// Indique si le produit a une promo active
+  bool get hasPromo => discountPercent != null && discountPercent! > 0;
+
+  /// Extrait la valeur numérique du prix (ex: "5 000 FCFA" → 5000)
+  int get priceInt =>
+      int.tryParse(price.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+
+  /// Prix après réduction (arrondi)
+  int get discountedPriceInt {
+    if (!hasPromo) return priceInt;
+    return (priceInt * (1 - discountPercent! / 100)).round();
+  }
+
+  /// Prix réduit formaté en string (ex: "4 250 FCFA")
+  String get discountedPrice {
+    if (!hasPromo) return price;
+    final reduced = discountedPriceInt;
+    // Format with spaces as thousand separators
+    final formatted = reduced.toString().replaceAllMapped(
+      RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
+      (m) => '${m[1]} ',
+    );
+    return '$formatted FCFA';
+  }
 }

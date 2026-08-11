@@ -60,6 +60,8 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
   final _nomBoutiqueCtrl  = TextEditingController();
   final _descCtrl         = TextEditingController();
   String _categorieBoutique = 'Alimentation';
+  // Type de produits vendus par la boutique
+  String _typeProduitBoutique = 'Alimentation';
   final _adresseCtrl      = TextEditingController();
   final _formKey2         = GlobalKey<FormState>();
 
@@ -139,6 +141,10 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
   final List<String> _categories = [
     'Alimentation', 'Vêtements', 'Textile', 'Électronique',
     'Beauté & Cosmétiques', 'Mobilier', 'Agriculture', 'Autre'
+  ];
+  // Types de produits vendus (could be same as categories or refined)
+  final List<String> _productTypes = [
+    'Alimentation', 'Vêtements', 'Électronique', 'Cosmétiques', 'Mobilier', 'Agriculture', 'Autre'
   ];
   final List<String> _documents = ['CNIB', 'Passeport', 'Carte de résident'];
 
@@ -258,14 +264,15 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
 
         // 2. Créer la boutique (avec position GPS si capturée)
         await SupabaseService.createShop({
-          'name': _nomBoutiqueCtrl.text,
-          'description': _descCtrl.text,
-          'category': _categorieBoutique,
-          'address': _adresseCtrl.text,
-          if (photoBoutiqueUrl != null) 'photo_url': photoBoutiqueUrl,
-          if (_shopLatitude != null) 'Latitude': _shopLatitude,
-          if (_shopLongitude != null) 'Longitude': _shopLongitude,
-        });
+              'name': _nomBoutiqueCtrl.text,
+              'description': _descCtrl.text,
+              'category': _categorieBoutique,
+              'product_type': _typeProduitBoutique,
+              'address': _adresseCtrl.text,
+              if (photoBoutiqueUrl != null) 'photo_url': photoBoutiqueUrl,
+              if (_shopLatitude != null) 'Latitude': _shopLatitude,
+              if (_shopLongitude != null) 'Longitude': _shopLongitude,
+            });
       }
 
       if (!mounted) return;
@@ -618,15 +625,29 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
           _buildLabel('Catégorie principale'),
           const SizedBox(height: 6),
           DropdownButtonFormField<String>(
-            value: _categorieBoutique,
-            decoration:
-                _inputDeco('Catégorie', Icons.category_outlined),
-            items: _categories
-                .map((c) => DropdownMenuItem(value: c, child: Text(c)))
-                .toList(),
-            onChanged: (val) =>
-                setState(() => _categorieBoutique = val!),
-          ),
+              value: _categorieBoutique,
+              decoration:
+                  _inputDeco('Catégorie', Icons.category_outlined),
+              items: _categories
+                  .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                  .toList(),
+              onChanged: (val) =>
+                  setState(() => _categorieBoutique = val!),
+            ),
+            const SizedBox(height: 16),
+            // Type de produits vendus
+            _buildLabel('Type de produits vendus'),
+            const SizedBox(height: 6),
+            DropdownButtonFormField<String>(
+              value: _typeProduitBoutique,
+              decoration:
+                  _inputDeco('Type de produit', Icons.category_outlined),
+              items: _productTypes
+                  .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                  .toList(),
+              onChanged: (val) =>
+                  setState(() => _typeProduitBoutique = val!),
+            ),
           const SizedBox(height: 16),
 
           // Adresse boutique

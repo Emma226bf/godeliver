@@ -66,6 +66,34 @@ class _DemandesLivraisonScreenState extends State<DemandesLivraisonScreen> {
     }
   }
 
+  Future<void> _createTestOrder() async {
+    try {
+      final userId = SupabaseService.client.auth.currentUser?.id;
+      if (userId == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Vous devez être connecté pour créer un test.')),
+        );
+        return;
+      }
+      await SupabaseService.client.from('livraisons').insert({
+        'acheteur_id': userId,
+        'nature_colis': 'Colis de test généré',
+        'montant': 2000,
+        'adresse_depart': 'Point de départ',
+        'adresse_arrivee': 'Zone de test',
+        'statut': 'en_attente',
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Commande test créée avec succès !'), backgroundColor: Colors.green),
+      );
+      _chargerDemandes();
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Erreur test: $e'), backgroundColor: Colors.red),
+      );
+    }
+  }
+
   // ─── Accepter ─────────────────────────────────────────────────────────────
   Future<void> _accepter(Map<String, dynamic> cmd) async {
     try {
@@ -206,6 +234,11 @@ class _DemandesLivraisonScreenState extends State<DemandesLivraisonScreen> {
           ],
         ),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.bug_report, color: Colors.red),
+            onPressed: _createTestOrder,
+            tooltip: 'Créer une commande de test',
+          ),
           IconButton(
             icon: const Icon(Icons.refresh_rounded, color: _blue),
             onPressed: _chargerDemandes,
