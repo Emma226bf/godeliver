@@ -68,7 +68,10 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
 
   Future<void> _fetchHistorique() async {
     try {
-      final data = await SupabaseService.fetchHistoriqueLivreur(limit: 3);
+      final data = await SupabaseService.fetchHistoriqueLivreur(
+        limit: 3,
+        statusList: const ['termine', 'livre'],
+      );
       if (mounted) {
         setState(() {
           _historiques = data;

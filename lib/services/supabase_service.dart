@@ -1250,25 +1250,11 @@ class SupabaseService {
     }
   }
 
-  /// Récupère l'historique de toutes les livraisons (terminées ou annulées) assignées au livreur
-  static Future<List<Map<String, dynamic>>> fetchHistoriqueLivreur() async {
-    final userId = client.auth.currentUser?.id;
-    if (userId == null) return [];
-    final response = await client
-        .from('livraisons')
-        .select('*, acheteur:profiles!acheteur_id(first_name, last_name)')
-        .eq('livreur_id', userId)
-        .order('created_at', ascending: false);
-    return response;
-  }
-
-  /// Récupère l'historique des livraisons TERMINÉES du livreur connecté.
-  /// Ajouté pour remplacer les données factices codées en dur dans
-  /// HomeLivreurScreen. Gère les deux libellés de statut rencontrés dans
-  /// le code ('termine' et 'livre') tant que le nommage n'a pas été
-  /// harmonisé côté base de données.
+  /// Récupère l'historique de toutes les livraisons assignées au livreur.
+  /// Permet de filtrer par statut et de limiter le nombre de résultats.
   static Future<List<Map<String, dynamic>>> fetchHistoriqueLivreur({
     int? limit,
+    List<String>? statusList,
   }) async {
     final userId = client.auth.currentUser?.id;
     if (userId == null) return [];
@@ -1276,13 +1262,17 @@ class SupabaseService {
       var query = client
           .from('livraisons')
           .select('*, acheteur:profiles!acheteur_id(first_name, last_name)')
-          .eq('livreur_id', userId)
-          .inFilter('statut', ['termine', 'livre'])
-          .order('created_at', ascending: false);
+          .eq('livreur_id', userId);
+
+      if (statusList != null && statusList.isNotEmpty) {
+        query = query.inFilter('statut', statusList);
+      }
+
+      var orderedQuery = query.order('created_at', ascending: false);
 
       final response = limit != null
-          ? await query.limit(limit)
-          : await query;
+          ? await orderedQuery.limit(limit)
+          : await orderedQuery;
       return List<Map<String, dynamic>>.from(response);
     } catch (e) {
       debugPrint('fetchHistoriqueLivreur error: $e');
