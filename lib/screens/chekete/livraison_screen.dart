@@ -333,8 +333,6 @@ class _LivraisonScreenState extends State<LivraisonScreen>
           // Ce fallback ne devrait normalement jamais être utilisé si
           // codeConfirmation est toujours défini à l'acceptation.
           codeAttendu: livraison.codeConfirmation ?? '123456',
-          onValidated: () {
-          codeAttendu: livraison.codeConfirmation ?? '12345',
           onValidated: () async {
             setState(() => livraison.statut = 'termine');
             try {
