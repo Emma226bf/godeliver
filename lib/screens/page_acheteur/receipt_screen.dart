@@ -48,9 +48,9 @@ class ReceiptData {
     return 'GD-${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}-$rand';
   }
 
-  // Générer un code PIN à 6 chiffres
+  // Générer un code PIN à 5 chiffres
   static String genererPIN() {
-    return (100000 + Random().nextInt(900000)).toString();
+    return (10000 + Random().nextInt(90000)).toString();
   }
 }
 

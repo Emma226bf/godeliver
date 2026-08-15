@@ -1,9 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'dart:math';
 import '../../Backend/notification_triggers.dart';
 import 'detail_livraison_screen.dart';
 import 'accepter_livraison_screen.dart';
 import 'refuser_livraison_screen.dart';
 import '../page_livreur/confirmation_flow.dart';
+import '../chat_screen.dart';
+import '../../services/supabase_service.dart';
+import '../../services/godeliver_state.dart';
+import '../../services/supabase_service.dart';
 
 class Livraison {
   final String id;
@@ -21,6 +27,10 @@ class Livraison {
   final int tempsEstimeMin;
   bool arriveeConfirmee;
   String? codeConfirmation;
+  // Ajouté : nécessaire pour cibler le bon destinataire dans le Chat réel
+  // (Supabase). Reste optionnel (nullable) pour ne pas casser les usages
+  // existants tant que toutes les données réelles n'ont pas cet ID.
+  final String? acheteurId;
 
   Livraison({
     required this.id,
@@ -38,19 +48,25 @@ class Livraison {
     required this.tempsEstimeMin,
     this.arriveeConfirmee = false,
     this.codeConfirmation,
+    this.acheteurId,
   });
 
+  /// Génère un code de confirmation aléatoire à 6 chiffres.
+  /// Corrigé : générait auparavant un code à 5 caractères via un algorithme
+  /// non aléatoire basé sur les millisecondes de l'horloge
+  /// (`DateTime.now().millisecond` ne varie qu'entre 0 et 999, ce qui rend
+  /// le code prévisible et limité). Utilise maintenant Random() pour un
+  /// vrai tirage à 6 chiffres, cohérent avec le reste de l'application.
   static String genererCode() {
-    return (10000 + (DateTime.now().millisecond * 90)).toString().substring(
-      0,
-      5,
-    );
+    final random = Random();
+    return (100000 + random.nextInt(900000)).toString();
   }
 }
 
 class LivraisonScreen extends StatefulWidget {
   final int ongletInitial;
-  const LivraisonScreen({super.key, this.ongletInitial = 0});
+  final bool hideHeaders;
+  const LivraisonScreen({super.key, this.ongletInitial = 0, this.hideHeaders = false});
 
   @override
   State<LivraisonScreen> createState() => _LivraisonScreenState();
@@ -62,7 +78,8 @@ class _LivraisonScreenState extends State<LivraisonScreen>
   String _filtreUrgence = 'Tous';
   String _filtreDistance = 'Tous';
 
-  final List<Livraison> _livraisons = [
+  bool _isLoading = true;
+  List<Livraison> _livraisons = [
     Livraison(
       id: 'LIV001',
       nomClient: 'Aminata Ouédraogo',
@@ -77,6 +94,7 @@ class _LivraisonScreenState extends State<LivraisonScreen>
       telephone: '+226 70 12 34 56',
       distanceKm: 3.5,
       tempsEstimeMin: 12,
+      acheteurId: 'DEMO_CLIENT_001',
     ),
     Livraison(
       id: 'LIV002',
@@ -92,7 +110,8 @@ class _LivraisonScreenState extends State<LivraisonScreen>
       telephone: '+226 76 98 76 54',
       distanceKm: 8.2,
       tempsEstimeMin: 25,
-      codeConfirmation: '54321',
+      codeConfirmation: '543210',
+      acheteurId: 'DEMO_CLIENT_002',
     ),
     Livraison(
       id: 'LIV003',
@@ -152,13 +171,74 @@ class _LivraisonScreenState extends State<LivraisonScreen>
     _tabController.addListener(() {
       setState(() {});
     });
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      setState(() {});
-    });
+    _chargerLivraisonsReal();
+    goDeliverState.addListener(_onStateChanged);
+  }
+
+  void _onStateChanged() {
+    if (mounted) _chargerLivraisonsReal();
+  }
+
+  Future<void> _chargerLivraisonsReal() async {
+    try {
+      final rows = await SupabaseService.fetchDemandesLivreur();
+      final List<Livraison> loaded = [];
+      for (final row in rows) {
+        final buyer = row['acheteur'] as Map<String, dynamic>?;
+        final first = buyer?['first_name'] as String? ?? '';
+        final last = buyer?['last_name'] as String? ?? '';
+        final fullName = '$first $last'.trim();
+        final nomClient = fullName.isNotEmpty
+            ? fullName
+            : (row['acheteur_nom'] as String? ?? row['client'] as String? ?? 'Client');
+
+        final createdAtStr = row['created_at']?.toString();
+        DateTime? dt = createdAtStr != null ? DateTime.tryParse(createdAtStr) : null;
+        String dateStr = 'Aujourd\'hui';
+        String heureStr = '10:00';
+        if (dt != null) {
+          final local = dt.toLocal();
+          dateStr = '${local.day.toString().padLeft(2, '0')}/${local.month.toString().padLeft(2, '0')}/${local.year}';
+          heureStr = '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
+        }
+
+        loaded.add(
+          Livraison(
+            id: row['id']?.toString() ?? '',
+            nomClient: nomClient,
+            adresseDepart: row['adresse_depart']?.toString() ?? 'Point de départ',
+            adresseArrivee: row['adresse_arrivee']?.toString() ?? row['adresse']?.toString() ?? 'Ouagadougou',
+            natureColis: row['nature_colis']?.toString() ?? row['articles']?.toString() ?? 'Colis',
+            urgence: row['urgence']?.toString() ?? 'normal',
+            statut: row['statut']?.toString() ?? 'en_attente',
+            montant: (row['montant'] as num?)?.toDouble() ?? (row['frais_livraison'] as num?)?.toDouble() ?? 1500.0,
+            date: dateStr,
+            heure: heureStr,
+            telephone: row['telephone']?.toString() ?? row['acheteur_tel']?.toString() ?? '+226 70 00 00 00',
+            distanceKm: (row['distance_km'] as num?)?.toDouble() ?? 2.5,
+            tempsEstimeMin: (row['temps_estime_min'] as num?)?.toInt() ?? 15,
+            arriveeConfirmee: row['arrivee_confirmee'] as bool? ?? false,
+            codeConfirmation: row['code_pin']?.toString() ?? row['code_confirmation']?.toString() ?? '12345',
+          ),
+        );
+      }
+      if (mounted) {
+        setState(() {
+          _livraisons = loaded;
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      debugPrint('Erreur chargement livraisons Supabase: $e');
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
   }
 
   @override
   void dispose() {
+    goDeliverState.removeListener(_onStateChanged);
     _tabController.dispose();
     super.dispose();
   }
@@ -215,8 +295,10 @@ class _LivraisonScreenState extends State<LivraisonScreen>
       setState(() => livraison.statut = 'en_cours');
       _tabController.animateTo(2);
       try {
+        await SupabaseService.accepterCommande(livraison.id);
         await NotificationTriggers.livreurAccepte(livraison.id);
       } catch (_) {}
+      _chargerLivraisonsReal();
     }
   }
 
@@ -231,11 +313,13 @@ class _LivraisonScreenState extends State<LivraisonScreen>
     if (result == true) {
       setState(() => livraison.statut = 'annule');
       try {
+        await SupabaseService.refuserCommande(livraison.id, message: 'Refusé par le livreur');
         await NotificationTriggers.livreurRefuse(
           livraison.id,
           raison: 'Refusé par le livreur',
         );
       } catch (_) {}
+      _chargerLivraisonsReal();
     }
   }
 
@@ -245,11 +329,15 @@ class _LivraisonScreenState extends State<LivraisonScreen>
       context,
       MaterialPageRoute(
         builder: (context) => LivreurCodeScreen(
-          codeAttendu: livraison.codeConfirmation ?? '12345',
-          onValidated: () {
+          // Corrigé : fallback à 6 chiffres, cohérent avec le reste.
+          // Ce fallback ne devrait normalement jamais être utilisé si
+          // codeConfirmation est toujours défini à l'acceptation.
+          codeAttendu: livraison.codeConfirmation ?? '123456',
+          onValidated: () async {
             setState(() => livraison.statut = 'termine');
             try {
-              NotificationTriggers.livraisonTerminee(livraison.id);
+              await SupabaseService.updateOrderStatus(livraison.id, 'livre');
+              await NotificationTriggers.livraisonTerminee(livraison.id);
             } catch (_) {}
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
@@ -272,6 +360,7 @@ class _LivraisonScreenState extends State<LivraisonScreen>
               ),
             );
             _tabController.animateTo(3);
+            _chargerLivraisonsReal();
           },
         ),
       ),
@@ -503,13 +592,42 @@ class _LivraisonScreenState extends State<LivraisonScreen>
   }
 
   // ─── Contacter client ─────────────────────────────────────────────────────
+  // Corrigé : les boutons "Appeler" et "Message" ne faisaient que fermer
+  // le menu (Navigator.pop) sans action réelle. Appeler lance maintenant
+  // un vrai appel via url_launcher, Message navigue vers ChatScreen.
+  Future<void> _appelerDepuisFiche(BuildContext sheetContext, Livraison livraison) async {
+    final Uri uri = Uri(scheme: 'tel', path: livraison.telephone);
+    Navigator.pop(sheetContext);
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri);
+    } else {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Impossible d'effectuer l'appel")),
+      );
+    }
+  }
+
+  void _messagerDepuisFiche(BuildContext sheetContext, Livraison livraison) {
+    Navigator.pop(sheetContext);
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ChatScreen(
+          nomInterlocuteur: livraison.nomClient,
+          interlocuteurDisponible: true,
+        ),
+      ),
+    );
+  }
+
   void _contacterClient(Livraison livraison) {
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (_) => Padding(
+      builder: (sheetCtx) => Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -566,7 +684,7 @@ class _LivraisonScreenState extends State<LivraisonScreen>
               children: [
                 Expanded(
                   child: GestureDetector(
-                    onTap: () => Navigator.pop(context),
+                    onTap: () => _appelerDepuisFiche(sheetCtx, livraison),
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       decoration: BoxDecoration(
@@ -598,7 +716,7 @@ class _LivraisonScreenState extends State<LivraisonScreen>
                 const SizedBox(width: 12),
                 Expanded(
                   child: GestureDetector(
-                    onTap: () => Navigator.pop(context),
+                    onTap: () => _messagerDepuisFiche(sheetCtx, livraison),
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       decoration: BoxDecoration(
@@ -651,15 +769,15 @@ class _LivraisonScreenState extends State<LivraisonScreen>
           ),
           onPressed: () => Navigator.maybePop(context),
         ),
-        title: const Text(
-          'Mes Livraisons',
-          style: TextStyle(
+        title: Text(
+          widget.hideHeaders ? 'Livraisons en cours' : 'Mes Livraisons',
+          style: const TextStyle(
             color: Colors.white,
             fontWeight: FontWeight.bold,
             fontSize: 17,
           ),
         ),
-        bottom: TabBar(
+        bottom: widget.hideHeaders ? null : TabBar(
           controller: _tabController,
           indicatorColor: Colors.white,
           labelColor: Colors.white,
@@ -731,10 +849,12 @@ class _LivraisonScreenState extends State<LivraisonScreen>
       ),
       body: Column(
         children: [
-          _buildStatsRapides(),
-          _buildFiltres(),
+          if (!widget.hideHeaders) _buildStatsRapides(),
+          if (!widget.hideHeaders) _buildFiltres(),
           Expanded(
-            child: _livraisonsFiltrees.isEmpty
+            child: _isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : _livraisonsFiltrees.isEmpty
                 ? _buildEmpty()
                 : ListView.builder(
                     padding: const EdgeInsets.all(16),

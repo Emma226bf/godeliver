@@ -17,6 +17,7 @@ class _ParametresBoutiqueScreenState extends State<ParametresBoutiqueScreen> {
   final _nomController = TextEditingController();
   final _descController = TextEditingController();
   final _villeController = TextEditingController();
+  final _adresseController = TextEditingController();
   
   bool _isLoading = true;
   bool _isSaving = false;
@@ -36,6 +37,7 @@ class _ParametresBoutiqueScreenState extends State<ParametresBoutiqueScreen> {
         _nomController.text = shop['name'] ?? '';
         _villeController.text = shop['city'] ?? '';
         _descController.text = shop['description'] ?? '';
+        _adresseController.text = shop['address'] ?? '';
       } else {
         // If no shop details found, maybe create a default one
         final newShopId = await SupabaseService.getOrCreateSellerShop();
@@ -45,6 +47,7 @@ class _ParametresBoutiqueScreenState extends State<ParametresBoutiqueScreen> {
           _nomController.text = newShop['name'] ?? '';
           _villeController.text = newShop['city'] ?? '';
           _descController.text = newShop['description'] ?? '';
+          _adresseController.text = newShop['address'] ?? '';
         }
       }
     } catch (e) {
@@ -65,6 +68,7 @@ class _ParametresBoutiqueScreenState extends State<ParametresBoutiqueScreen> {
         'name': _nomController.text.trim(),
         'city': _villeController.text.trim(),
         'description': _descController.text.trim(),
+        'address': _adresseController.text.trim(),
       });
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Paramètres enregistrés')));
@@ -124,6 +128,17 @@ class _ParametresBoutiqueScreenState extends State<ParametresBoutiqueScreen> {
                       fillColor: Colors.white,
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
                       prefixIcon: const Icon(Icons.location_city, color: _primaryColor),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: _adresseController,
+                    decoration: InputDecoration(
+                      labelText: 'Adresse physique exacte (ex: Secteur 15, face pharmacie)',
+                      filled: true,
+                      fillColor: Colors.white,
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                      prefixIcon: const Icon(Icons.pin_drop, color: _primaryColor),
                     ),
                   ),
                   const SizedBox(height: 16),

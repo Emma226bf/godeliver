@@ -207,6 +207,7 @@ class _FavorisScreenState extends State<FavorisScreen> {
                     imagesSupplementaires: p.imagesSupplementaires,
                     productId: p.productId,
                     shopId: p.shopId,
+                    discountPercent: p.discountPercent,
                   ),
                 ),
               ).then((_) => setState(() {}));

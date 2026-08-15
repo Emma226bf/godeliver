@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:image_picker/image_picker.dart';
@@ -156,7 +157,7 @@ class SupabaseService {
         .select()
         .eq('driver_id', userId)
         .limit(1);
-    
+
     if (result.isNotEmpty) {
       return result.first as Map<String, dynamic>;
     }
@@ -171,10 +172,7 @@ class SupabaseService {
     if (userId == null) throw Exception("Non authentifié");
     final existing = await getVehicle();
     if (existing != null) {
-      await client
-          .from('vehicles')
-          .update(data)
-          .eq('driver_id', userId);
+      await client.from('vehicles').update(data).eq('driver_id', userId);
     } else {
       await client.from('vehicles').insert({...data, 'driver_id': userId});
     }
@@ -476,17 +474,28 @@ class SupabaseService {
   }
 
   /// Définit si un livreur doit vérifier son identité (selfie)
-  static Future<void> setRequireIdentityVerification(String userId, bool value) async {
-    await client.from('profiles').update({'requires_identity_verification': value}).eq('id', userId);
+  static Future<void> setRequireIdentityVerification(
+    String userId,
+    bool value,
+  ) async {
+    await client
+        .from('profiles')
+        .update({'requires_identity_verification': value})
+        .eq('id', userId);
   }
 
   /// Définit le besoin de vérification d'identité pour TOUS les livreurs
-  static Future<void> setRequireIdentityVerificationForAllDrivers(bool value) async {
+  static Future<void> setRequireIdentityVerificationForAllDrivers(
+    bool value,
+  ) async {
     // Utiliser la fonction RPC pour contourner la politique RLS
     if (value) {
       await client.rpc('require_identity_for_all_drivers');
     } else {
-      await client.from('profiles').update({'requires_identity_verification': value}).eq('role', 'livreur');
+      await client
+          .from('profiles')
+          .update({'requires_identity_verification': value})
+          .eq('role', 'livreur');
     }
   }
 
@@ -732,26 +741,26 @@ class SupabaseService {
         await NotificationService.messageAdminParRole(
           role: 'admin1',
           titre: 'Nouvelle annonce en attente',
-          corps: 'Une nouvelle annonce a été soumise et nécessite votre approbation.',
-
+          corps:
+              'Une nouvelle annonce a été soumise et nécessite votre approbation.',
         );
         await NotificationService.messageAdminParRole(
           role: 'admin2',
           titre: 'Nouvelle annonce en attente',
-          corps: 'Une nouvelle annonce a été soumise et nécessite votre approbation.',
-
+          corps:
+              'Une nouvelle annonce a été soumise et nécessite votre approbation.',
         );
         await NotificationService.messageAdminParRole(
           role: 'admin3',
           titre: 'Nouvelle annonce en attente',
-          corps: 'Une nouvelle annonce a été soumise et nécessite votre approbation.',
-
+          corps:
+              'Une nouvelle annonce a été soumise et nécessite votre approbation.',
         );
         await NotificationService.messageAdminParRole(
           role: 'superadmin',
           titre: 'Nouvelle annonce en attente',
-          corps: 'Une nouvelle annonce a été soumise et nécessite votre approbation.',
-
+          corps:
+              'Une nouvelle annonce a été soumise et nécessite votre approbation.',
         );
       } catch (e) {
         print('Erreur notification admin lors de l\'ajout d\'annonce: $e');
@@ -761,6 +770,7 @@ class SupabaseService {
       throw Exception("Erreur d'insertion de l'annonce : $e");
     }
   }
+
   /// Supprime une annonce (utilisé pour le refus)
   static Future<void> deleteAnnonce(String annonceId) async {
     try {
@@ -804,14 +814,18 @@ class SupabaseService {
       'description': annonce['description'],
       'shop_id': annonce['shop_id'],
       if (annonce['image_url'] != null) 'image_url': annonce['image_url'],
-      if (annonce['images_supplementaires'] != null) 'images_supplementaires': annonce['images_supplementaires'],
+      if (annonce['images_supplementaires'] != null)
+        'images_supplementaires': annonce['images_supplementaires'],
       'is_published': true,
     };
 
     await client.from('products').insert(productPayload);
 
     // Marquer l'annonce comme approuvée
-    await client.from('annonces').update({'is_approved': true}).eq('id', annonceId);
+    await client
+        .from('annonces')
+        .update({'is_approved': true})
+        .eq('id', annonceId);
   }
 
   /// Récupère les annonces en attente d'approbation
@@ -825,15 +839,31 @@ class SupabaseService {
 
   // --- ADMIN : GESTION COMMANDES ---
 
-
   // --- ADMIN : GESTION COMMANDES ---
 
-  /// Récupère toutes les commandes
+  /// Récupère toutes les commandes/livraisons pour le dashboard Admin
   static Future<List<Map<String, dynamic>>> fetchOrders() async {
-    return await client
-        .from('orders')
-        .select('*')
-        .order('created_at', ascending: false);
+    try {
+      final livraisons = await client
+          .from('livraisons')
+          .select('*')
+          .order('created_at', ascending: false);
+      if (livraisons.isNotEmpty) {
+        return List<Map<String, dynamic>>.from(livraisons);
+      }
+    } catch (e) {
+      debugPrint('⚠️ Erreur lecture livraisons: $e — tentative table orders');
+    }
+    try {
+      final orders = await client
+          .from('orders')
+          .select('*')
+          .order('created_at', ascending: false);
+      return List<Map<String, dynamic>>.from(orders);
+    } catch (e) {
+      debugPrint('❌ Erreur lecture orders: $e');
+      return [];
+    }
   }
 
   // --- ADMIN : GESTION TRANSACTIONS ---
@@ -851,6 +881,39 @@ class SupabaseService {
         .from('transactions')
         .select('*')
         .order('created_at', ascending: false);
+  }
+
+  /// Récupère l'historique des transactions pour l'utilisateur connecté
+  static Future<List<Map<String, dynamic>>> fetchTransactionsForUser() async {
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) return [];
+    try {
+      final res = await client
+          .from('transactions')
+          .select('*')
+          .eq('user_id', userId)
+          .order('created_at', ascending: false);
+      return res;
+    } catch (e) {
+      print('Erreur fetchTransactionsForUser: $e');
+      return [];
+    }
+  }
+
+  /// Calcule le solde du portefeuille de l'utilisateur connecté à partir de ses transactions
+  static Future<double> getWalletBalance() async {
+    try {
+      final transactions = await fetchTransactionsForUser();
+      double balance = 0;
+      for (final tx in transactions) {
+        final amount = (tx['amount'] as num?)?.toDouble() ?? 0.0;
+        balance += amount;
+      }
+      return balance;
+    } catch (e) {
+      print('Erreur getWalletBalance: $e');
+      return 0.0;
+    }
   }
 
   // --- ADMIN : GESTION MESSAGES ---
@@ -957,6 +1020,83 @@ class SupabaseService {
     } catch (e) {
       debugPrint('fetchUsersByRole error: $e');
       return [];
+    }
+  }
+
+  /// Récupère tous les messages échangés avec un utilisateur précis
+  /// (conversation privée, ex: livreur ↔ client).
+  static Future<List<Map<String, dynamic>>> fetchConversationMessages(
+    String otherUserId,
+  ) async {
+    final myId = client.auth.currentUser?.id;
+    if (myId == null) return [];
+    try {
+      final result = await client
+          .from('messages')
+          .select()
+          .or(
+            'and(sender_id.eq.$myId,receiver_id.eq.$otherUserId),and(sender_id.eq.$otherUserId,receiver_id.eq.$myId)',
+          )
+          .order('created_at', ascending: true);
+      return List<Map<String, dynamic>>.from(result);
+    } catch (e) {
+      debugPrint('fetchConversationMessages error: $e');
+      return [];
+    }
+  }
+
+  /// Récupère la conversation "Support" avec l'admin : mes messages envoyés
+  /// sans destinataire précis (receiver_id null = adressés à l'admin) plus
+  /// les réponses reçues d'un compte présent dans la table `admins`.
+  static Future<List<Map<String, dynamic>>> fetchAdminConversationMessages() async {
+    final myId = client.auth.currentUser?.id;
+    if (myId == null) return [];
+    try {
+      final admins = await client.from('admins').select('id');
+      final adminIds = admins.map((a) => a['id'].toString()).toList();
+
+      final outgoing = await client
+          .from('messages')
+          .select()
+          .eq('sender_id', myId)
+          .filter('receiver_id', 'is', null);
+
+      List<dynamic> incoming = [];
+      if (adminIds.isNotEmpty) {
+        incoming = await client
+            .from('messages')
+            .select()
+            .eq('receiver_id', myId)
+            .inFilter('sender_id', adminIds);
+      }
+
+      final all = [...outgoing, ...incoming];
+      all.sort(
+        (a, b) => (a['created_at'] as String).compareTo(b['created_at'] as String),
+      );
+      return List<Map<String, dynamic>>.from(all);
+    } catch (e) {
+      debugPrint('fetchAdminConversationMessages error: $e');
+      return [];
+    }
+  }
+
+  /// Stream d'une conversation (privée si [otherUserId] fourni, sinon
+  /// conversation Support/admin). Écoute le flux brut de la table
+  /// `messages` uniquement pour détecter un changement, puis relit la
+  /// conversation filtrée à chaque événement — plus fiable que de filtrer
+  /// le flux brut côté client vu la complexité du filtrage "conversation
+  /// admin" (nécessite de croiser avec la table `admins`).
+  static Stream<List<Map<String, dynamic>>> getConversationStream({
+    String? otherUserId,
+  }) async* {
+    Future<List<Map<String, dynamic>>> charger() => otherUserId != null
+        ? fetchConversationMessages(otherUserId)
+        : fetchAdminConversationMessages();
+
+    yield await charger();
+    await for (final _ in client.from('messages').stream(primaryKey: ['id'])) {
+      yield await charger();
     }
   }
 
@@ -1084,14 +1224,87 @@ class SupabaseService {
   static Future<List<Map<String, dynamic>>> fetchDemandesLivreur() async {
     final userId = client.auth.currentUser?.id;
     if (userId == null) return [];
-    final response = await client
-        .from('livraisons')
-        .select('*, acheteur:profiles!acheteur_id(first_name, last_name)')
-        .or(
-          'livreur_id.eq.$userId,and(statut.eq.en_attente,livreur_id.is.null)',
-        )
-        .order('created_at', ascending: false);
-    return response;
+    try {
+      final response = await client
+          .from('livraisons')
+          .select('*')
+          .or('livreur_id.eq.$userId,and(statut.eq.en_attente,livreur_id.is.null)')
+          .order('created_at', ascending: false);
+      return response;
+    } catch (e) {
+      debugPrint('Erreur fetchDemandesLivreur: $e');
+      try {
+        final all = await client
+            .from('livraisons')
+            .select('*')
+            .order('created_at', ascending: false);
+        return all.where((r) {
+          final rid = r['livreur_id']?.toString();
+          final statut = r['statut']?.toString() ?? '';
+          return rid == userId || (rid == null && statut == 'en_attente');
+        }).toList();
+      } catch (e2) {
+        debugPrint('Erreur fetchDemandesLivreur fallback: $e2');
+        return [];
+      }
+    }
+  }
+
+  /// Récupère l'historique de toutes les livraisons assignées au livreur.
+  /// Permet de filtrer par statut et de limiter le nombre de résultats.
+  static Future<List<Map<String, dynamic>>> fetchHistoriqueLivreur({
+    int? limit,
+    List<String>? statusList,
+  }) async {
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) return [];
+    try {
+      var query = client
+          .from('livraisons')
+          .select('*, acheteur:profiles!acheteur_id(first_name, last_name)')
+          .eq('livreur_id', userId);
+
+      if (statusList != null && statusList.isNotEmpty) {
+        query = query.inFilter('statut', statusList);
+      }
+
+      var orderedQuery = query.order('created_at', ascending: false);
+
+      final response = limit != null
+          ? await orderedQuery.limit(limit)
+          : await orderedQuery;
+      return List<Map<String, dynamic>>.from(response);
+    } catch (e) {
+      debugPrint('fetchHistoriqueLivreur error: $e');
+      return [];
+    }
+  }
+
+  /// Récupère l'historique COMPLET du livreur connecté : terminées ET
+  /// annulées/refusées. Ajouté pour HistoriqueLivraisonScreen, qui affiche
+  /// les deux (contrairement à fetchHistoriqueLivreur qui ne montre que
+  /// les livraisons terminées pour la section résumée de l'accueil).
+  static Future<List<Map<String, dynamic>>> fetchHistoriqueComplet({
+    int? limit,
+  }) async {
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) return [];
+    try {
+      var query = client
+          .from('livraisons')
+          .select('*, acheteur:profiles!acheteur_id(first_name, last_name)')
+          .eq('livreur_id', userId)
+          .inFilter('statut', ['termine', 'livre', 'annule', 'refuse'])
+          .order('created_at', ascending: false);
+
+      final response = limit != null
+          ? await query.limit(limit)
+          : await query;
+      return List<Map<String, dynamic>>.from(response);
+    } catch (e) {
+      debugPrint('fetchHistoriqueComplet error: $e');
+      return [];
+    }
   }
 
   /// Stream Supabase Realtime sur la table `livraisons`.
@@ -1115,8 +1328,7 @@ class SupabaseService {
         final rid = r['livreur_id']?.toString();
         final statut = r['statut']?.toString() ?? '';
         // Montrer : commandes assignées à CE livreur OU commandes ouvertes en attente
-        return rid == livreurId ||
-            (rid == null && statut == 'en_attente');
+        return rid == livreurId || (rid == null && statut == 'en_attente');
       }).toList();
     });
   }
@@ -1202,6 +1414,55 @@ class SupabaseService {
         .eq('id', orderId);
   }
 
+  // --- PORTEFEUILLE : DEMANDES DE RETRAIT ---
+  //
+  // Le retrait n'est pas traité comme un virement automatique instantané
+  // (CinetPay est prévu pour l'ENCAISSEMENT côté client, pas pour les
+  // paiements sortants vers les livreurs). À la place, on enregistre une
+  // demande de retrait que l'admin traite manuellement (comme le font de
+  // nombreuses apps de livraison au démarrage). Cela nécessite une table
+  // `withdrawal_requests` dans Supabase avec au minimum les colonnes :
+  // id, user_id, montant, operateur, numero_compte, statut, created_at.
+
+  /// Crée une demande de retrait pour le livreur connecté.
+  /// [operateur] : ex. 'orange_money', 'moov_money', 'mobicash'
+  /// [numeroCompte] : numéro du compte mobile money du livreur
+  static Future<void> createWithdrawalRequest({
+    required double montant,
+    required String operateur,
+    required String numeroCompte,
+  }) async {
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) throw Exception("Non authentifié");
+    if (montant <= 0) {
+      throw Exception("Le montant doit être supérieur à 0");
+    }
+    await client.from('withdrawal_requests').insert({
+      'user_id': userId,
+      'montant': montant,
+      'operateur': operateur,
+      'numero_compte': numeroCompte,
+      'statut': 'en_attente',
+    });
+  }
+
+  /// Récupère l'historique des demandes de retrait du livreur connecté
+  static Future<List<Map<String, dynamic>>> fetchWithdrawalRequests() async {
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) return [];
+    try {
+      final response = await client
+          .from('withdrawal_requests')
+          .select('*')
+          .eq('user_id', userId)
+          .order('created_at', ascending: false);
+      return List<Map<String, dynamic>>.from(response);
+    } catch (e) {
+      debugPrint('fetchWithdrawalRequests error: $e');
+      return [];
+    }
+  }
+
   // --- STORAGE ---
 
   /// Nettoie un nom pour l'utiliser dans un chemin de fichier
@@ -1285,10 +1546,13 @@ class SupabaseService {
 
   // --- CODE DE CONFIRMATION LIVRAISON ---
 
-  /// Génère et stocke un code de confirmation pour une livraison acceptée
+  /// Génère et stocke un code de confirmation à 6 chiffres pour une livraison acceptée
+  /// Corrigé : générait auparavant un code à 5 chiffres (10000-99999) basé sur
+  /// l'horloge système, incohérent avec l'écran de saisie livreur qui attend
+  /// 6 chiffres. Utilise maintenant Random() pour un vrai tirage aléatoire.
   static Future<String> genererCodeConfirmation(String livraisonId) async {
-    final random = DateTime.now().millisecondsSinceEpoch;
-    final code = ((random % 90000) + 10000).toString();
+    final random = Random();
+    final code = (100000 + random.nextInt(900000)).toString();
 
     await client
         .from('livraisons')
@@ -1437,6 +1701,41 @@ class SupabaseService {
       debugPrint('✅ Update direct réussi');
     } catch (e2) {
       debugPrint('❌ Update direct échoué aussi: $e2');
+    }
+  }
+
+  /// Incrémente le compteur total_sales d'une boutique après une commande.
+  /// [shopId]   : ID de la boutique dans la table 'shops'
+  /// [quantity] : nombre d'unités vendues dans la commande
+  static Future<void> incrementShopSales(String shopId, int quantity) async {
+    debugPrint('🛍️ incrementShopSales: shopId=$shopId qty=$quantity');
+    // Tentative 1 : via RPC (contourne la RLS)
+    try {
+      await client.rpc(
+        'increment_shop_sales',
+        params: {'p_shop_id': shopId, 'p_quantity': quantity},
+      );
+      debugPrint('✅ RPC increment_shop_sales réussi');
+      return;
+    } catch (e) {
+      debugPrint('⚠️ RPC increment_shop_sales échoué: $e — tentative update direct...');
+    }
+    // Tentative 2 : lecture puis update direct
+    try {
+      final row = await client
+          .from('shops')
+          .select('total_sales')
+          .eq('id', shopId)
+          .single();
+      final current = (row['total_sales'] as num?)?.toInt() ?? 0;
+      final updated = current + quantity;
+      await client
+          .from('shops')
+          .update({'total_sales': updated})
+          .eq('id', shopId);
+      debugPrint('✅ total_sales mis à jour: $current → $updated');
+    } catch (e2) {
+      debugPrint('❌ Incrément total_sales échoué: $e2');
     }
   }
 

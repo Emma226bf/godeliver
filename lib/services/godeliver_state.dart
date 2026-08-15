@@ -145,6 +145,34 @@ class GoDeliverState extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ─── Préférences locales (Thème et Langue) ──────────────────────────────
+  String _selectedTheme = 'Clair';
+  String get selectedTheme => _selectedTheme;
+  void setTheme(String theme) async {
+    _selectedTheme = theme;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('selected_theme', theme);
+  }
+
+  String _selectedLanguage = 'Français';
+  String get selectedLanguage => _selectedLanguage;
+  void setLanguage(String lang) async {
+    _selectedLanguage = lang;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('selected_language', lang);
+  }
+
+  String _selectedPaymentMethod = 'Orange Money';
+  String get selectedPaymentMethod => _selectedPaymentMethod;
+  void setPaymentMethod(String method) async {
+    _selectedPaymentMethod = method;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('selected_payment_method', method);
+  }
+
   // ─── Utilisateur simulé persistant ───────────────────────────────────────────────
   String? currentUserFullName;
   String? currentUserEmail;
@@ -160,6 +188,10 @@ class GoDeliverState extends ChangeNotifier {
     currentUserPhone = prefs.getString('user_phone');
     currentUserAddress = prefs.getString('user_address');
     currentUserAvatarBase64 = prefs.getString('user_avatar');
+    
+    _selectedTheme = prefs.getString('selected_theme') ?? 'Clair';
+    _selectedLanguage = prefs.getString('selected_language') ?? 'Français';
+    _selectedPaymentMethod = prefs.getString('selected_payment_method') ?? 'Orange Money';
     notifyListeners();
   }
 
@@ -270,11 +302,12 @@ class GoDeliverState extends ChangeNotifier {
         return rid == livreurId || (rid == null && statut == 'en_attente');
       }).toList();
 
-      final oldLength = _demandes.length;
+      final oldIds = _demandes.map((e) => '${e.id}_${e.statut}').join(',');
       _demandes = filteredRows.map((e) => DemandeLivraison.fromMap(e)).toList();
+      final newIds = _demandes.map((e) => '${e.id}_${e.statut}').join(',');
       
       // On ne loggue et notifie que si les données ont changé pour économiser les ressources
-      if (_demandes.length != oldLength) {
+      if (oldIds != newIds) {
         debugPrint("🟢 [FETCH] Commandes en attente après filtrage : ${demandesEnAttente.length}");
         notifyListeners();
       }

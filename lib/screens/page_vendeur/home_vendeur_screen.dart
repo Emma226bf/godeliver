@@ -290,23 +290,16 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
           child: Column(
             children: [
               _buildTopBar(w),
-              // Contenu scrollable
-              Expanded(
-                child: SingleChildScrollView(
-                  physics: const BouncingScrollPhysics(),
-                  padding: const EdgeInsets.only(bottom: 20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const SizedBox(height: 16),
-                      _buildBannerCarousel(),
-                      const SizedBox(height: 20),
-                      _buildCarteRechercherLivreur(),
-                      const SizedBox(height: 24),
-                      _buildMaBoutiqueSection(),
-                    ],
-                  ),
-                ),
+              const SizedBox(height: 12),
+              // On remet la partie Annonces / Bannières
+              _buildBannerCarousel(),
+              const SizedBox(height: 12),
+              // On remet le bouton Trouver un livreur
+              _buildCarteRechercherLivreur(),
+              const SizedBox(height: 16),
+              // Le tableau de bord et le contenu de la boutique s'affichent juste en dessous
+              const Expanded(
+                child: InterfaceVendeurScreen(isEmbedded: true),
               ),
             ],
           ),

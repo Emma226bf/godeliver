@@ -1,29 +1,25 @@
 import 'package:flutter/material.dart';
-
-class Message {
-  final String id;
-  final String contenu;
-  final bool estMoi;
-  final String heure;
-  final bool lu;
-
-  Message({
-    required this.id,
-    required this.contenu,
-    required this.estMoi,
-    required this.heure,
-    required this.lu,
-  });
-}
+import '../../services/supabase_service.dart';
 
 class ChatScreen extends StatefulWidget {
   final String nomInterlocuteur;
   final bool interlocuteurDisponible;
 
+  /// ID de l'interlocuteur pour une conversation privée (ex: client,
+  /// livreur). Laisser à null pour une conversation avec le Support
+  /// (admin) — dans ce cas les messages envoyés ont `receiver_id: null`
+  /// et sont routés vers l'admin côté backend.
+  final String? interlocuteurId;
+
+  /// Libellé optionnel affiché sous le nom (ex: "Acheteur", "Support").
+  final String? roleInterlocuteur;
+
   const ChatScreen({
     super.key,
     required this.nomInterlocuteur,
     required this.interlocuteurDisponible,
+    this.interlocuteurId,
+    this.roleInterlocuteur,
   });
 
   @override
@@ -33,87 +29,58 @@ class ChatScreen extends StatefulWidget {
 class _ChatScreenState extends State<ChatScreen> {
   final TextEditingController _messageController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
+  bool _isSending = false;
 
-  final List<Message> _messages = [
-    Message(
-      id: '1',
-      contenu: 'Bonjour ! Je suis en route pour récupérer votre colis.',
-      estMoi: false,
-      heure: '10:32',
-      lu: true,
-    ),
-    Message(
-      id: '2',
-      contenu: 'Bonjour ! Merci, je vous attends.',
-      estMoi: true,
-      heure: '10:33',
-      lu: true,
-    ),
-    Message(
-      id: '3',
-      contenu: 'Je serai là dans environ 10 minutes.',
-      estMoi: false,
-      heure: '10:34',
-      lu: true,
-    ),
-    Message(
-      id: '4',
-      contenu: 'D\'accord, merci !',
-      estMoi: true,
-      heure: '10:35',
-      lu: true,
-    ),
-  ];
+  String? get _myId => SupabaseService.client.auth.currentUser?.id;
 
-  void _envoyerMessage() {
+  @override
+  void initState() {
+    super.initState();
+    // Marque les messages de cet interlocuteur comme lus à l'ouverture,
+    // seulement pertinent pour une conversation privée (on connaît
+    // l'expéditeur). Pour le Support, on laisse tel quel pour l'instant.
+    if (widget.interlocuteurId != null) {
+      SupabaseService.markConversationAsRead(widget.interlocuteurId!);
+    }
+  }
+
+  Future<void> _envoyerMessage() async {
     final texte = _messageController.text.trim();
-    if (texte.isEmpty) return;
+    if (texte.isEmpty || _isSending) return;
 
-    setState(() {
-      _messages.add(
-        Message(
-          id: DateTime.now().millisecondsSinceEpoch.toString(),
-          contenu: texte,
-          estMoi: true,
-          heure:
-              '${DateTime.now().hour}:${DateTime.now().minute.toString().padLeft(2, '0')}',
-          lu: false,
-        ),
+    setState(() => _isSending = true);
+    _messageController.clear();
+
+    try {
+      await SupabaseService.sendMessage(
+        content: texte,
+        receiverId: widget.interlocuteurId,
+        subject: widget.interlocuteurId == null
+            ? 'Message Support'
+            : 'Message',
       );
-      _messageController.clear();
-    });
-
-    // Scroll vers le bas
-    Future.delayed(const Duration(milliseconds: 100), () {
-      _scrollController.animateTo(
-        _scrollController.position.maxScrollExtent,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeOut,
-      );
-    });
-
-    // Simuler réponse automatique
-    Future.delayed(const Duration(seconds: 2), () {
+    } catch (e) {
       if (mounted) {
-        setState(() {
-          _messages.add(
-            Message(
-              id: DateTime.now().millisecondsSinceEpoch.toString(),
-              contenu: 'Message reçu, merci !',
-              estMoi: false,
-              heure:
-                  '${DateTime.now().hour}:${DateTime.now().minute.toString().padLeft(2, '0')}',
-              lu: false,
-            ),
-          );
-        });
-        Future.delayed(const Duration(milliseconds: 100), () {
-          _scrollController.animateTo(
-            _scrollController.position.maxScrollExtent,
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeOut,
-          );
-        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text("Échec de l'envoi : $e"),
+            backgroundColor: Colors.red,
+          ),
+        );
+        // On remet le texte dans le champ pour ne pas le perdre.
+        _messageController.text = texte;
+      }
+    } finally {
+      if (mounted) setState(() => _isSending = false);
+    }
+
+    Future.delayed(const Duration(milliseconds: 150), () {
+      if (_scrollController.hasClients) {
+        _scrollController.animateTo(
+          _scrollController.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOut,
+        );
       }
     });
   }
@@ -123,6 +90,16 @@ class _ChatScreenState extends State<ChatScreen> {
     _messageController.dispose();
     _scrollController.dispose();
     super.dispose();
+  }
+
+  String _formatHeure(dynamic rawDate) {
+    if (rawDate == null) return '';
+    try {
+      final dt = DateTime.parse(rawDate.toString()).toLocal();
+      return '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
+    } catch (_) {
+      return '';
+    }
   }
 
   @override
@@ -160,64 +137,104 @@ class _ChatScreenState extends State<ChatScreen> {
                     fontSize: 15,
                   ),
                 ),
-                Row(
-                  children: [
-                    Container(
-                      width: 7,
-                      height: 7,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: widget.interlocuteurDisponible
-                            ? const Color(0xFF43A047)
-                            : Colors.grey,
+                if (widget.roleInterlocuteur != null)
+                  Text(
+                    widget.roleInterlocuteur!,
+                    style: const TextStyle(color: Colors.white70, fontSize: 11),
+                  )
+                else
+                  Row(
+                    children: [
+                      Container(
+                        width: 7,
+                        height: 7,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: widget.interlocuteurDisponible
+                              ? const Color(0xFF43A047)
+                              : Colors.grey,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      widget.interlocuteurDisponible
-                          ? 'En ligne'
-                          : 'Hors ligne',
-                      style: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 11,
+                      const SizedBox(width: 4),
+                      Text(
+                        widget.interlocuteurDisponible
+                            ? 'En ligne'
+                            : 'Hors ligne',
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 11,
+                        ),
                       ),
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
               ],
             ),
           ],
         ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.phone, color: Colors.white),
-            onPressed: () {},
-          ),
-          IconButton(
-            icon: const Icon(Icons.more_vert, color: Colors.white),
-            onPressed: () {},
-          ),
-        ],
       ),
       body: Column(
         children: [
-          // ── Messages ──
+          // ── Messages (temps quasi-réel via Supabase) ──
           Expanded(
-            child: ListView.builder(
-              controller: _scrollController,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              itemCount: _messages.length,
-              itemBuilder: (context, index) {
-                final message = _messages[index];
-                final bool afficherDate =
-                    index == 0 || _messages[index - 1].heure != message.heure;
+            child: StreamBuilder<List<Map<String, dynamic>>>(
+              stream: SupabaseService.getConversationStream(
+                otherUserId: widget.interlocuteurId,
+              ),
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (snapshot.hasError) {
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        'Erreur de chargement des messages : ${snapshot.error}',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: Colors.red, fontSize: 12),
+                      ),
+                    ),
+                  );
+                }
+                final messages = snapshot.data ?? [];
+                if (messages.isEmpty) {
+                  return Center(
+                    child: Text(
+                      widget.interlocuteurId == null
+                          ? 'Aucun message pour le moment.\nÉcrivez au support pour commencer.'
+                          : 'Aucun message pour le moment.',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.grey, fontSize: 13),
+                    ),
+                  );
+                }
 
-                return Column(
-                  children: [
-                    if (afficherDate && index == 0)
-                      _buildDateSeparator('Aujourd\'hui'),
-                    _buildBulle(message),
-                  ],
+                // Défilement automatique en bas après le rendu.
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (_scrollController.hasClients) {
+                    _scrollController.jumpTo(
+                      _scrollController.position.maxScrollExtent,
+                    );
+                  }
+                });
+
+                return ListView.builder(
+                  controller: _scrollController,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  itemCount: messages.length,
+                  itemBuilder: (context, index) {
+                    final msg = messages[index];
+                    final bool estMoi = msg['sender_id'] == _myId;
+                    return _buildBulle(
+                      contenu: (msg['content'] as String?) ?? '',
+                      estMoi: estMoi,
+                      heure: _formatHeure(msg['created_at']),
+                      lu: msg['is_read'] == true,
+                    );
+                  },
                 );
               },
             ),
@@ -230,36 +247,20 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
-  Widget _buildDateSeparator(String date) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Row(
-        children: [
-          Expanded(child: Divider(color: Colors.grey.shade300)),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            child: Text(
-              date,
-              style: const TextStyle(fontSize: 11, color: Colors.grey),
-            ),
-          ),
-          Expanded(child: Divider(color: Colors.grey.shade300)),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildBulle(Message message) {
+  Widget _buildBulle({
+    required String contenu,
+    required bool estMoi,
+    required String heure,
+    required bool lu,
+  }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(
-        mainAxisAlignment: message.estMoi
-            ? MainAxisAlignment.end
-            : MainAxisAlignment.start,
+        mainAxisAlignment:
+            estMoi ? MainAxisAlignment.end : MainAxisAlignment.start,
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          // Avatar interlocuteur
-          if (!message.estMoi) ...[
+          if (!estMoi) ...[
             Container(
               width: 30,
               height: 30,
@@ -275,8 +276,6 @@ class _ChatScreenState extends State<ChatScreen> {
             ),
             const SizedBox(width: 6),
           ],
-
-          // Bulle message
           Flexible(
             child: Container(
               constraints: BoxConstraints(
@@ -284,14 +283,14 @@ class _ChatScreenState extends State<ChatScreen> {
               ),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
-                color: message.estMoi ? const Color(0xFF2979FF) : Colors.white,
+                color: estMoi ? const Color(0xFF2979FF) : Colors.white,
                 borderRadius: BorderRadius.only(
                   topLeft: const Radius.circular(16),
                   topRight: const Radius.circular(16),
-                  bottomLeft: message.estMoi
+                  bottomLeft: estMoi
                       ? const Radius.circular(16)
                       : const Radius.circular(4),
-                  bottomRight: message.estMoi
+                  bottomRight: estMoi
                       ? const Radius.circular(4)
                       : const Radius.circular(16),
                 ),
@@ -304,16 +303,13 @@ class _ChatScreenState extends State<ChatScreen> {
                 ],
               ),
               child: Column(
-                crossAxisAlignment: message.estMoi
-                    ? CrossAxisAlignment.end
-                    : CrossAxisAlignment.start,
+                crossAxisAlignment:
+                    estMoi ? CrossAxisAlignment.end : CrossAxisAlignment.start,
                 children: [
                   Text(
-                    message.contenu,
+                    contenu,
                     style: TextStyle(
-                      color: message.estMoi
-                          ? Colors.white
-                          : const Color(0xFF1A1A2E),
+                      color: estMoi ? Colors.white : const Color(0xFF1A1A2E),
                       fontSize: 13,
                       height: 1.4,
                     ),
@@ -323,18 +319,18 @@ class _ChatScreenState extends State<ChatScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        message.heure,
+                        heure,
                         style: TextStyle(
                           fontSize: 10,
-                          color: message.estMoi ? Colors.white60 : Colors.grey,
+                          color: estMoi ? Colors.white60 : Colors.grey,
                         ),
                       ),
-                      if (message.estMoi) ...[
+                      if (estMoi) ...[
                         const SizedBox(width: 4),
                         Icon(
-                          message.lu ? Icons.done_all : Icons.done,
+                          lu ? Icons.done_all : Icons.done,
                           size: 14,
-                          color: message.lu ? Colors.white : Colors.white60,
+                          color: lu ? Colors.white : Colors.white60,
                         ),
                       ],
                     ],
@@ -343,9 +339,7 @@ class _ChatScreenState extends State<ChatScreen> {
               ),
             ),
           ),
-
-          // Espace côté droit
-          if (message.estMoi) const SizedBox(width: 6),
+          if (estMoi) const SizedBox(width: 6),
         ],
       ),
     );
@@ -367,26 +361,6 @@ class _ChatScreenState extends State<ChatScreen> {
       child: SafeArea(
         child: Row(
           children: [
-            // Bouton emoji/fichier
-            GestureDetector(
-              onTap: () {},
-              child: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: const Color(0xFFF5F7FA),
-                ),
-                child: const Icon(
-                  Icons.emoji_emotions_outlined,
-                  color: Colors.grey,
-                  size: 22,
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-
-            // Champ texte
             Expanded(
               child: Container(
                 decoration: BoxDecoration(
@@ -412,22 +386,30 @@ class _ChatScreenState extends State<ChatScreen> {
               ),
             ),
             const SizedBox(width: 8),
-
-            // Bouton envoyer
             GestureDetector(
-              onTap: _envoyerMessage,
+              onTap: _isSending ? null : _envoyerMessage,
               child: Container(
                 width: 44,
                 height: 44,
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: Color(0xFF2979FF),
+                  color: _isSending
+                      ? const Color(0xFF2979FF).withValues(alpha: 0.5)
+                      : const Color(0xFF2979FF),
                 ),
-                child: const Icon(
-                  Icons.send_rounded,
-                  color: Colors.white,
-                  size: 20,
-                ),
+                child: _isSending
+                    ? const Padding(
+                        padding: EdgeInsets.all(12),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(
+                        Icons.send_rounded,
+                        color: Colors.white,
+                        size: 20,
+                      ),
               ),
             ),
           ],

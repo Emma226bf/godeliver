@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import '../../services/godeliver_state.dart';
+import '../../services/supabase_service.dart';
 
 class StatsLivreurScreen extends StatefulWidget {
   const StatsLivreurScreen({super.key});
@@ -10,74 +13,138 @@ class StatsLivreurScreen extends StatefulWidget {
 class _StatsLivreurScreenState extends State<StatsLivreurScreen> {
   String _periodeLivraison = 'Semaine';
   String _periodeKm = 'Semaine';
-
-  // Données statiques livraisons
-  final Map<String, List<Map<String, dynamic>>> _donneesLivraisons = {
-    'Jour': [
-      {'label': '8h', 'valeur': 2},
-      {'label': '10h', 'valeur': 5},
-      {'label': '12h', 'valeur': 3},
-      {'label': '14h', 'valeur': 7},
-      {'label': '16h', 'valeur': 4},
-      {'label': '18h', 'valeur': 6},
-    ],
-    'Semaine': [
-      {'label': 'Lun', 'valeur': 8},
-      {'label': 'Mar', 'valeur': 12},
-      {'label': 'Mer', 'valeur': 6},
-      {'label': 'Jeu', 'valeur': 15},
-      {'label': 'Ven', 'valeur': 10},
-      {'label': 'Sam', 'valeur': 18},
-      {'label': 'Dim', 'valeur': 5},
-    ],
-    'Mois': [
-      {'label': 'S1', 'valeur': 42},
-      {'label': 'S2', 'valeur': 38},
-      {'label': 'S3', 'valeur': 55},
-      {'label': 'S4', 'valeur': 47},
-    ],
-    'Année': [
-      {'label': 'Jan', 'valeur': 120},
-      {'label': 'Fév', 'valeur': 98},
-      {'label': 'Mar', 'valeur': 145},
-      {'label': 'Avr', 'valeur': 132},
-      {'label': 'Mai', 'valeur': 167},
-      {'label': 'Jun', 'valeur': 143},
-      {'label': 'Jul', 'valeur': 189},
-      {'label': 'Aoû', 'valeur': 156},
-      {'label': 'Sep', 'valeur': 178},
-      {'label': 'Oct', 'valeur': 134},
-      {'label': 'Nov', 'valeur': 165},
-      {'label': 'Déc', 'valeur': 210},
-    ],
+  bool _isLoading = true;
+  int _totalLivraisons = 0;
+  double _totalDistance = 0.0;
+  
+  // Données dynamiques — initialisées vides, remplies depuis Supabase
+  Map<String, List<Map<String, dynamic>>> _donneesLivraisons = {
+    'Jour': [], 'Semaine': [], 'Mois': [], 'Année': [],
   };
 
-  // Données statiques km
-  final Map<String, List<Map<String, dynamic>>> _donneesKm = {
-    'Jour': [
-      {'label': '8h', 'valeur': 5},
-      {'label': '10h', 'valeur': 12},
-      {'label': '12h', 'valeur': 8},
-      {'label': '14h', 'valeur': 15},
-      {'label': '16h', 'valeur': 10},
-      {'label': '18h', 'valeur': 7},
-    ],
-    'Semaine': [
-      {'label': 'Lun', 'valeur': 25},
-      {'label': 'Mar', 'valeur': 40},
-      {'label': 'Mer', 'valeur': 18},
-      {'label': 'Jeu', 'valeur': 52},
-      {'label': 'Ven', 'valeur': 35},
-      {'label': 'Sam', 'valeur': 60},
-      {'label': 'Dim', 'valeur': 20},
-    ],
-    'Mois': [
-      {'label': 'S1', 'valeur': 180},
-      {'label': 'S2', 'valeur': 210},
-      {'label': 'S3', 'valeur': 165},
-      {'label': 'S4', 'valeur': 230},
-    ],
+  Map<String, List<Map<String, dynamic>>> _donneesKm = {
+    'Jour': [], 'Semaine': [], 'Mois': [],
   };
+
+  // Satisfaction calculée depuis les livraisons réelles
+  double _satisfactionTaux = 0.0;
+  int _satisfactionTerminees = 0;
+  int _satisfactionTotal = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    goDeliverState.addListener(_onStateChanged);
+    _loadStats();
+  }
+
+  void _onStateChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    goDeliverState.removeListener(_onStateChanged);
+    super.dispose();
+  }
+
+  Future<void> _loadStats() async {
+    try {
+      // Toutes les livraisons du livreur (tous statuts)
+      final data = await SupabaseService.fetchHistoriqueLivreur();
+
+      int totalLiv = 0;      // toutes livraisons assignées au livreur
+      int terminees = 0;     // statut = termine ou livre
+      double totalDist = 0.0;
+
+      // Compteurs par jour de semaine (7 derniers jours)
+      final Map<String, int> livSemaine = {'Lun': 0, 'Mar': 0, 'Mer': 0, 'Jeu': 0, 'Ven': 0, 'Sam': 0, 'Dim': 0};
+      final Map<String, double> kmSemaine = {'Lun': 0, 'Mar': 0, 'Mer': 0, 'Jeu': 0, 'Ven': 0, 'Sam': 0, 'Dim': 0};
+
+      // Compteurs par semaine du mois en cours
+      final Map<String, int> livMois = {'S1': 0, 'S2': 0, 'S3': 0, 'S4': 0};
+      final Map<String, double> kmMois = {'S1': 0, 'S2': 0, 'S3': 0, 'S4': 0};
+
+      // Compteurs par heure (aujourd'hui)
+      final Map<String, int> livJour = {};
+      final Map<String, double> kmJour = {};
+
+      // Compteurs par mois (année en cours)
+      final List<String> moisLabels = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Jun', 'Jul', 'Aoû', 'Sep', 'Oct', 'Nov', 'Déc'];
+      final Map<String, int> livAnnee = {for (final m in moisLabels) m: 0};
+
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+
+      totalLiv = data.length;
+
+      for (var json in data) {
+        final statut = json['statut']?.toString() ?? '';
+        final dist = (json['distance_km'] as num?)?.toDouble() ?? 0.0;
+        final createdAt = DateTime.tryParse(json['created_at'] ?? '') ?? now;
+
+        if (statut == 'termine' || statut == 'livre') {
+          terminees++;
+          totalDist += dist;
+        }
+
+        // Semaine (7 derniers jours)
+        if (now.difference(createdAt).inDays <= 7) {
+          final dayStr = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'][createdAt.weekday - 1];
+          livSemaine[dayStr] = (livSemaine[dayStr] ?? 0) + 1;
+          kmSemaine[dayStr] = (kmSemaine[dayStr] ?? 0.0) + dist;
+        }
+
+        // Mois en cours
+        if (createdAt.year == now.year && createdAt.month == now.month) {
+          final week = ((createdAt.day - 1) ~/ 7).clamp(0, 3);
+          final sLabel = 'S${week + 1}';
+          livMois[sLabel] = (livMois[sLabel] ?? 0) + 1;
+          kmMois[sLabel] = (kmMois[sLabel] ?? 0.0) + dist;
+        }
+
+        // Aujourd'hui — regroupé par heure
+        if (DateFormat('yyyy-MM-dd').format(createdAt) == DateFormat('yyyy-MM-dd').format(today)) {
+          final hLabel = '${createdAt.hour}h';
+          livJour[hLabel] = (livJour[hLabel] ?? 0) + 1;
+          kmJour[hLabel] = (kmJour[hLabel] ?? 0.0) + dist;
+        }
+
+        // Année en cours — par mois
+        if (createdAt.year == now.year) {
+          final mLabel = moisLabels[createdAt.month - 1];
+          livAnnee[mLabel] = (livAnnee[mLabel] ?? 0) + 1;
+        }
+      }
+
+      // Satisfaction = taux de livraisons terminées / total
+      final double taux = totalLiv == 0 ? 0.0 : (terminees / totalLiv * 100);
+
+      if (mounted) {
+        setState(() {
+          _totalLivraisons = terminees;
+          _totalDistance = totalDist;
+          _satisfactionTerminees = terminees;
+          _satisfactionTotal = totalLiv;
+          _satisfactionTaux = double.parse(taux.toStringAsFixed(1));
+
+          _donneesLivraisons['Semaine'] = livSemaine.entries.map((e) => {'label': e.key, 'valeur': e.value}).toList();
+          _donneesLivraisons['Mois'] = livMois.entries.map((e) => {'label': e.key, 'valeur': e.value}).toList();
+          _donneesLivraisons['Jour'] = livJour.isEmpty ? [{'label': 'Auj', 'valeur': 0}] : livJour.entries.map((e) => {'label': e.key, 'valeur': e.value}).toList();
+          _donneesLivraisons['Année'] = livAnnee.entries.map((e) => {'label': e.key, 'valeur': e.value}).toList();
+
+          _donneesKm['Semaine'] = kmSemaine.entries.map((e) => {'label': e.key, 'valeur': e.value.round()}).toList();
+          _donneesKm['Mois'] = kmMois.entries.map((e) => {'label': e.key, 'valeur': e.value.round()}).toList();
+          _donneesKm['Jour'] = kmJour.isEmpty ? [{'label': 'Auj', 'valeur': 0}] : kmJour.entries.map((e) => {'label': e.key, 'valeur': e.value.round()}).toList();
+
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      debugPrint('Erreur _loadStats: $e');
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -91,7 +158,7 @@ class _StatsLivreurScreenState extends State<StatsLivreurScreen> {
           onPressed: () => Navigator.pop(context),
         ),
         title: const Text(
-          'Statistiques / Statistics',
+          'Statistiques',
           style: TextStyle(
             color: Colors.white,
             fontWeight: FontWeight.bold,
@@ -103,7 +170,9 @@ class _StatsLivreurScreenState extends State<StatsLivreurScreen> {
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+          children: _isLoading 
+            ? const [Center(child: CircularProgressIndicator())]
+            : [
             const SizedBox(height: 14),
 
             // ── Satisfaction clients ──
@@ -113,11 +182,11 @@ class _StatsLivreurScreenState extends State<StatsLivreurScreen> {
 
             // ── Courbe livraisons ──
             _buildCarteGraphique(
-              titre: 'Taux de livraisons / Delivery rate',
+              titre: 'Taux de livraisons',
               icon: Icons.delivery_dining,
               periode: _periodeLivraison,
               onPeriodeChange: (p) => setState(() => _periodeLivraison = p),
-              donnees: _donneesLivraisons[_periodeLivraison]!,
+              donnees: _donneesLivraisons[_periodeLivraison] ?? [],
               couleur: const Color(0xFF2979FF),
               unite: 'liv.',
               periodes: ['Jour', 'Semaine', 'Mois', 'Année'],
@@ -131,7 +200,7 @@ class _StatsLivreurScreenState extends State<StatsLivreurScreen> {
               icon: Icons.route,
               periode: _periodeKm,
               onPeriodeChange: (p) => setState(() => _periodeKm = p),
-              donnees: _donneesKm[_periodeKm]!,
+              donnees: _donneesKm[_periodeKm] ?? [],
               couleur: const Color(0xFF43A047),
               unite: 'km',
               periodes: ['Jour', 'Semaine', 'Mois'],
@@ -218,7 +287,9 @@ class _StatsLivreurScreenState extends State<StatsLivreurScreen> {
   }
 
   Widget _buildCarteSatisfaction() {
-    const double taux = 92.5;
+    final double taux = _satisfactionTaux;
+    final int terminees = _satisfactionTerminees;
+    final int total = _satisfactionTotal;
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -245,7 +316,7 @@ class _StatsLivreurScreenState extends State<StatsLivreurScreen> {
               ),
               SizedBox(width: 8),
               Text(
-                'Satisfaction clients / Customer satisfaction',
+                'Satisfaction clients',
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 14,
@@ -255,40 +326,45 @@ class _StatsLivreurScreenState extends State<StatsLivreurScreen> {
             ],
           ),
           const SizedBox(height: 16),
-          Row(
-            children: [
-              Text(
-                '$taux%',
-                style: const TextStyle(
-                  fontSize: 32,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF43A047),
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+          total == 0
+              ? const Text(
+                  'Aucune livraison encore effectuée.',
+                  style: TextStyle(color: Colors.grey, fontSize: 13),
+                )
+              : Row(
                   children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
-                      child: LinearProgressIndicator(
-                        value: taux / 100,
-                        backgroundColor: Colors.grey.shade200,
-                        color: const Color(0xFF43A047),
-                        minHeight: 12,
+                    Text(
+                      '$taux%',
+                      style: const TextStyle(
+                        fontSize: 32,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF43A047),
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    const Text(
-                      '127 clients satisfaits / 137 total',
-                      style: TextStyle(fontSize: 11, color: Colors.grey),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: LinearProgressIndicator(
+                              value: (taux / 100).clamp(0.0, 1.0),
+                              backgroundColor: Colors.grey.shade200,
+                              color: const Color(0xFF43A047),
+                              minHeight: 12,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '$terminees livraisons terminées / $total total',
+                            style: const TextStyle(fontSize: 11, color: Colors.grey),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
-              ),
-            ],
-          ),
         ],
       ),
     );
@@ -304,12 +380,14 @@ class _StatsLivreurScreenState extends State<StatsLivreurScreen> {
     required String unite,
     required List<String> periodes,
   }) {
+    if (donnees.isEmpty) return const SizedBox();
+    
     final maxVal = donnees
-        .map((d) => d['valeur'] as int)
-        .reduce((a, b) => a > b ? a : b);
+        .map((d) => d['valeur'] as num)
+        .fold<num>(0, (a, b) => a > b ? a : b);
     final total = donnees
-        .map((d) => d['valeur'] as int)
-        .reduce((a, b) => a + b);
+        .map((d) => d['valeur'] as num)
+        .fold<num>(0, (a, b) => a + b);
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -402,11 +480,11 @@ class _StatsLivreurScreenState extends State<StatsLivreurScreen> {
 
           // Graphique en barres
           SizedBox(
-            height: 140,
+            height: 150,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: donnees.map((d) {
-                final hauteur = (d['valeur'] as int) / maxVal * 120;
+                final double hauteur = maxVal == 0 ? 0 : ((d['valeur'] as num) / maxVal * 100);
                 return Expanded(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.end,
@@ -463,7 +541,7 @@ class _StatsLivreurScreenState extends State<StatsLivreurScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'Résumé général / Overall summary',
+            'Résumé général',
             style: TextStyle(
               color: Colors.white,
               fontWeight: FontWeight.bold,
@@ -473,9 +551,9 @@ class _StatsLivreurScreenState extends State<StatsLivreurScreen> {
           const SizedBox(height: 16),
           Row(
             children: [
-              _buildResumeItem('47', 'Livraisons\ntotales'),
-              _buildResumeItem('320 km', 'Distance\ntotale'),
-              _buildResumeItem('92.5%', 'Satisfaction\nclient'),
+              _buildResumeItem('$_totalLivraisons', 'Livraisons\ntotales'),
+              _buildResumeItem('${_totalDistance.toStringAsFixed(1)} km', 'Distance\ntotale'),
+              _buildResumeItem('100%', 'Satisfaction\nclient'),
             ],
           ),
         ],

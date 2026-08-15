@@ -85,6 +85,25 @@ class NotificationTriggers {
   }
 
   // ════════════════════════════════════════════════════════════════
+  // DEMANDE DIRECTE AU LIVREUR CHOISI (sans passer par la DB orders)
+  // L'acheteur a sélectionné un livreur → notification ciblée uniquement
+  // ════════════════════════════════════════════════════════════════
+  static Future<void> demandeDirecte({
+    required String orderId,
+    required String livreurId,
+    required String adresse,
+    required String montant,
+  }) async {
+    // Notifier UNIQUEMENT le livreur ciblé (pas tous les livreurs)
+    await NotificationService.nouvelleDemandeLivreur(
+      livreurId: livreurId,
+      orderId: orderId,
+      adresse: adresse,
+      montant: montant,
+    );
+  }
+
+  // ════════════════════════════════════════════════════════════════
   // ACHETEUR SOUMET UNE NOUVELLE DEMANDE DE LIVRAISON
   // ════════════════════════════════════════════════════════════════
   static Future<void> nouvelleDemande({

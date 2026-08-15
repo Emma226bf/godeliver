@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import '../../services/supabase_service.dart';
 import '../../services/godeliver_state.dart';
 import 'page_connexion/login_screen.dart';
