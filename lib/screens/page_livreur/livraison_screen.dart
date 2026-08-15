@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'dart:async';
 
 import 'dart:math';
 import 'detail_livraison_screen.dart';
@@ -64,7 +65,7 @@ class _LivraisonScreenState extends State<LivraisonScreen>
     setState(() {});
     try {
       await NotificationTriggers.livreurRefuse(orderId);
-await SupabaseService.client.from('orders').update({'statut': 'annule'}).eq('id', orderId);
+      await SupabaseService.client.from('livraisons').update({'statut': 'annule'}).eq('id', orderId);
       // Update status locally
       setState(() {
         final idx = _livraisons.indexWhere((l) => l.id == orderId);
@@ -94,93 +95,84 @@ await SupabaseService.client.from('orders').update({'statut': 'annule'}).eq('id'
     setState(() {});
   }
 
-  final List<Livraison> _livraisons = [
-    Livraison(
-      id: 'LIV001',
-      nomClient: 'Aminata Ouédraogo',
-      adresseDepart: 'Secteur 15, Ouagadougou',
-      adresseArrivee: 'SIAO, Ouagadougou',
-      natureColis: 'Documents administratifs',
-      urgence: 'urgent',
-      statut: 'en_attente',
-      montant: 2500,
-      date: 'Aujourd\'hui',
-      heure: '10:30',
-      telephone: '+226 70 12 34 56',
-      distanceKm: 3.5,
-      tempsEstimeMin: 12,
-    ),
-    Livraison(
-      id: 'LIV002',
-      nomClient: 'Boureima Sawadogo',
-      adresseDepart: 'Patte d\'Oie, Ouagadougou',
-      adresseArrivee: 'Pissy, Ouagadougou',
-      natureColis: 'Médicaments fragiles',
-      urgence: 'urgent',
-      statut: 'en_cours',
-      montant: 3000,
-      date: 'Aujourd\'hui',
-      heure: '09:15',
-      telephone: '+226 76 98 76 54',
-      distanceKm: 8.2,
-      tempsEstimeMin: 25,
-      codeConfirmation: '54321',
-    ),
-    Livraison(
-      id: 'LIV003',
-      nomClient: 'Fatimata Kaboré',
-      adresseDepart: 'Gounghin, Ouagadougou',
-      adresseArrivee: 'Ouaga 2000, Ouagadougou',
-      natureColis: 'Vêtements et chaussures',
-      urgence: 'normal',
-      statut: 'en_attente',
-      montant: 1500,
-      date: 'Aujourd\'hui',
-      heure: '11:00',
-      telephone: '+226 65 43 21 09',
-      distanceKm: 15.0,
-      tempsEstimeMin: 40,
-    ),
-    Livraison(
-      id: 'LIV004',
-      nomClient: 'Issouf Traoré',
-      adresseDepart: 'Zone du Bois, Ouagadougou',
-      adresseArrivee: 'Wemtenga, Ouagadougou',
-      natureColis: 'Matériel informatique',
-      urgence: 'pas_presse',
-      statut: 'termine',
-      montant: 4000,
-      date: 'Hier',
-      heure: '14:30',
-      telephone: '+226 71 11 22 33',
-      distanceKm: 6.8,
-      tempsEstimeMin: 20,
-    ),
-    Livraison(
-      id: 'LIV005',
-      nomClient: 'Mariam Compaoré',
-      adresseDepart: 'Dassasgho, Ouagadougou',
-      adresseArrivee: 'Tampouy, Ouagadougou',
-      natureColis: 'Produits alimentaires',
-      urgence: 'normal',
-      statut: 'annule',
-      montant: 2000,
-      date: 'Hier',
-      heure: '16:45',
-      telephone: '+226 79 55 66 77',
-      distanceKm: 12.3,
-      tempsEstimeMin: 35,
-    ),
-  ];
+  final List<Livraison> _livraisons = [];
+
+  StreamSubscription<List<Map<String, dynamic>>>? _orderSubscription;
+
+  void _subscribeToOrders() {
+    _orderSubscription = SupabaseService.client
+        .from('livraisons')
+        .stream(primaryKey: ['id'])
+        .order('created_at', ascending: true)
+        .listen((List<Map<String, dynamic>> data) {
+      final List<Livraison> loaded = data.map((row) {
+        String natureColis = 'Colis';
+        final articles = row['articles'] as List<dynamic>?;
+        if (articles != null && articles.isNotEmpty) {
+          final names = articles.map((a) {
+            if (a is Map) {
+              final qty = a['quantity'] ?? a['quantite'] ?? 1;
+              final name = a['name'] ?? a['nom'] ?? 'Article';
+              return '${qty}x $name';
+            }
+            return a.toString();
+          }).toList();
+          natureColis = names.join(', ');
+        } else if (row['nature_colis'] != null) {
+           natureColis = row['nature_colis'].toString();
+        }
+
+        String heureStr = '';
+        String dateStr = '';
+        final createdAt = row['created_at']?.toString();
+        if (createdAt != null) {
+          final date = DateTime.tryParse(createdAt);
+          if (date != null) {
+            heureStr = '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
+            dateStr = '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
+          }
+        }
+        
+        final montant = (row['montant_total'] ?? row['montant'] ?? 0).toDouble();
+
+        return Livraison(
+          id: row['id']?.toString() ?? '',
+          nomClient: row['acheteur_nom']?.toString() ?? 'Client',
+          adresseDepart: row['adresse_depart']?.toString() ?? 'Adresse du vendeur',
+          adresseArrivee: row['adresse_arrivee'] ?? row['adresse_livraison'] ?? row['adresse'] ?? 'Non spécifiée',
+          natureColis: natureColis,
+          urgence: row['urgence']?.toString() ?? 'normal',
+          statut: row['statut']?.toString() ?? row['status']?.toString() ?? 'en_attente',
+          montant: montant,
+          date: dateStr,
+          heure: heureStr,
+          telephone: row['telephone']?.toString() ?? '',
+          distanceKm: (row['distance'] ?? 0).toDouble(),
+          tempsEstimeMin: (row['temps_estime'] ?? 0).toInt(),
+          codeConfirmation: row['code_confirmation']?.toString() ?? Livraison.genererCode(),
+        );
+      }).toList();
+
+      if (mounted) {
+        setState(() {
+          _livraisons.clear();
+          _livraisons.addAll(loaded);
+        });
+      }
+    });
+  }
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 4, vsync: this);
+    _tabController.addListener(() => setState(() {}));
+    _subscribeToOrders();
   }
 
   @override
   void dispose() {
+    _orderSubscription?.cancel();
     _tabController.dispose();
     super.dispose();
   }
@@ -189,16 +181,19 @@ await SupabaseService.client.from('orders').update({'statut': 'annule'}).eq('id'
     List<Livraison> result = _livraisons;
 
     switch (_tabController.index) {
+      case 0:
+        result = result.where((l) => l.statut == 'acceptee').toList();
+        break;
       case 1:
         result = result
-            .where((l) => l.statut == 'en_cours' || l.statut == 'en_attente')
+            .where((l) => l.statut == 'en_cours' || l.statut == 'en_attente_livreur')
             .toList();
         break;
       case 2:
-        result = result.where((l) => l.statut == 'termine').toList();
+        result = result.where((l) => l.statut == 'termine' || l.statut == 'livre').toList();
         break;
       case 3:
-        result = result.where((l) => l.statut == 'annule').toList();
+        result = result.where((l) => l.statut == 'annule' || l.statut == 'refusee').toList();
         break;
     }
 
@@ -680,7 +675,7 @@ await SupabaseService.client.from('orders').update({'statut': 'annule'}).eq('id'
                       ),
                     ),
                     const Spacer(),
-                    if (livraison.statut == 'en_attente') ...[
+                    if (livraison.statut == 'acceptee') ...[
                       OutlinedButton(
                         onPressed: () => _refuserLivraison(livraison.id),
                         style: OutlinedButton.styleFrom(
@@ -797,7 +792,7 @@ await SupabaseService.client.from('orders').update({'statut': 'annule'}).eq('id'
     Color color = _couleurStatut(statut);
     String label;
     switch (statut) {
-      case 'en_attente':
+      case 'acceptee':
         label = '⏳ En attente';
         break;
       case 'en_cours':

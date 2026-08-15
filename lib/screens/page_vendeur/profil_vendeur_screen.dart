@@ -95,6 +95,11 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
   bool _isUploadingCover = false;
   String? _coverImageBase64;
 
+  // ── Statistiques boutique (chargées depuis la base) ──
+  int _produitsCount = 0;
+  int _ventesCount = 0;
+  double _walletBalance = 0.0;
+
   // ── Multi-comptes (acheteur / vendeur / livreur) ──
   // Le badge et le menu de changement de compte ne s'affichent QUE si
   // l'utilisateur possède réellement plus d'un rôle actif. Un vendeur
@@ -122,10 +127,8 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
   @override
   void initState() {
     super.initState();
-    _loadProfile();
-    _subscribeToProfileChanges();
 
-    // Determine guest status based on Supabase auth
+    // ⚠️ Doit être défini AVANT _loadProfile() sinon _isGuest=true bloque le chargement
     final currentUser = Supabase.instance.client.auth.currentUser;
     _isGuest = currentUser == null;
 
@@ -139,6 +142,9 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
     _telephoneController.addListener(_scheduleAutoSave);
     _adresseController.addListener(_scheduleAutoSave);
     _nomBoutiqueController.addListener(_scheduleAutoSave);
+
+    _loadProfile();
+    _subscribeToProfileChanges();
   }
 
   void _subscribeToProfileChanges() {
@@ -205,12 +211,38 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
       // implicite, vendeur/livreur dépendent de l'existence d'une
       // boutique/d'un véhicule en base).
       final activeRoles = await SupabaseService.getActiveRoles();
+
+      // Charger les statistiques réelles de la boutique et le solde
+      int produitsCount = 0;
+      int ventesCount = 0;
+      double walletBalance = 0.0;
+      try {
+        final shop = await SupabaseService.getSellerShopDetails();
+        if (shop != null) {
+          final shopId = shop['id']?.toString() ?? '';
+          if (shopId.isNotEmpty) {
+            final results = await Future.wait([
+              SupabaseService.fetchProductsByShopId(shopId),
+              SupabaseService.fetchOrdersByShopId(shopId),
+            ]);
+            produitsCount = results[0].length;
+            ventesCount = results[1].length;
+          }
+        }
+        walletBalance = await SupabaseService.getWalletBalance();
+      } catch (e) {
+        // En cas d'erreur, garder les valeurs à 0
+      }
+
       if (mounted) {
         setState(() {
           _profileData = profile;
           _email = user?.email;
           _isLoadingProfile = false;
           _activeRoles = activeRoles;
+          _produitsCount = produitsCount;
+          _ventesCount = ventesCount;
+          _walletBalance = walletBalance;
 
           _nomController.text =
               '${profile?['first_name'] ?? ''} ${profile?['last_name'] ?? ''}'.trim();
@@ -517,6 +549,7 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                   label: 'Rapports ventes',
                   onTap: () {
                     Navigator.pop(context);
+
                   },
                 ),
                 _buildDrawerItem(
@@ -950,8 +983,9 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                 _buildMenuItem(
                   icon: Icons.account_balance_wallet_outlined,
                   label: 'Portefeuille',
-                  trailing: const Text('45 000 FCFA',
-                      style: TextStyle(
+                  trailing: Text(
+                      '${_walletBalance.toStringAsFixed(0)} FCFA',
+                      style: const TextStyle(
                           color: _primaryColor,
                           fontWeight: FontWeight.bold)),
                   onTap: () => Navigator.push(context,
@@ -1485,9 +1519,9 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceAround,
           children: [
-            _buildStatItem('5', 'Produits', Icons.inventory_rounded),
+            _buildStatItem('$_produitsCount', 'Produits', Icons.inventory_rounded),
             _buildVerticalDivider(),
-            _buildStatItem('12', 'Ventes', Icons.shopping_bag_rounded),
+            _buildStatItem('$_ventesCount', 'Ventes', Icons.shopping_bag_rounded),
           ],
         ),
       ),
