@@ -1294,7 +1294,7 @@ class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
                       setState(() => _isLoading = true);
                       try {
                         await SupabaseService.client
-                            .from('orders')
+                            .from('livraisons')
                             .update({'statut': 'refusee'})
                             .eq('id', orderId);
                         _snack('Commande refusée', _red);
@@ -1317,7 +1317,7 @@ class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
                       setState(() => _isLoading = true);
                       try {
                         await SupabaseService.client
-                            .from('orders')
+                            .from('livraisons')
                             .update({'statut': 'acceptee'})
                             .eq('id', orderId);
                         _snack('Commande acceptée !', _green);
@@ -1340,10 +1340,8 @@ class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
                     onPressed: () async {
                       setState(() => _isLoading = true);
                       try {
-                        await SupabaseService.client
-                            .from('orders')
-                            .update({'statut': 'terminee'})
-                            .eq('id', orderId);
+                        // Utilise terminerCommande pour créditer automatiquement le vendeur
+                        await SupabaseService.terminerCommande(orderId);
                         _snack('Commande marquée comme terminée !', _green);
                       } catch (e) {
                         _snack('Erreur: $e', _red);

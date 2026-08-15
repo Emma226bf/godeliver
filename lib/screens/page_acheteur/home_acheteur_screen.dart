@@ -18,6 +18,7 @@ import 'nouvelle_demande_screen.dart';
 import 'commandes_acheteur_screen.dart';
 import '../page_livreur/nouvelle_livraison_screen.dart';
 import 'liste_boutiques_screen.dart';
+import '../../widgets/institutional_banner_carousel.dart';
 
 // ─── Catalogue ───────────────────────────────────────────────────────────────
 List<Product> buildCatalogueAcheteurDemo() {
@@ -301,21 +302,45 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
       if (mounted) {
         final catalogue = products.map((p) {
           final currentStock = (p['stock'] as num?)?.toInt() ?? 0;
+          
+          String mainImg = (p['image_url'] != null)
+              ? p['image_url'].toString().replaceAll(RegExp(r'[\{\}\[\]"\s]'), '').trim()
+              : '';
+
+          String? suppImgStr;
+          if (p['images_supplementaires'] != null) {
+            if (p['images_supplementaires'] is List) {
+              suppImgStr = (p['images_supplementaires'] as List)
+                  .map((e) => e.toString().replaceAll(RegExp(r'[\{\}\[\]"\s]'), '').trim())
+                  .where((e) => e.isNotEmpty)
+                  .join(',');
+            } else {
+              suppImgStr = p['images_supplementaires']
+                  .toString()
+                  .replaceAll(RegExp(r'[\{\}\[\]"\s]'), '')
+                  .trim();
+            }
+          }
+
+          if (mainImg.isEmpty && suppImgStr != null && suppImgStr.isNotEmpty) {
+            mainImg = suppImgStr.split(',').first;
+          }
+
           return Product(
             name: p['name'] ?? 'Produit sans nom',
             category: p['category'] ?? 'Divers',
             price: '${p['price'] ?? 0} FCFA',
             icon: Icons.shopping_bag_outlined,
-            imageUrl:
-                p['image_url'] ??
-                'https://picsum.photos/seed/${p['id']}/400/300',
+            imageUrl: mainImg.isNotEmpty
+                ? mainImg
+                : 'https://picsum.photos/seed/${p['id']}/400/300',
             boutique: p['shops'] != null
                 ? (p['shops']['name'] ?? '')
                 : 'GoDeliver',
             rating: (p['shops'] != null && p['shops']['rating'] != null)
                 ? (p['shops']['rating'] as num).toDouble()
                 : 0.0,
-            imagesSupplementaires: p['images_supplementaires'],
+            imagesSupplementaires: suppImgStr,
             shopId: p['shop_id']?.toString(),
             stock: currentStock,
             initialStock:
@@ -455,7 +480,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
               Flexible(
                 child: Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
+                    horizontal: 8,
                     vertical: 6,
                   ),
                   decoration: BoxDecoration(
@@ -470,62 +495,27 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                         color: _blue,
                         size: 14,
                       ),
-                      const SizedBox(width: 4),
-                      const Flexible(
-                        child: Text(
-                          'Ouagadougou',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: _blue,
+                      if (showLocationText) ...[
+                        const SizedBox(width: 4),
+                        const Flexible(
+                          child: Text(
+                            'Ouagadougou',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: _blue,
+                            ),
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          overflow: TextOverflow.ellipsis,
                         ),
-                      ),
-                      const Icon(
-                        Icons.keyboard_arrow_down_rounded,
-                        color: _blue,
-                        size: 14,
-                      ),
+                        const Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          color: _blue,
+                          size: 14,
+                        ),
+                      ],
                     ],
                   ),
-                ),
-              ),
-              const SizedBox(width: 4),
-              Container(
-                padding: EdgeInsets.symmetric(
-                  horizontal: showLocationText ? 10 : 8,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: _blue.withValues(alpha: 0.06),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.location_on_rounded,
-                      color: _blue,
-                      size: 14,
-                    ),
-                    if (showLocationText) ...[
-                      const SizedBox(width: 4),
-                      const Text(
-                        'Ouagadougou',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: _blue,
-                        ),
-                      ),
-                      const Icon(
-                        Icons.keyboard_arrow_down_rounded,
-                        color: _blue,
-                        size: 14,
-                      ),
-                    ],
-                  ],
                 ),
               ),
               SizedBox(width: spacing),
@@ -757,8 +747,8 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
     return CustomScrollView(
       physics: const BouncingScrollPhysics(),
       slivers: [
-        // Bannière promo
-        SliverToBoxAdapter(child: _buildBanner(w)),
+        // Annonces institutionnelles payantes (grandes institutions)
+        const SliverToBoxAdapter(child: InstitutionalBannerCarousel()),
         // Services rapides
         SliverToBoxAdapter(child: _buildServices(w)),
         const SliverToBoxAdapter(child: SizedBox(height: 12)),

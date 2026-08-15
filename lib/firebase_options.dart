@@ -18,12 +18,7 @@ class DefaultFirebaseOptions {
     }
     switch (defaultTargetPlatform) {
       case TargetPlatform.android:
-        throw UnsupportedError(
-          'DefaultFirebaseOptions n\'est pas encore configuré pour Android. '
-          'Ajoute les valeurs depuis Firebase Console (app Android GoDeliver, '
-          'com.example.godeliver_2026) dans ce fichier, ou récupère-les via '
-          'google-services.json.',
-        );
+        return android;
       case TargetPlatform.iOS:
         throw UnsupportedError(
           'DefaultFirebaseOptions n\'est pas encore configuré pour iOS. '
@@ -45,6 +40,14 @@ class DefaultFirebaseOptions {
     messagingSenderId: '574546340522',
     projectId: 'godeliver-62d6e',
     authDomain: 'godeliver-62d6e.firebaseapp.com',
+    storageBucket: 'godeliver-62d6e.firebasestorage.app',
+  );
+
+  static const FirebaseOptions android = FirebaseOptions(
+    apiKey: 'AIzaSyD2ZEc1yGOSIVaHL1tOWVCeb5aycPtkDOc',
+    appId: '1:574546340522:android:921cc5a83f82bb92d67ed3',
+    messagingSenderId: '574546340522',
+    projectId: 'godeliver-62d6e',
     storageBucket: 'godeliver-62d6e.firebasestorage.app',
   );
 }

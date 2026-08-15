@@ -605,11 +605,32 @@ class _DetailBoutiqueScreenState extends State<DetailBoutiqueScreen> {
                       final product = products[index];
                       final name = product['name'] ?? 'Produit sans nom';
                       final price = product['price'] ?? '0';
-                      final image =
-                          product['image_url'] ??
-                          'https://picsum.photos/seed/${widget.boutiqueId}$index/200/200';
-                      final imagesSupplementaires =
-                          product['images_supplementaires'];
+                      String image = (product['image_url'] != null)
+                          ? product['image_url'].toString().replaceAll(RegExp(r'[\{\}\[\]"\s]'), '').trim()
+                          : '';
+
+                      String? imagesSupplementaires;
+                      if (product['images_supplementaires'] != null) {
+                        if (product['images_supplementaires'] is List) {
+                          imagesSupplementaires = (product['images_supplementaires'] as List)
+                              .map((e) => e.toString().replaceAll(RegExp(r'[\{\}\[\]"\s]'), '').trim())
+                              .where((e) => e.isNotEmpty)
+                              .join(',');
+                        } else {
+                          imagesSupplementaires = product['images_supplementaires']
+                              .toString()
+                              .replaceAll(RegExp(r'[\{\}\[\]"\s]'), '')
+                              .trim();
+                        }
+                      }
+
+                      if (image.isEmpty && imagesSupplementaires != null && imagesSupplementaires.isNotEmpty) {
+                        image = imagesSupplementaires.split(',').first;
+                      }
+
+                      if (image.isEmpty) {
+                        image = 'https://picsum.photos/seed/${widget.boutiqueId}$index/200/200';
+                      }
 
                       return GestureDetector(
                         onTap: () {

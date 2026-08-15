@@ -101,17 +101,20 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
           if (currentUser != null) {
             try {
               // Option B: Insert into product_views
-              final res = await SupabaseService.client.from('product_views').insert({
-                'product_id': widget.productId!,
-                'user_id': currentUser.id,
-              }).select();
+              final res = await SupabaseService.client
+                  .from('product_views')
+                  .insert({
+                    'product_id': widget.productId!,
+                    'user_id': currentUser.id,
+                  })
+                  .select();
 
               if (res.isNotEmpty) {
-                 await SupabaseService.client
+                await SupabaseService.client
                     .from('products')
                     .update({'views_count': currentViews + 1})
                     .eq('id', widget.productId!);
-                 currentViews += 1;
+                currentViews += 1;
               }
             } catch (e) {
               // La contrainte unique échoue silencieusement si déjà vu
@@ -134,7 +137,8 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
           }
 
           setState(() {
-            _description = productData['description'] ?? 'Aucune description fournie.';
+            _description =
+                productData['description'] ?? 'Aucune description fournie.';
             _vues = currentViews;
             _interets = productData['likes_count'] ?? 0;
           });
@@ -143,7 +147,9 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
           try {
             final commentsRes = await SupabaseService.client
                 .from('comments')
-                .select('id, content, created_at, user_id, parent_id, profiles(first_name, last_name, avatar_url)')
+                .select(
+                  'id, content, created_at, user_id, parent_id, profiles(first_name, last_name, avatar_url)',
+                )
                 .eq('product_id', widget.productId!)
                 .order('created_at', ascending: false);
 
@@ -153,8 +159,8 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
                 _commentairesCount = _comments.length;
               });
             }
-          } catch(e) {
-             print('Erreur lecture commentaires: $e');
+          } catch (e) {
+            print('Erreur lecture commentaires: $e');
           }
 
           // 3. Fetch shop
@@ -167,35 +173,36 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
                 .maybeSingle();
 
             if (shopData != null && mounted) {
-               // Fetch total products for this shop dynamically
-               final productsCountRes = await SupabaseService.client
-                   .from('products')
-                   .select('id')
-                   .eq('shop_id', shopId)
-                   .count();
+              // Fetch total products for this shop dynamically
+              final productsCountRes = await SupabaseService.client
+                  .from('products')
+                  .select('id')
+                  .eq('shop_id', shopId)
+                  .count();
 
-               setState(() {
-                  _fetchedShopId = shopId;
-                  _shopName = shopData['name'] ?? 'Boutique inconnue';
-                  _shopRating = shopData['rating']?.toString() ?? 'N/A';
-                  _isVerified = shopData['verified'] ?? false;
-                  _shopSalesCount = shopData['total_sales'] ?? 0;
-                  _shopProductsCount = productsCountRes.count;
-               });
+              setState(() {
+                _fetchedShopId = shopId;
+                _shopName = shopData['name'] ?? 'Boutique inconnue';
+                _shopRating = shopData['rating']?.toString() ?? 'N/A';
+                _isVerified = shopData['verified'] ?? false;
+                _shopSalesCount = shopData['total_sales'] ?? 0;
+                _shopProductsCount = productsCountRes.count;
+              });
             }
           }
         }
       } else {
         // Mode simulation si productId manquant (pour pas casser l'UI)
         setState(() {
-           _description = 'Ce produit de qualité supérieure est disponible à la vente...';
-           _vues = 20;
-           _interets = 0;
-           _shopName = 'Boutique Sahel';
-           _shopRating = '4.7';
-           _isVerified = true;
-           _shopSalesCount = 48;
-           _shopProductsCount = 12;
+          _description =
+              'Ce produit de qualité supérieure est disponible à la vente...';
+          _vues = 20;
+          _interets = 0;
+          _shopName = 'Boutique Sahel';
+          _shopRating = '4.7';
+          _isVerified = true;
+          _shopSalesCount = 48;
+          _shopProductsCount = 12;
         });
       }
     } catch (e) {
@@ -211,7 +218,8 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
     if (widget.imageUrl != null && widget.imageUrl!.isNotEmpty) {
       list.add(widget.imageUrl!);
     }
-    if (widget.imagesSupplementaires != null && widget.imagesSupplementaires!.isNotEmpty) {
+    if (widget.imagesSupplementaires != null &&
+        widget.imagesSupplementaires!.isNotEmpty) {
       list.addAll(widget.imagesSupplementaires!.split(','));
     }
     if (list.isEmpty) {
@@ -228,8 +236,6 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
 
   // Position boutique simulée (Ouagadougou)
   final LatLng _positionBoutique = const LatLng(12.3714, -1.5197);
-
-
 
   @override
   Widget build(BuildContext context) {
@@ -301,7 +307,8 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
                                 price: widget.productPrice,
                                 icon: widget.icon,
                                 imageUrl: widget.imageUrl ?? '',
-                                imagesSupplementaires: widget.imagesSupplementaires,
+                                imagesSupplementaires:
+                                    widget.imagesSupplementaires,
                                 productId: widget.productId,
                                 shopId: widget.shopId,
                               );
@@ -315,9 +322,11 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
                               if (mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
-                                    content: Text(newFav
-                                      ? '${widget.productName} ajouté aux favoris'
-                                      : '${widget.productName} retiré des favoris'),
+                                    content: Text(
+                                      newFav
+                                          ? '${widget.productName} ajouté aux favoris'
+                                          : '${widget.productName} retiré des favoris',
+                                    ),
                                     duration: const Duration(seconds: 1),
                                     behavior: SnackBarBehavior.floating,
                                   ),
@@ -347,8 +356,11 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
 
   /// Section prix : barré si promo, réduit en rouge, sinon prix normal
   Widget _buildPrixSection() {
-    final hasPromo = widget.discountPercent != null && widget.discountPercent! > 0;
-    final rawPrice = int.tryParse(widget.productPrice.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+    final hasPromo =
+        widget.discountPercent != null && widget.discountPercent! > 0;
+    final rawPrice =
+        int.tryParse(widget.productPrice.replaceAll(RegExp(r'[^0-9]'), '')) ??
+        0;
     final discountedInt = hasPromo
         ? (rawPrice * (1 - widget.discountPercent! / 100)).round()
         : rawPrice;
@@ -528,7 +540,10 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
                       const SizedBox(width: 4),
                       Text(
                         'Photos (${_images.length})',
-                        style: const TextStyle(color: Colors.white, fontSize: 11),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 11,
+                        ),
                       ),
                     ],
                   ),
@@ -767,7 +782,9 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
                     ),
                     child: Center(
                       child: Text(
-                        _shopName.isNotEmpty ? _shopName.substring(0, 2).toUpperCase() : '??',
+                        _shopName.isNotEmpty
+                            ? _shopName.substring(0, 2).toUpperCase()
+                            : '??',
                         style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
@@ -798,7 +815,10 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
                             ),
                             Text(
                               ' $_shopRating  ·  ',
-                              style: const TextStyle(fontSize: 12, color: _textGrey),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: _textGrey,
+                              ),
                             ),
                             if (_isVerified) ...[
                               const Icon(
@@ -1417,7 +1437,11 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
 
     if (text.length > _commentMaxLength) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Le commentaire ne peut pas dépasser $_commentMaxLength caractères')),
+        SnackBar(
+          content: Text(
+            'Le commentaire ne peut pas dépasser $_commentMaxLength caractères',
+          ),
+        ),
       );
       return;
     }
@@ -1425,7 +1449,9 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
     if (widget.productId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Ce produit ne peut pas encore être commenté (ID manquant)'),
+          content: Text(
+            'Ce produit ne peut pas encore être commenté (ID manquant)',
+          ),
           duration: Duration(seconds: 2),
         ),
       );
@@ -1466,7 +1492,9 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
               'content': text,
               'parent_id': _replyingToCommentId,
             })
-            .select('id, content, created_at, user_id, parent_id, profiles(first_name, last_name, avatar_url)')
+            .select(
+              'id, content, created_at, user_id, parent_id, profiles(first_name, last_name, avatar_url)',
+            )
             .single();
 
         if (mounted) {
@@ -1486,16 +1514,19 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erreur lors de l\'envoi : $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Erreur lors de l\'envoi : $e')));
       }
     } finally {
       if (mounted) setState(() => _isSendingComment = false);
     }
   }
 
-  Future<void> _confirmDeleteComment(String commentId, {StateSetter? setModalState}) async {
+  Future<void> _confirmDeleteComment(
+    String commentId, {
+    StateSetter? setModalState,
+  }) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -1524,22 +1555,25 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
 
   Future<void> _deleteComment(String commentId) async {
     try {
-      await SupabaseService.client.from('comments').delete().eq('id', commentId);
+      await SupabaseService.client
+          .from('comments')
+          .delete()
+          .eq('id', commentId);
       if (mounted) {
         setState(() {
           int countRemoved = 0;
           _comments.removeWhere((c) {
-             if (c['id'] == commentId || c['parent_id'] == commentId) {
-               countRemoved++;
-               return true;
-             }
-             return false;
+            if (c['id'] == commentId || c['parent_id'] == commentId) {
+              countRemoved++;
+              return true;
+            }
+            return false;
           });
           _commentairesCount -= countRemoved;
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Commentaire supprimé')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Commentaire supprimé')));
       }
     } catch (e) {
       if (mounted) {
@@ -1550,7 +1584,10 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
     }
   }
 
-  void _showCommentOptions(Map<String, dynamic> comment, {StateSetter? setModalState}) {
+  void _showCommentOptions(
+    Map<String, dynamic> comment, {
+    StateSetter? setModalState,
+  }) {
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
@@ -1581,16 +1618,22 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
               ),
               ListTile(
                 leading: const Icon(Icons.delete, color: Colors.red),
-                title: const Text('Supprimer', style: TextStyle(color: Colors.red)),
+                title: const Text(
+                  'Supprimer',
+                  style: TextStyle(color: Colors.red),
+                ),
                 onTap: () {
                   Navigator.pop(context);
-                  _confirmDeleteComment(comment['id'], setModalState: setModalState);
+                  _confirmDeleteComment(
+                    comment['id'],
+                    setModalState: setModalState,
+                  );
                 },
               ),
             ],
           ),
         );
-      }
+      },
     );
   }
 
@@ -1601,10 +1644,14 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
   }) {
     final dateStr = _formatRelativeDate(c['created_at']?.toString());
     final profile = c['profiles'];
-    final firstName = profile != null ? (profile['first_name'] ?? 'Utilisateur') : 'Utilisateur';
+    final firstName = profile != null
+        ? (profile['first_name'] ?? 'Utilisateur')
+        : 'Utilisateur';
     final lastName = profile != null ? (profile['last_name'] ?? '') : '';
     final fullName = '$firstName $lastName'.trim();
-    final avatarUrl = profile != null ? profile['avatar_url']?.toString() : null;
+    final avatarUrl = profile != null
+        ? profile['avatar_url']?.toString()
+        : null;
 
     final currentUserId = SupabaseService.client.auth.currentUser?.id;
     final isMine = currentUserId != null && currentUserId == c['user_id'];
@@ -1636,18 +1683,35 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
                       child: Text(
                         fullName,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: _textDark),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                          color: _textDark,
+                        ),
                       ),
                     ),
                     Row(
                       children: [
-                        Text(dateStr, style: const TextStyle(fontSize: 11, color: _textGrey)),
+                        Text(
+                          dateStr,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: _textGrey,
+                          ),
+                        ),
                         if (isMine)
                           InkWell(
-                            onTap: () => _showCommentOptions(c, setModalState: setModalState),
+                            onTap: () => _showCommentOptions(
+                              c,
+                              setModalState: setModalState,
+                            ),
                             child: const Padding(
                               padding: EdgeInsets.only(left: 8.0),
-                              child: Icon(Icons.more_vert, size: 16, color: _textGrey),
+                              child: Icon(
+                                Icons.more_vert,
+                                size: 16,
+                                color: _textGrey,
+                              ),
                             ),
                           ),
                       ],
@@ -1657,7 +1721,11 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
                 const SizedBox(height: 4),
                 Text(
                   c['content']?.toString() ?? '',
-                  style: const TextStyle(fontSize: 13, color: _textDark, height: 1.4),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: _textDark,
+                    height: 1.4,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 GestureDetector(
@@ -1666,16 +1734,26 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
                       _replyingToCommentId = isReply ? c['parent_id'] : c['id'];
                       _editingCommentId = null;
                       if (isReply) {
-                         final username = profile != null ? (profile['first_name'] ?? 'Utilisateur') : 'Utilisateur';
-                         _commentController.text = '@$username ';
-                         _commentController.selection = TextSelection.fromPosition(
-                             TextPosition(offset: _commentController.text.length),
-                         );
+                        final username = profile != null
+                            ? (profile['first_name'] ?? 'Utilisateur')
+                            : 'Utilisateur';
+                        _commentController.text = '@$username ';
+                        _commentController
+                            .selection = TextSelection.fromPosition(
+                          TextPosition(offset: _commentController.text.length),
+                        );
                       }
                     });
                     setModalState?.call(() {});
                   },
-                  child: const Text('Répondre', style: TextStyle(fontSize: 12, color: _blue, fontWeight: FontWeight.bold)),
+                  child: const Text(
+                    'Répondre',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: _blue,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -1696,9 +1774,13 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
       builder: (context) {
         return StatefulBuilder(
           builder: (BuildContext context, StateSetter setModalState) {
-            final parentComments = _comments.where((c) => c['parent_id'] == null).toList();
+            final parentComments = _comments
+                .where((c) => c['parent_id'] == null)
+                .toList();
             return Padding(
-              padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.of(context).viewInsets.bottom,
+              ),
               child: SizedBox(
                 height: MediaQuery.of(context).size.height * 0.8,
                 child: Column(
@@ -1707,16 +1789,28 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
                       margin: const EdgeInsets.symmetric(vertical: 10),
                       height: 5,
                       width: 40,
-                      decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(5)),
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade300,
+                        borderRadius: BorderRadius.circular(5),
+                      ),
                     ),
-                    Text('Avis & Commentaires ($_commentairesCount)', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                    Text(
+                      'Avis & Commentaires ($_commentairesCount)',
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                     const Divider(),
                     Expanded(
                       child: parentComments.isEmpty
                           ? const Center(
                               child: Text(
                                 'Soyez le premier à commenter !',
-                                style: TextStyle(color: _textGrey, fontSize: 13),
+                                style: TextStyle(
+                                  color: _textGrey,
+                                  fontSize: 13,
+                                ),
                               ),
                             )
                           : ListView.builder(
@@ -1724,16 +1818,25 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
                               itemCount: parentComments.length,
                               itemBuilder: (context, index) {
                                 final parent = parentComments[index];
-                                final replies = _comments.where((c) => c['parent_id'] == parent['id']).toList();
+                                final replies = _comments
+                                    .where(
+                                      (c) => c['parent_id'] == parent['id'],
+                                    )
+                                    .toList();
                                 return Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    _buildCommentItem(parent, setModalState: setModalState),
-                                    ...replies.map((r) => _buildCommentItem(
-                                          r,
-                                          isReply: true,
-                                          setModalState: setModalState,
-                                        )),
+                                    _buildCommentItem(
+                                      parent,
+                                      setModalState: setModalState,
+                                    ),
+                                    ...replies.map(
+                                      (r) => _buildCommentItem(
+                                        r,
+                                        isReply: true,
+                                        setModalState: setModalState,
+                                      ),
+                                    ),
                                   ],
                                 );
                               },
@@ -1770,7 +1873,10 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('En train de répondre...', style: TextStyle(fontSize: 12, color: _blue)),
+                  const Text(
+                    'En train de répondre...',
+                    style: TextStyle(fontSize: 12, color: _blue),
+                  ),
                   GestureDetector(
                     onTap: () {
                       setState(() => _replyingToCommentId = null);
@@ -1787,14 +1893,17 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('Modification du commentaire...', style: TextStyle(fontSize: 12, color: Colors.orange)),
+                  const Text(
+                    'Modification du commentaire...',
+                    style: TextStyle(fontSize: 12, color: Colors.orange),
+                  ),
                   GestureDetector(
                     onTap: () {
-                       setState(() {
-                         _editingCommentId = null;
-                         _commentController.clear();
-                       });
-                       setModalState?.call(() {});
+                      setState(() {
+                        _editingCommentId = null;
+                        _commentController.clear();
+                      });
+                      setModalState?.call(() {});
                     },
                     child: const Icon(Icons.close, size: 16, color: _textGrey),
                   ),
@@ -1810,11 +1919,23 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
                   maxLength: _commentMaxLength,
                   maxLines: 4,
                   minLines: 1,
-                  buildCounter: (context, {required currentLength, required isFocused, maxLength}) => null,
+                  buildCounter:
+                      (
+                        context, {
+                        required currentLength,
+                        required isFocused,
+                        maxLength,
+                      }) => null,
                   decoration: InputDecoration(
                     hintText: 'Ajouter un commentaire...',
-                    hintStyle: const TextStyle(fontSize: 13, color: Colors.grey),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    hintStyle: const TextStyle(
+                      fontSize: 13,
+                      color: Colors.grey,
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(20),
                       borderSide: BorderSide(color: Colors.grey.shade300),
@@ -1856,7 +1977,10 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
   }
 
   Widget _buildCommentsSection() {
-    final parentComments = _comments.where((c) => c['parent_id'] == null).take(3).toList();
+    final parentComments = _comments
+        .where((c) => c['parent_id'] == null)
+        .take(3)
+        .toList();
 
     return Container(
       margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
@@ -1897,19 +2021,26 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: parentComments.length,
-              separatorBuilder: (_, __) => const Divider(height: 24, color: Color(0xFFEEEEEE)),
+              separatorBuilder: (_, __) =>
+                  const Divider(height: 24, color: Color(0xFFEEEEEE)),
               itemBuilder: (context, index) {
                 return _buildCommentItem(parentComments[index]);
               },
             ),
-            if (_comments.length > 3 || _comments.any((c) => c['parent_id'] != null)) // S'il y a plus de 3 parents ou des réponses
+            if (_comments.length > 3 ||
+                _comments.any(
+                  (c) => c['parent_id'] != null,
+                )) // S'il y a plus de 3 parents ou des réponses
               Center(
                 child: TextButton(
                   onPressed: _showAllCommentsBottomSheet,
-                  child: const Text('Voir tous les commentaires', style: TextStyle(color: _blue)),
+                  child: const Text(
+                    'Voir tous les commentaires',
+                    style: TextStyle(color: _blue),
+                  ),
                 ),
               ),
-          ]
+          ],
         ],
       ),
     );

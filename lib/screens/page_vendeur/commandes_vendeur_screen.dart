@@ -45,55 +45,7 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
   static const _textDark = Color(0xFF1A1A2E);
   static const _textGris = Color(0xFF6B7280);
 
-  final List<CommandeVendeur> _commandes = [
-    CommandeVendeur(
-      id: 'CMD-001',
-      nomAcheteur: 'Aminata Ouédraogo',
-      produit: 'Faso Danfani × 2m',
-      quantite: 1,
-      montantTotal: 9000,
-      heure: '10:32',
-      date: "Aujourd'hui",
-    ),
-    CommandeVendeur(
-      id: 'CMD-002',
-      nomAcheteur: 'Boureima Sawadogo',
-      produit: 'Robe en laine',
-      quantite: 2,
-      montantTotal: 6000,
-      heure: '09:15',
-      date: "Aujourd'hui",
-    ),
-    CommandeVendeur(
-      id: 'CMD-003',
-      nomAcheteur: 'Fatimata Kaboré',
-      produit: 'Foutou banane × 3',
-      quantite: 3,
-      montantTotal: 6000,
-      heure: '08:45',
-      date: "Aujourd'hui",
-    ),
-    CommandeVendeur(
-      id: 'CMD-004',
-      nomAcheteur: 'Issouf Traoré',
-      produit: 'Fauteuil 3 places',
-      quantite: 1,
-      montantTotal: 90000,
-      heure: '14:30',
-      date: "Hier",
-      statut: 'acceptee',
-    ),
-    CommandeVendeur(
-      id: 'CMD-005',
-      nomAcheteur: 'Mariam Compaoré',
-      produit: 'Robe en laine',
-      quantite: 1,
-      montantTotal: 3000,
-      heure: '16:00',
-      date: "Hier",
-      statut: 'refusee',
-    ),
-  ];
+  final List<CommandeVendeur> _commandes = [];
 
   List<CommandeVendeur> get _enAttente =>
       _commandes.where((c) => c.statut == 'en_attente').toList();
@@ -121,11 +73,10 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
   }
 
   void _subscribeToOrders() {
-    // Listen to orders with status 'en_attente' (new orders)
+    // Listen to all orders for real-time updates
     _orderSubscription = SupabaseService.client
-        .from('orders')
+        .from('livraisons')
         .stream(primaryKey: ['id'])
-        .eq('statut', 'en_attente')
         .order('created_at', ascending: true)
         .listen((List<Map<String, dynamic>> data) {
           final List<CommandeVendeur> loaded = data.map((row) {
@@ -135,21 +86,32 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
               final first = articles[0] as Map<String, dynamic>;
               produit = first['name']?.toString() ?? produit;
             }
+            
+            String heureStr = '';
+            String dateStr = '';
+            final createdAt = row['created_at']?.toString();
+            if (createdAt != null) {
+              final date = DateTime.tryParse(createdAt);
+              if (date != null) {
+                heureStr = '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
+                dateStr = '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
+              }
+            }
+
             return CommandeVendeur(
               id: row['id']?.toString() ?? '',
               nomAcheteur: row['acheteur_nom']?.toString() ?? '',
               produit: produit,
               quantite: row['quantite'] as int? ?? 1,
               montantTotal: row['montant_total'] as int? ?? 0,
-              heure: '', // could derive from created_at if needed
-              date: '', // could derive from created_at if needed
+              heure: heureStr,
+              date: dateStr,
               statut: row['statut']?.toString() ?? 'en_attente',
             );
           }).toList();
 
           setState(() {
-            // Replace only pending orders, keep existing accepted/refused
-            _commandes.removeWhere((c) => c.statut == 'en_attente');
+            _commandes.clear();
             _commandes.addAll(loaded);
           });
         });
@@ -193,7 +155,7 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
               Navigator.pop(context);
               try {
                 await SupabaseService.client
-                    .from('orders')
+                    .from('livraisons')
                     .update({
                       'statut': 'acceptee',
                     })
@@ -297,7 +259,7 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
             onPressed: () async {
               Navigator.pop(context);
               try {
-                await SupabaseService.client.from('orders').update({'statut': 'refusee', 'note_refus': raisonCtrl.text}).eq('id', cmd.id);
+                await SupabaseService.client.from('livraisons').update({'statut': 'refusee', 'note_refus': raisonCtrl.text}).eq('id', cmd.id);
               } catch (e) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
