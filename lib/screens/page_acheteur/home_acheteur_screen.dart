@@ -19,7 +19,6 @@ import 'commandes_acheteur_screen.dart';
 import '../page_livreur/nouvelle_livraison_screen.dart';
 import 'liste_boutiques_screen.dart';
 
-
 // ─── Catalogue ───────────────────────────────────────────────────────────────
 List<Product> buildCatalogueAcheteurDemo() {
   return [
@@ -319,7 +318,9 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
             imagesSupplementaires: p['images_supplementaires'],
             shopId: p['shop_id']?.toString(),
             stock: currentStock,
-            initialStock: (p['initial_stock'] as num?)?.toInt() ?? (currentStock > 0 ? currentStock * 2 : 100),
+            initialStock:
+                (p['initial_stock'] as num?)?.toInt() ??
+                (currentStock > 0 ? currentStock * 2 : 100),
             description: p['description'] as String?,
             productId: p['id']?.toString(),
             // ── Promo : récupéré depuis la base de données ──
@@ -532,7 +533,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
               GestureDetector(
                 onTap: () => Navigator.push(
                   context,
-                  MaterialPageRoute(builder: (_) => const AlerteScreen()),
+                  MaterialPageRoute(builder: (_) => const NotificationScreen()),
                 ),
                 child: Container(
                   width: 34,
@@ -551,12 +552,13 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
               SizedBox(width: spacing),
               // Panier avec badge + texte
               GestureDetector(
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const PanierScreen()),
-                ).then((_) {
-                  if (mounted) _loadCatalogue();
-                }),
+                onTap: () =>
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const PanierScreen()),
+                    ).then((_) {
+                      if (mounted) _loadCatalogue();
+                    }),
                 child: Container(
                   padding: EdgeInsets.symmetric(
                     horizontal: showPanierText ? 12 : 8,
@@ -630,7 +632,6 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
       automaticallyImplyLeading: false,
     );
   }
-
 
   // ── Barre de salutation ──────────────────────────────────────
   // Affichée juste sous le logo/AppBar, avant la barre de recherche.
@@ -1151,7 +1152,9 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                               borderRadius: BorderRadius.circular(14),
                               boxShadow: [
                                 BoxShadow(
-                                  color: (s['color'] as Color).withValues(alpha: 0.12),
+                                  color: (s['color'] as Color).withValues(
+                                    alpha: 0.12,
+                                  ),
                                   blurRadius: 8,
                                   offset: const Offset(0, 3),
                                 ),
@@ -1275,18 +1278,25 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                               decoration: BoxDecoration(
                                 gradient: p.isNew
                                     ? const LinearGradient(
-                                        colors: [Color(0xFF16A34A), Color(0xFF059669)],
+                                        colors: [
+                                          Color(0xFF16A34A),
+                                          Color(0xFF059669),
+                                        ],
                                       )
                                     : const LinearGradient(
-                                        colors: [Color(0xFFDC2626), Color(0xFFEA580C)],
+                                        colors: [
+                                          Color(0xFFDC2626),
+                                          Color(0xFFEA580C),
+                                        ],
                                       ),
                                 borderRadius: BorderRadius.circular(6),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: (p.isNew
-                                            ? const Color(0xFF16A34A)
-                                            : const Color(0xFFDC2626))
-                                        .withValues(alpha: 0.4),
+                                    color:
+                                        (p.isNew
+                                                ? const Color(0xFF16A34A)
+                                                : const Color(0xFFDC2626))
+                                            .withValues(alpha: 0.4),
                                     blurRadius: 6,
                                     offset: const Offset(0, 2),
                                   ),
@@ -1335,8 +1345,12 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                                     borderRadius: BorderRadius.circular(3),
                                     child: LinearProgressIndicator(
                                       value: p.stockPercent,
-                                      backgroundColor: Colors.white.withOpacity(0.3),
-                                      valueColor: AlwaysStoppedAnimation<Color>(p.stockColor),
+                                      backgroundColor: Colors.white.withOpacity(
+                                        0.3,
+                                      ),
+                                      valueColor: AlwaysStoppedAnimation<Color>(
+                                        p.stockColor,
+                                      ),
                                       minHeight: 5,
                                     ),
                                   ),
@@ -1353,8 +1367,11 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                       right: 8,
                       child: GestureDetector(
                         onTap: () async {
-                          final isFav = globalFavorisIds.contains(p.productId) ||
-                              globalFavorisItems.any((item) => item.name == p.name);
+                          final isFav =
+                              globalFavorisIds.contains(p.productId) ||
+                              globalFavorisItems.any(
+                                (item) => item.name == p.name,
+                              );
                           if (isFav) {
                             await removeFavori(p);
                             if (mounted) {
@@ -1396,11 +1413,16 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                             ],
                           ),
                           child: Icon(
-                            globalFavorisItems.any((item) => item.name == p.name)
+                            globalFavorisItems.any(
+                                  (item) => item.name == p.name,
+                                )
                                 ? Icons.favorite_rounded
                                 : Icons.favorite_border_rounded,
                             size: 14,
-                            color: globalFavorisItems.any((item) => item.name == p.name)
+                            color:
+                                globalFavorisItems.any(
+                                  (item) => item.name == p.name,
+                                )
                                 ? Colors.red
                                 : Colors.grey,
                           ),
@@ -1577,14 +1599,16 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                                     action: SnackBarAction(
                                       label: 'Voir',
                                       textColor: Colors.white,
-                                      onPressed: () => Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (_) => const PanierScreen(),
-                                        ),
-                                      ).then((_) {
-                                        if (mounted) _loadCatalogue();
-                                      }),
+                                      onPressed: () =>
+                                          Navigator.push(
+                                            context,
+                                            MaterialPageRoute(
+                                              builder: (_) =>
+                                                  const PanierScreen(),
+                                            ),
+                                          ).then((_) {
+                                            if (mounted) _loadCatalogue();
+                                          }),
                                     ),
                                   ),
                                 );
@@ -1597,13 +1621,9 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                           ),
                           decoration: BoxDecoration(
                             gradient: p.stock > 0
-                                ? const LinearGradient(
-                                    colors: [_blue, _teal],
-                                  )
+                                ? const LinearGradient(colors: [_blue, _teal])
                                 : null,
-                            color: p.stock > 0
-                                ? null
-                                : Colors.grey.shade400,
+                            color: p.stock > 0 ? null : Colors.grey.shade400,
                             borderRadius: BorderRadius.circular(10),
                             boxShadow: p.stock > 0
                                 ? [
