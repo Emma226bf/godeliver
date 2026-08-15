@@ -1,10 +1,53 @@
-import 'package:firebase_core/firebase_core.dart';
+// File generated manually (without flutterfire CLI) from the Firebase
+// Console configuration for the GoDeliver project.
+//
+// Only the Web platform is configured for now, since that's what's needed
+// to run `flutter run -d chrome`. If Android/iOS builds are needed later,
+// add their FirebaseOptions blocks here too (get the values from Firebase
+// Console > Project settings > General > Your apps > [Android/iOS app] or
+// by downloading google-services.json / GoogleService-Info.plist).
+
+import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, kIsWeb, TargetPlatform;
 
 class DefaultFirebaseOptions {
-  static const FirebaseOptions currentPlatform = FirebaseOptions(
-    apiKey: 'YOUR_API_KEY',
-    appId: 'YOUR_APP_ID',
-    messagingSenderId: 'YOUR_MESSAGING_SENDER_ID',
-    projectId: 'YOUR_PROJECT_ID',
+  static FirebaseOptions get currentPlatform {
+    if (kIsWeb) {
+      return web;
+    }
+    switch (defaultTargetPlatform) {
+      case TargetPlatform.android:
+        return android;
+      case TargetPlatform.iOS:
+        throw UnsupportedError(
+          'DefaultFirebaseOptions n\'est pas encore configuré pour iOS. '
+          'Ajoute les valeurs depuis Firebase Console (app iOS GoDeliver, '
+          'com.example.godeliver2026) dans ce fichier, ou récupère-les via '
+          'GoogleService-Info.plist.',
+        );
+      default:
+        throw UnsupportedError(
+          'DefaultFirebaseOptions ne supporte pas cette plateforme : '
+          '$defaultTargetPlatform',
+        );
+    }
+  }
+
+  static const FirebaseOptions web = FirebaseOptions(
+    apiKey: 'AIzaSyAADU7jVUKMkFTBsfLuEayRf_XUPmFF-38',
+    appId: '1:574546340522:web:9dee9518c7fa17a1d67ed3',
+    messagingSenderId: '574546340522',
+    projectId: 'godeliver-62d6e',
+    authDomain: 'godeliver-62d6e.firebaseapp.com',
+    storageBucket: 'godeliver-62d6e.firebasestorage.app',
+  );
+
+  static const FirebaseOptions android = FirebaseOptions(
+    apiKey: 'AIzaSyD2ZEc1yGOSIVaHL1tOWVCeb5aycPtkDOc',
+    appId: '1:574546340522:android:921cc5a83f82bb92d67ed3',
+    messagingSenderId: '574546340522',
+    projectId: 'godeliver-62d6e',
+    storageBucket: 'godeliver-62d6e.firebasestorage.app',
   );
 }

@@ -14,9 +14,10 @@ class Product {
   final String? imagesSupplementaires;
   final String? shopId;
   final int stock;
-  final int? initialStock; // Stock de référence (max) pour calculer le pourcentage
+  final int?
+  initialStock; // Stock de référence (max) pour calculer le pourcentage
   final String? description;
-  final String? productId;  // ID Supabase du produit
+  final String? productId; // ID Supabase du produit
 
   const Product({
     required this.name,
@@ -38,7 +39,9 @@ class Product {
 
   /// Calcule le pourcentage de stock restant (0.0 à 1.0)
   double get stockPercent {
-    final max = (initialStock != null && initialStock! > 0) ? initialStock! : 100;
+    final max = (initialStock != null && initialStock! > 0)
+        ? initialStock!
+        : 100;
     if (stock <= 0) return 0.0;
     return (stock / max).clamp(0.0, 1.0);
   }

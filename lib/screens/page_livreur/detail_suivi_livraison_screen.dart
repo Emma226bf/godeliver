@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../chat_screen.dart';
 import 'confirmation_flow.dart';
 
@@ -7,12 +8,14 @@ class DetailSuiviLivraisonScreen extends StatefulWidget {
   final String codeConfirmation;
   final String? livraisonId;
   final String? nomLivreur;
+  final String? telephoneLivreur; // ← ajouté pour le bouton Appeler
 
   const DetailSuiviLivraisonScreen({
     super.key,
     required this.codeConfirmation,
     this.livraisonId,
     this.nomLivreur,
+    this.telephoneLivreur,
   });
 
   @override
@@ -46,6 +49,33 @@ class _DetailSuiviLivraisonScreenState extends State<DetailSuiviLivraisonScreen>
   void dispose() {
     _pulseController.dispose();
     super.dispose();
+  }
+
+  // ── Appel du livreur ────────────────────────────────────────
+  Future<void> _appelerLivreur() async {
+    final String? telephone = widget.telephoneLivreur;
+
+    if (telephone == null || telephone.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Numéro du livreur non disponible"),
+        ),
+      );
+      return;
+    }
+
+    final Uri uri = Uri(scheme: 'tel', path: telephone);
+
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri);
+    } else {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Impossible d'effectuer l'appel"),
+        ),
+      );
+    }
   }
 
   final List<Map<String, dynamic>> _etapes = [
@@ -396,9 +426,9 @@ class _DetailSuiviLivraisonScreenState extends State<DetailSuiviLivraisonScreen>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Madi Konaté',
-                      style: TextStyle(
+                    Text(
+                      widget.nomLivreur ?? 'Madi Konaté',
+                      style: const TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 15,
                         color: Color(0xFF1A1A2E),
@@ -425,9 +455,9 @@ class _DetailSuiviLivraisonScreenState extends State<DetailSuiviLivraisonScreen>
               // Boutons contact
               Column(
                 children: [
-                  // Bouton Appel
+                  // Bouton Appel — corrigé : lance l'appel réel
                   GestureDetector(
-                    onTap: () {},
+                    onTap: _appelerLivreur,
                     child: Container(
                       width: 40,
                       height: 40,
@@ -443,13 +473,13 @@ class _DetailSuiviLivraisonScreenState extends State<DetailSuiviLivraisonScreen>
                     ),
                   ),
                   const SizedBox(height: 8),
-                  // Bouton Chat ← modifié ici
+                  // Bouton Chat
                   GestureDetector(
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (_) => const ChatScreen(
-                          nomInterlocuteur: 'Madi Konaté',
+                        builder: (_) => ChatScreen(
+                          nomInterlocuteur: widget.nomLivreur ?? 'Madi Konaté',
                           interlocuteurDisponible: true,
                         ),
                       ),

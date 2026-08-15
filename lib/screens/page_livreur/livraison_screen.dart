@@ -22,28 +22,30 @@ class Livraison {
   final double distanceKm;
   final int tempsEstimeMin;
   String? codeConfirmation;
+  final String clientId;
 
   Livraison({
-    required this.id,
-    required this.nomClient,
-    required this.adresseDepart,
-    required this.adresseArrivee,
-    required this.natureColis,
-    required this.urgence,
-    required this.statut,
-    required this.montant,
-    required this.date,
-    required this.heure,
-    required this.telephone,
-    required this.distanceKm,
-    required this.tempsEstimeMin,
-    this.codeConfirmation,
-  });
+  required this.id,
+  required this.clientId,
+  required this.nomClient,
+  required this.adresseDepart,
+  required this.adresseArrivee,
+  required this.natureColis,
+  required this.urgence,
+  required this.statut,
+  required this.montant,
+  required this.date,
+  required this.heure,
+  required this.telephone,
+  required this.distanceKm,
+  required this.tempsEstimeMin,
+  this.codeConfirmation,
+});
 
-  /// Génère un code de confirmation aléatoire à 5 chiffres
+  /// Génère un code de confirmation aléatoire à 6 chiffres
   static String genererCode() {
     final random = Random();
-    return (10000 + random.nextInt(90000)).toString();
+    return (100000 + random.nextInt(900000)).toString();
   }
 }
 
@@ -95,6 +97,7 @@ class _LivraisonScreenState extends State<LivraisonScreen>
     setState(() {});
   }
 
+<<<<<<< HEAD
   final List<Livraison> _livraisons = [];
 
   StreamSubscription<List<Map<String, dynamic>>>? _orderSubscription;
@@ -161,6 +164,91 @@ class _LivraisonScreenState extends State<LivraisonScreen>
       }
     });
   }
+=======
+  final List<Livraison> _livraisons = [
+    Livraison(
+      id: 'LIV001',
+      clientId: 'CLIENT001',
+      nomClient: 'Aminata Ouédraogo',
+      adresseDepart: 'Secteur 15, Ouagadougou',
+      adresseArrivee: 'SIAO, Ouagadougou',
+      natureColis: 'Documents administratifs',
+      urgence: 'urgent',
+      statut: 'en_attente',
+      montant: 2500,
+      date: 'Aujourd\'hui',
+      heure: '10:30',
+      telephone: '+226 70 12 34 56',
+      distanceKm: 3.5,
+      tempsEstimeMin: 12,
+    ),
+    Livraison(
+      id: 'LIV002',
+      clientId: 'CLIENT002',
+      nomClient: 'Boureima Sawadogo',
+      adresseDepart: 'Patte d\'Oie, Ouagadougou',
+      adresseArrivee: 'Pissy, Ouagadougou',
+      natureColis: 'Médicaments fragiles',
+      urgence: 'urgent',
+      statut: 'en_cours',
+      montant: 3000,
+      date: 'Aujourd\'hui',
+      heure: '09:15',
+      telephone: '+226 76 98 76 54',
+      distanceKm: 8.2,
+      tempsEstimeMin: 25,
+      codeConfirmation: '543210',
+    ),
+    Livraison(
+      id: 'LIV003',
+      clientId: 'CLIENT003',
+      nomClient: 'Fatimata Kaboré',
+      adresseDepart: 'Gounghin, Ouagadougou',
+      adresseArrivee: 'Ouaga 2000, Ouagadougou',
+      natureColis: 'Vêtements et chaussures',
+      urgence: 'normal',
+      statut: 'en_attente',
+      montant: 1500,
+      date: 'Aujourd\'hui',
+      heure: '11:00',
+      telephone: '+226 65 43 21 09',
+      distanceKm: 15.0,
+      tempsEstimeMin: 40,
+    ),
+    Livraison(
+      id: 'LIV004',
+      clientId: 'CLIENT004',
+      nomClient: 'Issouf Traoré',
+      adresseDepart: 'Zone du Bois, Ouagadougou',
+      adresseArrivee: 'Wemtenga, Ouagadougou',
+      natureColis: 'Matériel informatique',
+      urgence: 'pas_presse',
+      statut: 'termine',
+      montant: 4000,
+      date: 'Hier',
+      heure: '14:30',
+      telephone: '+226 71 11 22 33',
+      distanceKm: 6.8,
+      tempsEstimeMin: 20,
+    ),
+    Livraison(
+      id: 'LIV005',
+      clientId: 'CLIENT005',
+      nomClient: 'Mariam Compaoré',
+      adresseDepart: 'Dassasgho, Ouagadougou',
+      adresseArrivee: 'Tampouy, Ouagadougou',
+      natureColis: 'Produits alimentaires',
+      urgence: 'normal',
+      statut: 'annule',
+      montant: 2000,
+      date: 'Hier',
+      heure: '16:45',
+      telephone: '+226 79 55 66 77',
+      distanceKm: 12.3,
+      tempsEstimeMin: 35,
+    ),
+  ];
+>>>>>>> de13d12f3bb3481cf2f2980e73c17f8f5d0d53b9
 
   @override
   void initState() {
