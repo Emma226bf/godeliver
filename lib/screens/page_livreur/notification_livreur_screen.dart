@@ -3,6 +3,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../Backend/notification_model.dart';
 import '../../Backend/notification_repository.dart';
 import '../../services/notification_service.dart';
+import '../../services/supabase_service.dart';
+import 'livraison_screen.dart';
+import 'detail_livraison_screen.dart';
+import 'messagerie_livreur_screen.dart';
 
 class NotificationLivreurScreen extends StatefulWidget {
   const NotificationLivreurScreen({super.key});
@@ -202,6 +206,7 @@ class _NotificationLivreurScreenState extends State<NotificationLivreurScreen> {
       },
       child: GestureDetector(
         onTap: () async {
+          // Marquer comme lue
           if (!n.lue) {
             await _service.marquerLue(n.id);
             setState(() {
@@ -209,6 +214,8 @@ class _NotificationLivreurScreenState extends State<NotificationLivreurScreen> {
               if (idx != -1) _notifications[idx] = n.copyWith(lue: true);
             });
           }
+          // Naviguer selon le type
+          await _naviguerVersDetails(n);
         },
         child: Container(
           margin: const EdgeInsets.only(bottom: 12),
@@ -295,5 +302,114 @@ class _NotificationLivreurScreenState extends State<NotificationLivreurScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _naviguerVersDetails(NotificationModel n) async {
+    switch (n.type) {
+      case NotifType.nouvelleDemande:
+      case NotifType.demandeAnnulee:
+      case NotifType.commandeAcceptee:
+      case NotifType.commandeRefusee:
+      case NotifType.livraisonEnRoute:
+      case NotifType.livraisonLivree:
+      case NotifType.nouvelleCommande:
+      case NotifType.commandePayee:
+        if (n.referenceId != null && n.referenceId!.isNotEmpty) {
+          await _ouvrirDetailLivraison(n.referenceId!);
+        }
+        break;
+      case NotifType.nouveauMessage:
+      case NotifType.messageAdmin:
+        if (!mounted) return;
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => const MessagerielivreurScreen(),
+          ),
+        );
+        break;
+    }
+  }
+
+  Future<void> _ouvrirDetailLivraison(String livraisonId) async {
+    if (!mounted) return;
+    // Afficher un indicateur de chargement
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(child: CircularProgressIndicator()),
+    );
+    try {
+      final row = await SupabaseService.client
+          .from('livraisons')
+          .select()
+          .eq('id', livraisonId)
+          .single();
+
+      if (!mounted) return;
+      Navigator.pop(context); // Fermer le loading
+
+      String natureColis = 'Colis';
+      final articles = row['articles'] as List<dynamic>?;
+      if (articles != null && articles.isNotEmpty) {
+        final names = articles.map((a) {
+          if (a is Map) {
+            final qty = a['quantity'] ?? a['quantite'] ?? 1;
+            final name = a['name'] ?? a['nom'] ?? 'Article';
+            return '${qty}x $name';
+          }
+          return a.toString();
+        }).toList();
+        natureColis = names.join(', ');
+      } else if (row['nature_colis'] != null) {
+        natureColis = row['nature_colis'].toString();
+      }
+
+      String heureStr = '';
+      String dateStr = '';
+      final createdAt = row['created_at']?.toString();
+      if (createdAt != null) {
+        final date = DateTime.tryParse(createdAt);
+        if (date != null) {
+          heureStr = '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
+          dateStr = '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
+        }
+      }
+
+      final livraison = Livraison(
+        id: row['id']?.toString() ?? '',
+        clientId: row['client_id']?.toString() ?? row['acheteur_id']?.toString() ?? '',
+        nomClient: row['acheteur_nom']?.toString() ?? 'Client',
+        adresseDepart: row['adresse_depart']?.toString() ?? 'Adresse du vendeur',
+        adresseArrivee: row['adresse_arrivee'] ?? row['adresse_livraison'] ?? row['adresse'] ?? 'Non spécifiée',
+        natureColis: natureColis,
+        urgence: row['urgence']?.toString() ?? 'normal',
+        statut: row['statut']?.toString() ?? row['status']?.toString() ?? 'en_attente',
+        montant: (row['montant_total'] ?? row['montant'] ?? 0).toDouble(),
+        date: dateStr,
+        heure: heureStr,
+        telephone: row['telephone']?.toString() ?? '',
+        distanceKm: (row['distance'] ?? 0).toDouble(),
+        tempsEstimeMin: (row['temps_estime'] ?? 0).toInt(),
+        codeConfirmation: row['code_confirmation']?.toString() ?? Livraison.genererCode(),
+      );
+
+      if (!mounted) return;
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => DetailLivraisonScreen(livraison: livraison),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      Navigator.pop(context); // Fermer le loading
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Impossible d\'ouvrir les détails: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
   }
 }

@@ -26,50 +26,6 @@ class Livreur {
   });
 }
 
-final List<Livreur> _mockLivreurs = [
-  Livreur(
-    id: 'L001',
-    nom: 'Madi Konaté',
-    biographie:
-        'Livreur expérimenté avec 2 ans d\'expérience à Ouagadougou. Rapide et fiable.',
-    noteClients: 4.8,
-    totalLivraisons: 47,
-    disponible: true,
-    quartier: 'Secteur 15 - SIAO',
-    position: const LatLng(12.3681, -1.5275), // Centre approximatif
-  ),
-  Livreur(
-    id: 'L002',
-    nom: 'Adama Sawadogo',
-    biographie: 'Spécialiste des livraisons urgentes.',
-    noteClients: 4.6,
-    totalLivraisons: 63,
-    disponible: true,
-    quartier: 'Patte d\'Oie - Pissy',
-    position: const LatLng(12.3750, -1.5300),
-  ),
-  Livreur(
-    id: 'L003',
-    nom: 'Fatou Traoré',
-    biographie: 'Livreuse sérieuse et ponctuelle.',
-    noteClients: 4.9,
-    totalLivraisons: 89,
-    disponible: false,
-    quartier: 'Gounghin - Ouaga 2000',
-    position: const LatLng(12.3600, -1.5200),
-  ),
-  Livreur(
-    id: 'L004',
-    nom: 'Issouf Compaoré',
-    biographie: 'Disponible 7j/7 pour toutes vos livraisons.',
-    noteClients: 4.3,
-    totalLivraisons: 21,
-    disponible: true,
-    quartier: 'Zone du Bois - Wemtenga',
-    position: const LatLng(12.3700, -1.5150),
-  ),
-];
-
 class ListeLivreursScreen extends StatefulWidget {
   const ListeLivreursScreen({super.key});
 

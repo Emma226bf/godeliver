@@ -1852,7 +1852,7 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                                       Container(
                                         padding: const EdgeInsets.all(6),
                                         decoration: BoxDecoration(
-                                          color: const Color(0xFF10B981).withOpacity(0.15),
+                                          color: const Color(0xFF10B981).withValues(alpha:0.15),
                                           shape: BoxShape.circle,
                                         ),
                                         child: const Icon(

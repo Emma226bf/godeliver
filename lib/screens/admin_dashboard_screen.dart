@@ -4,6 +4,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/supabase_service.dart';
 import 'page_connexion/welcome_screen.dart';
+import 'page_admin/admin_recompenses_tab.dart';
 
 part 'page_admin/admin_boutiques_tab.dart';
 part 'page_admin/admin_transactions_tab.dart';
@@ -79,6 +80,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       {'title': 'Utilisateurs', 'icon': Icons.person_outline},
       {'title': 'Documents',    'icon': Icons.folder_shared_outlined},
       {'title': 'Transactions', 'icon': Icons.payment_outlined},
+      {'title': 'Récompenses',  'icon': Icons.card_giftcard_outlined},
     ],
     'admin3': [
       {'title': 'Annonces Promo', 'icon': Icons.campaign_outlined},
@@ -350,6 +352,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             _buildMessagesView()
           else if (title == 'Transactions')
             _buildTransactionsView()
+          else if (title == 'Récompenses')
+            const AdminRecompensesTab()
           else if (title == 'Support')
             _buildSupportView(isDesktop)
           else if (title == 'Paramètres')
