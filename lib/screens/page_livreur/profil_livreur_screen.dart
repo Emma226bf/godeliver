@@ -10,26 +10,25 @@ import '../transfert_argent_screen.dart';
 import '../page_connexion/kyc_verification_screen.dart';
 import '../chat_screen.dart';
 import 'zone_livraison_screen.dart';
-
 import 'package:image_picker/image_picker.dart';
 import 'dart:convert';
 import '../../services/supabase_service.dart';
 import '../../services/godeliver_state.dart';
+import '../../services/app_settings.dart';
+import '../../l10n/translations.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/language_theme_settings_widget.dart';
 
 class ProfilLivreurScreen extends StatefulWidget {
   const ProfilLivreurScreen({super.key});
-
   @override
   State<ProfilLivreurScreen> createState() => _ProfilLivreurScreenState();
 }
 
 class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
   bool _notificationsEnabled = true;
-  String _selectedLanguage = goDeliverState.selectedLanguage;
-  String _selectedTheme = goDeliverState.selectedTheme;
   double _solde = 0.0;
   bool get _isAvailable => goDeliverState.isAvailable;
-
   String _periodeGains = 'Semaine';
   String _periodeStats = 'Semaine';
 
@@ -37,99 +36,74 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
     'Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin',
     'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre',
   ];
-
   final List<int> _tauxLivraisonParMois = [92, 90, 95, 93, 94, 91, 89, 90, 92, 94, 93, 92];
   final List<int> _distanceParMois = [480, 520, 610, 560, 570, 540, 500, 530, 590, 620, 600, 630];
-
   final Map<String, dynamic> _donneesStats = {
-    'Jour': {'taux': 96, 'distance': 72, 'label': 'Aujourd\'hui'},
+    'Jour': {'taux': 96, 'distance': 72, 'label': "Aujourd'hui"},
     'Semaine': {'taux': 92, 'distance': 320, 'label': 'Cette semaine'},
     'Mois': {'taux': 94, 'distance': 1280, 'label': 'Ce mois'},
     'Année': {'taux': 93, 'distance': 6720, 'label': 'Année en cours'},
   };
 
-  static const Color _blue = Color(0xFF2979FF);
+  final Map<String, List<Map<String, dynamic>>> _donneesGains = {
+    'Semaine': [
+      {'label': 'Lun', 'valeur': 2500}, {'label': 'Mar', 'valeur': 4000},
+      {'label': 'Mer', 'valeur': 1500}, {'label': 'Jeu', 'valeur': 5000},
+      {'label': 'Ven', 'valeur': 3500}, {'label': 'Sam', 'valeur': 6000},
+      {'label': 'Dim', 'valeur': 2000},
+    ],
+    'Mois': [
+      {'label': 'Jan', 'valeur': 55000}, {'label': 'Fév', 'valeur': 48000},
+      {'label': 'Mar', 'valeur': 72000}, {'label': 'Avr', 'valeur': 63000},
+      {'label': 'Mai', 'valeur': 85000}, {'label': 'Jun', 'valeur': 70000},
+      {'label': 'Jul', 'valeur': 78000}, {'label': 'Aoû', 'valeur': 65000},
+      {'label': 'Sep', 'valeur': 82000}, {'label': 'Oct', 'valeur': 90000},
+      {'label': 'Nov', 'valeur': 75000}, {'label': 'Déc', 'valeur': 88000},
+    ],
+  };
 
-  Map<String, List<Map<String, dynamic>>> get _donneesGains {
-    // Calcul dynamique des gains basés sur les livraisons terminées
-    final terminees = goDeliverState.demandes.where((d) => d.statut == StatutDemande.terminee).toList();
-    
-    // Exemple simplifié: on met tout dans la semaine courante pour illustrer la liaison DB
-    // Dans une version complète, il faudrait grouper par date réelle
-    int total = 0;
-    for (var d in terminees) {
-      total += d.fraisLivraison; 
-    }
-    
-    return {
-      'Semaine': [
-        {'label': 'Lun', 'valeur': total > 0 ? (total * 0.1).toInt() : 2500},
-        {'label': 'Mar', 'valeur': total > 0 ? (total * 0.2).toInt() : 4000},
-        {'label': 'Mer', 'valeur': total > 0 ? (total * 0.15).toInt() : 1500},
-        {'label': 'Jeu', 'valeur': total > 0 ? (total * 0.25).toInt() : 5000},
-        {'label': 'Ven', 'valeur': total > 0 ? (total * 0.1).toInt() : 3500},
-        {'label': 'Sam', 'valeur': total > 0 ? (total * 0.15).toInt() : 6000},
-        {'label': 'Dim', 'valeur': total > 0 ? (total * 0.05).toInt() : 2000},
-      ],
-      'Mois': [
-        {'label': 'Jan', 'valeur': 55000}, {'label': 'Fév', 'valeur': 48000},
-        {'label': 'Mar', 'valeur': 72000}, {'label': 'Avr', 'valeur': 63000},
-        {'label': 'Mai', 'valeur': 85000}, {'label': 'Jun', 'valeur': 70000},
-        {'label': 'Jul', 'valeur': 78000}, {'label': 'Aoû', 'valeur': 65000},
-        {'label': 'Sep', 'valeur': 82000}, {'label': 'Oct', 'valeur': 90000},
-        {'label': 'Nov', 'valeur': 75000}, {'label': 'Déc', 'valeur': 88000},
-      ],
-      'Année': [
-        {'label': 'Jan 26', 'valeur': 55000}, {'label': 'Fév 26', 'valeur': 48000},
-        {'label': 'Mar 26', 'valeur': 72000}, {'label': 'Avr 26', 'valeur': 63000},
-        {'label': 'Mai 26', 'valeur': 85000}, {'label': 'Jun 26', 'valeur': 70000},
-        {'label': 'Jul 26', 'valeur': 78000}, {'label': 'Aoû 26', 'valeur': 65000},
-        {'label': 'Sep 26', 'valeur': 82000}, {'label': 'Oct 26', 'valeur': 90000},
-        {'label': 'Nov 26', 'valeur': 75000}, {'label': 'Déc 26', 'valeur': 88000},
-      ],
-    };
-  }
+  // ── Thème ──────────────────────────────────────────────────
+  bool get _isDark  => appSettings.isDark;
+  Color get _bg     => AppTheme.bgColor(_isDark);
+  Color get _card   => AppTheme.cardColor(_isDark);
+  Color get _textP  => AppTheme.textPrimary(_isDark);
+  Color get _textS  => AppTheme.textSecondary(_isDark);
+  Color get _secBg  => AppTheme.sectionBg(_isDark);
+  Color get _border => AppTheme.borderColor(_isDark);
 
   Map<String, dynamic> get _badgeNiveau {
-    final int livraisons = goDeliverState.demandes.where((d) => d.statut == StatutDemande.terminee).length;
+    const int livraisons = 47;
     if (livraisons >= 100) {
-      return {'label': 'Expert', 'icon': Icons.military_tech, 'couleur': const Color(0xFFFFD700),
-        'description': '100+ livraisons', 'progression': 1.0, 'prochainNiveau': null, 'restant': 0};
+      return {'label': T.expert, 'icon': Icons.military_tech,
+        'couleur': const Color(0xFFFFD700), 'description': '100+ livraisons',
+        'progression': 1.0, 'prochainNiveau': null, 'restant': 0};
     } else if (livraisons >= 50) {
-      return {'label': 'Confirmé', 'icon': Icons.verified, 'couleur': const Color(0xFF2979FF),
-        'description': '50+ livraisons', 'progression': livraisons / 100.0, 'prochainNiveau': 'Expert', 'restant': 100 - livraisons};
+      return {'label': T.confirmed, 'icon': Icons.verified,
+        'couleur': const Color(0xFF2979FF), 'description': '50+ livraisons',
+        'progression': livraisons / 100.0, 'prochainNiveau': T.expert,
+        'restant': 100 - livraisons};
     } else {
-      return {'label': 'Débutant', 'icon': Icons.star_outline, 'couleur': const Color(0xFF43A047),
-        'description': 'Moins de 50 livraisons', 'progression': livraisons / 50.0, 'prochainNiveau': 'Confirmé', 'restant': 50 - livraisons};
+      return {'label': T.beginner, 'icon': Icons.star_outline,
+        'couleur': const Color(0xFF43A047),
+        'description': appSettings.isFrench ? 'Moins de 50 livraisons' : 'Less than 50 deliveries',
+        'progression': livraisons / 50.0, 'prochainNiveau': T.confirmed,
+        'restant': 50 - livraisons};
     }
   }
 
   Map<String, dynamic>? _profileData;
-  String? _email;
   bool _isLoadingProfile = true;
   bool _isUploadingAvatar = false;
-
-  // ── Multi-comptes (acheteur / vendeur / livreur) ──
-  // Le badge et le menu de changement de compte ne s'affichent QUE si
-  // l'utilisateur possède réellement plus d'un rôle actif. Un livreur
-  // "pur" (aucune boutique créée) ne doit pas voir d'option de
-  // changement trompeuse — voir SupabaseService.getActiveRoles().
   List<String> _activeRoles = ['livreur'];
   bool get _hasMultipleAccounts => _activeRoles.length > 1;
-
-  // ── Supabase Realtime ──
   RealtimeChannel? _profileChannel;
 
-  // ── Contrôleurs pour la modification ──
   late TextEditingController _nomController;
   late TextEditingController _telephoneController;
   late TextEditingController _emailController;
   late TextEditingController _adresseController;
   String _methodePaiement = 'Orange Money';
-
-  // ── Auto-sauvegarde avec debounce ──
   Timer? _autoSaveDebounce;
-  static const Duration _autoSaveDuration = Duration(seconds: 2);
   bool _isSaving = false;
   Map<String, dynamic> _lastSavedData = {};
 
@@ -138,11 +112,12 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
     super.initState();
     _loadProfile();
     goDeliverState.addListener(_refresh);
+    appSettings.addListener(_refresh);
 
-    _nomController = TextEditingController(text: '');
-    _telephoneController = TextEditingController(text: '');
-    _emailController = TextEditingController(text: '');
-    _adresseController = TextEditingController(text: '');
+    _nomController       = TextEditingController();
+    _telephoneController = TextEditingController();
+    _emailController     = TextEditingController();
+    _adresseController   = TextEditingController();
 
     _nomController.addListener(_scheduleAutoSave);
     _telephoneController.addListener(_scheduleAutoSave);
@@ -151,47 +126,34 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
     final userId = SupabaseService.client.auth.currentUser?.id;
     if (userId != null) {
       _profileChannel = SupabaseService.client
-          .channel('profile_changes_$userId')
+          .channel('profile_livreur_$userId')
           .onPostgresChanges(
             event: PostgresChangeEvent.update,
-            schema: 'public',
-            table: 'profiles',
+            schema: 'public', table: 'profiles',
             filter: PostgresChangeFilter(
-              type: PostgresChangeFilterType.eq,
-              column: 'id',
-              value: userId,
-            ),
+              type: PostgresChangeFilterType.eq, column: 'id', value: userId),
             callback: (payload) {
-              if (mounted) {
-                setState(() {
-                  _profileData = payload.newRecord;
-                  final data = payload.newRecord;
-                  _nomController.text =
-                      '${data['first_name'] ?? ''} ${data['last_name'] ?? ''}'.trim();
-                  _telephoneController.text = data['phone'] ?? '';
-                  _adresseController.text = data['city'] ?? '';
-                });
-              }
+              if (mounted) setState(() {
+                _profileData = payload.newRecord;
+                final d = payload.newRecord;
+                _nomController.text = '${d['first_name'] ?? ''} ${d['last_name'] ?? ''}'.trim();
+                _telephoneController.text = d['phone'] ?? '';
+                _adresseController.text = d['city'] ?? '';
+                _methodePaiement = d['payment_method'] ?? 'Orange Money';
+              });
             },
-          )
-          .subscribe();
+          ).subscribe();
     }
   }
 
-  void _refresh() {
-    if (mounted) {
-      setState(() {
-        _selectedLanguage = goDeliverState.selectedLanguage;
-        _selectedTheme = goDeliverState.selectedTheme;
-      });
-    }
-  }
+  void _refresh() { if (mounted) setState(() {}); }
 
   @override
   void dispose() {
     _autoSaveDebounce?.cancel();
     _profileChannel?.unsubscribe();
     goDeliverState.removeListener(_refresh);
+    appSettings.removeListener(_refresh);
     _nomController.dispose();
     _telephoneController.dispose();
     _emailController.dispose();
@@ -202,1183 +164,510 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
   Future<void> _loadProfile() async {
     try {
       final profile = await SupabaseService.getProfile();
-      final balance = await SupabaseService.getWalletBalance();
-      final user = SupabaseService.client.auth.currentUser;
-      // Chargement des rôles actifs en parallèle (acheteur est toujours
-      // implicite, vendeur/livreur dépendent de l'existence d'une
-      // boutique/d'un véhicule en base).
       final activeRoles = await SupabaseService.getActiveRoles();
-      if (mounted) {
-        setState(() {
-          _profileData = profile;
-          _solde = balance;
-          _email = user?.email;
-          _isLoadingProfile = false;
-          _activeRoles = activeRoles;
-
-          _nomController.text =
-              '${profile?['first_name'] ?? ''} ${profile?['last_name'] ?? ''}'.trim();
-          _telephoneController.text = profile?['phone'] ?? '';
-          _emailController.text = _email ?? '';
-          _adresseController.text = profile?['city'] ?? '';
-        });
-      }
+      final soldeRaw = profile?['wallet_balance'];
+      if (mounted) setState(() {
+        _profileData = profile;
+        _isLoadingProfile = false;
+        _activeRoles = activeRoles;
+        _solde = (soldeRaw as num?)?.toDouble() ?? 0.0;
+        _nomController.text = '${profile?['first_name'] ?? ''} ${profile?['last_name'] ?? ''}'.trim();
+        _telephoneController.text = profile?['phone'] ?? '';
+        _emailController.text = SupabaseService.client.auth.currentUser?.email ?? '';
+        _adresseController.text = profile?['city'] ?? '';
+        _methodePaiement = profile?['payment_method'] ?? 'Orange Money';
+      });
     } catch (e) {
-      if (mounted) {
-        setState(() {
-          _isLoadingProfile = false;
-        });
-      }
+      if (mounted) setState(() => _isLoadingProfile = false);
     }
   }
 
   void _scheduleAutoSave() {
     _autoSaveDebounce?.cancel();
-    _autoSaveDebounce = Timer(_autoSaveDuration, _autoSaveProfile);
+    _autoSaveDebounce = Timer(const Duration(seconds: 2), _autoSaveProfile);
   }
 
   Future<void> _autoSaveProfile() async {
     if (_isSaving) return;
-
     try {
       final parts = _nomController.text.trim().split(' ');
-      final firstName = parts.first;
-      final lastName = parts.skip(1).join(' ');
-
       final newData = {
-        'first_name': firstName,
-        'last_name': lastName,
-        'phone': _telephoneController.text,
-        'city': _adresseController.text,
+        'first_name': parts.first, 'last_name': parts.skip(1).join(' '),
+        'phone': _telephoneController.text, 'city': _adresseController.text,
+        'payment_method': _methodePaiement,
       };
-
-      if (newData == _lastSavedData) {
-        return;
-      }
-
+      if (newData == _lastSavedData) return;
       setState(() => _isSaving = true);
       await SupabaseService.updateProfile(newData);
       _lastSavedData = newData;
-
-      if (mounted) {
-        setState(() => _isSaving = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('✓ Profil mis à jour automatiquement'),
-            backgroundColor: Color(0xFF43A047),
-            duration: Duration(seconds: 2),
-          ),
-        );
-      }
+      if (mounted) setState(() => _isSaving = false);
     } catch (e) {
-      if (mounted) {
-        setState(() => _isSaving = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Erreur auto-sauvegarde: $e'),
-            backgroundColor: Colors.red,
-            duration: const Duration(seconds: 3),
-          ),
-        );
-      }
+      if (mounted) setState(() => _isSaving = false);
     }
-  }
-
-  void _showWalletDetails() {
-    final balance = (_profileData?['wallet_balance'] as num?)?.toInt() ?? 0;
-    
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: const Color(0xFF1E293B), // Fond Slate 800
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) {
-        return Padding(
-          padding: const EdgeInsets.all(24.0),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Détails du Solde',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 20),
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF0F172A),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFF334155)),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Solde disponible',
-                          style: TextStyle(
-                            color: Color(0xFF94A3B8),
-                            fontSize: 14,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          '$balance FCFA',
-                          style: const TextStyle(
-                            color: _blue,
-                            fontSize: 28,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
-                    ),
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: _blue.withOpacity(0.1),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(Icons.account_balance_wallet, color: _blue, size: 32),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 24),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () {
-                    Navigator.pop(context);
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => const TransfertArgentScreen()));
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _blue,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
-                  child: const Text('Retirer des fonds', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white)),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Center(
-                child: TextButton(
-                  onPressed: () {
-                    Navigator.pop(context);
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => HistoriquePaiementsScreen()));
-                  },
-                  child: const Text(
-                    'Voir l\'historique des transactions',
-                    style: TextStyle(color: Color(0xFF94A3B8)),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-            ],
-          ),
-        );
-      },
-    );
   }
 
   Future<void> _pickAndUploadAvatar() async {
     final picker = ImagePicker();
     final pickedFile = await picker.pickImage(source: ImageSource.gallery);
-
     if (pickedFile != null) {
       setState(() => _isUploadingAvatar = true);
       try {
         final bytes = await pickedFile.readAsBytes();
-        final base64String = base64Encode(bytes);
-
-        await goDeliverState.saveProfileToPrefs(avatarBase64: base64String);
-
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Photo de profil mise à jour localement !')),
-          );
-        }
+        await goDeliverState.saveProfileToPrefs(avatarBase64: base64Encode(bytes));
       } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Erreur lors de la sauvegarde: $e')),
-          );
-        }
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${T.error}: $e')));
       } finally {
         if (mounted) setState(() => _isUploadingAvatar = false);
       }
     }
   }
 
-  void _ouvrirModifierProfil() {
-    String sheetMethodePaiement = goDeliverState.selectedPaymentMethod;
+  // ── TextField ─────────────────────────────────────────────
+  Widget _buildTextField({required String label, required TextEditingController controller,
+      required IconData icon, required String hint, TextInputType keyboardType = TextInputType.text}) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: _textP)),
+      const SizedBox(height: 8),
+      TextField(
+        controller: controller, keyboardType: keyboardType,
+        style: TextStyle(color: _textP),
+        decoration: InputDecoration(
+          prefixIcon: Icon(icon, color: const Color(0xFF2979FF), size: 20),
+          hintText: hint, hintStyle: TextStyle(color: _textS),
+          filled: true, fillColor: AppTheme.inputFill(_isDark),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10),
+              borderSide: BorderSide(color: _border)),
+          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10),
+              borderSide: BorderSide(color: _border)),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12))),
+    ]);
+  }
 
+  // ── Modifier profil ───────────────────────────────────────
+  void _ouvrirModifierProfil() {
+    String sheetMethode = _methodePaiement;
     showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
+      context: context, isScrollControlled: true, backgroundColor: _card,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (_) => StatefulBuilder(
         builder: (sheetCtx, setSheetState) => DraggableScrollableSheet(
-          expand: false,
-          initialChildSize: 0.75,
-          maxChildSize: 0.95,
-          minChildSize: 0.6,
-          builder: (_, scrollController) => Container(
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-            ),
+          expand: false, initialChildSize: 0.75, maxChildSize: 0.95, minChildSize: 0.6,
+          builder: (_, sc) => Container(
+            color: _card,
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-            child: ListView(
-              controller: scrollController,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: Colors.grey.shade300,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                const Text(
-                  'Modifier vos informations',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1A1A2E)),
-                ),
-                const SizedBox(height: 6),
-                const Text(
-                  'Mettez à jour vos données personnelles',
-                  style: TextStyle(fontSize: 13, color: Colors.grey),
-                ),
-                const SizedBox(height: 24),
-                _buildTextField(
-                  label: 'Nom complet', controller: _nomController,
-                  icon: Icons.person_outline, hint: 'Votre nom complet',
-                ),
-                const SizedBox(height: 16),
-                _buildTextField(
-                  label: 'Téléphone', controller: _telephoneController,
-                  icon: Icons.phone_outlined, hint: '+226 XX XX XX XX',
-                ),
-                const SizedBox(height: 16),
-                _buildTextField(
-                  label: 'Email', controller: _emailController,
-                  icon: Icons.email_outlined, hint: 'votre@email.com',
-                  keyboardType: TextInputType.emailAddress,
-                ),
-                const SizedBox(height: 16),
-                _buildTextField(
-                  label: 'Adresse', controller: _adresseController,
-                  icon: Icons.location_on_outlined, hint: 'Votre adresse',
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  'Méthode de paiement',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF1A1A2E)),
-                ),
-                const SizedBox(height: 10),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  decoration: BoxDecoration(
-                    border: Border.all(color: Colors.grey.shade300),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: DropdownButton<String>(
-                    value: sheetMethodePaiement,
-                    isExpanded: true,
-                    underline: const SizedBox(),
-                    items: ['Orange Money', 'Moov Money', 'Carte bancaire', 'Compte bancaire']
-                        .map((e) => DropdownMenuItem(value: e, child: Text(e)))
-                        .toList(),
-                    onChanged: (val) {
-                      if (val != null) {
-                        setSheetState(() => sheetMethodePaiement = val);
-                      }
-                    },
-                  ),
-                ),
-                const SizedBox(height: 24),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () => Navigator.pop(sheetCtx),
-                        style: OutlinedButton.styleFrom(
-                          side: const BorderSide(color: Colors.grey),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                        ),
-                        child: const Text('Annuler', style: TextStyle(color: Colors.grey)),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: ElevatedButton(
-                        onPressed: () async {
-                          try {
-                            final parts = _nomController.text.trim().split(' ');
-                            final firstName = parts.first;
-                            final lastName = parts.skip(1).join(' ');
-
-                            final updatedData = {
-                              'first_name': firstName,
-                              'last_name': lastName,
-                              'phone': _telephoneController.text,
-                              'city': _adresseController.text,
-                            };
-
-                            if (mounted) {
-                              setState(() {
-                                _profileData = {...?_profileData, ...updatedData};
-                              });
-                              goDeliverState.setPaymentMethod(sheetMethodePaiement);
-                            }
-
-                            Navigator.pop(sheetCtx);
-                            await SupabaseService.updateProfile(updatedData);
-
-                            if (mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('✓ Profil mis à jour avec succès'),
-                                  backgroundColor: Color(0xFF43A047),
-                                  duration: Duration(seconds: 2),
-                                ),
-                              );
-                              _loadProfile();
-                            }
-                          } catch (e) {
-                            if (mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text('Erreur: $e'), backgroundColor: Colors.red),
-                              );
-                            }
-                          }
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: _blue,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                        ),
-                        child: const Text('Enregistrer',
-                            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-              ],
-            ),
+            child: ListView(controller: sc, children: [
+              Center(child: Container(width: 40, height: 4,
+                  decoration: BoxDecoration(color: _textS.withOpacity(0.3), borderRadius: BorderRadius.circular(2)))),
+              const SizedBox(height: 20),
+              Text(T.editInfo, style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: _textP)),
+              const SizedBox(height: 24),
+              _buildTextField(label: T.fullName, controller: _nomController, icon: Icons.person_outline, hint: T.fullName),
+              const SizedBox(height: 16),
+              _buildTextField(label: T.phone, controller: _telephoneController, icon: Icons.phone_outlined, hint: '+226 XX XX XX XX', keyboardType: TextInputType.phone),
+              const SizedBox(height: 16),
+              _buildTextField(label: T.email, controller: _emailController, icon: Icons.email_outlined, hint: 'email@exemple.com', keyboardType: TextInputType.emailAddress),
+              const SizedBox(height: 16),
+              _buildTextField(label: T.address, controller: _adresseController, icon: Icons.location_on_outlined, hint: T.city),
+              const SizedBox(height: 16),
+              Text(T.paymentMethods, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: _textP)),
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                decoration: BoxDecoration(border: Border.all(color: _border), borderRadius: BorderRadius.circular(10), color: AppTheme.inputFill(_isDark)),
+                child: DropdownButton<String>(
+                  value: sheetMethode, isExpanded: true, underline: const SizedBox(),
+                  dropdownColor: _card, style: TextStyle(color: _textP, fontSize: 14),
+                  items: ['Orange Money', 'Moov Money', 'Carte bancaire', 'Compte bancaire']
+                      .map((e) => DropdownMenuItem(value: e, child: Text(e, style: TextStyle(color: _textP)))).toList(),
+                  onChanged: (val) { if (val != null) setSheetState(() => sheetMethode = val); })),
+              const SizedBox(height: 24),
+              Row(children: [
+                Expanded(child: OutlinedButton(
+                  onPressed: () => Navigator.pop(sheetCtx),
+                  style: OutlinedButton.styleFrom(side: BorderSide(color: _textS),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      padding: const EdgeInsets.symmetric(vertical: 12)),
+                  child: Text(T.cancel, style: TextStyle(color: _textS)))),
+                const SizedBox(width: 12),
+                Expanded(child: ElevatedButton(
+                  onPressed: () async {
+                    final parts = _nomController.text.trim().split(' ');
+                    final d = {'first_name': parts.first, 'last_name': parts.skip(1).join(' '),
+                      'phone': _telephoneController.text, 'city': _adresseController.text, 'payment_method': sheetMethode};
+                    setState(() { _profileData = {...?_profileData, ...d}; _methodePaiement = sheetMethode; });
+                    Navigator.pop(sheetCtx);
+                    await SupabaseService.updateProfile(d);
+                    if (mounted) _loadProfile();
+                  },
+                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2979FF),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      padding: const EdgeInsets.symmetric(vertical: 12)),
+                  child: Text(T.save, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)))),
+              ]),
+              const SizedBox(height: 20),
+            ]),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildTextField({
-    required String label,
-    required TextEditingController controller,
-    required IconData icon,
-    required String hint,
-    TextInputType keyboardType = TextInputType.text,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF1A1A2E))),
-        const SizedBox(height: 8),
-        TextField(
-          controller: controller,
-          keyboardType: keyboardType,
-          decoration: InputDecoration(
-            prefixIcon: Icon(icon, color: _blue, size: 20),
-            hintText: hint,
-            hintStyle: const TextStyle(color: Colors.grey),
-            filled: true,
-            fillColor: const Color(0xFFF5F7FA),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-          ),
-        ),
-      ],
-    );
-  }
-
-  // ─── Bottom sheet : changer de compte ─────────────────────────
-  // N'affiche QUE les rôles réellement actifs pour cet utilisateur,
-  // dans un style "Mes comptes GoDeliver" cohérent avec l'écran Profil
-  // Acheteur.
+  // ── Changer compte ────────────────────────────────────────
   void _ouvrirChangerCompte() {
-    final infosParRole = <String, Map<String, dynamic>>{
-      'acheteur': {
-        'icone': Icons.shopping_bag_outlined,
-        'label': 'Acheteur',
-        'description': 'Parcourir et acheter des produits',
-        'onTap': (BuildContext ctx) {
-          Navigator.pop(ctx);
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(builder: (_) => const HomeAcheteurScreen()),
-          );
-        },
-      },
-      'livreur': {
-        'icone': Icons.delivery_dining,
-        'label': 'Livreur',
-        'description': 'Effectuer des livraisons',
-        'onTap': (BuildContext ctx) => Navigator.pop(ctx),
-      },
-      'vendeur': {
-        'icone': Icons.store_outlined,
-        'label': 'Vendeur',
-        'description': 'Gérer votre boutique',
-        'onTap': (BuildContext ctx) {
-          Navigator.pop(ctx);
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(builder: (_) => const HomeVendeurScreen()),
-          );
-        },
-      },
-    };
-
     showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
+      context: context, isScrollControlled: true, backgroundColor: _card,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (sheetCtx) => Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.of(sheetCtx).viewInsets.bottom),
         child: SingleChildScrollView(
           child: Container(
+            color: _card,
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: Colors.grey.shade300,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(colors: [Color(0xFF2979FF), Color(0xFF00BFA5)]),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(Icons.swap_horiz_rounded, color: Colors.white, size: 18),
-                    ),
-                    const SizedBox(width: 10),
-                    const Text(
-                      'Mes comptes GoDeliver',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF1A1A2E)),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  '${_activeRoles.length} comptes actifs sur cet appareil',
-                  style: const TextStyle(fontSize: 13, color: Colors.grey),
-                ),
-                const SizedBox(height: 20),
-                for (final role in ['acheteur', 'livreur', 'vendeur'])
-                  if (_activeRoles.contains(role))
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: _ligneCompte(
-                        icone: infosParRole[role]!['icone'] as IconData,
-                        label: infosParRole[role]!['label'] as String,
-                        description: infosParRole[role]!['description'] as String,
-                        actif: role == 'livreur',
-                        onTap: () => (infosParRole[role]!['onTap'] as void Function(BuildContext))(sheetCtx),
-                      ),
-                    ),
-                const SizedBox(height: 8),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: _blue.withValues(alpha: 0.06),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.info_outline_rounded, size: 16, color: _blue),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Activez plus de comptes en vous inscrivant comme vendeur ou acheteur.',
-                          style: TextStyle(fontSize: 11.5, color: _blue.withValues(alpha: 0.9)),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
-              ],
-            ),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Center(child: Container(width: 40, height: 4,
+                  decoration: BoxDecoration(color: _textS.withOpacity(0.3), borderRadius: BorderRadius.circular(2)))),
+              const SizedBox(height: 20),
+              Row(children: [
+                Container(padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF2979FF), Color(0xFF00BFA5)]),
+                      borderRadius: BorderRadius.circular(10)),
+                  child: const Icon(Icons.swap_horiz_rounded, color: Colors.white, size: 18)),
+                const SizedBox(width: 10),
+                Text(T.myAccounts, style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: _textP)),
+              ]),
+              const SizedBox(height: 6),
+              Text('${_activeRoles.length} ${T.multiAccountsActive}', style: TextStyle(fontSize: 13, color: _textS)),
+              const SizedBox(height: 20),
+              if (_activeRoles.contains('acheteur'))
+                _ligneCompte(icone: Icons.shopping_bag_outlined, label: T.buyer, description: T.browseProducts, actif: false,
+                    onTap: () { Navigator.pop(sheetCtx); Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const HomeAcheteurScreen())); }),
+              if (_activeRoles.contains('livreur'))
+                Padding(padding: const EdgeInsets.only(top: 10),
+                  child: _ligneCompte(icone: Icons.delivery_dining, label: T.driver, description: T.deliveries, actif: true,
+                      onTap: () => Navigator.pop(sheetCtx))),
+              if (_activeRoles.contains('vendeur'))
+                Padding(padding: const EdgeInsets.only(top: 10),
+                  child: _ligneCompte(icone: Icons.store_outlined, label: T.seller, description: T.manageShop, actif: false,
+                      onTap: () { Navigator.pop(sheetCtx); Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const HomeVendeurScreen())); })),
+              const SizedBox(height: 8),
+              Container(padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: const Color(0xFF2979FF).withOpacity(0.06), borderRadius: BorderRadius.circular(12)),
+                child: Row(children: [
+                  const Icon(Icons.info_outline_rounded, size: 16, color: Color(0xFF2979FF)),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(T.activateMoreAccounts,
+                      style: TextStyle(fontSize: 11.5, color: const Color(0xFF2979FF).withOpacity(0.9)))),
+                ])),
+              const SizedBox(height: 12),
+            ]),
           ),
         ),
       ),
     );
   }
 
-  Widget _ligneCompte({
-    required IconData icone,
-    required String label,
-    required String description,
-    required bool actif,
-    required VoidCallback onTap,
-  }) {
+  Widget _ligneCompte({required IconData icone, required String label, required String description,
+      required bool actif, required VoidCallback onTap}) {
+    const blue = Color(0xFF2979FF);
     return GestureDetector(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: actif ? _blue.withValues(alpha: 0.08) : Colors.grey.shade50,
+          color: actif ? blue.withOpacity(0.08) : _secBg,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: actif ? _blue : Colors.grey.shade200, width: actif ? 1.5 : 1),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: actif ? _blue.withValues(alpha: 0.15) : Colors.grey.shade100,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(icone, color: actif ? _blue : Colors.grey, size: 22),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: actif ? _blue : const Color(0xFF1A1A2E))),
-                  Text(description, style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                ],
-              ),
-            ),
-            if (actif)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(color: _blue, borderRadius: BorderRadius.circular(10)),
-                child: const Text('Actif', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
-              )
-            else
-              const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
-          ],
-        ),
+          border: Border.all(color: actif ? blue : _border, width: actif ? 1.5 : 1)),
+        child: Row(children: [
+          Container(width: 42, height: 42,
+            decoration: BoxDecoration(color: actif ? blue.withOpacity(0.15) : _border.withOpacity(0.2),
+                borderRadius: BorderRadius.circular(10)),
+            child: Icon(icone, color: actif ? blue : _textS, size: 22)),
+          const SizedBox(width: 12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: actif ? blue : _textP)),
+            Text(description, style: TextStyle(fontSize: 12, color: _textS)),
+          ])),
+          if (actif)
+            Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(color: blue, borderRadius: BorderRadius.circular(10)),
+                child: Text(T.active, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)))
+          else
+            Icon(Icons.arrow_forward_ios_rounded, size: 14, color: _textS),
+        ]),
       ),
     );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final badge = _badgeNiveau;
-    final donnees = _donneesGains[_periodeGains]!;
-    final maxVal = donnees.map((d) => d['valeur'] as int).reduce((a, b) => a > b ? a : b);
-    final totalGains = donnees.map((d) => d['valeur'] as int).reduce((a, b) => a + b);
-
-    return Scaffold(
-      backgroundColor: Colors.white,
-      body: SingleChildScrollView(
-        child: Column(
-          children: [
-            Stack(
-              clipBehavior: Clip.none,
-              alignment: Alignment.bottomCenter,
-              children: [
-                ClipPath(
-                  clipper: _HeaderCurveClipper(),
-                  child: Container(
-                    height: 240,
-                    width: double.infinity,
-                    decoration: const BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [Color(0xFF42A5F5), Color(0xFF2979FF), Color(0xFF1565C0)],
-                        stops: [0.0, 0.5, 1.0],
-                      ),
-                    ),
-                    child: Stack(
-                      children: [
-                        Positioned(
-                          top: -30, right: -30,
-                          child: Container(
-                            width: 160, height: 160,
-                            decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: 0.1)),
-                          ),
-                        ),
-                        Positioned(
-                          bottom: 20, left: -20,
-                          child: Container(
-                            width: 100, height: 100,
-                            decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: 0.08)),
-                          ),
-                        ),
-                        Positioned(
-                          top: 40, left: 80,
-                          child: Container(
-                            width: 50, height: 50,
-                            decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: 0.06)),
-                          ),
-                        ),
-                        Positioned(
-                          top: 50, left: 16,
-                          child: GestureDetector(
-                            onTap: () => Navigator.pop(context),
-                            child: Container(
-                              width: 40, height: 40,
-                              decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: 0.15)),
-                              child: const Icon(Icons.chevron_left_rounded, color: Colors.white, size: 28),
-                            ),
-                          ),
-                        ),
-                        Positioned(
-                          top: 56, left: 0, right: 0,
-                          child: const Center(
-                            child: Text(
-                              'Mon Profil',
-                              style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold, letterSpacing: 0.5),
-                            ),
-                          ),
-                        ),
-                        // ── Badge "Multi-comptes" — visible UNIQUEMENT
-                        // si plusieurs rôles sont réellement actifs.
-                        if (_hasMultipleAccounts)
-                          Positioned(
-                            top: 52, right: 16,
-                            child: GestureDetector(
-                              onTap: _ouvrirChangerCompte,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.2),
-                                  borderRadius: BorderRadius.circular(24),
-                                  border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(Icons.workspaces_outline, color: Colors.white, size: 16),
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      '${_activeRoles.length} comptes',
-                                      style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-                Positioned(
-                  bottom: -55,
-                  child: GestureDetector(
-                    onTap: _pickAndUploadAvatar,
-                    child: Stack(
-                      children: [
-                        Container(
-                          width: 120, height: 120,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white, width: 4),
-                            boxShadow: [
-                              BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 12, offset: const Offset(0, 4)),
-                            ],
-                          ),
-                          child: CircleAvatar(
-                            radius: 56,
-                            backgroundColor: const Color(0xFFD6ECFF),
-                            backgroundImage: _profileData?['avatar_url'] != null
-                                ? NetworkImage(_profileData!['avatar_url'])
-                                : (goDeliverState.currentUserAvatarBase64 != null
-                                    ? MemoryImage(base64Decode(goDeliverState.currentUserAvatarBase64!))
-                                    : null) as ImageProvider?,
-                            child: (_profileData?['avatar_url'] == null && goDeliverState.currentUserAvatarBase64 == null)
-                                ? const Icon(Icons.person, size: 60, color: Color(0xFF90CAF9))
-                                : null,
-                          ),
-                        ),
-                        Positioned(
-                          bottom: 4, right: 4,
-                          child: Container(
-                            width: 34, height: 34,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: const Color(0xFF2979FF),
-                              border: Border.all(color: Colors.white, width: 2),
-                              boxShadow: [
-                                BoxShadow(color: const Color(0xFF2979FF).withValues(alpha: 0.3), blurRadius: 6, offset: const Offset(0, 2)),
-                              ],
-                            ),
-                            child: _isUploadingAvatar
-                                ? const Padding(
-                                    padding: EdgeInsets.all(7.0),
-                                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                                  )
-                                : const Icon(Icons.camera_alt, color: Colors.white, size: 17),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 65),
-            if (_isLoadingProfile)
-              const CircularProgressIndicator()
-            else
-              Column(
-                children: [
-                  Text(
-                    _profileData != null
-                        ? '${_profileData!['first_name'] ?? ''} ${_profileData!['last_name'] ?? ''}'.trim()
-                        : (goDeliverState.currentUserFullName ?? 'Madi Konaté'),
-                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF1A1A2E)),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    _email ?? goDeliverState.currentUserEmail ?? 'madi.konate@gmail.com',
-                    style: const TextStyle(fontSize: 13, color: Colors.grey),
-                  ),
-                ],
-              ),
-            const SizedBox(height: 12),
-            OutlinedButton(
-              onPressed: _ouvrirModifierProfil,
-              style: OutlinedButton.styleFrom(
-                side: const BorderSide(color: Color(0xFF2979FF)),
-                foregroundColor: const Color(0xFF2979FF),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-              ),
-              child: const Text('Modifier profil', style: TextStyle(fontWeight: FontWeight.w600)),
-            ),
-            const SizedBox(height: 20),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      (badge['couleur'] as Color).withValues(alpha: 0.15),
-                      (badge['couleur'] as Color).withValues(alpha: 0.05),
-                    ],
-                  ),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: (badge['couleur'] as Color).withValues(alpha: 0.3)),
-                ),
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 50, height: 50,
-                          decoration: BoxDecoration(shape: BoxShape.circle, color: badge['couleur'] as Color),
-                          child: Icon(badge['icon'] as IconData, color: Colors.white, size: 26),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Niveau : ${badge['label']}',
-                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: badge['couleur'] as Color),
-                              ),
-                              Text(badge['description'] as String, style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                              if (badge['prochainNiveau'] != null)
-                                Text(
-                                  'Encore ${badge['restant']} livraisons pour ${badge['prochainNiveau']}',
-                                  style: TextStyle(fontSize: 11, color: badge['couleur'] as Color, fontWeight: FontWeight.w500),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            const Text('Débutant', style: TextStyle(fontSize: 10, color: Colors.grey)),
-                            if (badge['prochainNiveau'] != null)
-                              Text(badge['prochainNiveau'] as String, style: const TextStyle(fontSize: 10, color: Colors.grey)),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(10),
-                          child: LinearProgressIndicator(
-                            value: badge['progression'] as double,
-                            backgroundColor: Colors.grey.shade200,
-                            color: badge['couleur'] as Color,
-                            minHeight: 8,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                decoration: BoxDecoration(color: const Color(0xFFF5F7FA), borderRadius: BorderRadius.circular(14)),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 10, height: 10,
-                      decoration: BoxDecoration(shape: BoxShape.circle, color: _isAvailable ? const Color(0xFF43A047) : Colors.red),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        _isAvailable ? 'Disponible' : 'Occupé',
-                        style: TextStyle(fontWeight: FontWeight.w600, color: _isAvailable ? const Color(0xFF43A047) : Colors.red),
-                      ),
-                    ),
-                    Switch(
-                      value: _isAvailable,
-                      onChanged: (val) => goDeliverState.setAvailable(val),
-                      activeColor: const Color(0xFF43A047),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            _buildSection(
-              title: 'Paiement',
-              items: [
-                _buildMenuItem(
-                  icon: Icons.account_balance_wallet_outlined,
-                  label: 'Solde',
-                  trailing: Text('${(_profileData?['wallet_balance'] as num?)?.toInt() ?? 0} FCFA', 
-                               style: const TextStyle(color: _blue, fontWeight: FontWeight.bold)),
-                  onTap: _showWalletDetails,
-                ),
-                _buildMenuItem(
-                  icon: Icons.history,
-                  label: 'Historique paiements',
-                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => HistoriquePaiementsScreen())),
-                ),
-                _buildMenuItem(
-                  icon: Icons.credit_card,
-                  label: 'Méthodes de paiement',
-                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TransfertArgentScreen())),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            _buildSection(
-              title: 'Paramètres',
-              items: [
-                _buildMenuItem(
-                  icon: Icons.language,
-                  label: 'Langue',
-                  trailing: DropdownButton<String>(
-                    value: _selectedLanguage,
-                    underline: const SizedBox(),
-                    style: const TextStyle(color: Colors.grey, fontSize: 13),
-                    items: ['Français'].map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
-                    onChanged: (val) {
-                      if (val != null) {
-                        goDeliverState.setLanguage(val);
-                      }
-                    },
-                  ),
-                ),
-                _buildMenuItem(
-                  icon: Icons.palette_outlined,
-                  label: 'Thème',
-                  trailing: DropdownButton<String>(
-                    value: _selectedTheme,
-                    underline: const SizedBox(),
-                    style: const TextStyle(color: Colors.grey, fontSize: 13),
-                    items: ['Clair', 'Sombre'].map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
-                    onChanged: (val) {
-                      if (val != null) {
-                        goDeliverState.setTheme(val);
-                      }
-                    },
-                  ),
-                ),
-                _buildMenuItem(
-                  icon: Icons.notifications_outlined,
-                  label: 'Notifications',
-                  trailing: Switch(
-                    value: _notificationsEnabled,
-                    onChanged: (val) => setState(() => _notificationsEnabled = val),
-                    activeColor: _blue,
-                  ),
-                ),
-                _buildMenuItem(
-                  icon: Icons.headset_mic_outlined,
-                  label: 'Contact support',
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const ChatScreen(
-                          nomInterlocuteur: 'Support GoDeliver',
-                          interlocuteurDisponible: true,
-                          isSupportChat: true,
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            _buildSection(
-              title: 'Gestion livreur',
-              items: [
-                _buildMenuItem(
-                  icon: Icons.map_outlined,
-                  label: 'Zone de livraison',
-                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ZoneLivraisonScreen())),
-                ),
-                _buildMenuItem(
-                  icon: Icons.badge_outlined,
-                  label: 'Mes documents',
-                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const KycVerificationScreen())),
-                ),
-                _buildMenuItem(
-                  icon: Icons.query_stats_rounded,
-                  label: 'Mes statistiques',
-                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StatsLivreurScreen())),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  onPressed: () {
-                    Navigator.of(context).pushAndRemoveUntil(
-                      MaterialPageRoute(builder: (_) => const LoginScreen()),
-                      (route) => false,
-                    );
-                  },
-                  icon: const Icon(Icons.logout, color: Colors.red),
-                  label: const Text('Déconnexion', style: TextStyle(color: Colors.red)),
-                  style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: Colors.red),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 30),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStat(String value, String label, IconData icon) {
-    return Column(
-      children: [
-        Icon(icon, color: _blue, size: 22),
-        const SizedBox(height: 6),
-        Text(value, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Color(0xFF1A1A2E))),
-        const SizedBox(height: 2),
-        Text(label, style: const TextStyle(fontSize: 11, color: Colors.grey)),
-      ],
-    );
-  }
-
-  Widget _buildStatCard({
-    required String title,
-    required String value,
-    required String subtitle,
-    required IconData icon,
-    double? progress,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.shade200),
-        boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 4, offset: const Offset(0, 2)),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(icon, color: _blue, size: 20),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF1A1A2E))),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Color(0xFF1A1A2E))),
-          const SizedBox(height: 6),
-          if (progress != null) ...[
-            ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: LinearProgressIndicator(value: progress, minHeight: 8, backgroundColor: Colors.grey.shade200, color: _blue),
-            ),
-            const SizedBox(height: 8),
-            Text('Taux de livraison sur 100 %', style: const TextStyle(fontSize: 11, color: Colors.grey)),
-            const SizedBox(height: 6),
-          ],
-          Text(subtitle, style: const TextStyle(fontSize: 12, color: Colors.grey)),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDivider() {
-    return Container(width: 1, height: 40, color: Colors.grey.shade300);
   }
 
   Widget _buildSection({required String title, required List<Widget> items}) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Container(
-        decoration: BoxDecoration(color: const Color(0xFFF5F7FA), borderRadius: BorderRadius.circular(16)),
+        decoration: BoxDecoration(color: _secBg, borderRadius: BorderRadius.circular(16), border: Border.all(color: _border)),
         padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Color(0xFF1A1A2E))),
-            const SizedBox(height: 12),
-            ...items,
-          ],
-        ),
-      ),
-    );
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: _textP)),
+          const SizedBox(height: 12),
+          ...items,
+        ])));
   }
 
-  Widget _buildMenuItem({
-    required IconData icon,
-    required String label,
-    Widget? trailing,
-    VoidCallback? onTap,
-  }) {
+  Widget _buildMenuItem({required IconData icon, required String label, Widget? trailing, VoidCallback? onTap}) {
     return GestureDetector(
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.only(bottom: 14),
-        child: Row(
-          children: [
-            Icon(icon, size: 20, color: const Color(0xFF555555)),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(label, style: const TextStyle(fontSize: 14, color: Color(0xFF1A1A2E))),
-            ),
-            trailing ?? const Icon(Icons.chevron_right, color: Colors.grey, size: 20),
-          ],
-        ),
-      ),
-    );
+        child: Row(children: [
+          Icon(icon, size: 20, color: _textS),
+          const SizedBox(width: 12),
+          Expanded(child: Text(label, style: TextStyle(fontSize: 14, color: _textP))),
+          trailing ?? Icon(Icons.chevron_right, color: _textS, size: 20),
+        ])));
   }
 
-  Widget _buildInformationRow({
-    required IconData icon,
-    required String label,
-    required String value,
-  }) {
-    return Row(
-      children: [
-        Container(
-          width: 40, height: 40,
-          decoration: BoxDecoration(color: _blue.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(10)),
-          child: Icon(icon, color: _blue, size: 20),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label, style: const TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.w500)),
-              const SizedBox(height: 4),
-              Text(value, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF1A1A2E))),
-            ],
-          ),
-        ),
-        OutlinedButton.icon(
-          onPressed: _ouvrirModifierProfil,
-          icon: const Icon(Icons.edit_outlined, size: 16),
-          label: const Text('Modifier'),
-          style: OutlinedButton.styleFrom(
-            side: const BorderSide(color: Color(0xFF2979FF), width: 1.5),
-            foregroundColor: const Color(0xFF2979FF),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          ),
-        ),
-      ],
+  @override
+  Widget build(BuildContext context) {
+    final badge = _badgeNiveau;
+    final avatarUrl = _profileData?['avatar_url'] as String?;
+    final avatarBase64 = goDeliverState.currentUserAvatarBase64;
+    final name = _isLoadingProfile ? ''
+        : '${_profileData?['first_name'] ?? ''} ${_profileData?['last_name'] ?? ''}'.trim();
+
+    return Scaffold(
+      backgroundColor: _bg,
+      body: SingleChildScrollView(
+        child: Column(children: [
+          // ── Header ──
+          Stack(clipBehavior: Clip.none, alignment: Alignment.bottomCenter, children: [
+            ClipPath(
+              clipper: _HeaderCurveClipper(),
+              child: Container(
+                height: 240, width: double.infinity,
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft, end: Alignment.bottomRight,
+                    colors: [Color(0xFF42A5F5), Color(0xFF2979FF), Color(0xFF1565C0)],
+                    stops: [0.0, 0.5, 1.0])),
+                child: Stack(children: [
+                  Positioned(top: -30, right: -30,
+                    child: Container(width: 160, height: 160,
+                        decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withOpacity(0.1)))),
+                  Positioned(top: 50, left: 16,
+                    child: GestureDetector(
+                      onTap: () => Navigator.pop(context),
+                      child: Container(width: 40, height: 40,
+                        decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withOpacity(0.15)),
+                        child: const Icon(Icons.chevron_left_rounded, color: Colors.white, size: 28)))),
+                  Positioned(top: 56, left: 0, right: 0,
+                    child: Center(child: Text(T.myProfile,
+                        style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)))),
+                  if (_hasMultipleAccounts)
+                    Positioned(top: 52, right: 16,
+                      child: GestureDetector(
+                        onTap: _ouvrirChangerCompte,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                          decoration: BoxDecoration(color: Colors.white.withOpacity(0.2),
+                              borderRadius: BorderRadius.circular(24),
+                              border: Border.all(color: Colors.white.withOpacity(0.35))),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            const Icon(Icons.workspaces_outline, color: Colors.white, size: 16),
+                            const SizedBox(width: 6),
+                            Text('${_activeRoles.length} ${T.change}',
+                                style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
+                          ])))),
+                ])),
+            ),
+            Positioned(bottom: -55,
+              child: GestureDetector(
+                onTap: _pickAndUploadAvatar,
+                child: Stack(children: [
+                  Container(width: 120, height: 120,
+                    decoration: BoxDecoration(shape: BoxShape.circle,
+                        border: Border.all(color: _card, width: 4),
+                        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 12, offset: const Offset(0, 4))]),
+                    child: CircleAvatar(
+                      radius: 56, backgroundColor: const Color(0xFFD6ECFF),
+                      backgroundImage: avatarUrl != null ? NetworkImage(avatarUrl) as ImageProvider
+                          : (avatarBase64 != null ? MemoryImage(base64Decode(avatarBase64)) : null),
+                      child: (avatarUrl == null && avatarBase64 == null)
+                          ? const Icon(Icons.person, size: 60, color: Color(0xFF90CAF9)) : null)),
+                  Positioned(bottom: 4, right: 4,
+                    child: Container(width: 34, height: 34,
+                      decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFF2979FF),
+                          border: Border.all(color: _card, width: 2)),
+                      child: _isUploadingAvatar
+                          ? const Padding(padding: EdgeInsets.all(7),
+                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                          : const Icon(Icons.camera_alt, color: Colors.white, size: 17))),
+                ]))),
+          ]),
+
+          const SizedBox(height: 65),
+
+          if (_isLoadingProfile)
+            CircularProgressIndicator(color: _textS)
+          else ...[
+            Text(name.isEmpty ? (appSettings.isFrench ? 'Livreur' : 'Driver') : name,
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: _textP)),
+            const SizedBox(height: 4),
+            Text(SupabaseService.client.auth.currentUser?.email ?? '',
+                style: TextStyle(fontSize: 13, color: _textS)),
+          ],
+
+          const SizedBox(height: 12),
+          OutlinedButton(
+            onPressed: _ouvrirModifierProfil,
+            style: OutlinedButton.styleFrom(
+              side: const BorderSide(color: Color(0xFF2979FF)),
+              foregroundColor: const Color(0xFF2979FF),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8)),
+            child: Text(T.editProfile, style: const TextStyle(fontWeight: FontWeight.w600))),
+
+          const SizedBox(height: 20),
+
+          // ── Badge niveau ──
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(colors: [
+                  (badge['couleur'] as Color).withOpacity(0.15),
+                  (badge['couleur'] as Color).withOpacity(0.05)]),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: (badge['couleur'] as Color).withOpacity(0.3))),
+              child: Column(children: [
+                Row(children: [
+                  Container(width: 50, height: 50,
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: badge['couleur'] as Color),
+                    child: Icon(badge['icon'] as IconData, color: Colors.white, size: 26)),
+                  const SizedBox(width: 14),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('${T.level} : ${badge['label']}',
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: badge['couleur'] as Color)),
+                    Text(badge['description'] as String, style: TextStyle(fontSize: 12, color: _textS)),
+                    if (badge['prochainNiveau'] != null)
+                      Text(
+                        appSettings.isFrench
+                            ? 'Encore ${badge['restant']} livraisons pour ${badge['prochainNiveau']}'
+                            : 'Still ${badge['restant']} deliveries to ${badge['prochainNiveau']}',
+                        style: TextStyle(fontSize: 11, color: badge['couleur'] as Color, fontWeight: FontWeight.w500)),
+                  ])),
+                ]),
+                const SizedBox(height: 12),
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                    Text(T.beginner, style: TextStyle(fontSize: 10, color: _textS)),
+                    if (badge['prochainNiveau'] != null)
+                      Text(badge['prochainNiveau'] as String, style: TextStyle(fontSize: 10, color: _textS)),
+                  ]),
+                  const SizedBox(height: 4),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: LinearProgressIndicator(
+                      value: badge['progression'] as double,
+                      backgroundColor: _border,
+                      color: badge['couleur'] as Color,
+                      minHeight: 8)),
+                ]),
+              ]))),
+
+          const SizedBox(height: 16),
+
+          // ── Disponibilité ──
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              decoration: BoxDecoration(color: _secBg, borderRadius: BorderRadius.circular(14), border: Border.all(color: _border)),
+              child: Row(children: [
+                Container(width: 10, height: 10,
+                  decoration: BoxDecoration(shape: BoxShape.circle,
+                      color: _isAvailable ? const Color(0xFF43A047) : Colors.red)),
+                const SizedBox(width: 10),
+                Expanded(child: Text(_isAvailable ? T.available : T.busy,
+                    style: TextStyle(fontWeight: FontWeight.w600,
+                        color: _isAvailable ? const Color(0xFF43A047) : Colors.red))),
+                Switch(value: _isAvailable, onChanged: (val) => goDeliverState.setAvailable(val),
+                    activeColor: const Color(0xFF43A047)),
+              ]))),
+
+          const SizedBox(height: 16),
+
+          _buildSection(title: T.payments, items: [
+            _buildMenuItem(icon: Icons.account_balance_wallet_outlined, label: T.balance,
+              trailing: Text('${_solde.toStringAsFixed(0)} FCFA',
+                  style: const TextStyle(color: Color(0xFF2979FF), fontWeight: FontWeight.bold)),
+              onTap: () {}),
+            _buildMenuItem(icon: Icons.history, label: T.paymentHistory,
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => HistoriquePaiementsScreen()))),
+            _buildMenuItem(icon: Icons.credit_card, label: T.paymentMethods,
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TransfertArgentScreen()))),
+          ]),
+
+          const SizedBox(height: 12),
+
+          _buildSection(title: T.driverManagement, items: [
+            _buildMenuItem(icon: Icons.map_outlined, label: T.deliveryZone,
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ZoneLivraisonScreen()))),
+            _buildMenuItem(icon: Icons.badge_outlined, label: T.myDocuments,
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const KycVerificationScreen()))),
+            _buildMenuItem(icon: Icons.query_stats_rounded, label: T.myStats,
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StatsLivreurScreen()))),
+          ]),
+
+          const SizedBox(height: 12),
+
+          _buildSection(title: T.settings, items: [
+            _buildMenuItem(icon: Icons.headset_mic_outlined, label: T.contactSupport,
+              onTap: () => Navigator.push(context, MaterialPageRoute(
+                  builder: (_) => const ChatScreen(nomInterlocuteur: 'Support GoDeliver',
+                      interlocuteurDisponible: true, isSupportChat: true)))),
+            _buildMenuItem(icon: Icons.notifications_outlined, label: T.notifications,
+              trailing: Switch(value: _notificationsEnabled,
+                  onChanged: (val) => setState(() => _notificationsEnabled = val),
+                  activeColor: const Color(0xFF2979FF))),
+          ]),
+
+          const SizedBox(height: 12),
+
+          const LanguageThemeSettingsWidget(),
+
+          const SizedBox(height: 12),
+
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).pushAndRemoveUntil(
+                    MaterialPageRoute(builder: (_) => const LoginScreen()), (route) => false),
+                icon: const Icon(Icons.logout, color: Colors.red),
+                label: Text(T.logout, style: const TextStyle(color: Colors.red)),
+                style: OutlinedButton.styleFrom(
+                    side: const BorderSide(color: Colors.red),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    padding: const EdgeInsets.symmetric(vertical: 14))))),
+
+          const SizedBox(height: 30),
+        ]),
+      ),
     );
   }
 }
 
-/// Clipper personnalisé pour créer le bord inférieur courbé du header
 class _HeaderCurveClipper extends CustomClipper<Path> {
   @override
   Path getClip(Size size) {
     final path = Path();
     path.lineTo(0, size.height - 50);
-
-    final firstControlPoint = Offset(size.width * 0.25, size.height);
-    final firstEndPoint = Offset(size.width * 0.5, size.height - 30);
-    path.quadraticBezierTo(firstControlPoint.dx, firstControlPoint.dy, firstEndPoint.dx, firstEndPoint.dy);
-
-    final secondControlPoint = Offset(size.width * 0.75, size.height - 60);
-    final secondEndPoint = Offset(size.width, size.height - 40);
-    path.quadraticBezierTo(secondControlPoint.dx, secondControlPoint.dy, secondEndPoint.dx, secondEndPoint.dy);
-
+    path.quadraticBezierTo(size.width * 0.25, size.height, size.width * 0.5, size.height - 30);
+    path.quadraticBezierTo(size.width * 0.75, size.height - 60, size.width, size.height - 40);
     path.lineTo(size.width, 0);
     path.close();
     return path;
   }
-
   @override
   bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
 }
