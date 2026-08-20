@@ -1250,17 +1250,7 @@ class SupabaseService {
     }
   }
 
-  /// Récupère l'historique de toutes les livraisons (terminées ou annulées) assignées au livreur
-  static Future<List<Map<String, dynamic>>> fetchHistoriqueLivreur() async {
-    final userId = client.auth.currentUser?.id;
-    if (userId == null) return [];
-    final response = await client
-        .from('livraisons')
-        .select('*, acheteur:profiles!acheteur_id(first_name, last_name)')
-        .eq('livreur_id', userId)
-        .order('created_at', ascending: false);
-    return response;
-  }
+  
 
   /// Récupère l'historique des livraisons TERMINÉES du livreur connecté.
   /// Ajouté pour remplacer les données factices codées en dur dans
