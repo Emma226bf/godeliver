@@ -334,6 +334,8 @@ class _LivraisonScreenState extends State<LivraisonScreen>
           // codeConfirmation est toujours défini à l'acceptation.
           codeAttendu: livraison.codeConfirmation ?? '123456',
           onValidated: () async {
+
+
             setState(() => livraison.statut = 'termine');
             try {
               await SupabaseService.updateOrderStatus(livraison.id, 'livre');
