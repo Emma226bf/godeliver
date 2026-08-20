@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../models/demande_service.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -98,7 +99,8 @@ final _mockLivreurs = [
 // ÉCRAN DEMANDE DE LIVRAISON
 // ═══════════════════════════════════════════════════════════════════════════════
 class NouvelleDemandeLivraisonScreen extends StatefulWidget {
-  const NouvelleDemandeLivraisonScreen({super.key});
+  final TypeService typeService;
+  const NouvelleDemandeLivraisonScreen({super.key, this.typeService = TypeService.livraisonColis});
   @override
   State<NouvelleDemandeLivraisonScreen> createState() =>
       _NouvelleDemandeLivraisonScreenState();
