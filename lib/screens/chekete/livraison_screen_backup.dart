@@ -1,54 +1,12 @@
 import 'package:flutter/material.dart';
 import '../../Backend/notification_triggers.dart';
+import 'livraison_screen.dart';
 import 'detail_livraison_screen.dart';
 import 'accepter_livraison_screen.dart';
 import 'refuser_livraison_screen.dart';
 import '../page_livreur/confirmation_flow.dart';
 import '../../services/supabase_service.dart';
 import '../../services/godeliver_state.dart';
-
-class Livraison {
-  final String id;
-  final String nomClient;
-  final String adresseDepart;
-  final String adresseArrivee;
-  final String natureColis;
-  final String urgence;
-  String statut;
-  final double montant;
-  final String date;
-  final String heure;
-  final String telephone;
-  final double distanceKm;
-  final int tempsEstimeMin;
-  bool arriveeConfirmee;
-  String? codeConfirmation;
-
-  Livraison({
-    required this.id,
-    required this.nomClient,
-    required this.adresseDepart,
-    required this.adresseArrivee,
-    required this.natureColis,
-    required this.urgence,
-    required this.statut,
-    required this.montant,
-    required this.date,
-    required this.heure,
-    required this.telephone,
-    required this.distanceKm,
-    required this.tempsEstimeMin,
-    this.arriveeConfirmee = false,
-    this.codeConfirmation,
-  });
-
-  static String genererCode() {
-    return (10000 + (DateTime.now().millisecond * 90)).toString().substring(
-      0,
-      5,
-    );
-  }
-}
 
 class LivraisonScreen extends StatefulWidget {
   final int ongletInitial;
@@ -731,7 +689,7 @@ class _LivraisonScreenState extends State<LivraisonScreen>
                 ? _buildEmpty()
                 : ListView.builder(
                     padding: const EdgeInsets.all(16),
-                    itemCount: _livraisonsFins l'onglet En cours du home_livreur_screen.dart je veut que tu me retire tout les truc qui se trouve sur le fond bleu pour ne laisser que les livraison en cours venant de longlet accepter ltrees.length,
+                    itemCount: _livraisonsFiltrees.length,
                     itemBuilder: (context, index) {
                       return _buildCarteLivraison(_livraisonsFiltrees[index]);
                     },

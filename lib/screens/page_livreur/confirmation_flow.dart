@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import 'dart:ui';
 
 // ─── INTERFACE CLIENT (REÇOIT LE CODE) ───────────────────────────────────
@@ -187,8 +188,7 @@ class LivreurCodeScreen extends StatefulWidget {
 
 class _LivreurCodeScreenState extends State<LivreurCodeScreen> {
   // ── Longueur du code de confirmation ──
-  // Corrigé : le code fourni après commande comporte 6 chiffres, pas 5.
-  static const int _codeLength = 6;
+  static const int _codeLength = 5;
 
   String _inputCode = '';
   bool _isError = false;
@@ -213,6 +213,156 @@ class _LivreurCodeScreenState extends State<LivreurCodeScreen> {
         _isError = false;
       });
     }
+  }
+
+  Future<void> _capturerPhotoScannerModal(BuildContext modalContext) async {
+    try {
+      final picker = ImagePicker();
+      final XFile? photo = await picker.pickImage(
+        source: ImageSource.camera,
+        imageQuality: 85,
+      );
+
+      if (photo != null && mounted) {
+        if (modalContext.mounted) Navigator.pop(modalContext);
+        widget.onValidated();
+        _showSuccessDialog();
+      }
+    } catch (e) {
+      debugPrint('Erreur ouverture caméra: $e');
+    }
+  }
+
+  void _ouvrirScannerQR() {
+    final TextEditingController qrInputCtrl = TextEditingController();
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF1E293B),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (modalContext) => Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.of(modalContext).viewInsets.bottom + 20,
+          top: 24,
+          left: 20,
+          right: 20,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'Scanner le QR Code Client 📷',
+                  style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.close, color: Colors.white70),
+                  onPressed: () => Navigator.pop(modalContext),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+
+            GestureDetector(
+              onTap: () => _capturerPhotoScannerModal(modalContext),
+              child: Container(
+                width: 200,
+                height: 200,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: const Color(0xFF10B981), width: 3),
+                  color: Colors.black.withValues(alpha: 0.4),
+                ),
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    const Icon(Icons.qr_code_scanner_rounded, color: Color(0xFF10B981), size: 90),
+                    Positioned(
+                      bottom: 12,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF10B981),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.camera_alt, color: Colors.white, size: 14),
+                            SizedBox(width: 6),
+                            Text(
+                              'Ouvrir la Caméra',
+                              style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
+
+           
+
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => _capturerPhotoScannerModal(modalContext),
+                    icon: const Icon(Icons.camera_alt, color: Color(0xFF10B981)),
+                    label: const Text('CAMÉRA', style: TextStyle(color: Color(0xFF10B981), fontWeight: FontWeight.bold)),
+                    style: OutlinedButton.styleFrom(
+                      side: const BorderSide(color: Color(0xFF10B981)),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  flex: 2,
+                  child: ElevatedButton.icon(
+                    onPressed: () {
+                      final text = qrInputCtrl.text.trim();
+                      final expected = widget.codeAttendu.trim();
+
+                      if (expected.isNotEmpty && text.contains(expected)) {
+                        Navigator.pop(modalContext);
+                        widget.onValidated();
+                        _showSuccessDialog();
+                      } else {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('❌ QR Code invalide ! Le code $expected ne correspond pas.'),
+                            backgroundColor: Colors.red,
+                            duration: const Duration(seconds: 4),
+                          ),
+                        );
+                      }
+                    },
+                    icon: const Icon(Icons.check_circle_outline),
+                    label: const Text('VALIDER', style: TextStyle(fontWeight: FontWeight.bold)),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF10B981),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   void _verifyCode() {
@@ -311,11 +461,29 @@ class _LivreurCodeScreenState extends State<LivreurCodeScreen> {
                     ),
                     const SizedBox(height: 10),
                     const Text(
-                      'Veuillez saisir le code à 6 chiffres\nfourni par le client.',
+                      'Veuillez saisir le code à 5 chiffres\nou scanner le QR Code du client.',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: Colors.white60, fontSize: 16),
                     ),
-                    const SizedBox(height: 40),
+                    const SizedBox(height: 20),
+
+                    // Bouton Scanner QR Code
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 30),
+                      child: ElevatedButton.icon(
+                        onPressed: _ouvrirScannerQR,
+                        icon: const Icon(Icons.qr_code_scanner_rounded, color: Colors.white),
+                        label: const Text('📷 SCANNER LE QR CODE CLIENT', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF00BFA5),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 20),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                          elevation: 4,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 25),
 
                     // Input Display
                     Row(

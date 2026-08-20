@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 
-class AlerteScreen extends StatefulWidget {
-  const AlerteScreen({super.key});
+class NotificationScreen extends StatefulWidget {
+  const NotificationScreen({super.key});
 
   @override
-  State<AlerteScreen> createState() => _AlerteScreenState();
+  State<NotificationScreen> createState() => _NotificationScreenState();
 }
 
-class _AlerteScreenState extends State<AlerteScreen>
+class _NotificationScreenState extends State<NotificationScreen>
     with TickerProviderStateMixin {
   late TabController _tabController;
 
@@ -50,7 +50,7 @@ class _AlerteScreenState extends State<AlerteScreen>
           onPressed: () => Navigator.pop(context),
         ),
         title: const Text(
-          'Alertes',
+          'Notifications',
           style: TextStyle(
             color: _textDark,
             fontWeight: FontWeight.bold,
@@ -157,7 +157,7 @@ class _AlerteScreenState extends State<AlerteScreen>
       physics: const BouncingScrollPhysics(),
       children: [
         _sectionLabel('🚨 Urgent'),
-        _buildAlerteItem(
+        _buildNotificationItem(
           icon: Icons.warning_amber_rounded,
           color: Colors.orange,
           title: 'Vérification requise',
@@ -167,7 +167,7 @@ class _AlerteScreenState extends State<AlerteScreen>
         ),
         const SizedBox(height: 16),
         _sectionLabel('🕐 Récent'),
-        _buildAlerteItem(
+        _buildNotificationItem(
           icon: Icons.local_offer_rounded,
           color: Colors.redAccent,
           title: 'Promo Flash !',
@@ -175,7 +175,7 @@ class _AlerteScreenState extends State<AlerteScreen>
           time: 'Il y a 2h',
           isNew: true,
         ),
-        _buildAlerteItem(
+        _buildNotificationItem(
           icon: Icons.shopping_cart_rounded,
           color: _primary,
           title: 'Commande expédiée',
@@ -183,7 +183,7 @@ class _AlerteScreenState extends State<AlerteScreen>
           time: 'Il y a 4h',
           isNew: false,
         ),
-        _buildAlerteItem(
+        _buildNotificationItem(
           icon: Icons.check_circle_rounded,
           color: Colors.green,
           title: 'Livraison réussie',
@@ -193,7 +193,7 @@ class _AlerteScreenState extends State<AlerteScreen>
         ),
         const SizedBox(height: 16),
         _sectionLabel('📅 Plus ancien'),
-        _buildAlerteItem(
+        _buildNotificationItem(
           icon: Icons.card_giftcard_rounded,
           color: _teal,
           title: 'Bienvenue sur GoDeliver !',
@@ -229,7 +229,7 @@ class _AlerteScreenState extends State<AlerteScreen>
           gradient: const [Color(0xFF6D28D9), Color(0xFFEC4899)],
         ),
         const SizedBox(height: 14),
-        _buildAlerteItem(
+        _buildNotificationItem(
           icon: Icons.local_offer_rounded,
           color: Colors.orange,
           title: 'Vente flash Électro',
@@ -237,7 +237,7 @@ class _AlerteScreenState extends State<AlerteScreen>
           time: 'Expire ce soir',
           isNew: true,
         ),
-        _buildAlerteItem(
+        _buildNotificationItem(
           icon: Icons.star_rounded,
           color: const Color(0xFFF59E0B),
           title: 'Offre fidélité',
@@ -418,7 +418,7 @@ class _AlerteScreenState extends State<AlerteScreen>
           ),
         ),
 
-        _buildAlerteItem(
+        _buildNotificationItem(
           icon: Icons.location_on_rounded,
           color: Colors.redAccent,
           title: 'Presque arrivé !',
@@ -426,7 +426,7 @@ class _AlerteScreenState extends State<AlerteScreen>
           time: 'Il y a 2 min',
           isNew: true,
         ),
-        _buildAlerteItem(
+        _buildNotificationItem(
           icon: Icons.directions_bike_rounded,
           color: _primary,
           title: 'Livreur en route',
@@ -434,7 +434,7 @@ class _AlerteScreenState extends State<AlerteScreen>
           time: 'Il y a 15 min',
           isNew: true,
         ),
-        _buildAlerteItem(
+        _buildNotificationItem(
           icon: Icons.check_circle_rounded,
           color: Colors.green,
           title: 'Livraison réussie',
@@ -462,7 +462,7 @@ class _AlerteScreenState extends State<AlerteScreen>
     );
   }
 
-  Widget _buildAlerteItem({
+  Widget _buildNotificationItem({
     required IconData icon,
     required Color color,
     required String title,

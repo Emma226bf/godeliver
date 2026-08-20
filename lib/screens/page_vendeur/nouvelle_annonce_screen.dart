@@ -182,7 +182,7 @@ class _NouvelleAnnonceScreenState extends State<NouvelleAnnonceScreen> {
         'description': _descController.text,
         'shop_id': shopId,
         if (imageUrl != null) 'image_url': imageUrl,
-        if (additionalImages.isNotEmpty) 'images_supplementaires': additionalImages.join(','),
+        if (additionalImages.isNotEmpty) 'images_supplementaires': additionalImages,
         // Promo : stocker uniquement si un % valide est saisi
         if (discountVal != null && discountVal > 0 && discountVal <= 100)
           'discount_percent': discountVal,

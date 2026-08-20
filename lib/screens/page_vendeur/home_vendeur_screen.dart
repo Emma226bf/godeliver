@@ -18,6 +18,7 @@ import 'interface_vendeur_screen.dart';
 import '../page_livreur/zone_livraison_screen.dart';
 import '../../services/supabase_service.dart';
 import '../../guest_guard.dart';
+import '../../widgets/institutional_banner_carousel.dart';
 
 // ─── Écran principal ─────────────────────────────────────────────────────────
 class HomeVendeurScreen extends StatefulWidget {
@@ -291,8 +292,8 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
             children: [
               _buildTopBar(w),
               const SizedBox(height: 12),
-              // On remet la partie Annonces / Bannières
-              _buildBannerCarousel(),
+              // Annonces institutionnelles payantes
+              const InstitutionalBannerCarousel(),
               const SizedBox(height: 12),
               // On remet le bouton Trouver un livreur
               _buildCarteRechercherLivreur(),

@@ -3,7 +3,6 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'firebase_options.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'firebase_options.dart';
 import 'screens/page_connexion/welcome_screen.dart';
 import 'services/godeliver_state.dart';
 import 'services/supabase_service.dart';

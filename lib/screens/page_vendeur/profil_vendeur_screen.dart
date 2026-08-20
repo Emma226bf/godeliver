@@ -43,6 +43,16 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
   bool _isUploadingCover  = false;
   String? _coverImageBase64;
 
+  // ── Statistiques boutique (chargées depuis la base) ──
+  int _produitsCount = 0;
+  int _ventesCount = 0;
+  double _walletBalance = 0.0;
+
+  // ── Multi-comptes (acheteur / vendeur / livreur) ──
+  // Le badge et le menu de changement de compte ne s'affichent QUE si
+  // l'utilisateur possède réellement plus d'un rôle actif. Un vendeur
+  // qui n'a jamais créé de compte livreur ne doit pas voir d'option de
+  // changement trompeuse — voir SupabaseService.getActiveRoles().
   List<String> _activeRoles = ['vendeur'];
   bool get _hasMultipleAccounts => _activeRoles.length > 1;
 
@@ -73,6 +83,10 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
     _checkAuthAndLoad();
     appSettings.addListener(_refresh);
 
+    // ⚠️ Doit être défini AVANT _loadProfile() sinon _isGuest=true bloque le chargement
+    final currentUser = Supabase.instance.client.auth.currentUser;
+    _isGuest = currentUser == null;
+
     _nomController        = TextEditingController();
     _telephoneController  = TextEditingController();
     _emailController      = TextEditingController();
@@ -83,6 +97,10 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
     _telephoneController.addListener(_scheduleAutoSave);
     _adresseController.addListener(_scheduleAutoSave);
     _nomBoutiqueController.addListener(_scheduleAutoSave);
+
+    _loadProfile();
+    _subscribeToProfileChanges();
+  }
 
     final userId = SupabaseService.client.auth.currentUser?.id;
     if (userId != null) {
@@ -141,6 +159,47 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
         _adresseController.text    = profile?['city']      ?? '';
         _nomBoutiqueController.text = profile?['shop_name'] ?? '';
       });
+
+      // Charger les statistiques réelles de la boutique et le solde
+      int produitsCount = 0;
+      int ventesCount = 0;
+      double walletBalance = 0.0;
+      try {
+        final shop = await SupabaseService.getSellerShopDetails();
+        if (shop != null) {
+          final shopId = shop['id']?.toString() ?? '';
+          if (shopId.isNotEmpty) {
+            final results = await Future.wait([
+              SupabaseService.fetchProductsByShopId(shopId),
+              SupabaseService.fetchOrdersByShopId(shopId),
+            ]);
+            produitsCount = results[0].length;
+            ventesCount = results[1].length;
+          }
+        }
+        walletBalance = await SupabaseService.getWalletBalance();
+      } catch (e) {
+        // En cas d'erreur, garder les valeurs à 0
+      }
+
+      if (mounted) {
+        setState(() {
+          _profileData = profile;
+          _email = user?.email;
+          _isLoadingProfile = false;
+          _activeRoles = activeRoles;
+          _produitsCount = produitsCount;
+          _ventesCount = ventesCount;
+          _walletBalance = walletBalance;
+
+          _nomController.text =
+              '${profile?['first_name'] ?? ''} ${profile?['last_name'] ?? ''}'.trim();
+          _telephoneController.text = profile?['phone'] ?? '';
+          _emailController.text = _email ?? '';
+          _adresseController.text = profile?['city'] ?? '';
+          _nomBoutiqueController.text = profile?['shop_name'] ?? '';
+        });
+      }
     } catch (e) {
       if (mounted) setState(() => _isLoadingProfile = false);
     }
@@ -232,6 +291,315 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
     if (newSlogan != null) {
       await SupabaseService.updateProfile({'slogan': newSlogan.trim()});
       setState(() => (_profileData ??= {})['slogan'] = newSlogan.trim());
+      try {
+        await SupabaseService.updateProfile({'slogan': newSlogan.trim()});
+        setState(() {
+          if (_profileData != null) {
+            _profileData!['slogan'] = newSlogan.trim();
+          } else {
+            _profileData = {'slogan': newSlogan.trim()};
+          }
+        });
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Slogan mis à jour avec succès')),
+          );
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text('Erreur: $e')));
+        }
+      }
+    }
+  }
+
+  // ─── Drawer ─────────────────────────────────────────────────────────────
+  Widget _buildDrawer() {
+    return Drawer(
+      child: Column(
+        children: [
+          DrawerHeader(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [_primaryColor, Color(0xFF1976D2)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  width: 70,
+                  height: 70,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 2),
+                    image: _profileData?['avatar_url'] != null
+                        ? DecorationImage(
+                            image: NetworkImage(_profileData!['avatar_url']),
+                            fit: BoxFit.cover,
+                          )
+                        : (goDeliverState.currentUserAvatarBase64 != null
+                              ? DecorationImage(
+                                  image: MemoryImage(
+                                    base64Decode(
+                                        goDeliverState.currentUserAvatarBase64!),
+                                  ),
+                                  fit: BoxFit.cover,
+                                )
+                              : null),
+                  ),
+                  child: (_profileData?['avatar_url'] == null &&
+                          goDeliverState.currentUserAvatarBase64 == null)
+                      ? const Icon(Icons.store, color: Colors.white, size: 35)
+                      : null,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  _isGuest ? 'Invité' : 'Boutique Sahel',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                Text(
+                  _isGuest
+                      ? 'Connectez-vous pour accéder à plus'
+                      : (_email ?? 'sahel.store@godeliver.com'),
+                  style: const TextStyle(color: Colors.white70, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              children: [
+                _buildDrawerItem(
+                  icon: Icons.home_rounded,
+                  label: 'Accueil',
+                  onTap: () {
+                    Navigator.pop(context);
+                    Navigator.pushReplacement(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => const HomeVendeurScreen()),
+                    );
+                  },
+                ),
+                _buildDrawerItem(
+                  icon: Icons.storefront_rounded,
+                  label: 'Paramètres boutique',
+                  onTap: () {
+                    Navigator.pop(context);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => const ParametresBoutiqueScreen()),
+                    );
+                  },
+                ),
+                _buildDrawerItem(
+                  icon: Icons.inventory_2_outlined,
+                  label: 'Gérer produits',
+                  onTap: () {
+                    Navigator.pop(context);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => const InterfaceVendeurScreen()),
+                    );
+                  },
+                ),
+                _buildDrawerItem(
+                  icon: Icons.shopping_cart_outlined,
+                  label: 'Mes commandes',
+                  onTap: () {
+                    Navigator.pop(context);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => const CommandesVendeurScreen()),
+                    );
+                  },
+                ),
+                _buildDrawerItem(
+                  icon: Icons.analytics_outlined,
+                  label: 'Rapports ventes',
+                  onTap: () {
+                    Navigator.pop(context);
+
+                  },
+                ),
+                _buildDrawerItem(
+                  icon: Icons.account_balance_wallet_outlined,
+                  label: 'Portefeuille',
+                  onTap: () {
+                    Navigator.pop(context);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => const TransfertArgentScreen()),
+                    );
+                  },
+                ),
+                _buildDrawerItem(
+                  icon: Icons.help_outline_rounded,
+                  label: "Centre d'aide",
+                  onTap: () {
+                    Navigator.pop(context);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => const CentreAideScreen()),
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+          Divider(color: Colors.grey.shade300),
+          // Si invité : bouton S'inscrire, sinon Déconnexion
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: SizedBox(
+              width: double.infinity,
+              child: _isGuest
+                  ? ElevatedButton.icon(
+                      onPressed: () {
+                        Navigator.pop(context);
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => const RegisterScreen()),
+                        );
+                      },
+                      icon: const Icon(Icons.person_add, size: 18),
+                      label: const Text("S'inscrire"),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF2196F3),
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                    )
+                  : ElevatedButton.icon(
+                      onPressed: () {
+                        Navigator.pop(context);
+                        Navigator.of(context).pushAndRemoveUntil(
+                          MaterialPageRoute(
+                              builder: (_) => const LoginScreen()),
+                          (route) => false,
+                        );
+                      },
+                      icon: const Icon(Icons.logout, size: 18),
+                      label: const Text('Se déconnecter'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.redAccent,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                    ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDrawerItem({
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return ListTile(
+      leading: Icon(icon, color: _primaryColor, size: 22),
+      title: Text(
+        label,
+        style: const TextStyle(
+          fontSize: 14,
+          color: _textDark,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+      onTap: onTap,
+      contentPadding:
+          const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+    );
+  }
+
+  void _showSearchDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Rechercher dans le profil'),
+        content: TextField(
+          controller: _searchController,
+          decoration: InputDecoration(
+            hintText: 'Rechercher une section...',
+            prefixIcon: const Icon(Icons.search),
+            border:
+                OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+          ),
+          onChanged: (value) {
+            setState(() => _searchQuery = value.toLowerCase());
+          },
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Annuler'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(context);
+              _handleSearch();
+            },
+            style:
+                ElevatedButton.styleFrom(backgroundColor: _primaryColor),
+            child: const Text(
+              'Rechercher',
+              style: TextStyle(color: Colors.white),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _handleSearch() {
+    final query = _searchQuery.toLowerCase();
+    final searchItems = {
+      'boutique': () => Navigator.push(context,
+          MaterialPageRoute(builder: (_) => const ParametresBoutiqueScreen())),
+      'produits': () => Navigator.push(context,
+          MaterialPageRoute(builder: (_) => const InterfaceVendeurScreen())),
+      'commandes': () => Navigator.push(context,
+          MaterialPageRoute(builder: (_) => const CommandesVendeurScreen())),
+      'portefeuille': () => Navigator.push(context,
+          MaterialPageRoute(builder: (_) => const TransfertArgentScreen())),
+      'transactions': () => Navigator.push(context,
+          MaterialPageRoute(
+              builder: (_) => const HistoriquePaiementsScreen())),
+      'retrait': () => Navigator.push(context,
+          MaterialPageRoute(builder: (_) => const MethodesRetraitScreen())),
+      'aide': () => Navigator.push(context,
+          MaterialPageRoute(builder: (_) => const CentreAideScreen())),
+    };
+
+    for (var entry in searchItems.entries) {
+      if (query.contains(entry.key)) {
+        entry.value();
+        _searchController.clear();
+        return;
+      }
     }
   }
 
@@ -317,6 +685,292 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
           else
             Icon(Icons.arrow_forward_ios_rounded, size: 14, color: _textS),
         ]),
+          border: Border.all(
+            color: actif ? _primaryColor : Colors.grey.shade200,
+            width: actif ? 1.5 : 1,
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: actif
+                    ? _primaryColor.withValues(alpha: 0.15)
+                    : Colors.grey.shade100,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icone,
+                  color: actif ? _primaryColor : Colors.grey, size: 22),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label,
+                      style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: actif ? _primaryColor : _textDark)),
+                  Text(description,
+                      style:
+                          const TextStyle(fontSize: 12, color: _textGrey)),
+                ],
+              ),
+            ),
+            if (actif)
+              Container(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: _primaryColor,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Text('Actif',
+                    style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold)),
+              )
+            else
+              const Icon(Icons.arrow_forward_ios_rounded,
+                  size: 14, color: _textGrey),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ─── BUILD ────────────────────────────────────────────────────────────────
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: _backgroundColor,
+      drawer: _buildDrawer(),
+      body: SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
+        child: Column(
+          children: [
+            _buildProfileHeader(),
+            const SizedBox(height: 30),
+
+            // ── Bannière invité ──
+            if (_isGuest) _buildGuestBanner(),
+            if (_isGuest) const SizedBox(height: 16),
+
+            _buildStatsSection(),
+            const SizedBox(height: 24),
+
+            _buildMenuSection(
+              title: 'Ma Boutique',
+              items: [
+                _buildMenuItem(
+                  icon: Icons.storefront_rounded,
+                  label: 'Paramètres boutique',
+                  onTap: () => Navigator.push(context,
+                      MaterialPageRoute(
+                          builder: (_) => const ParametresBoutiqueScreen())),
+                ),
+                _buildMenuItem(
+                  icon: Icons.inventory_2_outlined,
+                  label: 'Gérer mes produits',
+                  onTap: () => Navigator.push(context,
+                      MaterialPageRoute(
+                          builder: (_) => const InterfaceVendeurScreen())),
+                ),
+                _buildMenuItem(
+                  icon: Icons.analytics_outlined,
+                  label: 'Rapports de ventes',
+                  onTap: () => Navigator.push(context,
+                      MaterialPageRoute(
+                          builder: (_) => const CommandesVendeurScreen())),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+
+            _buildMenuSection(
+              title: 'Compte & Paiements',
+              items: [
+                _buildMenuItem(
+                  icon: Icons.account_balance_wallet_outlined,
+                  label: 'Portefeuille',
+                  trailing: Text(
+                      '${_walletBalance.toStringAsFixed(0)} FCFA',
+                      style: const TextStyle(
+                          color: _primaryColor,
+                          fontWeight: FontWeight.bold)),
+                  onTap: () => Navigator.push(context,
+                      MaterialPageRoute(
+                          builder: (_) => const TransfertArgentScreen())),
+                ),
+                _buildMenuItem(
+                  icon: Icons.payments_outlined,
+                  label: 'Historique des transactions',
+                  onTap: () => Navigator.push(context,
+                      MaterialPageRoute(
+                          builder: (_) =>
+                              const HistoriquePaiementsScreen())),
+                ),
+                _buildMenuItem(
+                  icon: Icons.credit_card_rounded,
+                  label: 'Méthodes de retrait',
+                  onTap: () => Navigator.push(context,
+                      MaterialPageRoute(
+                          builder: (_) => const MethodesRetraitScreen())),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+
+            _buildMenuSection(
+              title: 'Préférences',
+              items: [
+                _buildMenuItem(
+                  icon: Icons.notifications_none_rounded,
+                  label: 'Notifications',
+                  trailing: Switch.adaptive(
+                    value: _notificationsEnabled,
+                    activeColor: _accentColor,
+                    onChanged: (val) =>
+                        setState(() => _notificationsEnabled = val),
+                  ),
+                ),
+                _buildMenuItem(
+                  icon: Icons.language_rounded,
+                  label: 'Langue',
+                  trailing: DropdownButton<String>(
+                    value: _selectedLanguage,
+                    underline: const SizedBox(),
+                    items: ['Français', 'English']
+                        .map((e) => DropdownMenuItem(
+                            value: e,
+                            child: Text(e,
+                                style:
+                                    const TextStyle(fontSize: 13))))
+                        .toList(),
+                    onChanged: (val) =>
+                        setState(() => _selectedLanguage = val!),
+                  ),
+                ),
+                _buildMenuItem(
+                  icon: Icons.help_outline_rounded,
+                  label: "Centre d'aide",
+                  onTap: () => Navigator.push(context,
+                      MaterialPageRoute(
+                          builder: (_) => const CentreAideScreen())),
+                ),
+              ],
+            ),
+            const SizedBox(height: 32),
+
+            // ── Bouton bas : S'inscrire (invité) ou Se déconnecter (connecté) ──
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: SizedBox(
+                width: double.infinity,
+                child: _isGuest
+                    ? ElevatedButton.icon(
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => const RegisterScreen()),
+                        ),
+                        icon: const Icon(Icons.person_add_rounded,
+                            color: Colors.white),
+                        label: const Text("S'inscrire pour accéder à plus",
+                            style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w600)),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF2196F3),
+                          padding:
+                              const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12)),
+                        ),
+                      )
+                    : TextButton.icon(
+                        onPressed: () {
+                          Navigator.of(context).pushAndRemoveUntil(
+                            MaterialPageRoute(
+                                builder: (_) => const LoginScreen()),
+                            (route) => false,
+                          );
+                        },
+                        icon: const Icon(Icons.logout_rounded,
+                            color: Colors.redAccent),
+                        label: const Text('Se déconnecter',
+                            style: TextStyle(
+                                color: Colors.redAccent,
+                                fontWeight: FontWeight.w600)),
+                        style: TextButton.styleFrom(
+                          padding:
+                              const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            side: BorderSide(
+                                color: Colors.redAccent
+                                    .withValues(alpha: 0.2)),
+                          ),
+                        ),
+                      ),
+              ),
+            ),
+            const SizedBox(height: 40),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Bannière informant l'invité qu'il doit s'inscrire
+  Widget _buildGuestBanner() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: const Color(0xFFE3F2FD),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFF90CAF9)),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.info_outline_rounded,
+                color: Color(0xFF2196F3), size: 22),
+            const SizedBox(width: 12),
+            const Expanded(
+              child: Text(
+                'Inscrivez-vous pour modifier votre profil et accéder à toutes les fonctionnalités.',
+                style: TextStyle(
+                    fontSize: 13, color: Color(0xFF1565C0), height: 1.4),
+              ),
+            ),
+            const SizedBox(width: 8),
+            GestureDetector(
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const RegisterScreen()),
+              ),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF2196F3),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Text("S'inscrire",
+                    style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold)),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -454,6 +1108,27 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
           Container(height: 30, width: 1, color: _border),
           _buildStatItem('12', T.sales, Icons.shopping_bag_rounded),
         ])));
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.04),
+              blurRadius: 15,
+              offset: const Offset(0, 5),
+            ),
+          ],
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceAround,
+          children: [
+            _buildStatItem('$_produitsCount', 'Produits', Icons.inventory_rounded),
+            _buildVerticalDivider(),
+            _buildStatItem('$_ventesCount', 'Ventes', Icons.shopping_bag_rounded),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _buildStatItem(String value, String label, IconData icon) {

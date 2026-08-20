@@ -222,10 +222,7 @@ class _TransfertArgentScreenState extends State<TransfertArgentScreen> {
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  onPressed: () {
-                    // Action de transfert
-                    _showSuccessDialog();
-                  },
+                  onPressed: _isLoading ? null : _confirmerTransfert,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: _blue,
                     foregroundColor: Colors.white,
@@ -297,6 +294,75 @@ class _TransfertArgentScreenState extends State<TransfertArgentScreen> {
         ),
       ],
     );
+  }
+
+  Future<void> _confirmerTransfert() async {
+    // Validation du montant
+    final amountText = _amountController.text.trim().replaceAll(' ', '');
+    final amount = double.tryParse(amountText);
+
+    if (amount == null || amount <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Veuillez entrer un montant valide.'),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
+
+    if (_recipientController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Veuillez entrer le numéro du destinataire.'),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
+
+    if (amount > _solde) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Solde insuffisant pour effectuer ce transfert.'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
+    setState(() => _isLoading = true);
+
+    try {
+      final userId = SupabaseService.client.auth.currentUser?.id;
+      if (userId == null) throw Exception('Non authentifié');
+
+      // Enregistrer la transaction dans Supabase
+      await SupabaseService.client.from('transactions').insert({
+        'user_id': userId,
+        'amount': -amount, // négatif car c'est un retrait/transfert
+        'type': 'retrait',
+        'status': 'Pending',
+        'payment_method': _selectedMethod,
+        'description':
+            'Transfert vers ${_recipientController.text.trim()} via $_selectedMethod',
+      });
+
+      if (mounted) {
+        setState(() => _isLoading = false);
+        _showSuccessDialog();
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isLoading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Erreur lors du transfert : $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
   }
 
   void _showSuccessDialog() {

@@ -4,6 +4,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/supabase_service.dart';
 import 'page_connexion/welcome_screen.dart';
+import 'page_admin/admin_recompenses_tab.dart';
 
 part 'page_admin/admin_boutiques_tab.dart';
 part 'page_admin/admin_transactions_tab.dart';
@@ -14,6 +15,7 @@ part 'page_admin/admin_commandes_tab.dart';
 part 'page_admin/admin_inventaire_tab.dart';
 part 'page_admin/admin_utilisateurs_tab.dart';
 part 'page_admin/admin_annonces_promo_tab.dart';
+part 'page_admin/admin_annonces_instit_tab.dart';
 part 'page_admin/admin_parametres_tab.dart';
 part 'page_admin/admin_support_tab.dart';
 
@@ -78,9 +80,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       {'title': 'Utilisateurs', 'icon': Icons.person_outline},
       {'title': 'Documents',    'icon': Icons.folder_shared_outlined},
       {'title': 'Transactions', 'icon': Icons.payment_outlined},
+      {'title': 'Récompenses',  'icon': Icons.card_giftcard_outlined},
     ],
     'admin3': [
       {'title': 'Annonces Promo', 'icon': Icons.campaign_outlined},
+      {'title': 'Annonces Instit.', 'icon': Icons.account_balance_outlined},
       {'title': 'Messages',       'icon': Icons.message_outlined},
     ],
     // 'super_admin' n'a plus d'entrée ici : il utilise désormais
@@ -348,6 +352,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             _buildMessagesView()
           else if (title == 'Transactions')
             _buildTransactionsView()
+          else if (title == 'Récompenses')
+            const AdminRecompensesTab()
           else if (title == 'Support')
             _buildSupportView(isDesktop)
           else if (title == 'Paramètres')
@@ -360,6 +366,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             _buildBoutiquesView(isDesktop)
           else if (title == 'Annonces Promo')
             _buildAnnoncesPromoView(isDesktop)
+          else if (title == 'Annonces Instit.')
+            _buildAnnoncesInstitView(isDesktop)
           else
             _buildDashboardView(isDesktop),
         ],
@@ -793,14 +801,35 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         final nom = profile != null
             ? '${profile['first_name'] ?? ''} ${profile['last_name'] ?? ''}'
                   .trim()
-            : 'Inconnu';
+            : (t['user_id']?.toString() ?? 'Inconnu');
         final role = profile != null ? (profile['role'] ?? 'Client') : 'Client';
+
+        // Récupérer le nom de la boutique depuis la jointure imbriquée
+        String boutique = '';
+        if (profile != null) {
+          final shops = profile['shops'];
+          if (shops is List && shops.isNotEmpty) {
+            boutique = shops.first['name']?.toString() ?? '';
+          } else if (shops is Map) {
+            boutique = shops['name']?.toString() ?? '';
+          }
+        }
+
         DateTime? createdAt;
         if (t['created_at'] != null)
-          createdAt = DateTime.tryParse(t['created_at']);
+          createdAt = DateTime.tryParse(t['created_at'].toString());
         final dateStr = createdAt != null
             ? '${createdAt.day.toString().padLeft(2, '0')}/${createdAt.month.toString().padLeft(2, '0')}/${createdAt.year}'
             : '--/--/----';
+
+        // Date d'exécution : si champ dédié existe, sinon même date
+        DateTime? executedAt;
+        if (t['executed_at'] != null)
+          executedAt = DateTime.tryParse(t['executed_at'].toString());
+        final dateExecStr = executedAt != null
+            ? '${executedAt.day.toString().padLeft(2, '0')}/${executedAt.month.toString().padLeft(2, '0')}/${executedAt.year}'
+            : dateStr;
+
         return {
           'id': t['id'].toString().substring(
             0,
@@ -808,13 +837,16 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           ),
           'Nom': nom.isEmpty ? 'Inconnu' : nom,
           'role': role,
-          'boutique': '',
+          'boutique': boutique,
+          // Gère les deux noms de colonnes possibles : type ou transaction_type
           'type': t['type'] ?? t['transaction_type'] ?? 'Dépôt',
           'dateDemande': dateStr,
-          'dateExecution': dateStr,
+          'dateExecution': dateExecStr,
           'montant': '${t['amount'] ?? 0} FCFA',
+          // Gère payment_method ou method
           'methode': t['payment_method'] ?? t['method'] ?? 'Mobile Money',
-          'status': t['status'] ?? 'Pending',
+          // Normalise le statut (Pending / Approved / Rejected)
+          'status': t['status'] ?? t['statut'] ?? 'Pending',
         };
       }).toList();
     } catch (e) {
@@ -900,6 +932,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   @override
   void dispose() {
     _heartbeatTimer?.cancel();
+    _institutTitreCtrl.dispose();
+    _institutNomCtrl.dispose();
+    _institutDescCtrl.dispose();
+    _institutImageCtrl.dispose();
+    _institutLienCtrl.dispose();
+    _institutMontantCtrl.dispose();
     super.dispose();
   }
 
@@ -1837,4 +1875,21 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   Future<List<Map<String, dynamic>>>? _transactionsFuture;
 
   Future<List<Map<String, dynamic>>>? _annoncesFuture;
+
+  // ── State variables for Institutional Announcements ──
+  Future<List<Map<String, dynamic>>>? _institutFuture;
+  String _institutSearch = '';
+  final _institutTitreCtrl = TextEditingController();
+  final _institutNomCtrl = TextEditingController();
+  final _institutDescCtrl = TextEditingController();
+  final _institutImageCtrl = TextEditingController();
+  final _institutLienCtrl = TextEditingController();
+  final _institutMontantCtrl = TextEditingController();
+  String _institutType = 'autre';
+  String _institutCouleurDebut = '#1A56DB';
+  String _institutCouleurFin = '#00BFA5';
+  DateTime? _institutDateDebut;
+  DateTime? _institutDateFin;
+  bool _isSendingInstit = false;
+
 }

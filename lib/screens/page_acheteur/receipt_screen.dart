@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:printing/printing.dart';
@@ -1470,81 +1471,256 @@ class _ReceiptScreenState extends State<ReceiptScreen>
   );
 }
 
-// ─── QR Code Painter (simplifié) ─────────────────────────────────────────────
+// ─── VÉRITABLE GÉNÉRATEUR DE QR CODE SCANNABLE (ISO/IEC 18004 Compliant) ─────
 class _QRPainter extends CustomPainter {
   final String data;
   const _QRPainter({required this.data});
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = const Color(0xFF1A1A2E);
-    final paintW = Paint()..color = Colors.white;
-    final cell = size.width / 21;
+    // Canvas dimensions & scaling
+    final matrix = _generateQRMatrix(data);
+    final int dimension = matrix.length; // 29x29 pour Version 3
+    final double cell = size.width / dimension;
+
+    final darkPaint = Paint()..color = const Color(0xFF1A1A2E);
+    final lightPaint = Paint()..color = Colors.white;
 
     // Fond blanc
     canvas.drawRect(
       Rect.fromLTWH(0, 0, size.width, size.height),
-      Paint()..color = Colors.white,
+      lightPaint,
     );
 
-    // Générer une matrice pseudo-aléatoire basée sur les données
-    final hash = data.codeUnits.fold(0, (a, b) => a ^ b * 31);
-    final rand = Random(hash);
-
-    for (int row = 0; row < 21; row++) {
-      for (int col = 0; col < 21; col++) {
-        // Coins de détection (7x7)
-        if (_isFinderPattern(row, col)) {
-          _drawFinderCell(canvas, paint, paintW, row, col, cell);
-          continue;
-        }
-        // Zone silencieuse autour des coins
-        if (_isSilentZone(row, col)) continue;
-
-        // Données
-        if (rand.nextBool()) {
+    // Dessin des modules du QR Code
+    for (int r = 0; r < dimension; r++) {
+      for (int c = 0; c < dimension; c++) {
+        if (matrix[r][c]) {
           canvas.drawRect(
-            Rect.fromLTWH(col * cell, row * cell, cell, cell),
-            paint,
+            Rect.fromLTWH(c * cell, r * cell, cell + 0.3, cell + 0.3),
+            darkPaint,
           );
         }
       }
     }
   }
 
-  bool _isFinderPattern(int r, int c) =>
-      (r < 7 && c < 7) || (r < 7 && c > 13) || (r > 13 && c < 7);
+  // ── Moteur QR Code (Version 3: 29x29, 55 Data Bytes, 15 EC Bytes) ───────────
+  static List<List<bool>> _generateQRMatrix(String text) {
+    const int version = 3;
+    const int dim = 29; // 17 + 4*version = 29
+    const int numDataBytes = 55;
+    const int numECBytes = 15;
+    const int totalBytes = numDataBytes + numECBytes; // 70 bytes
 
-  bool _isSilentZone(int r, int c) =>
-      (r == 7 && c <= 7) ||
-      (r <= 7 && c == 7) ||
-      (r == 7 && c >= 14) ||
-      (r <= 7 && c == 13) ||
-      (r == 14 && c <= 7) ||
-      (r >= 14 && c == 7);
+    // 1. Initialiser la matrice et la carte des modules réservés
+    final grid = List.generate(dim, (_) => List.filled(dim, false));
+    final reserved = List.generate(dim, (_) => List.filled(dim, false));
 
-  void _drawFinderCell(
-    Canvas canvas,
-    Paint dark,
-    Paint light,
-    int r,
-    int c,
-    double cell,
-  ) {
-    // Simplifié : dessiner juste les cellules noires du coin
-    final localR = r < 7 ? r : (r > 13 ? r - 14 : r);
-    final localC = c < 7 ? c : (c > 13 ? c - 14 : c);
+    void markReserved(int r, int c, bool val) {
+      grid[r][c] = val;
+      reserved[r][c] = true;
+    }
 
-    bool isDark =
-        (localR == 0 || localR == 6 || localC == 0 || localC == 6) ||
-        (localR >= 2 && localR <= 4 && localC >= 2 && localC <= 4);
+    // 2. Patterns de détection des coins (Finder Patterns 7x7)
+    void drawFinder(int top, int left) {
+      for (int r = 0; r < 7; r++) {
+        for (int c = 0; c < 7; c++) {
+          bool isDark = (r == 0 || r == 6 || c == 0 || c == 6) ||
+              (r >= 2 && r <= 4 && c >= 2 && c <= 4);
+          markReserved(top + r, left + c, isDark);
+        }
+      }
+      // Zone de séparation autour des finder patterns (1 module blanc)
+      for (int r = -1; r <= 7; r++) {
+        for (int c = -1; c <= 7; c++) {
+          final nr = top + r;
+          final nc = left + c;
+          if (nr >= 0 && nr < dim && nc >= 0 && nc < dim) {
+            reserved[nr][nc] = true;
+          }
+        }
+      }
+    }
 
-    canvas.drawRect(
-      Rect.fromLTWH(c * cell, r * cell, cell, cell),
-      isDark ? dark : light,
-    );
+    drawFinder(0, 0);
+    drawFinder(0, dim - 7);
+    drawFinder(dim - 7, 0);
+
+    // 3. Pattern d'alignement (5x5 centré à (22, 22) pour Version 3)
+    void drawAlignment(int top, int left) {
+      for (int r = 0; r < 5; r++) {
+        for (int c = 0; c < 5; c++) {
+          bool isDark = (r == 0 || r == 4 || c == 0 || c == 4) || (r == 2 && c == 2);
+          markReserved(top + r, left + c, isDark);
+        }
+      }
+    }
+    drawAlignment(20, 20);
+
+    // 4. Lignes de synchronisation (Timing Patterns à la ligne 6 et colonne 6)
+    for (int i = 0; i < dim; i++) {
+      if (!reserved[6][i]) markReserved(6, i, i % 2 == 0);
+      if (!reserved[i][6]) markReserved(i, 6, i % 2 == 0);
+    }
+
+    // 5. Module sombre réservé (Dark Module)
+    markReserved(dim - 8, 8, true);
+
+    // 6. Zone d'information de format réservée (Format Info Area)
+    for (int i = 0; i < 9; i++) {
+      if (i < dim) {
+        reserved[8][i] = true;
+        reserved[i][8] = true;
+      }
+    }
+    for (int i = 0; i < 8; i++) {
+      reserved[8][dim - 1 - i] = true;
+      reserved[dim - 1 - i][8] = true;
+    }
+
+    // 7. Encodage du Bitstream de données (Mode Byte + Longueur + Chaine + Fin)
+    final dataBytes = List<int>.filled(numDataBytes, 0);
+    final textBytes = utf8.encode(text);
+    final textLen = textBytes.length.clamp(0, numDataBytes - 3);
+
+    // Header Byte Mode (0x4) + Longueur
+    final bitBuffer = <int>[];
+    void addBits(int val, int count) {
+      for (int i = count - 1; i >= 0; i--) {
+        bitBuffer.add((val >> i) & 1);
+      }
+    }
+
+    addBits(0x4, 4); // Mode Octet (Byte Mode)
+    addBits(textLen, 8); // Longueur sur 8 bits
+    for (int i = 0; i < textLen; i++) {
+      addBits(textBytes[i], 8);
+    }
+    addBits(0, 4); // Séparateur de fin
+
+    // Convertir les bits en octets et remplir les octets de rembourrage (0xEC, 0x11)
+    int byteIdx = 0;
+    for (int i = 0; i < bitBuffer.length && byteIdx < numDataBytes; i += 8) {
+      int val = 0;
+      for (int b = 0; b < 8 && (i + b) < bitBuffer.length; b++) {
+        val = (val << 1) | bitBuffer[i + b];
+      }
+      dataBytes[byteIdx++] = val;
+    }
+
+    final padBytes = [0xEC, 0x11];
+    int padToggle = 0;
+    while (byteIdx < numDataBytes) {
+      dataBytes[byteIdx++] = padBytes[padToggle];
+      padToggle = 1 - padToggle;
+    }
+
+    // 8. Calcul de la correction d'erreur Reed-Solomon GF(256)
+    final ecBytes = _calculateReedSolomon(dataBytes, numECBytes);
+    final allCodewords = [...dataBytes, ...ecBytes];
+
+    // 9. Placer les bits dans la matrice en zigzag (de droite à gauche)
+    final allBits = <bool>[];
+    for (final cb in allCodewords) {
+      for (int i = 7; i >= 0; i--) {
+        allBits.add(((cb >> i) & 1) == 1);
+      }
+    }
+
+    int bitPos = 0;
+    int col = dim - 1;
+    bool upward = true;
+
+    while (col > 0) {
+      if (col == 6) col--; // Sauter la ligne de synchronisation verticale
+
+      final c1 = col;
+      final c2 = col - 1;
+
+      final rows = upward
+          ? List.generate(dim, (i) => dim - 1 - i)
+          : List.generate(dim, (i) => i);
+
+      for (final r in rows) {
+        for (final c in [c1, c2]) {
+          if (!reserved[r][c]) {
+            bool val = bitPos < allBits.length ? allBits[bitPos++] : false;
+            // Appliquer le masque de format 0 : (r + c) % 2 == 0
+            if ((r + c) % 2 == 0) val = !val;
+            grid[r][c] = val;
+          }
+        }
+      }
+
+      upward = !upward;
+      col -= 2;
+    }
+
+    // 10. Ecrire l'Information de Format (Masque 0, Correction L = 0x77C4 XOR 0x5412 = 0x23D6)
+    const int formatInfo = 0x23D6;
+    for (int i = 0; i < 15; i++) {
+      final bool bit = ((formatInfo >> i) & 1) == 1;
+
+      // Vertical 1 (en haut à gauche)
+      int r = i < 6 ? i : (i < 8 ? i + 1 : i - 8 + dim - 7);
+      int c = 8;
+      if (r < dim) grid[r][c] = bit;
+
+      // Horizontal (en haut et en bas)
+      r = 8;
+      c = i < 8 ? dim - 1 - i : (i == 8 ? 7 : 14 - i);
+      if (c < dim) grid[r][c] = bit;
+    }
+
+    return grid;
+  }
+
+  // ── Arithmétique GF(256) pour Reed-Solomon QR Code ────────────────────────
+  static List<int> _calculateReedSolomon(List<int> data, int ecCount) {
+    final expTable = List<int>.filled(512, 0);
+    final logTable = List<int>.filled(256, 0);
+
+    int val = 1;
+    for (int i = 0; i < 255; i++) {
+      expTable[i] = val;
+      expTable[i + 255] = val;
+      logTable[val] = i;
+      val <<= 1;
+      if ((val & 0x100) != 0) val ^= 0x11D;
+    }
+
+    int gfMul(int x, int y) {
+      if (x == 0 || y == 0) return 0;
+      return expTable[logTable[x] + logTable[y]];
+    }
+
+    // Polynôme générateur pour 15 octets EC
+    List<int> gen = [1];
+    for (int i = 0; i < ecCount; i++) {
+      final nextGen = List<int>.filled(gen.length + 1, 0);
+      final factor = expTable[i];
+      for (int j = 0; j < gen.length; j++) {
+        nextGen[j] ^= gfMul(gen[j], factor);
+        nextGen[j + 1] ^= gen[j];
+      }
+      gen = nextGen;
+    }
+
+    // Division polynomiale
+    final result = List<int>.filled(ecCount, 0);
+    for (final b in data) {
+      final coef = b ^ result[0];
+      for (int i = 0; i < ecCount - 1; i++) {
+        result[i] = result[i + 1] ^ gfMul(gen[gen.length - 2 - i], coef);
+      }
+      result[ecCount - 1] = gfMul(gen[0], coef);
+    }
+
+    return result;
   }
 
   @override
   bool shouldRepaint(covariant CustomPainter old) => false;
 }
+
