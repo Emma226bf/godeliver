@@ -10,6 +10,7 @@ part 'page_admin/admin_boutiques_tab.dart';
 part 'page_admin/admin_transactions_tab.dart';
 part 'page_admin/admin_messages_tab.dart';
 part 'page_admin/admin_documents_tab.dart';
+part 'page_admin/admin_permis_tab.dart';
 part 'page_admin/admin_galerie_articles_tab.dart';
 part 'page_admin/admin_commandes_tab.dart';
 part 'page_admin/admin_inventaire_tab.dart';
@@ -79,6 +80,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     'admin2': [
       {'title': 'Utilisateurs', 'icon': Icons.person_outline},
       {'title': 'Documents',    'icon': Icons.folder_shared_outlined},
+      {'title': 'Permis Chauffeurs', 'icon': Icons.drive_eta_rounded},
       {'title': 'Transactions', 'icon': Icons.payment_outlined},
       {'title': 'Récompenses',  'icon': Icons.card_giftcard_outlined},
     ],
@@ -406,6 +408,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   Future<List<Map<String, dynamic>>>? _documentsFuture;
+  Future<List<Map<String, dynamic>>>? _permisFuture;
   String _galerieSearchQuery = '';
   String _documentsSearchQuery = '';
 
