@@ -11,7 +11,6 @@ import '../../theme/app_theme.dart';
 import '../../widgets/language_theme_settings_widget.dart';
 import '../page_connexion/login_screen.dart';
 import '../page_connexion/register_screen.dart';
-import 'home_vendeur_screen.dart';
 import '../page_acheteur/home_acheteur_screen.dart';
 import '../page_livreur/home_livreur_screen.dart';
 import 'interface_vendeur_screen.dart';
@@ -102,6 +101,7 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
     _subscribeToProfileChanges();
   }
 
+  void _subscribeToProfileChanges() {
     final userId = SupabaseService.client.auth.currentUser?.id;
     if (userId != null) {
       _profileChannel = SupabaseService.client
@@ -147,18 +147,6 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
       final profile     = await SupabaseService.getProfile();
       final user        = SupabaseService.client.auth.currentUser;
       final activeRoles = await SupabaseService.getActiveRoles();
-      if (mounted) setState(() {
-        _profileData      = profile;
-        _email            = user?.email;
-        _isLoadingProfile = false;
-        _isGuest          = false;
-        _activeRoles      = activeRoles;
-        _nomController.text        = '${profile?['first_name'] ?? ''} ${profile?['last_name'] ?? ''}'.trim();
-        _telephoneController.text  = profile?['phone']     ?? '';
-        _emailController.text      = _email                ?? '';
-        _adresseController.text    = profile?['city']      ?? '';
-        _nomBoutiqueController.text = profile?['shop_name'] ?? '';
-      });
 
       // Charger les statistiques réelles de la boutique et le solde
       int produitsCount = 0;
@@ -179,24 +167,24 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
         }
         walletBalance = await SupabaseService.getWalletBalance();
       } catch (e) {
-        // En cas d'erreur, garder les valeurs à 0
+        // En cas d'erreur, garder les valeurs par défaut
       }
 
       if (mounted) {
         setState(() {
-          _profileData = profile;
-          _email = user?.email;
+          _profileData      = profile;
+          _email            = user?.email;
           _isLoadingProfile = false;
-          _activeRoles = activeRoles;
-          _produitsCount = produitsCount;
-          _ventesCount = ventesCount;
-          _walletBalance = walletBalance;
+          _isGuest          = false;
+          _activeRoles      = activeRoles;
+          _produitsCount    = produitsCount;
+          _ventesCount      = ventesCount;
+          _walletBalance    = walletBalance;
 
-          _nomController.text =
-              '${profile?['first_name'] ?? ''} ${profile?['last_name'] ?? ''}'.trim();
-          _telephoneController.text = profile?['phone'] ?? '';
-          _emailController.text = _email ?? '';
-          _adresseController.text = profile?['city'] ?? '';
+          _nomController.text        = '${profile?['first_name'] ?? ''} ${profile?['last_name'] ?? ''}'.trim();
+          _telephoneController.text  = profile?['phone']     ?? '';
+          _emailController.text      = _email                ?? '';
+          _adresseController.text    = profile?['city']      ?? '';
           _nomBoutiqueController.text = profile?['shop_name'] ?? '';
         });
       }
@@ -279,9 +267,14 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
         content: TextField(
           controller: ctrl,
           style: TextStyle(color: _textP),
-          decoration: InputDecoration(hintText: T.slogan, hintStyle: TextStyle(color: _textS),
-            filled: true, fillColor: AppTheme.inputFill(_isDark),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: _border)))),
+          decoration: InputDecoration(
+            hintText: T.slogan,
+            hintStyle: TextStyle(color: _textS),
+            filled: true,
+            fillColor: AppTheme.inputFill(_isDark),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: _border)),
+          ),
+        ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: Text(T.cancel)),
           ElevatedButton(onPressed: () => Navigator.pop(context, ctrl.text), child: Text(T.save)),
@@ -289,316 +282,21 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
       ),
     );
     if (newSlogan != null) {
-      await SupabaseService.updateProfile({'slogan': newSlogan.trim()});
-      setState(() => (_profileData ??= {})['slogan'] = newSlogan.trim());
       try {
         await SupabaseService.updateProfile({'slogan': newSlogan.trim()});
-        setState(() {
-          if (_profileData != null) {
-            _profileData!['slogan'] = newSlogan.trim();
-          } else {
-            _profileData = {'slogan': newSlogan.trim()};
-          }
-        });
         if (mounted) {
+          setState(() {
+            _profileData ??= {};
+            _profileData!['slogan'] = newSlogan.trim();
+          });
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Slogan mis à jour avec succès')),
           );
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text('Erreur: $e')));
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${T.error}: $e')));
         }
-      }
-    }
-  }
-
-  // ─── Drawer ─────────────────────────────────────────────────────────────
-  Widget _buildDrawer() {
-    return Drawer(
-      child: Column(
-        children: [
-          DrawerHeader(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                colors: [_primaryColor, Color(0xFF1976D2)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  width: 70,
-                  height: 70,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 2),
-                    image: _profileData?['avatar_url'] != null
-                        ? DecorationImage(
-                            image: NetworkImage(_profileData!['avatar_url']),
-                            fit: BoxFit.cover,
-                          )
-                        : (goDeliverState.currentUserAvatarBase64 != null
-                              ? DecorationImage(
-                                  image: MemoryImage(
-                                    base64Decode(
-                                        goDeliverState.currentUserAvatarBase64!),
-                                  ),
-                                  fit: BoxFit.cover,
-                                )
-                              : null),
-                  ),
-                  child: (_profileData?['avatar_url'] == null &&
-                          goDeliverState.currentUserAvatarBase64 == null)
-                      ? const Icon(Icons.store, color: Colors.white, size: 35)
-                      : null,
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  _isGuest ? 'Invité' : 'Boutique Sahel',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                Text(
-                  _isGuest
-                      ? 'Connectez-vous pour accéder à plus'
-                      : (_email ?? 'sahel.store@godeliver.com'),
-                  style: const TextStyle(color: Colors.white70, fontSize: 12),
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              children: [
-                _buildDrawerItem(
-                  icon: Icons.home_rounded,
-                  label: 'Accueil',
-                  onTap: () {
-                    Navigator.pop(context);
-                    Navigator.pushReplacement(
-                      context,
-                      MaterialPageRoute(
-                          builder: (_) => const HomeVendeurScreen()),
-                    );
-                  },
-                ),
-                _buildDrawerItem(
-                  icon: Icons.storefront_rounded,
-                  label: 'Paramètres boutique',
-                  onTap: () {
-                    Navigator.pop(context);
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                          builder: (_) => const ParametresBoutiqueScreen()),
-                    );
-                  },
-                ),
-                _buildDrawerItem(
-                  icon: Icons.inventory_2_outlined,
-                  label: 'Gérer produits',
-                  onTap: () {
-                    Navigator.pop(context);
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                          builder: (_) => const InterfaceVendeurScreen()),
-                    );
-                  },
-                ),
-                _buildDrawerItem(
-                  icon: Icons.shopping_cart_outlined,
-                  label: 'Mes commandes',
-                  onTap: () {
-                    Navigator.pop(context);
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                          builder: (_) => const CommandesVendeurScreen()),
-                    );
-                  },
-                ),
-                _buildDrawerItem(
-                  icon: Icons.analytics_outlined,
-                  label: 'Rapports ventes',
-                  onTap: () {
-                    Navigator.pop(context);
-
-                  },
-                ),
-                _buildDrawerItem(
-                  icon: Icons.account_balance_wallet_outlined,
-                  label: 'Portefeuille',
-                  onTap: () {
-                    Navigator.pop(context);
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                          builder: (_) => const TransfertArgentScreen()),
-                    );
-                  },
-                ),
-                _buildDrawerItem(
-                  icon: Icons.help_outline_rounded,
-                  label: "Centre d'aide",
-                  onTap: () {
-                    Navigator.pop(context);
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                          builder: (_) => const CentreAideScreen()),
-                    );
-                  },
-                ),
-              ],
-            ),
-          ),
-          Divider(color: Colors.grey.shade300),
-          // Si invité : bouton S'inscrire, sinon Déconnexion
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: SizedBox(
-              width: double.infinity,
-              child: _isGuest
-                  ? ElevatedButton.icon(
-                      onPressed: () {
-                        Navigator.pop(context);
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                              builder: (_) => const RegisterScreen()),
-                        );
-                      },
-                      icon: const Icon(Icons.person_add, size: 18),
-                      label: const Text("S'inscrire"),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF2196F3),
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                    )
-                  : ElevatedButton.icon(
-                      onPressed: () {
-                        Navigator.pop(context);
-                        Navigator.of(context).pushAndRemoveUntil(
-                          MaterialPageRoute(
-                              builder: (_) => const LoginScreen()),
-                          (route) => false,
-                        );
-                      },
-                      icon: const Icon(Icons.logout, size: 18),
-                      label: const Text('Se déconnecter'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.redAccent,
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                    ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDrawerItem({
-    required IconData icon,
-    required String label,
-    required VoidCallback onTap,
-  }) {
-    return ListTile(
-      leading: Icon(icon, color: _primaryColor, size: 22),
-      title: Text(
-        label,
-        style: const TextStyle(
-          fontSize: 14,
-          color: _textDark,
-          fontWeight: FontWeight.w500,
-        ),
-      ),
-      onTap: onTap,
-      contentPadding:
-          const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-    );
-  }
-
-  void _showSearchDialog() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Rechercher dans le profil'),
-        content: TextField(
-          controller: _searchController,
-          decoration: InputDecoration(
-            hintText: 'Rechercher une section...',
-            prefixIcon: const Icon(Icons.search),
-            border:
-                OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-          ),
-          onChanged: (value) {
-            setState(() => _searchQuery = value.toLowerCase());
-          },
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Annuler'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(context);
-              _handleSearch();
-            },
-            style:
-                ElevatedButton.styleFrom(backgroundColor: _primaryColor),
-            child: const Text(
-              'Rechercher',
-              style: TextStyle(color: Colors.white),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _handleSearch() {
-    final query = _searchQuery.toLowerCase();
-    final searchItems = {
-      'boutique': () => Navigator.push(context,
-          MaterialPageRoute(builder: (_) => const ParametresBoutiqueScreen())),
-      'produits': () => Navigator.push(context,
-          MaterialPageRoute(builder: (_) => const InterfaceVendeurScreen())),
-      'commandes': () => Navigator.push(context,
-          MaterialPageRoute(builder: (_) => const CommandesVendeurScreen())),
-      'portefeuille': () => Navigator.push(context,
-          MaterialPageRoute(builder: (_) => const TransfertArgentScreen())),
-      'transactions': () => Navigator.push(context,
-          MaterialPageRoute(
-              builder: (_) => const HistoriquePaiementsScreen())),
-      'retrait': () => Navigator.push(context,
-          MaterialPageRoute(builder: (_) => const MethodesRetraitScreen())),
-      'aide': () => Navigator.push(context,
-          MaterialPageRoute(builder: (_) => const CentreAideScreen())),
-    };
-
-    for (var entry in searchItems.entries) {
-      if (query.contains(entry.key)) {
-        entry.value();
-        _searchController.clear();
-        return;
       }
     }
   }
@@ -616,7 +314,7 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
               Center(child: Container(width: 40, height: 4,
-                  decoration: BoxDecoration(color: _textS.withOpacity(0.3), borderRadius: BorderRadius.circular(2)))),
+                  decoration: BoxDecoration(color: _textS.withValues(alpha: 0.3), borderRadius: BorderRadius.circular(2)))),
               const SizedBox(height: 20),
               Row(children: [
                 Container(padding: const EdgeInsets.all(8),
@@ -643,12 +341,12 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                       onTap: () => Navigator.pop(sheetCtx))),
               const SizedBox(height: 8),
               Container(padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(color: _primaryColor.withOpacity(0.06), borderRadius: BorderRadius.circular(12)),
+                decoration: BoxDecoration(color: _primaryColor.withValues(alpha: 0.06), borderRadius: BorderRadius.circular(12)),
                 child: Row(children: [
-                  Icon(Icons.info_outline_rounded, size: 16, color: _primaryColor),
+                  const Icon(Icons.info_outline_rounded, size: 16, color: _primaryColor),
                   const SizedBox(width: 8),
                   Expanded(child: Text(T.activateMoreAccounts,
-                      style: TextStyle(fontSize: 11.5, color: _primaryColor.withOpacity(0.9)))),
+                      style: TextStyle(fontSize: 11.5, color: _primaryColor.withValues(alpha: 0.9)))),
                 ])),
               const SizedBox(height: 12),
             ]),
@@ -658,37 +356,21 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
     );
   }
 
-  Widget _ligneCompte({required IconData icone, required String label, required String description,
-      required bool actif, required VoidCallback onTap}) {
+  Widget _ligneCompte({
+    required IconData icone,
+    required String label,
+    required String description,
+    required bool actif,
+    required VoidCallback onTap,
+  }) {
     return GestureDetector(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: actif ? _primaryColor.withOpacity(0.08) : _secBg,
+          color: actif ? _primaryColor.withValues(alpha: 0.08) : _secBg,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: actif ? _primaryColor : _border, width: actif ? 1.5 : 1)),
-        child: Row(children: [
-          Container(width: 42, height: 42,
-            decoration: BoxDecoration(color: actif ? _primaryColor.withOpacity(0.15) : _border.withOpacity(0.2),
-                borderRadius: BorderRadius.circular(10)),
-            child: Icon(icone, color: actif ? _primaryColor : _textS, size: 22)),
-          const SizedBox(width: 12),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: actif ? _primaryColor : _textP)),
-            Text(description, style: TextStyle(fontSize: 12, color: _textS)),
-          ])),
-          if (actif)
-            Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(color: _primaryColor, borderRadius: BorderRadius.circular(10)),
-                child: Text(T.active, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)))
-          else
-            Icon(Icons.arrow_forward_ios_rounded, size: 14, color: _textS),
-        ]),
-          border: Border.all(
-            color: actif ? _primaryColor : Colors.grey.shade200,
-            width: actif ? 1.5 : 1,
-          ),
+          border: Border.all(color: actif ? _primaryColor : _border, width: actif ? 1.5 : 1),
         ),
         child: Row(
           children: [
@@ -696,279 +378,29 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
               width: 42,
               height: 42,
               decoration: BoxDecoration(
-                color: actif
-                    ? _primaryColor.withValues(alpha: 0.15)
-                    : Colors.grey.shade100,
+                color: actif ? _primaryColor.withValues(alpha: 0.15) : _border.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: Icon(icone,
-                  color: actif ? _primaryColor : Colors.grey, size: 22),
+              child: Icon(icone, color: actif ? _primaryColor : _textS, size: 22),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(label,
-                      style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: actif ? _primaryColor : _textDark)),
-                  Text(description,
-                      style:
-                          const TextStyle(fontSize: 12, color: _textGrey)),
+                  Text(label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: actif ? _primaryColor : _textP)),
+                  Text(description, style: TextStyle(fontSize: 12, color: _textS)),
                 ],
               ),
             ),
             if (actif)
               Container(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: _primaryColor,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Text('Actif',
-                    style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold)),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(color: _primaryColor, borderRadius: BorderRadius.circular(10)),
+                child: Text(T.active, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
               )
             else
-              const Icon(Icons.arrow_forward_ios_rounded,
-                  size: 14, color: _textGrey),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // ─── BUILD ────────────────────────────────────────────────────────────────
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: _backgroundColor,
-      drawer: _buildDrawer(),
-      body: SingleChildScrollView(
-        physics: const BouncingScrollPhysics(),
-        child: Column(
-          children: [
-            _buildProfileHeader(),
-            const SizedBox(height: 30),
-
-            // ── Bannière invité ──
-            if (_isGuest) _buildGuestBanner(),
-            if (_isGuest) const SizedBox(height: 16),
-
-            _buildStatsSection(),
-            const SizedBox(height: 24),
-
-            _buildMenuSection(
-              title: 'Ma Boutique',
-              items: [
-                _buildMenuItem(
-                  icon: Icons.storefront_rounded,
-                  label: 'Paramètres boutique',
-                  onTap: () => Navigator.push(context,
-                      MaterialPageRoute(
-                          builder: (_) => const ParametresBoutiqueScreen())),
-                ),
-                _buildMenuItem(
-                  icon: Icons.inventory_2_outlined,
-                  label: 'Gérer mes produits',
-                  onTap: () => Navigator.push(context,
-                      MaterialPageRoute(
-                          builder: (_) => const InterfaceVendeurScreen())),
-                ),
-                _buildMenuItem(
-                  icon: Icons.analytics_outlined,
-                  label: 'Rapports de ventes',
-                  onTap: () => Navigator.push(context,
-                      MaterialPageRoute(
-                          builder: (_) => const CommandesVendeurScreen())),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-
-            _buildMenuSection(
-              title: 'Compte & Paiements',
-              items: [
-                _buildMenuItem(
-                  icon: Icons.account_balance_wallet_outlined,
-                  label: 'Portefeuille',
-                  trailing: Text(
-                      '${_walletBalance.toStringAsFixed(0)} FCFA',
-                      style: const TextStyle(
-                          color: _primaryColor,
-                          fontWeight: FontWeight.bold)),
-                  onTap: () => Navigator.push(context,
-                      MaterialPageRoute(
-                          builder: (_) => const TransfertArgentScreen())),
-                ),
-                _buildMenuItem(
-                  icon: Icons.payments_outlined,
-                  label: 'Historique des transactions',
-                  onTap: () => Navigator.push(context,
-                      MaterialPageRoute(
-                          builder: (_) =>
-                              const HistoriquePaiementsScreen())),
-                ),
-                _buildMenuItem(
-                  icon: Icons.credit_card_rounded,
-                  label: 'Méthodes de retrait',
-                  onTap: () => Navigator.push(context,
-                      MaterialPageRoute(
-                          builder: (_) => const MethodesRetraitScreen())),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-
-            _buildMenuSection(
-              title: 'Préférences',
-              items: [
-                _buildMenuItem(
-                  icon: Icons.notifications_none_rounded,
-                  label: 'Notifications',
-                  trailing: Switch.adaptive(
-                    value: _notificationsEnabled,
-                    activeColor: _accentColor,
-                    onChanged: (val) =>
-                        setState(() => _notificationsEnabled = val),
-                  ),
-                ),
-                _buildMenuItem(
-                  icon: Icons.language_rounded,
-                  label: 'Langue',
-                  trailing: DropdownButton<String>(
-                    value: _selectedLanguage,
-                    underline: const SizedBox(),
-                    items: ['Français', 'English']
-                        .map((e) => DropdownMenuItem(
-                            value: e,
-                            child: Text(e,
-                                style:
-                                    const TextStyle(fontSize: 13))))
-                        .toList(),
-                    onChanged: (val) =>
-                        setState(() => _selectedLanguage = val!),
-                  ),
-                ),
-                _buildMenuItem(
-                  icon: Icons.help_outline_rounded,
-                  label: "Centre d'aide",
-                  onTap: () => Navigator.push(context,
-                      MaterialPageRoute(
-                          builder: (_) => const CentreAideScreen())),
-                ),
-              ],
-            ),
-            const SizedBox(height: 32),
-
-            // ── Bouton bas : S'inscrire (invité) ou Se déconnecter (connecté) ──
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: SizedBox(
-                width: double.infinity,
-                child: _isGuest
-                    ? ElevatedButton.icon(
-                        onPressed: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                              builder: (_) => const RegisterScreen()),
-                        ),
-                        icon: const Icon(Icons.person_add_rounded,
-                            color: Colors.white),
-                        label: const Text("S'inscrire pour accéder à plus",
-                            style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w600)),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF2196F3),
-                          padding:
-                              const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12)),
-                        ),
-                      )
-                    : TextButton.icon(
-                        onPressed: () {
-                          Navigator.of(context).pushAndRemoveUntil(
-                            MaterialPageRoute(
-                                builder: (_) => const LoginScreen()),
-                            (route) => false,
-                          );
-                        },
-                        icon: const Icon(Icons.logout_rounded,
-                            color: Colors.redAccent),
-                        label: const Text('Se déconnecter',
-                            style: TextStyle(
-                                color: Colors.redAccent,
-                                fontWeight: FontWeight.w600)),
-                        style: TextButton.styleFrom(
-                          padding:
-                              const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            side: BorderSide(
-                                color: Colors.redAccent
-                                    .withValues(alpha: 0.2)),
-                          ),
-                        ),
-                      ),
-              ),
-            ),
-            const SizedBox(height: 40),
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// Bannière informant l'invité qu'il doit s'inscrire
-  Widget _buildGuestBanner() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: const Color(0xFFE3F2FD),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFF90CAF9)),
-        ),
-        child: Row(
-          children: [
-            const Icon(Icons.info_outline_rounded,
-                color: Color(0xFF2196F3), size: 22),
-            const SizedBox(width: 12),
-            const Expanded(
-              child: Text(
-                'Inscrivez-vous pour modifier votre profil et accéder à toutes les fonctionnalités.',
-                style: TextStyle(
-                    fontSize: 13, color: Color(0xFF1565C0), height: 1.4),
-              ),
-            ),
-            const SizedBox(width: 8),
-            GestureDetector(
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const RegisterScreen()),
-              ),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF2196F3),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Text("S'inscrire",
-                    style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold)),
-              ),
-            ),
+              Icon(Icons.arrow_forward_ios_rounded, size: 14, color: _textS),
           ],
         ),
       ),
@@ -1003,12 +435,12 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
               if (coverUrl.isEmpty)
                 Positioned(top: -30, right: -30,
                   child: Container(width: 160, height: 160,
-                      decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withOpacity(0.1)))),
+                      decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: 0.1)))),
               Positioned(top: 50, left: 16,
                 child: GestureDetector(
                   onTap: () => Navigator.pop(context),
                   child: Container(width: 40, height: 40,
-                    decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withOpacity(0.15)),
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: 0.15)),
                     child: const Icon(Icons.chevron_left_rounded, color: Colors.white, size: 28)))),
               Positioned(top: 56, left: 0, right: 0,
                 child: Center(child: Text(T.myProfile,
@@ -1019,9 +451,9 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                     onTap: _ouvrirChangerCompte,
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                      decoration: BoxDecoration(color: Colors.white.withOpacity(0.2),
+                      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.2),
                           borderRadius: BorderRadius.circular(24),
-                          border: Border.all(color: Colors.white.withOpacity(0.35))),
+                          border: Border.all(color: Colors.white.withValues(alpha: 0.35))),
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
                         const Icon(Icons.workspaces_outline, color: Colors.white, size: 16),
                         const SizedBox(width: 6),
@@ -1032,7 +464,7 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                 child: GestureDetector(
                   onTap: _pickAndUploadCover,
                   child: Container(padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(color: Colors.black.withOpacity(0.4), shape: BoxShape.circle),
+                    decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.4), shape: BoxShape.circle),
                     child: _isUploadingCover
                         ? const SizedBox(width: 14, height: 14,
                             child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
@@ -1046,7 +478,7 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
               Container(width: 120, height: 120,
                 decoration: BoxDecoration(shape: BoxShape.circle,
                     border: Border.all(color: _card, width: 4),
-                    boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 12, offset: const Offset(0, 4))]),
+                    boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 12, offset: const Offset(0, 4))]),
                 child: CircleAvatar(
                   radius: 56, backgroundColor: const Color(0xFFD6ECFF),
                   backgroundImage: avatarUrl.isNotEmpty ? NetworkImage(avatarUrl) as ImageProvider
@@ -1101,30 +533,17 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 20),
-        decoration: BoxDecoration(color: _card, borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: _border)),
-        child: Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
-          _buildStatItem('5', T.products, Icons.inventory_rounded),
-          Container(height: 30, width: 1, color: _border),
-          _buildStatItem('12', T.sales, Icons.shopping_bag_rounded),
-        ])));
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: _card,
           borderRadius: BorderRadius.circular(20),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.04),
-              blurRadius: 15,
-              offset: const Offset(0, 5),
-            ),
-          ],
+          border: Border.all(color: _border),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceAround,
           children: [
-            _buildStatItem('$_produitsCount', 'Produits', Icons.inventory_rounded),
-            _buildVerticalDivider(),
-            _buildStatItem('$_ventesCount', 'Ventes', Icons.shopping_bag_rounded),
+            _buildStatItem('$_produitsCount', T.products, Icons.inventory_rounded),
+            Container(height: 30, width: 1, color: _border),
+            _buildStatItem('$_ventesCount', T.sales, Icons.shopping_bag_rounded),
           ],
         ),
       ),
@@ -1190,7 +609,7 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
 
           _buildMenuSection(title: T.accountAndPayments, items: [
             _buildMenuItem(icon: Icons.account_balance_wallet_outlined, label: T.wallet,
-              trailing: Text('0 FCFA', style: TextStyle(color: _primaryColor, fontWeight: FontWeight.bold)),
+              trailing: Text('${_walletBalance.toStringAsFixed(0)} FCFA', style: TextStyle(color: _primaryColor, fontWeight: FontWeight.bold)),
               onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TransfertArgentScreen()))),
             _buildMenuItem(icon: Icons.payments_outlined, label: T.transactionHistory,
               onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HistoriquePaiementsScreen()))),
@@ -1203,7 +622,7 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
             _buildMenuItem(icon: Icons.notifications_none_rounded, label: T.notifications,
               trailing: Switch.adaptive(value: _notificationsEnabled,
                   activeThumbColor: _accentColor,
-                  activeTrackColor: _accentColor.withOpacity(0.5),
+                  activeTrackColor: _accentColor.withValues(alpha: 0.5),
                   onChanged: (val) => setState(() => _notificationsEnabled = val))),
             _buildMenuItem(icon: Icons.help_outline_rounded, label: T.helpCenter,
               onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CentreAideScreen()))),
@@ -1231,7 +650,7 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
-                      side: BorderSide(color: Colors.redAccent.withOpacity(0.2))))))),
+                      side: BorderSide(color: Colors.redAccent.withValues(alpha: 0.2))))))),
 
           const SizedBox(height: 40),
         ]),
