@@ -1272,6 +1272,13 @@ class SupabaseService {
     }
   }
 
+  
+
+  /// Récupère l'historique des livraisons TERMINÉES du livreur connecté.
+  /// Ajouté pour remplacer les données factices codées en dur dans
+  /// HomeLivreurScreen. Gère les deux libellés de statut rencontrés dans
+  /// le code ('termine' et 'livre') tant que le nommage n'a pas été
+  /// harmonisé côté base de données.
   /// Récupère l'historique de toutes les livraisons assignées au livreur.
   /// Permet de filtrer par statut et de limiter le nombre de résultats.
   static Future<List<Map<String, dynamic>>> fetchHistoriqueLivreur({

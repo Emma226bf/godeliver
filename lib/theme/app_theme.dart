@@ -1,55 +1,101 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 class AppTheme {
-  // Couleurs principales communes
-  static const Color primaryBlue = Color(0xFF1A56DB);
-  static const Color primaryTeal = Color(0xFF00BFA5);
-  static const Color backgroundLight = Color(0xFFF0F4FF);
-  
-  static const Color textDark = Color(0xFF0F172A);
-  static const Color textGrey = Color(0xFF64748B);
-  static const Color textLight = Color(0xFF94A3B8);
+  static const Color primaryBlue   = Color(0xFF1A56DB);
+  static const Color teal          = Color(0xFF00BFA5);
+  static const Color darkBg        = Color(0xFF0F172A);
+  static const Color darkSurface   = Color(0xFF1E293B);
+  static const Color darkSurface2  = Color(0xFF263348);
+  static const Color darkBorder    = Color(0xFF334155);
+  static const Color darkTextPrim  = Color(0xFFF1F5F9);
+  static const Color darkTextSec   = Color(0xFF94A3B8);
+  static const Color lightBg       = Color(0xFFF8FAFF);
+  static const Color lightSurface  = Color(0xFFFFFFFF);
+  static const Color lightTextPrim = Color(0xFF0F172A);
+  static const Color lightTextSec  = Color(0xFF64748B);
 
-  static const Color successGreen = Color(0xFF16A34A);
-  static const Color warningOrange = Color(0xFFF59E0B);
-  static const Color errorRed = Color(0xFFEF4444);
+  static ThemeData get lightTheme => ThemeData(
+    useMaterial3: true,
+    brightness: Brightness.light,
+    primaryColor: primaryBlue,
+    scaffoldBackgroundColor: lightBg,
+    colorScheme: const ColorScheme.light(
+      primary: primaryBlue,
+      secondary: teal,
+      surface: lightSurface,
+      onPrimary: Colors.white,
+      onSecondary: Colors.white,
+      onSurface: lightTextPrim,
+    ),
+    appBarTheme: const AppBarTheme(
+      backgroundColor: Colors.white,
+      foregroundColor: lightTextPrim,
+      elevation: 0,
+      centerTitle: true,
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: const Color(0xFFF5F7FA),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: BorderSide.none,
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: primaryBlue, width: 1.5),
+      ),
+      hintStyle: const TextStyle(color: lightTextSec, fontSize: 13),
+    ),
+    dividerColor: const Color(0xFFE2E8F0),
+    iconTheme: const IconThemeData(color: lightTextPrim),
+  );
 
-  // Couleurs spécifiques Admin
-  static const Color adminSidebarBg = Color(0xFF254761);
-  static const Color adminSidebarActiveBg = Color(0xFFDAE9F1);
-  static const Color adminSidebarActiveText = Color(0xFF254761);
-  static const Color adminSidebarInactiveText = Color(0xFF94A9BA);
+  static ThemeData get darkTheme => ThemeData(
+    useMaterial3: true,
+    brightness: Brightness.dark,
+    primaryColor: primaryBlue,
+    scaffoldBackgroundColor: darkBg,
+    colorScheme: const ColorScheme.dark(
+      primary: primaryBlue,
+      secondary: teal,
+      surface: darkSurface,
+      onPrimary: Colors.white,
+      onSecondary: Colors.white,
+      onSurface: darkTextPrim,
+    ),
+    appBarTheme: const AppBarTheme(
+      backgroundColor: darkSurface,
+      foregroundColor: darkTextPrim,
+      elevation: 0,
+      centerTitle: true,
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: darkSurface2,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: darkBorder),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: darkBorder),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: primaryBlue, width: 1.5),
+      ),
+      hintStyle: const TextStyle(color: darkTextSec, fontSize: 13),
+    ),
+    dividerColor: darkBorder,
+    iconTheme: const IconThemeData(color: darkTextPrim),
+  );
 
-  static ThemeData get lightTheme {
-    return ThemeData(
-      primaryColor: primaryBlue,
-      scaffoldBackgroundColor: backgroundLight,
-      colorScheme: const ColorScheme.light(
-        primary: primaryBlue,
-        secondary: primaryTeal,
-        surface: Colors.white,
-        error: errorRed,
-        onPrimary: Colors.white,
-        onSecondary: Colors.white,
-        onSurface: textDark,
-        onError: Colors.white,
-      ),
-      textTheme: GoogleFonts.interTextTheme().copyWith(
-        bodyLarge: GoogleFonts.inter(color: textDark),
-        bodyMedium: GoogleFonts.inter(color: textDark),
-      ),
-      appBarTheme: const AppBarTheme(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        iconTheme: IconThemeData(color: textDark),
-        titleTextStyle: TextStyle(
-          color: textDark,
-          fontWeight: FontWeight.w800,
-          fontSize: 18,
-        ),
-      ),
-      useMaterial3: true,
-    );
-  }
+  // ── Helpers couleurs adaptatives ────────────────────────
+  static Color cardColor(bool isDark)     => isDark ? darkSurface  : lightSurface;
+  static Color bgColor(bool isDark)       => isDark ? darkBg       : lightBg;
+  static Color textPrimary(bool isDark)   => isDark ? darkTextPrim : lightTextPrim;
+  static Color textSecondary(bool isDark) => isDark ? darkTextSec  : lightTextSec;
+  static Color borderColor(bool isDark)   => isDark ? darkBorder   : const Color(0xFFE2E8F0);
+  static Color inputFill(bool isDark)     => isDark ? darkSurface2 : const Color(0xFFF5F7FA);
+  static Color sectionBg(bool isDark)     => isDark ? darkSurface2 : const Color(0xFFF5F7FA);
 }
