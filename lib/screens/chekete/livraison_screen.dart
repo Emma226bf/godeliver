@@ -258,14 +258,14 @@ class _LivraisonScreenState extends State<LivraisonScreen>
 
     switch (_tabController.index) {
       case 1: // À exécuter
-        result = result.where((l) => l.statut == 'en_attente').toList();
+        result = result.where((l) => l.statut == 'en_attente' || l.statut == 'acceptee' || l.statut == 'en_attente_recuperation').toList();
         break;
       case 2: // En cours
         result = result.where((l) => l.statut == 'en_cours').toList();
         break;
       case 3: // Historique
         result = result
-            .where((l) => l.statut == 'termine' || l.statut == 'annule')
+            .where((l) => l.statut == 'termine' || l.statut == 'livre' || l.statut == 'annule')
             .toList();
         break;
     }
@@ -1331,8 +1331,10 @@ class _LivraisonScreenState extends State<LivraisonScreen>
 
   Widget _buildBoutonsAction(Livraison livraison) {
     switch (livraison.statut) {
-      // ── En attente : Refuser + Accepter ──
+      // ── En attente / Prêt chez vendeur : Refuser + Accepter ──
       case 'en_attente':
+      case 'acceptee':
+      case 'en_attente_recuperation':
         return Row(
           children: [
             OutlinedButton(
@@ -1594,10 +1596,17 @@ class _LivraisonScreenState extends State<LivraisonScreen>
       case 'en_attente':
         label = '⏳ En attente';
         break;
+      case 'acceptee':
+        label = '👍 Vendeur a accepté';
+        break;
+      case 'en_attente_recuperation':
+        label = '📦 Prêt à récupérer';
+        break;
       case 'en_cours':
         label = '🚴 En cours';
         break;
       case 'termine':
+      case 'livre':
         label = '✅ Terminé';
         break;
       default:
@@ -1624,9 +1633,13 @@ class _LivraisonScreenState extends State<LivraisonScreen>
     switch (statut) {
       case 'en_attente':
         return Colors.orange;
+      case 'acceptee':
+      case 'en_attente_recuperation':
+        return const Color(0xFF6366F1);
       case 'en_cours':
         return const Color(0xFF2979FF);
       case 'termine':
+      case 'livre':
         return const Color(0xFF43A047);
       default:
         return Colors.red;

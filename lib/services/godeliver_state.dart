@@ -113,7 +113,8 @@ class DemandeLivraison {
   static StatutDemande _parseStatut(String? s) {
     switch (s) {
       // Valeurs snake_case (table livraisons)
-      case 'en_attente': return StatutDemande.enAttente;
+      case 'en_attente':
+      case 'en_attente_recuperation': return StatutDemande.enAttente;
       case 'en_cours':   return StatutDemande.enCours;
       case 'livre':      return StatutDemande.terminee;
       case 'refuse':     return StatutDemande.refusee;
@@ -298,8 +299,9 @@ class GoDeliverState extends ChangeNotifier {
       final filteredRows = rows.where((r) {
         final rid = r['livreur_id']?.toString();
         final statut = r['statut']?.toString() ?? '';
-        // Montrer : commandes assignées à CE livreur OU commandes ouvertes en attente
-        return rid == livreurId || (rid == null && statut == 'en_attente');
+        final isOpen = (statut == 'en_attente' || statut == 'acceptee' || statut == 'en_attente_recuperation');
+        // Montrer : commandes assignées à CE livreur OU commandes ouvertes en attente/prêtes
+        return rid == livreurId || (rid == null && isOpen);
       }).toList();
 
       final oldIds = _demandes.map((e) => '${e.id}_${e.statut}').join(',');
