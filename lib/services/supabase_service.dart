@@ -2281,7 +2281,16 @@ class SupabaseService {
       }).eq('id', orderId);
 
       // 3. Réincrémenter le stock des articles
-      final articles = order?['articles'] as List<dynamic>?;
+      dynamic rawArticles = order?['articles'];
+      List<dynamic>? articles;
+      if (rawArticles is List) {
+        articles = rawArticles;
+      } else if (rawArticles is String && rawArticles.trim().startsWith('[')) {
+        try {
+          final decoded = jsonDecode(rawArticles.trim());
+          if (decoded is List) articles = decoded;
+        } catch (_) {}
+      }
       if (articles != null) {
         for (final it in articles) {
           if (it is Map) {

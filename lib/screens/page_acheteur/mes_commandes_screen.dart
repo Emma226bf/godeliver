@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../../services/supabase_service.dart';
 import '../page_livreur/detail_suivi_livraison_screen.dart';
@@ -140,17 +141,31 @@ class _MesCommandesScreenState extends State<MesCommandesScreen> {
 
           // Articles
           List<String> productNames = [];
-          final rawArticles = r['articles'] as List<dynamic>?;
+          final rawArticlesData = r['articles'];
+          List<dynamic>? rawArticles;
+          if (rawArticlesData is List) {
+            rawArticles = rawArticlesData;
+          } else if (rawArticlesData is String && rawArticlesData.trim().startsWith('[')) {
+            try {
+              final decoded = jsonDecode(rawArticlesData.trim());
+              if (decoded is List) rawArticles = decoded;
+            } catch (_) {}
+          }
+
           if (rawArticles != null && rawArticles.isNotEmpty) {
             for (final a in rawArticles) {
               if (a is Map) {
-                final nom = a['name']?.toString() ?? 'Article';
+                final nom = a['name']?.toString() ?? a['nom']?.toString() ?? 'Article';
                 productNames.add(nom);
+              } else if (a is String) {
+                productNames.add(a);
               }
             }
           }
-          if (productNames.isEmpty && r['nature_colis'] != null) {
+          if (productNames.isEmpty && r['nature_colis'] != null && r['nature_colis'].toString().trim().isNotEmpty) {
             productNames = r['nature_colis'].toString().split(',').map((s) => s.trim()).toList();
+          } else if (productNames.isEmpty && rawArticlesData is String && rawArticlesData.trim().isNotEmpty) {
+            productNames = rawArticlesData.toString().split(',').map((s) => s.trim()).toList();
           }
           if (productNames.isEmpty) productNames = ['Commande GoDeliver'];
 

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../Backend/notification_model.dart';
@@ -350,7 +351,17 @@ class _NotificationLivreurScreenState extends State<NotificationLivreurScreen> {
       Navigator.pop(context); // Fermer le loading
 
       String natureColis = 'Colis';
-      final articles = row['articles'] as List<dynamic>?;
+      final rawArticles = row['articles'];
+      List<dynamic>? articles;
+      if (rawArticles is List) {
+        articles = rawArticles;
+      } else if (rawArticles is String && rawArticles.trim().startsWith('[')) {
+        try {
+          final decoded = jsonDecode(rawArticles.trim());
+          if (decoded is List) articles = decoded;
+        } catch (_) {}
+      }
+
       if (articles != null && articles.isNotEmpty) {
         final names = articles.map((a) {
           if (a is Map) {
@@ -361,8 +372,10 @@ class _NotificationLivreurScreenState extends State<NotificationLivreurScreen> {
           return a.toString();
         }).toList();
         natureColis = names.join(', ');
-      } else if (row['nature_colis'] != null) {
+      } else if (row['nature_colis'] != null && row['nature_colis'].toString().trim().isNotEmpty) {
         natureColis = row['nature_colis'].toString();
+      } else if (rawArticles is String && rawArticles.trim().isNotEmpty) {
+        natureColis = rawArticles.toString();
       }
 
       String heureStr = '';

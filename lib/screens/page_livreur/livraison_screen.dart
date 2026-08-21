@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'dart:async';
-
+import 'dart:convert';
 import 'dart:math';
 import 'detail_livraison_screen.dart';
 import '../../Backend/notification_triggers.dart';
@@ -110,7 +110,17 @@ class _LivraisonScreenState extends State<LivraisonScreen>
         .listen((List<Map<String, dynamic>> data) {
       final List<Livraison> loaded = data.map((row) {
         String natureColis = 'Colis';
-        final articles = row['articles'] as List<dynamic>?;
+        final rawArticles = row['articles'];
+        List<dynamic>? articles;
+        if (rawArticles is List) {
+          articles = rawArticles;
+        } else if (rawArticles is String && rawArticles.trim().startsWith('[')) {
+          try {
+            final decoded = jsonDecode(rawArticles.trim());
+            if (decoded is List) articles = decoded;
+          } catch (_) {}
+        }
+
         if (articles != null && articles.isNotEmpty) {
           final names = articles.map((a) {
             if (a is Map) {
@@ -121,8 +131,10 @@ class _LivraisonScreenState extends State<LivraisonScreen>
             return a.toString();
           }).toList();
           natureColis = names.join(', ');
-        } else if (row['nature_colis'] != null) {
-           natureColis = row['nature_colis'].toString();
+        } else if (row['nature_colis'] != null && row['nature_colis'].toString().trim().isNotEmpty) {
+          natureColis = row['nature_colis'].toString();
+        } else if (rawArticles is String && rawArticles.trim().isNotEmpty) {
+          natureColis = rawArticles.toString();
         }
 
         String heureStr = '';

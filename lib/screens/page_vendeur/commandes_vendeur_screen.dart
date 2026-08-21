@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -117,12 +118,28 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
             }
 
             String produit = 'Produit';
-            final articles = row['articles'] as List<dynamic>?;
+            final rawArticles = row['articles'];
+            List<dynamic>? articles;
+            if (rawArticles is List) {
+              articles = rawArticles;
+            } else if (rawArticles is String && rawArticles.trim().startsWith('[')) {
+              try {
+                final decoded = jsonDecode(rawArticles.trim());
+                if (decoded is List) articles = decoded;
+              } catch (_) {}
+            }
+
             if (articles != null && articles.isNotEmpty) {
-              final first = articles[0] as Map<String, dynamic>;
-              produit = first['name']?.toString() ?? produit;
-            } else if (row['nature_colis'] != null) {
+              final first = articles[0];
+              if (first is Map) {
+                produit = first['name']?.toString() ?? first['nom']?.toString() ?? produit;
+              } else if (first is String) {
+                produit = first;
+              }
+            } else if (row['nature_colis'] != null && row['nature_colis'].toString().trim().isNotEmpty) {
               produit = row['nature_colis'].toString();
+            } else if (rawArticles is String && rawArticles.trim().isNotEmpty) {
+              produit = rawArticles.toString();
             }
 
             String heureStr = '';

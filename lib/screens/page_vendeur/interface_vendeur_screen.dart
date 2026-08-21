@@ -48,6 +48,28 @@ class InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
   List<Map<String, dynamic>> _shopRatings = [];
   RealtimeChannel? _realtimeChannel;
 
+  List<dynamic>? _parseArticlesList(dynamic rawArticles) {
+    if (rawArticles == null) return null;
+    if (rawArticles is List) return rawArticles;
+    if (rawArticles is String) {
+      final trimmed = rawArticles.trim();
+      if (trimmed.startsWith('[') || trimmed.startsWith('{')) {
+        try {
+          final decoded = jsonDecode(trimmed);
+          if (decoded is List) return decoded;
+          if (decoded is Map) return [decoded];
+        } catch (_) {}
+      }
+      if (trimmed.isNotEmpty) {
+        return [
+          {'name': trimmed, 'quantity': 1}
+        ];
+      }
+    }
+    if (rawArticles is Map) return [rawArticles];
+    return null;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -497,13 +519,15 @@ class InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
     }
     // Méthode 3 = articles JSON des commandes orders (fallback)
     for (final c in _commandes) {
-      final articles = c['articles'] as List<dynamic>?;
+      final articles = _parseArticlesList(c['articles']);
       if (articles != null) {
         for (final a in articles) {
           if (a is Map) {
-            final nom = a['name']?.toString() ?? 'Inconnu';
-            final qty = (a['quantity'] as num?)?.toInt() ?? 1;
+            final nom = a['name']?.toString() ?? a['nom']?.toString() ?? 'Inconnu';
+            final qty = (a['quantity'] as num?)?.toInt() ?? (a['quantite'] as num?)?.toInt() ?? 1;
             ventesParProduit[nom] = (ventesParProduit[nom] ?? 0) + qty;
+          } else if (a is String) {
+            ventesParProduit[a] = (ventesParProduit[a] ?? 0) + 1;
           }
         }
       }
@@ -1133,13 +1157,15 @@ class InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
         for (final c in _commandes) {
           final statut = c['statut'] ?? '';
           if (statut == 'terminee' || statut == 'livre' || statut == 'acceptee') {
-            final articles = c['articles'] as List<dynamic>?;
+            final articles = _parseArticlesList(c['articles']);
             if (articles != null) {
               for (final a in articles) {
                 if (a is Map && (a['name'] == nom || a['nom'] == nom)) {
                   final int qty = int.tryParse(a['quantity']?.toString() ?? '')
                       ?? int.tryParse(a['quantite']?.toString() ?? '') ?? 1;
                   quantiteVendue += qty;
+                } else if (a is String && a == nom) {
+                  quantiteVendue += 1;
                 }
               }
             }
