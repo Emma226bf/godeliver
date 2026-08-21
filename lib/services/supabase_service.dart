@@ -1251,7 +1251,7 @@ class SupabaseService {
           .from('livraisons')
           .select('*')
           .or(
-            'livreur_id.eq.$userId,and(statut.eq.en_attente,livreur_id.is.null)',
+            'livreur_id.eq.$userId,and(statut.in.(en_attente,acceptee,en_attente_recuperation),livreur_id.is.null)',
           )
           .order('created_at', ascending: false);
       return response;
@@ -1265,7 +1265,8 @@ class SupabaseService {
         return all.where((r) {
           final rid = r['livreur_id']?.toString();
           final statut = r['statut']?.toString() ?? '';
-          return rid == userId || (rid == null && statut == 'en_attente');
+          final isOpen = (statut == 'en_attente' || statut == 'acceptee' || statut == 'en_attente_recuperation');
+          return rid == userId || (rid == null && isOpen);
         }).toList();
       } catch (e2) {
         debugPrint('Erreur fetchDemandesLivreur fallback: $e2');

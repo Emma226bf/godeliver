@@ -36,7 +36,7 @@ class _DemandesAccepteesScreenState extends State<DemandesAccepteesScreen> {
           .from('livraisons')
           .select()
           .eq('livreur_id', userId)
-          .eq('statut', 'en_cours')
+          .inFilter('statut', ['en_cours', 'en_attente_recuperation', 'acceptee'])
           .order('created_at', ascending: false);
 
       setState(() {
