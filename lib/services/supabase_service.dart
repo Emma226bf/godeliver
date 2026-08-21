@@ -1392,6 +1392,11 @@ class SupabaseService {
           if (messageRefus != null) 'note_refus': messageRefus,
         })
         .eq('id', orderId);
+
+    if (statut == 'livre' || statut == 'termine') {
+      await _crediterVendeur(orderId);
+      await crediterLivreur(orderId);
+    }
   }
 
   /// Récupère tous les profils d'utilisateurs ayant le rôle 'livreur'
@@ -1443,8 +1448,9 @@ class SupabaseService {
         .update({'statut': 'livre'})
         .eq('id', orderId);
 
-    // Créditer le vendeur une fois la livraison terminée
+    // Créditer le vendeur et le livreur une fois la livraison terminée
     await _crediterVendeur(orderId);
+    await crediterLivreur(orderId);
   }
 
   /// Crédite 97% du montant de la commande au portefeuille du vendeur
@@ -1551,6 +1557,76 @@ class SupabaseService {
       );
     } catch (e) {
       debugPrint('❌ Erreur _executerCredit : $e');
+    }
+  }
+
+  /// Crédite le montant de la livraison au livreur dans ses transactions et son profil
+  static Future<void> crediterLivreur(String orderId) async {
+    try {
+      debugPrint('🛵 DÉBUT CRÉDIT LIVREUR POUR LIVRAISON: $orderId');
+      final order = await client
+          .from('livraisons')
+          .select('livreur_id, frais_livraison, montant')
+          .eq('id', orderId)
+          .maybeSingle();
+
+      if (order == null) {
+        debugPrint('❌ crediterLivreur: Livraison introuvable.');
+        return;
+      }
+
+      final livreurId = order['livreur_id']?.toString() ?? client.auth.currentUser?.id;
+      final gain = ((order['frais_livraison'] ?? order['montant'] ?? 1500) as num).toDouble();
+
+      debugPrint('🛵 crediterLivreur: livreurId=$livreurId, gain=$gain');
+
+      if (livreurId == null || livreurId.isEmpty || gain <= 0) {
+        debugPrint('❌ crediterLivreur: Pas de livreurId ou montant invalide.');
+        return;
+      }
+
+      // Anti-doublon pour le livreur
+      final existingTx = await client
+          .from('transactions')
+          .select('id')
+          .eq('user_id', livreurId)
+          .like('description', '%Livraison #$orderId%')
+          .maybeSingle();
+
+      if (existingTx != null) {
+        debugPrint('⚠️ crediterLivreur: Le livreur a DÉJÀ été crédité pour la livraison $orderId.');
+        return;
+      }
+
+      // 1. Transaction de crédit
+      await client.from('transactions').insert({
+        'user_id': livreurId,
+        'amount': gain,
+        'type': 'depot',
+        'status': 'Approved',
+        'payment_method': 'GoDeliver Balance',
+        'description': 'Gain (Livraison #$orderId)',
+        'executed_at': DateTime.now().toIso8601String(),
+      });
+
+      // 2. Mise à jour de wallet_balance dans la table profiles
+      final profile = await client
+          .from('profiles')
+          .select('wallet_balance')
+          .eq('id', livreurId)
+          .maybeSingle();
+
+      final currentBalance = (profile?['wallet_balance'] as num?)?.toDouble() ?? 0.0;
+      final newBalance = currentBalance + gain;
+
+      await client
+          .from('profiles')
+          .update({'wallet_balance': newBalance})
+          .eq('id', livreurId);
+
+      debugPrint('✅💰 Livreur $livreurId crédité de $gain FCFA. Nouveau solde: $newBalance');
+    } catch (e) {
+      debugPrint('❌ Erreur crediterLivreur: $e');
     }
   }
 
@@ -1722,8 +1798,9 @@ class SupabaseService {
           })
           .eq('id', livraisonId);
 
-      // Créditer le vendeur si ce n'est pas déjà fait
+      // Créditer le vendeur et le livreur si ce n'est pas déjà fait
       await _crediterVendeur(livraisonId);
+      await crediterLivreur(livraisonId);
 
       return true;
     }

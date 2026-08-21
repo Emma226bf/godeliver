@@ -11,6 +11,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/language_theme_settings_widget.dart';
 import '../page_connexion/login_screen.dart';
 import '../page_connexion/register_screen.dart';
+import 'home_vendeur_screen.dart';
 import '../page_acheteur/home_acheteur_screen.dart';
 import '../page_livreur/home_livreur_screen.dart';
 import 'interface_vendeur_screen.dart';
@@ -48,10 +49,6 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
   double _walletBalance = 0.0;
 
   // ── Multi-comptes (acheteur / vendeur / livreur) ──
-  // Le badge et le menu de changement de compte ne s'affichent QUE si
-  // l'utilisateur possède réellement plus d'un rôle actif. Un vendeur
-  // qui n'a jamais créé de compte livreur ne doit pas voir d'option de
-  // changement trompeuse — voir SupabaseService.getActiveRoles().
   List<String> _activeRoles = ['vendeur'];
   bool get _hasMultipleAccounts => _activeRoles.length > 1;
 
@@ -62,6 +59,8 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
   late TextEditingController _emailController;
   late TextEditingController _adresseController;
   late TextEditingController _nomBoutiqueController;
+  late TextEditingController _searchController;
+  String _searchQuery = '';
 
   Timer? _autoSaveDebounce;
   bool _isSaving = false;
@@ -82,15 +81,15 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
     _checkAuthAndLoad();
     appSettings.addListener(_refresh);
 
-    // ⚠️ Doit être défini AVANT _loadProfile() sinon _isGuest=true bloque le chargement
     final currentUser = Supabase.instance.client.auth.currentUser;
     _isGuest = currentUser == null;
 
-    _nomController        = TextEditingController();
-    _telephoneController  = TextEditingController();
-    _emailController      = TextEditingController();
-    _adresseController    = TextEditingController();
+    _nomController         = TextEditingController();
+    _telephoneController   = TextEditingController();
+    _emailController       = TextEditingController();
+    _adresseController     = TextEditingController();
     _nomBoutiqueController = TextEditingController();
+    _searchController      = TextEditingController();
 
     _nomController.addListener(_scheduleAutoSave);
     _telephoneController.addListener(_scheduleAutoSave);
@@ -108,17 +107,21 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
           .channel('profile_vendeur_$userId')
           .onPostgresChanges(
             event: PostgresChangeEvent.update,
-            schema: 'public', table: 'profiles',
+            schema: 'public',
+            table: 'profiles',
             filter: PostgresChangeFilter(
-              type: PostgresChangeFilterType.eq, column: 'id', value: userId),
+                type: PostgresChangeFilterType.eq, column: 'id', value: userId),
             callback: (payload) {
               if (mounted) setState(() => _profileData = payload.newRecord);
             },
-          ).subscribe();
+          )
+          .subscribe();
     }
   }
 
-  void _refresh() { if (mounted) setState(() {}); }
+  void _refresh() {
+    if (mounted) setState(() {});
+  }
 
   @override
   void dispose() {
@@ -130,6 +133,7 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
     _emailController.dispose();
     _adresseController.dispose();
     _nomBoutiqueController.dispose();
+    _searchController.dispose();
     super.dispose();
   }
 
@@ -148,7 +152,6 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
       final user        = SupabaseService.client.auth.currentUser;
       final activeRoles = await SupabaseService.getActiveRoles();
 
-      // Charger les statistiques réelles de la boutique et le solde
       int produitsCount = 0;
       int ventesCount = 0;
       double walletBalance = 0.0;
@@ -167,7 +170,7 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
         }
         walletBalance = await SupabaseService.getWalletBalance();
       } catch (e) {
-        // En cas d'erreur, garder les valeurs par défaut
+        // En cas d'erreur, garder les valeurs à 0
       }
 
       if (mounted) {
@@ -203,8 +206,10 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
     try {
       final parts = _nomController.text.trim().split(' ');
       final newData = {
-        'first_name': parts.first, 'last_name': parts.skip(1).join(' '),
-        'phone': _telephoneController.text, 'city': _adresseController.text,
+        'first_name': parts.first,
+        'last_name': parts.skip(1).join(' '),
+        'phone': _telephoneController.text,
+        'city': _adresseController.text,
         'shop_name': _nomBoutiqueController.text,
       };
       if (newData == _lastSavedData) return;
@@ -229,7 +234,7 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
             'avatar_${DateTime.now().millisecondsSinceEpoch}.jpg');
         await SupabaseService.updateProfile({'avatar_url': url});
         await goDeliverState.saveProfileToPrefs(avatarBase64: base64Encode(bytes));
-        setState(() { _profileData ??= {}; _profileData!['avatar_url'] = url; });
+        if (mounted) setState(() { _profileData ??= {}; _profileData!['avatar_url'] = url; });
       } catch (e) {
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${T.error}: $e')));
       } finally {
@@ -247,7 +252,7 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
       try {
         final bytes        = await pickedFile.readAsBytes();
         final base64String = base64Encode(bytes);
-        setState(() => _coverImageBase64 = base64String);
+        if (mounted) setState(() => _coverImageBase64 = base64String);
         await SupabaseService.updateProfile({'cover_url': base64String});
       } catch (e) {
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${T.error}: $e')));
@@ -272,7 +277,10 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
             hintStyle: TextStyle(color: _textS),
             filled: true,
             fillColor: AppTheme.inputFill(_isDark),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: _border)),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: BorderSide(color: _border),
+            ),
           ),
         ),
         actions: [
@@ -295,8 +303,291 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${T.error}: $e')));
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text('${T.error}: $e')));
         }
+      }
+    }
+  }
+
+  // ─── Drawer ─────────────────────────────────────────────────────────────
+  Widget _buildDrawer() {
+    return Drawer(
+      backgroundColor: _bg,
+      child: Column(
+        children: [
+          DrawerHeader(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [_primaryColor, Color(0xFF1976D2)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  width: 70,
+                  height: 70,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 2),
+                    image: _profileData?['avatar_url'] != null
+                        ? DecorationImage(
+                            image: NetworkImage(_profileData!['avatar_url']),
+                            fit: BoxFit.cover,
+                          )
+                        : (goDeliverState.currentUserAvatarBase64 != null
+                              ? DecorationImage(
+                                  image: MemoryImage(
+                                    base64Decode(
+                                        goDeliverState.currentUserAvatarBase64!),
+                                  ),
+                                  fit: BoxFit.cover,
+                                )
+                              : null),
+                  ),
+                  child: (_profileData?['avatar_url'] == null &&
+                          goDeliverState.currentUserAvatarBase64 == null)
+                      ? const Icon(Icons.store, color: Colors.white, size: 35)
+                      : null,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  _isGuest ? 'Invité' : (_profileData?['shop_name'] ?? 'Boutique Sahel'),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                Text(
+                  _isGuest
+                      ? 'Connectez-vous pour accéder à plus'
+                      : (_email ?? 'sahel.store@godeliver.com'),
+                  style: const TextStyle(color: Colors.white70, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              children: [
+                _buildDrawerItem(
+                  icon: Icons.home_rounded,
+                  label: 'Accueil',
+                  onTap: () {
+                    Navigator.pop(context);
+                    Navigator.pushReplacement(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => const HomeVendeurScreen()),
+                    );
+                  },
+                ),
+                _buildDrawerItem(
+                  icon: Icons.storefront_rounded,
+                  label: 'Paramètres boutique',
+                  onTap: () {
+                    Navigator.pop(context);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => const ParametresBoutiqueScreen()),
+                    );
+                  },
+                ),
+                _buildDrawerItem(
+                  icon: Icons.inventory_2_outlined,
+                  label: 'Gérer produits',
+                  onTap: () {
+                    Navigator.pop(context);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => const InterfaceVendeurScreen()),
+                    );
+                  },
+                ),
+                _buildDrawerItem(
+                  icon: Icons.shopping_cart_outlined,
+                  label: 'Mes commandes',
+                  onTap: () {
+                    Navigator.pop(context);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => const CommandesVendeurScreen()),
+                    );
+                  },
+                ),
+                _buildDrawerItem(
+                  icon: Icons.account_balance_wallet_outlined,
+                  label: 'Portefeuille',
+                  onTap: () {
+                    Navigator.pop(context);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => const TransfertArgentScreen()),
+                    );
+                  },
+                ),
+                _buildDrawerItem(
+                  icon: Icons.help_outline_rounded,
+                  label: "Centre d'aide",
+                  onTap: () {
+                    Navigator.pop(context);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => const CentreAideScreen()),
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+          Divider(color: _border),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: SizedBox(
+              width: double.infinity,
+              child: _isGuest
+                  ? ElevatedButton.icon(
+                      onPressed: () {
+                        Navigator.pop(context);
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => const RegisterScreen()),
+                        );
+                      },
+                      icon: const Icon(Icons.person_add, size: 18),
+                      label: Text(T.signUp),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF2196F3),
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                    )
+                  : ElevatedButton.icon(
+                      onPressed: () {
+                        Navigator.pop(context);
+                        Navigator.of(context).pushAndRemoveUntil(
+                          MaterialPageRoute(
+                              builder: (_) => const LoginScreen()),
+                          (route) => false,
+                        );
+                      },
+                      icon: const Icon(Icons.logout, size: 18),
+                      label: Text(T.logout),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.redAccent,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                    ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDrawerItem({
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return ListTile(
+      leading: Icon(icon, color: _primaryColor, size: 22),
+      title: Text(
+        label,
+        style: TextStyle(
+          fontSize: 14,
+          color: _textP,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+      onTap: onTap,
+      contentPadding:
+          const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+    );
+  }
+
+  void _showSearchDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: _card,
+        title: Text('Rechercher dans le profil', style: TextStyle(color: _textP)),
+        content: TextField(
+          controller: _searchController,
+          style: TextStyle(color: _textP),
+          decoration: InputDecoration(
+            hintText: 'Rechercher une section...',
+            hintStyle: TextStyle(color: _textS),
+            prefixIcon: Icon(Icons.search, color: _textS),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+          ),
+          onChanged: (value) {
+            setState(() => _searchQuery = value.toLowerCase());
+          },
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(T.cancel, style: TextStyle(color: _textS)),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(context);
+              _handleSearch();
+            },
+            style: ElevatedButton.styleFrom(backgroundColor: _primaryColor),
+            child: const Text(
+              'Rechercher',
+              style: TextStyle(color: Colors.white),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _handleSearch() {
+    final query = _searchQuery.toLowerCase();
+    final searchItems = {
+      'boutique': () => Navigator.push(context,
+          MaterialPageRoute(builder: (_) => const ParametresBoutiqueScreen())),
+      'produits': () => Navigator.push(context,
+          MaterialPageRoute(builder: (_) => const InterfaceVendeurScreen())),
+      'commandes': () => Navigator.push(context,
+          MaterialPageRoute(builder: (_) => const CommandesVendeurScreen())),
+      'portefeuille': () => Navigator.push(context,
+          MaterialPageRoute(builder: (_) => const TransfertArgentScreen())),
+      'transactions': () => Navigator.push(context,
+          MaterialPageRoute(
+              builder: (_) => const HistoriquePaiementsScreen())),
+      'retrait': () => Navigator.push(context,
+          MaterialPageRoute(builder: (_) => const MethodesRetraitScreen())),
+      'aide': () => Navigator.push(context,
+          MaterialPageRoute(builder: (_) => const CentreAideScreen())),
+    };
+
+    for (var entry in searchItems.entries) {
+      if (query.contains(entry.key)) {
+        entry.value();
+        _searchController.clear();
+        return;
       }
     }
   }
@@ -304,7 +595,9 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
   // ── Changer compte ────────────────────────────────────────
   void _ouvrirChangerCompte() {
     showModalBottomSheet(
-      context: context, isScrollControlled: true, backgroundColor: _card,
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: _card,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (sheetCtx) => Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.of(sheetCtx).viewInsets.bottom),
@@ -312,44 +605,94 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
           child: Container(
             color: _card,
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Center(child: Container(width: 40, height: 4,
-                  decoration: BoxDecoration(color: _textS.withValues(alpha: 0.3), borderRadius: BorderRadius.circular(2)))),
-              const SizedBox(height: 20),
-              Row(children: [
-                Container(padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                      gradient: const LinearGradient(colors: [Color(0xFF2196F3), Color(0xFF00BFA5)]),
-                      borderRadius: BorderRadius.circular(10)),
-                  child: const Icon(Icons.swap_horiz_rounded, color: Colors.white, size: 18)),
-                const SizedBox(width: 10),
-                Text(T.myAccounts, style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: _textP)),
-              ]),
-              const SizedBox(height: 6),
-              Text('${_activeRoles.length} ${T.multiAccountsActive}', style: TextStyle(fontSize: 13, color: _textS)),
-              const SizedBox(height: 20),
-              if (_activeRoles.contains('acheteur'))
-                _ligneCompte(icone: Icons.shopping_bag_outlined, label: T.buyer, description: T.browseProducts, actif: false,
-                    onTap: () { Navigator.pop(sheetCtx); Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const HomeAcheteurScreen())); }),
-              if (_activeRoles.contains('livreur'))
-                Padding(padding: const EdgeInsets.only(top: 10),
-                  child: _ligneCompte(icone: Icons.delivery_dining, label: T.driver, description: T.deliveries, actif: false,
-                      onTap: () { Navigator.pop(sheetCtx); Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const HomeLivreurScreen())); })),
-              if (_activeRoles.contains('vendeur'))
-                Padding(padding: const EdgeInsets.only(top: 10),
-                  child: _ligneCompte(icone: Icons.store_outlined, label: T.seller, description: T.manageShop, actif: true,
-                      onTap: () => Navigator.pop(sheetCtx))),
-              const SizedBox(height: 8),
-              Container(padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(color: _primaryColor.withValues(alpha: 0.06), borderRadius: BorderRadius.circular(12)),
-                child: Row(children: [
-                  const Icon(Icons.info_outline_rounded, size: 16, color: _primaryColor),
-                  const SizedBox(width: 8),
-                  Expanded(child: Text(T.activateMoreAccounts,
-                      style: TextStyle(fontSize: 11.5, color: _primaryColor.withValues(alpha: 0.9)))),
-                ])),
-              const SizedBox(height: 12),
-            ]),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: _textS.withOpacity(0.3),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(colors: [Color(0xFF2196F3), Color(0xFF00BFA5)]),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(Icons.swap_horiz_rounded, color: Colors.white, size: 18),
+                    ),
+                    const SizedBox(width: 10),
+                    Text(T.myAccounts, style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: _textP)),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text('${_activeRoles.length} ${T.multiAccountsActive}', style: TextStyle(fontSize: 13, color: _textS)),
+                const SizedBox(height: 20),
+                if (_activeRoles.contains('acheteur'))
+                  _ligneCompte(
+                    icone: Icons.shopping_bag_outlined,
+                    label: T.buyer,
+                    description: T.browseProducts,
+                    actif: false,
+                    onTap: () {
+                      Navigator.pop(sheetCtx);
+                      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const HomeAcheteurScreen()));
+                    },
+                  ),
+                if (_activeRoles.contains('livreur'))
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: _ligneCompte(
+                      icone: Icons.delivery_dining,
+                      label: T.driver,
+                      description: T.deliveries,
+                      actif: false,
+                      onTap: () {
+                        Navigator.pop(sheetCtx);
+                        Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const HomeLivreurScreen()));
+                      },
+                    ),
+                  ),
+                if (_activeRoles.contains('vendeur'))
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: _ligneCompte(
+                      icone: Icons.store_outlined,
+                      label: T.seller,
+                      description: T.manageShop,
+                      actif: true,
+                      onTap: () => Navigator.pop(sheetCtx),
+                    ),
+                  ),
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: _primaryColor.withOpacity(0.06), borderRadius: BorderRadius.circular(12)),
+                  child: Row(
+                    children: [
+                      Icon(Icons.info_outline_rounded, size: 16, color: _primaryColor),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          T.activateMoreAccounts,
+                          style: TextStyle(fontSize: 11.5, color: _primaryColor.withOpacity(0.9)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
+            ),
           ),
         ),
       ),
@@ -368,7 +711,7 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: actif ? _primaryColor.withValues(alpha: 0.08) : _secBg,
+          color: actif ? _primaryColor.withOpacity(0.08) : _secBg,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: actif ? _primaryColor : _border, width: actif ? 1.5 : 1),
         ),
@@ -378,7 +721,7 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
               width: 42,
               height: 42,
               decoration: BoxDecoration(
-                color: actif ? _primaryColor.withValues(alpha: 0.15) : _border.withValues(alpha: 0.2),
+                color: actif ? _primaryColor.withOpacity(0.15) : _border.withOpacity(0.2),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Icon(icone, color: actif ? _primaryColor : _textS, size: 22),
@@ -407,9 +750,55 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
     );
   }
 
+  /// Bannière informant l'invité qu'il doit s'inscrire
+  Widget _buildGuestBanner() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: const Color(0xFFE3F2FD),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFF90CAF9)),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.info_outline_rounded, color: Color(0xFF2196F3), size: 22),
+            const SizedBox(width: 12),
+            const Expanded(
+              child: Text(
+                'Inscrivez-vous pour modifier votre profil et accéder à toutes les fonctionnalités.',
+                style: TextStyle(fontSize: 13, color: Color(0xFF1565C0), height: 1.4),
+              ),
+            ),
+            const SizedBox(width: 8),
+            GestureDetector(
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const RegisterScreen()),
+              ),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF2196F3),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  T.signUp,
+                  style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   // ── Header ────────────────────────────────────────────────
   Widget _buildProfileHeader() {
-    final nom      = _isGuest ? (appSettings.isFrench ? 'Invité' : 'Guest')
+    final nom = _isGuest
+        ? (appSettings.isFrench ? 'Invité' : 'Guest')
         : '${_profileData?['first_name'] ?? ''} ${_profileData?['last_name'] ?? ''}'.trim();
     final slogan   = _profileData?['slogan'] as String? ?? T.slogan;
     final coverUrl = _profileData?['cover_url'] as String? ?? _coverImageBase64 ?? '';
@@ -459,7 +848,7 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                         const Icon(Icons.workspaces_outline, color: Colors.white, size: 16),
                         const SizedBox(width: 6),
                         Text('${_activeRoles.length} ${T.change}',
-                            style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
+                            style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold)),
                       ])))),
               Positioned(top: 160, right: 20,
                 child: GestureDetector(
@@ -471,7 +860,7 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                             child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                         : const Icon(Icons.camera_alt, color: Colors.white, size: 14)))),
             ])),
-        ),
+          ),
         Positioned(bottom: -55,
           child: GestureDetector(
             onTap: _pickAndUploadAvatar,
@@ -550,37 +939,52 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
   }
 
   Widget _buildStatItem(String value, String label, IconData icon) {
-    return Column(children: [
-      Icon(icon, color: _accentColor, size: 20),
-      const SizedBox(height: 8),
-      Text(value, style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: _textP)),
-      Text(label, style: TextStyle(fontSize: 12, color: _textS)),
-    ]);
+    return Column(
+      children: [
+        Icon(icon, color: _accentColor, size: 20),
+        const SizedBox(height: 8),
+        Text(value, style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: _textP)),
+        Text(label, style: TextStyle(fontSize: 12, color: _textS)),
+      ],
+    );
   }
 
   // ── Menu section ──────────────────────────────────────────
   Widget _buildMenuSection({required String title, required List<Widget> items}) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Padding(padding: const EdgeInsets.only(left: 4, bottom: 12),
-          child: Text(title, style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: _textP))),
-        Container(
-          decoration: BoxDecoration(color: _card, borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: _border)),
-          child: Column(children: items)),
-      ]));
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(left: 4, bottom: 12),
+            child: Text(title, style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: _textP)),
+          ),
+          Container(
+            decoration: BoxDecoration(
+              color: _card,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: _border),
+            ),
+            child: Column(children: items),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildMenuItem({required IconData icon, required String label, Widget? trailing, VoidCallback? onTap}) {
     return ListTile(
       onTap: onTap,
-      leading: Container(padding: const EdgeInsets.all(8),
+      leading: Container(
+        padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(color: _secBg, borderRadius: BorderRadius.circular(10)),
-        child: Icon(icon, size: 20, color: _primaryColor)),
+        child: Icon(icon, size: 20, color: _primaryColor),
+      ),
       title: Text(label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: _textP)),
       trailing: trailing ?? Icon(Icons.arrow_forward_ios_rounded, size: 14, color: _textS),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4));
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+    );
   }
 
   // ── Build ─────────────────────────────────────────────────
@@ -588,71 +992,176 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: _bg,
+      drawer: _buildDrawer(),
       body: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
-        child: Column(children: [
-          _buildProfileHeader(),
-          const SizedBox(height: 30),
-          _buildStatsSection(),
-          const SizedBox(height: 24),
+        child: Column(
+          children: [
+            _buildProfileHeader(),
+            const SizedBox(height: 30),
 
-          _buildMenuSection(title: T.myShop, items: [
-            _buildMenuItem(icon: Icons.storefront_rounded, label: T.shopSettings,
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ParametresBoutiqueScreen()))),
-            _buildMenuItem(icon: Icons.inventory_2_outlined, label: T.manageProducts,
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const InterfaceVendeurScreen()))),
-            _buildMenuItem(icon: Icons.analytics_outlined, label: T.salesReports,
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CommandesVendeurScreen()))),
-          ]),
-          const SizedBox(height: 16),
+            if (_isGuest) ...[
+              _buildGuestBanner(),
+              const SizedBox(height: 16),
+            ],
 
-          _buildMenuSection(title: T.accountAndPayments, items: [
-            _buildMenuItem(icon: Icons.account_balance_wallet_outlined, label: T.wallet,
-              trailing: Text('${_walletBalance.toStringAsFixed(0)} FCFA', style: TextStyle(color: _primaryColor, fontWeight: FontWeight.bold)),
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TransfertArgentScreen()))),
-            _buildMenuItem(icon: Icons.payments_outlined, label: T.transactionHistory,
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HistoriquePaiementsScreen()))),
-            _buildMenuItem(icon: Icons.credit_card_rounded, label: T.withdrawMethods,
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MethodesRetraitScreen()))),
-          ]),
-          const SizedBox(height: 16),
+            _buildStatsSection(),
+            const SizedBox(height: 24),
 
-          _buildMenuSection(title: T.settings, items: [
-            _buildMenuItem(icon: Icons.notifications_none_rounded, label: T.notifications,
-              trailing: Switch.adaptive(value: _notificationsEnabled,
-                  activeThumbColor: _accentColor,
-                  activeTrackColor: _accentColor.withValues(alpha: 0.5),
-                  onChanged: (val) => setState(() => _notificationsEnabled = val))),
-            _buildMenuItem(icon: Icons.help_outline_rounded, label: T.helpCenter,
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CentreAideScreen()))),
-            _buildMenuItem(icon: Icons.headset_mic_outlined, label: T.contactSupport,
-              onTap: () => Navigator.push(context, MaterialPageRoute(
-                  builder: (_) => const ChatScreen(nomInterlocuteur: 'Support GoDeliver',
-                      interlocuteurDisponible: true, isSupportChat: true, roleInterlocuteur: 'Admin')))),
-          ]),
-          const SizedBox(height: 16),
+            _buildMenuSection(
+              title: T.myShop,
+              items: [
+                _buildMenuItem(
+                  icon: Icons.storefront_rounded,
+                  label: T.shopSettings,
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const ParametresBoutiqueScreen()),
+                  ),
+                ),
+                _buildMenuItem(
+                  icon: Icons.inventory_2_outlined,
+                  label: T.manageProducts,
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const InterfaceVendeurScreen()),
+                  ),
+                ),
+                _buildMenuItem(
+                  icon: Icons.analytics_outlined,
+                  label: T.salesReports,
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const CommandesVendeurScreen()),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
 
-          const LanguageThemeSettingsWidget(),
-          const SizedBox(height: 16),
+            _buildMenuSection(
+              title: T.accountAndPayments,
+              items: [
+                _buildMenuItem(
+                  icon: Icons.account_balance_wallet_outlined,
+                  label: T.wallet,
+                  trailing: Text(
+                    '${_walletBalance.toStringAsFixed(0)} FCFA',
+                    style: const TextStyle(color: _primaryColor, fontWeight: FontWeight.bold),
+                  ),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const TransfertArgentScreen()),
+                  ),
+                ),
+                _buildMenuItem(
+                  icon: Icons.payments_outlined,
+                  label: T.transactionHistory,
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const HistoriquePaiementsScreen()),
+                  ),
+                ),
+                _buildMenuItem(
+                  icon: Icons.credit_card_rounded,
+                  label: T.withdrawMethods,
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const MethodesRetraitScreen()),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
 
-          if (!_isGuest)
+            _buildMenuSection(
+              title: T.settings,
+              items: [
+                _buildMenuItem(
+                  icon: Icons.notifications_none_rounded,
+                  label: T.notifications,
+                  trailing: Switch.adaptive(
+                    value: _notificationsEnabled,
+                    activeColor: _accentColor,
+                    onChanged: (val) => setState(() => _notificationsEnabled = val),
+                  ),
+                ),
+                _buildMenuItem(
+                  icon: Icons.help_outline_rounded,
+                  label: T.helpCenter,
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const CentreAideScreen()),
+                  ),
+                ),
+                _buildMenuItem(
+                  icon: Icons.headset_mic_outlined,
+                  label: T.contactSupport,
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const ChatScreen(
+                        nomInterlocuteur: 'Support GoDeliver',
+                        interlocuteurDisponible: true,
+                        isSupportChat: true,
+                        roleInterlocuteur: 'Admin',
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+
+            const LanguageThemeSettingsWidget(),
+            const SizedBox(height: 16),
+
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
               child: SizedBox(
                 width: double.infinity,
-                child: TextButton.icon(
-                  onPressed: () => Navigator.of(context).pushAndRemoveUntil(
-                      MaterialPageRoute(builder: (_) => const LoginScreen()), (route) => false),
-                  icon: const Icon(Icons.logout_rounded, color: Colors.redAccent),
-                  label: Text(T.logout, style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.w600)),
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      side: BorderSide(color: Colors.redAccent.withValues(alpha: 0.2))))))),
-
-          const SizedBox(height: 40),
-        ]),
+                child: _isGuest
+                    ? ElevatedButton.icon(
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => const RegisterScreen()),
+                        ),
+                        icon: const Icon(Icons.person_add_rounded, color: Colors.white),
+                        label: Text(
+                          T.signUp,
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF2196F3),
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                      )
+                    : TextButton.icon(
+                        onPressed: () {
+                          Navigator.of(context).pushAndRemoveUntil(
+                            MaterialPageRoute(builder: (_) => const LoginScreen()),
+                            (route) => false,
+                          );
+                        },
+                        icon: const Icon(Icons.logout_rounded, color: Colors.redAccent),
+                        label: Text(
+                          T.logout,
+                          style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.w600),
+                        ),
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            side: BorderSide(color: Colors.redAccent.withOpacity(0.2)),
+                          ),
+                        ),
+                      ),
+              ),
+            ),
+            const SizedBox(height: 40),
+          ],
+        ),
       ),
     );
   }
