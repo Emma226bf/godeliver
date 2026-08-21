@@ -30,6 +30,7 @@ class HomeVendeurScreen extends StatefulWidget {
 
 class _HomeVendeurScreenState extends State<HomeVendeurScreen>
     with TickerProviderStateMixin {
+  final GlobalKey<InterfaceVendeurScreenState> _interfaceKey = GlobalKey<InterfaceVendeurScreenState>();
   int _selectedNavIndex = 0;
   int _selectedCategoryIndex = 0;
 
@@ -299,8 +300,8 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
               _buildCarteRechercherLivreur(),
               const SizedBox(height: 16),
               // Le tableau de bord et le contenu de la boutique s'affichent juste en dessous
-              const Expanded(
-                child: InterfaceVendeurScreen(isEmbedded: true),
+              Expanded(
+                child: InterfaceVendeurScreen(key: _interfaceKey, isEmbedded: true),
               ),
             ],
           ),
@@ -723,13 +724,17 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
   // ─── FAB panier ───────────────────────────────────────────────────────────
   Widget _buildFabCart() {
     return GestureDetector(
-      onTap: () {
-        Navigator.push(
+      onTap: () async {
+        final res = await Navigator.push(
           context,
           MaterialPageRoute(
             builder: (context) => const NouvelleAnnonceScreen(),
           ),
         );
+        if (res == true || mounted) {
+          _interfaceKey.currentState?.loadData(showLoading: false);
+          _fetchProducts();
+        }
       },
       child: Container(
         width: 56,

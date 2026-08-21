@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../../services/supabase_service.dart';
 import '../../services/abonnement_service.dart';
@@ -259,20 +258,13 @@ class _DetailBoutiqueScreenState extends State<DetailBoutiqueScreen> {
                         width: double.infinity,
                         decoration: BoxDecoration(
                           color: Colors.grey.shade900,
-                          image: _coverUrl != null && _coverUrl!.isNotEmpty
-                              ? DecorationImage(
-                                  image: _coverUrl!.startsWith('http')
-                                      ? NetworkImage(_coverUrl!)
-                                            as ImageProvider
-                                      : MemoryImage(base64Decode(_coverUrl!)),
-                                  fit: BoxFit.cover,
-                                )
-                              : const DecorationImage(
-                                  image: NetworkImage(
-                                    'https://images.unsplash.com/photo-1542038784456-1ea8e935640e?q=80&w=1000&auto=format&fit=crop',
-                                  ),
-                                  fit: BoxFit.cover,
+                          image: DecorationImage(
+                            image: SupabaseService.safeImageProvider(_coverUrl) ??
+                                const NetworkImage(
+                                  'https://images.unsplash.com/photo-1542038784456-1ea8e935640e?q=80&w=1000&auto=format&fit=crop',
                                 ),
+                            fit: BoxFit.cover,
+                          ),
                         ),
                       ),
                       Positioned(
@@ -290,17 +282,9 @@ class _DetailBoutiqueScreenState extends State<DetailBoutiqueScreen> {
                                   width: 4,
                                 ),
                                 image: DecorationImage(
-                                  image:
-                                      (_avatarUrl != null &&
-                                          _avatarUrl!.isNotEmpty)
-                                      ? (_avatarUrl!.startsWith('http')
-                                            ? NetworkImage(_avatarUrl!)
-                                                  as ImageProvider
-                                            : MemoryImage(
-                                                base64Decode(_avatarUrl!),
-                                              ))
-                                      : NetworkImage(widget.logoUrl)
-                                            as ImageProvider,
+                                  image: SupabaseService.safeImageProvider(_avatarUrl) ??
+                                      SupabaseService.safeImageProvider(widget.logoUrl) ??
+                                      const AssetImage('assets/logo_scooter.png') as ImageProvider,
                                   fit: BoxFit.cover,
                                 ),
                               ),

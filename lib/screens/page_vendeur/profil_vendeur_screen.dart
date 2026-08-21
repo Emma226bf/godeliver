@@ -803,6 +803,9 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
     final slogan   = _profileData?['slogan'] as String? ?? T.slogan;
     final coverUrl = _profileData?['cover_url'] as String? ?? _coverImageBase64 ?? '';
     final avatarUrl = _profileData?['avatar_url'] as String? ?? '';
+    final coverProvider = SupabaseService.safeImageProvider(coverUrl);
+    final avatarProvider = SupabaseService.safeImageProvider(
+        avatarUrl.isNotEmpty ? avatarUrl : goDeliverState.currentUserAvatarBase64);
 
     return Column(
       children: [
@@ -1022,6 +1025,109 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
               ),
             ),
           ],
+    return Column(children: [
+      Stack(clipBehavior: Clip.none, alignment: Alignment.bottomCenter, children: [
+        ClipPath(
+          clipper: _VendeurHeaderCurveClipper(),
+          child: Container(
+            height: 240, width: double.infinity,
+            decoration: BoxDecoration(
+              gradient: coverProvider == null ? const LinearGradient(
+                  begin: Alignment.topLeft, end: Alignment.bottomRight,
+                  colors: [Color(0xFF42A5F5), Color(0xFF2979FF), Color(0xFF1565C0)],
+                  stops: [0.0, 0.5, 1.0]) : null,
+              image: coverProvider != null ? DecorationImage(
+                  image: coverProvider,
+                  fit: BoxFit.cover) : null),
+            child: Stack(children: [
+              if (coverProvider == null)
+                Positioned(top: -30, right: -30,
+                  child: Container(width: 160, height: 160,
+                      decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: 0.1)))),
+              Positioned(top: 50, left: 16,
+                child: GestureDetector(
+                  onTap: () => Navigator.pop(context),
+                  child: Container(width: 40, height: 40,
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: 0.15)),
+                    child: const Icon(Icons.chevron_left_rounded, color: Colors.white, size: 28)))),
+              Positioned(top: 56, left: 0, right: 0,
+                child: Center(child: Text(T.myProfile,
+                    style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)))),
+              if (_hasMultipleAccounts)
+                Positioned(top: 52, right: 16,
+                  child: GestureDetector(
+                    onTap: _ouvrirChangerCompte,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(24),
+                          border: Border.all(color: Colors.white.withValues(alpha: 0.35))),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        const Icon(Icons.workspaces_outline, color: Colors.white, size: 16),
+                        const SizedBox(width: 6),
+                        Text('${_activeRoles.length} ${T.change}',
+                            style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
+                      ])))),
+              Positioned(top: 160, right: 20,
+                child: GestureDetector(
+                  onTap: _pickAndUploadCover,
+                  child: Container(padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.4), shape: BoxShape.circle),
+                    child: _isUploadingCover
+                        ? const SizedBox(width: 14, height: 14,
+                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                        : const Icon(Icons.camera_alt, color: Colors.white, size: 14)))),
+            ])),
+        ),
+        Positioned(bottom: -55,
+          child: GestureDetector(
+            onTap: _pickAndUploadAvatar,
+            child: Stack(children: [
+              Container(width: 120, height: 120,
+                decoration: BoxDecoration(shape: BoxShape.circle,
+                    border: Border.all(color: _card, width: 4),
+                    boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 12, offset: const Offset(0, 4))]),
+                child: CircleAvatar(
+                  radius: 56, backgroundColor: const Color(0xFFD6ECFF),
+                  backgroundImage: avatarProvider,
+                  child: avatarProvider == null
+                      ? const Icon(Icons.store, size: 60, color: Color(0xFF90CAF9)) : null)),
+              Positioned(bottom: 4, right: 4,
+                child: Container(width: 34, height: 34,
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFF2979FF),
+                      border: Border.all(color: _card, width: 2)),
+                  child: _isUploadingAvatar
+                      ? const Padding(padding: EdgeInsets.all(7),
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      : const Icon(Icons.camera_alt, color: Colors.white, size: 17))),
+            ]))),
+      ]),
+
+      const SizedBox(height: 65),
+
+      if (_isLoadingProfile)
+        CircularProgressIndicator(color: _textS)
+      else ...[
+        Text(nom.isEmpty ? (appSettings.isFrench ? 'Vendeur' : 'Seller') : nom,
+            style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: _textP)),
+        const SizedBox(height: 4),
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Text(slogan, style: TextStyle(fontSize: 14, color: _textS)),
+          const SizedBox(width: 4),
+          GestureDetector(onTap: _editSlogan,
+              child: Padding(padding: const EdgeInsets.all(4),
+                  child: Icon(Icons.edit, size: 14, color: _textS))),
+        ]),
+        if (_isGuest) ...[
+          const SizedBox(height: 12),
+          GestureDetector(
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RegisterScreen())),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(colors: [Color(0xFF2979FF), Color(0xFF00BFA5)]),
+                borderRadius: BorderRadius.circular(24)),
+              child: Text(T.signUp, style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold)))),
         ],
       ],
     );

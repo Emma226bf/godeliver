@@ -288,7 +288,10 @@ class _DemandesLivraisonScreenState extends State<DemandesLivraisonScreen> {
         d['adresse'] ??
         d['delivery_address'] ??
         'Adresse non précisée';
-    final orderId = d['id'].toString();
+    final rawId = d['id'].toString();
+    final numeroCmd = d['numero_commande']?.toString() ??
+        (rawId.length > 8 ? 'GD-${rawId.substring(0, 8).toUpperCase()}' : rawId);
+    final pin = d['code_pin']?.toString() ?? d['code_confirmation']?.toString() ?? '';
 
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
@@ -336,9 +339,10 @@ class _DemandesLivraisonScreenState extends State<DemandesLivraisonScreen> {
                 ),
                 const Spacer(),
                 Text(
-                  '#${orderId.length > 8 ? orderId.substring(0, 8).toUpperCase() : orderId}',
+                  numeroCmd,
                   style: const TextStyle(
                     fontSize: 11,
+                    fontWeight: FontWeight.bold,
                     color: Color(0xFF854F0B),
                   ),
                 ),
@@ -417,6 +421,60 @@ class _DemandesLivraisonScreenState extends State<DemandesLivraisonScreen> {
                     ],
                   ),
                 ),
+                if (pin.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF0FDF4),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: const Color(0xFF86EFAC),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.vpn_key_rounded,
+                          size: 14,
+                          color: Color(0xFF16A34A),
+                        ),
+                        const SizedBox(width: 8),
+                        const Text(
+                          'Code récupération :',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF16A34A),
+                          ),
+                        ),
+                        const Spacer(),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFDCFCE7),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            pin,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 2,
+                              color: Color(0xFF15803D),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 10),
                 // Montants
                 Row(
