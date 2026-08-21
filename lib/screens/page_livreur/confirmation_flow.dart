@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
-import 'dart:ui';
 
 // ─── INTERFACE CLIENT (REÇOIT LE CODE) ───────────────────────────────────
 
@@ -187,32 +186,13 @@ class LivreurCodeScreen extends StatefulWidget {
 }
 
 class _LivreurCodeScreenState extends State<LivreurCodeScreen> {
-  // ── Longueur du code de confirmation ──
-  static const int _codeLength = 5;
-
-  String _inputCode = '';
+  final TextEditingController _textCtrl = TextEditingController();
   bool _isError = false;
 
-  void _onKeyPress(String value) {
-    if (_inputCode.length < _codeLength) {
-      setState(() {
-        _inputCode += value;
-        _isError = false;
-      });
-
-      if (_inputCode.length == _codeLength) {
-        _verifyCode();
-      }
-    }
-  }
-
-  void _onDelete() {
-    if (_inputCode.isNotEmpty) {
-      setState(() {
-        _inputCode = _inputCode.substring(0, _inputCode.length - 1);
-        _isError = false;
-      });
-    }
+  @override
+  void dispose() {
+    _textCtrl.dispose();
+    super.dispose();
   }
 
   Future<void> _capturerPhotoScannerModal(BuildContext modalContext) async {
@@ -309,8 +289,6 @@ class _LivreurCodeScreenState extends State<LivreurCodeScreen> {
             ),
             const SizedBox(height: 20),
 
-           
-
             Row(
               children: [
                 Expanded(
@@ -330,17 +308,17 @@ class _LivreurCodeScreenState extends State<LivreurCodeScreen> {
                   flex: 2,
                   child: ElevatedButton.icon(
                     onPressed: () {
-                      final text = qrInputCtrl.text.trim();
-                      final expected = widget.codeAttendu.trim();
+                      final text = qrInputCtrl.text.trim().toUpperCase();
+                      final expected = widget.codeAttendu.trim().toUpperCase();
 
-                      if (expected.isNotEmpty && text.contains(expected)) {
+                      if (expected.isNotEmpty && (text.contains(expected) || text == expected)) {
                         Navigator.pop(modalContext);
                         widget.onValidated();
                         _showSuccessDialog();
                       } else {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
-                            content: Text('❌ QR Code invalide ! Le code $expected ne correspond pas.'),
+                            content: Text('❌ QR Code invalide ! Le code ne correspond pas.'),
                             backgroundColor: Colors.red,
                             duration: const Duration(seconds: 4),
                           ),
@@ -366,15 +344,16 @@ class _LivreurCodeScreenState extends State<LivreurCodeScreen> {
   }
 
   void _verifyCode() {
-    if (_inputCode == widget.codeAttendu) {
-      // Success animation or logic
+    final input = _textCtrl.text.trim().toUpperCase();
+    final expected = widget.codeAttendu.trim().toUpperCase();
+
+    if (input == expected) {
       widget.onValidated();
       _showSuccessDialog();
     } else {
       HapticFeedback.heavyImpact();
       setState(() {
         _isError = true;
-        _inputCode = '';
       });
     }
   }
@@ -405,7 +384,7 @@ class _LivreurCodeScreenState extends State<LivreurCodeScreen> {
             ),
             const SizedBox(height: 10),
             const Text(
-              'Le code est correct. La livraison est maintenant terminée.',
+              'Le code de réception est correct. La commande a été remise au client.',
               textAlign: TextAlign.center,
               style: TextStyle(color: Colors.white70),
             ),
@@ -422,7 +401,7 @@ class _LivreurCodeScreenState extends State<LivreurCodeScreen> {
                   borderRadius: BorderRadius.circular(12),
                 ),
               ),
-              child: const Text('CONTINUER'),
+              child: const Text('CONTINUER', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
             ),
           ],
         ),
@@ -442,174 +421,162 @@ class _LivreurCodeScreenState extends State<LivreurCodeScreen> {
           onPressed: () => Navigator.pop(context),
         ),
       ),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          return SingleChildScrollView(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: constraints.maxHeight),
-              child: IntrinsicHeight(
-                child: Column(
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Column(
+            children: [
+              const SizedBox(height: 10),
+              Container(
+                width: 70,
+                height: 70,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF10B981).withValues(alpha: 0.15),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.mark_email_read_rounded,
+                  color: Color(0xFF10B981),
+                  size: 38,
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Réception du Colis',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 24,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Demandez à l\'acheteur son code de réception (7 caractères) ou scannez son QR Code.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.white60, fontSize: 14, height: 1.4),
+              ),
+              const SizedBox(height: 24),
+
+              // Bouton Scanner QR Code
+              ElevatedButton.icon(
+                onPressed: _ouvrirScannerQR,
+                icon: const Icon(Icons.qr_code_scanner_rounded, color: Colors.white),
+                label: const Text('📷 SCANNER LE QR CODE CLIENT', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF00BFA5),
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size(double.infinity, 50),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  elevation: 2,
+                ),
+              ),
+              const SizedBox(height: 24),
+
+              // Separateur
+              Row(
+                children: [
+                  Expanded(child: Divider(color: Colors.white.withValues(alpha: 0.2))),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Text('OU ENTRER LE CODE', style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 12, fontWeight: FontWeight.w600)),
+                  ),
+                  Expanded(child: Divider(color: Colors.white.withValues(alpha: 0.2))),
+                ],
+              ),
+              const SizedBox(height: 24),
+
+              // Champ de saisie alphanumérique
+              TextField(
+                controller: _textCtrl,
+                textCapitalization: TextCapitalization.characters,
+                textAlign: TextAlign.center,
+                maxLength: 7,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 26,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 8,
+                ),
+                decoration: InputDecoration(
+                  counterText: '',
+                  hintText: '• • • • • • •',
+                  hintStyle: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.2),
+                    letterSpacing: 8,
+                    fontSize: 24,
+                  ),
+                  filled: true,
+                  fillColor: _isError ? Colors.red.withValues(alpha: 0.1) : Colors.white.withValues(alpha: 0.05),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide(
+                      color: _isError ? Colors.red.shade400 : const Color(0xFF38BDF8),
+                      width: 2,
+                    ),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide(
+                      color: _isError ? Colors.red.shade400 : Colors.white.withValues(alpha: 0.2),
+                      width: 2,
+                    ),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: const BorderSide(
+                      color: Color(0xFF10B981),
+                      width: 2,
+                    ),
+                  ),
+                ),
+                onChanged: (val) {
+                  if (_isError) setState(() => _isError = false);
+                  if (val.trim().length == 7) {
+                    _verifyCode();
+                  }
+                },
+              ),
+
+              if (_isError) ...[
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const SizedBox(height: 20),
-                    const Text(
-                      'Confirmation Client',
+                    Icon(Icons.error_outline, color: Colors.red.shade400, size: 16),
+                    const SizedBox(width: 6),
+                    Text(
+                      'Code incorrect. Veuillez vérifier avec le client.',
                       style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    const Text(
-                      'Veuillez saisir le code à 5 chiffres\nou scanner le QR Code du client.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.white60, fontSize: 16),
-                    ),
-                    const SizedBox(height: 20),
-
-                    // Bouton Scanner QR Code
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 30),
-                      child: ElevatedButton.icon(
-                        onPressed: _ouvrirScannerQR,
-                        icon: const Icon(Icons.qr_code_scanner_rounded, color: Colors.white),
-                        label: const Text('📷 SCANNER LE QR CODE CLIENT', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF00BFA5),
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 20),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                          elevation: 4,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 25),
-
-                    // Input Display
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: List.generate(
-                        _codeLength,
-                        (index) => _buildDigitBox(index),
-                      ),
-                    ),
-
-                    if (_isError)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 20),
-                        child: Text(
-                          'Code incorrect. Veuillez réessayer.',
-                          style: TextStyle(
-                            color: Colors.red.shade400,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ),
-
-                    const Spacer(),
-
-                    // Custom Numpad
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 40,
-                        vertical: 30,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.03),
-                        borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(40),
-                        ),
-                      ),
-                      child: Column(
-                        children: [
-                          _buildNumRow(['1', '2', '3']),
-                          _buildNumRow(['4', '5', '6']),
-                          _buildNumRow(['7', '8', '9']),
-                          _buildNumRow([null, '0', 'delete']),
-                        ],
+                        color: Colors.red.shade400,
+                        fontWeight: FontWeight.w500,
+                        fontSize: 13,
                       ),
                     ),
                   ],
                 ),
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
+              ],
 
-  Widget _buildDigitBox(int index) {
-    bool hasValue = _inputCode.length > index;
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 8),
-      width: 50,
-      height: 65,
-      decoration: BoxDecoration(
-        color: _isError
-            ? Colors.red.withValues(alpha: 0.1)
-            : Colors.white.withValues(alpha: 0.05),
-        borderRadius: BorderRadius.circular(15),
-        border: Border.all(
-          color: _isError
-              ? Colors.red.shade400
-              : (hasValue
-                    ? const Color(0xFF38BDF8)
-                    : Colors.white.withValues(alpha: 0.1)),
-          width: 2,
-        ),
-      ),
-      child: Center(
-        child: Text(
-          hasValue ? _inputCode[index] : '',
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 28,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      ),
-    );
-  }
+              const SizedBox(height: 30),
 
-  Widget _buildNumRow(List<String?> items) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: items.map((item) {
-          if (item == null) return const SizedBox(width: 70);
-          if (item == 'delete') {
-            return IconButton(
-              onPressed: _onDelete,
-              icon: const Icon(
-                Icons.backspace_rounded,
-                color: Colors.white70,
-                size: 28,
-              ),
-              constraints: const BoxConstraints(minWidth: 70, minHeight: 70),
-            );
-          }
-          return InkWell(
-            onTap: () => _onKeyPress(item),
-            borderRadius: BorderRadius.circular(35),
-            child: Container(
-              width: 70,
-              height: 70,
-              decoration: const BoxDecoration(shape: BoxShape.circle),
-              child: Center(
-                child: Text(
-                  item,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 28,
-                    fontWeight: FontWeight.w500,
-                  ),
+              // Bouton Valider
+              ElevatedButton.icon(
+                onPressed: _verifyCode,
+                icon: const Icon(Icons.check_circle_rounded, color: Colors.white),
+                label: const Text(
+                  'VALIDER LA LIVRAISON',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Colors.white),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF10B981),
+                  minimumSize: const Size(double.infinity, 52),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  elevation: 4,
                 ),
               ),
-            ),
-          );
-        }).toList(),
+              const SizedBox(height: 30),
+            ],
+          ),
+        ),
       ),
     );
   }

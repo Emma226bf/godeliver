@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../services/supabase_service.dart';
 import 'nouvelle_annonce_screen.dart';
 import '../page_acheteur/detail_produit_screen.dart';
@@ -10,10 +11,10 @@ class InterfaceVendeurScreen extends StatefulWidget {
   const InterfaceVendeurScreen({super.key, this.isEmbedded = false});
 
   @override
-  State<InterfaceVendeurScreen> createState() => _InterfaceVendeurScreenState();
+  State<InterfaceVendeurScreen> createState() => InterfaceVendeurScreenState();
 }
 
-class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
+class InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
     with SingleTickerProviderStateMixin {
   // ─── Couleurs (Design bleu-vert dégradé) ──────────────────────
   static const Color _teal      = Color(0xFF00BFA5);
@@ -45,6 +46,7 @@ class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
   List<Map<String, dynamic>> _promos = [];
   String _rechercheProduit = '';
   List<Map<String, dynamic>> _shopRatings = [];
+  RealtimeChannel? _realtimeChannel;
 
   @override
   void initState() {
@@ -56,11 +58,39 @@ class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
     _fadeAnim = CurvedAnimation(parent: _animController, curve: Curves.easeOut);
     _animController.forward();
     
-    _loadData();
+    loadData();
+    _subscribeToRealtime();
   }
-  
-  Future<void> _loadData() async {
-    setState(() => _isLoading = true);
+
+  void _subscribeToRealtime() {
+    final userId = SupabaseService.client.auth.currentUser?.id;
+    if (userId == null) return;
+    _realtimeChannel?.unsubscribe();
+    _realtimeChannel = SupabaseService.client
+        .channel('public:seller_dashboard_realtime')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'products',
+          callback: (payload) {
+            if (mounted) loadData(showLoading: false);
+          },
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'livraisons',
+          callback: (payload) {
+            if (mounted) loadData(showLoading: false);
+          },
+        )
+        .subscribe();
+  }
+
+  Future<void> _loadData() => loadData();
+
+  Future<void> loadData({bool showLoading = true}) async {
+    if (showLoading && mounted) setState(() => _isLoading = true);
 
     // 1. Récupérer l'utilisateur connecté
     final userId = SupabaseService.client.auth.currentUser?.id;
@@ -117,29 +147,88 @@ class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
         print('  ❌ Erreur produits: $e');
       }
 
+      // ─── Charger les livraisons réelles (achats via checkout) ───
       try {
-        tempCommandes = await SupabaseService.client
+        final shopName = tempShopDetails?['name'] ?? '';
+        final livQuery = SupabaseService.client
+            .from('livraisons')
+            .select('*');
+            
+        final List<dynamic> rawLivs;
+        if (shopName.isNotEmpty) {
+          rawLivs = await livQuery
+              .or('nom_boutique.eq.$tempShopId,nom_boutique.eq.$shopName')
+              .order('created_at', ascending: false);
+        } else {
+          rawLivs = await livQuery
+              .eq('nom_boutique', tempShopId)
+              .order('created_at', ascending: false);
+        }
+
+        tempLivraisons = List<Map<String, dynamic>>.from(rawLivs);
+        print('  ✓ ${tempLivraisons.length} livraison(s) pour cette boutique');
+      } catch (e) {
+        print('  ❌ Erreur livraisons boutique: $e');
+      }
+
+      try {
+        final rawOrders = await SupabaseService.client
             .from('orders')
             .select()
             .eq('shop_id', tempShopId)
             .order('created_at', ascending: false);
+        tempCommandes = List<Map<String, dynamic>>.from(rawOrders);
         print('  ✓ ${tempCommandes.length} commande(s) dans orders');
       } catch (e) {
         print('  ❌ Erreur commandes (table orders): $e');
       }
 
-      // ─── Charger les livraisons réelles (achats via checkout) ───
-      // nom_boutique stocke le shop_id dans la table livraisons
-      try {
-        tempLivraisons = await SupabaseService.client
-            .from('livraisons')
-            .select('id, montant, nature_colis, statut, created_at')
-            .eq('nom_boutique', tempShopId)
-            .order('created_at', ascending: false);
-        print('  ✓ ${tempLivraisons.length} livraison(s) pour cette boutique');
-      } catch (e) {
-        print('  ❌ Erreur livraisons boutique: $e');
+      // Unifier les livraisons dans la liste des commandes pour affichage complet
+      final Map<String, Map<String, dynamic>> mapCmds = {};
+      
+      // 1. Ajouter d'abord les livraisons réelles (format normalisé)
+      for (final l in tempLivraisons) {
+        final id = l['id']?.toString() ?? '';
+        if (id.isEmpty) continue;
+        
+        String st = l['statut']?.toString() ?? 'en_attente';
+        if (st == 'en_attente') st = 'enAttente';
+        else if (st == 'en_cours') st = 'acceptee';
+        else if (st == 'livre') st = 'terminee';
+        else if (st == 'refuse' || st == 'annule') st = 'refusee';
+
+        final String rawNum = l['numero_commande']?.toString() ?? '';
+        final String formattedNum = rawNum.isNotEmpty
+            ? rawNum
+            : (id.isNotEmpty ? 'GD-${id.substring(0, id.length > 8 ? 8 : id.length).toUpperCase()}' : '');
+
+        mapCmds[id] = {
+          'id': id,
+          'numero_commande': formattedNum,
+          'acheteur_nom': l['acheteur_nom'] ?? 'Client',
+          'acheteur_tel': l['acheteur_tel'] ?? l['tel_recepteur'] ?? l['telephone'],
+          'adresse_livraison': l['adresse_arrivee'] ?? l['adresse_livraison'] ?? 'Ouagadougou',
+          'montant_total': l['montant_total'] ?? l['montant'] ?? 0,
+          'statut': st,
+          'articles': l['articles'] ?? l['nature_colis'],
+          'nature_colis': l['nature_colis'],
+          'code_pin': l['code_pin'] ?? l['code_confirmation'],
+          'code_confirmation': l['code_confirmation'] ?? l['code_pin'],
+          'created_at': l['created_at'],
+        };
       }
+
+      // 2. Ajouter les orders existantes si non présentes
+      for (final o in tempCommandes) {
+        final id = o['id']?.toString() ?? '';
+        if (id.isNotEmpty && !mapCmds.containsKey(id)) {
+          mapCmds[id] = o;
+        }
+      }
+
+      tempCommandes = mapCmds.values.toList()
+        ..sort((a, b) => (b['created_at']?.toString() ?? '')
+            .compareTo(a['created_at']?.toString() ?? ''));
 
       try {
         tempPromos = await SupabaseService.client
@@ -191,6 +280,7 @@ class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
 
   @override
   void dispose() {
+    _realtimeChannel?.unsubscribe();
     _animController.dispose();
     super.dispose();
   }
@@ -209,10 +299,14 @@ class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
           if (!widget.isEmbedded) _buildTopBar(),
           _buildOnglets(),
           Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              physics: const BouncingScrollPhysics(),
-              child: _buildContenu(),
+            child: RefreshIndicator(
+              color: _teal,
+              onRefresh: () => loadData(showLoading: false),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+                child: _buildContenu(),
+              ),
             ),
           ),
         ],
@@ -847,11 +941,11 @@ class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
                       color: _surface, 
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(color: Colors.grey.shade200),
-                      image: imageUrl.isNotEmpty 
-                        ? DecorationImage(image: NetworkImage(imageUrl), fit: BoxFit.cover)
+                      image: SupabaseService.safeImageProvider(imageUrl) != null 
+                        ? DecorationImage(image: SupabaseService.safeImageProvider(imageUrl)!, fit: BoxFit.cover)
                         : null,
                     ),
-                    child: imageUrl.isEmpty ? const Center(child: Icon(Icons.inventory_2, color: _blue, size: 20)) : null,
+                    child: SupabaseService.safeImageProvider(imageUrl) == null ? const Center(child: Icon(Icons.inventory_2, color: _blue, size: 20)) : null,
                   ),
                   const SizedBox(width: 12),
 
@@ -1237,8 +1331,11 @@ class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
   }
 
   Widget _ligneCommandeComplete(Map<String, dynamic> c) {
+    String numCmd = c['numero_commande']?.toString() ?? '';
     String orderId = c['id']?.toString() ?? '';
-    String displayId = orderId.length > 8 ? orderId.substring(0, 8) : orderId;
+    String displayId = numCmd.isNotEmpty
+        ? numCmd
+        : (orderId.length > 8 ? 'GD-${orderId.substring(0, 8).toUpperCase()}' : orderId);
     String acheteur = c['acheteur_nom'] ?? 'Inconnu';
     String statut = c['statut'] ?? 'enAttente';
     String prix = '${c['montant_total'] ?? 0} F';
@@ -1340,19 +1437,21 @@ class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
                     onPressed: () async {
                       setState(() => _isLoading = true);
                       try {
-                        // Utilise terminerCommande pour créditer automatiquement le vendeur
-                        await SupabaseService.terminerCommande(orderId);
-                        _snack('Commande marquée comme terminée !', _green);
+                        await SupabaseService.client
+                            .from('livraisons')
+                            .update({'statut': 'en_attente_recuperation'})
+                            .eq('id', orderId);
+                        _snack('Commande prête ! En attente de récupération par le livreur.', _green);
                       } catch (e) {
                         _snack('Erreur: $e', _red);
                       }
                       _loadData();
                     },
-                    icon: const Icon(Icons.done_all, size: 14, color: Colors.white),
-                    label: const Text('Marquer terminée', style: TextStyle(fontSize: 11, color: Colors.white)),
+                    icon: const Icon(Icons.delivery_dining_rounded, size: 14, color: Colors.white),
+                    label: const Text('Prêt pour le livreur', style: TextStyle(fontSize: 11, color: Colors.white)),
                     style: TextButton.styleFrom(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                      backgroundColor: _blue,
+                      backgroundColor: const Color(0xFF6366F1),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                     ),
                   ),
@@ -1368,20 +1467,26 @@ class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
   Widget _badgeStatut(String statut) {
     Color color;
     Color bg;
+    String label = statut;
     switch (statut) {
-      case 'enAttente': color = _amber; bg = _amber50; break;
-      case 'acceptee':  color = _blue; bg = _surface; break;
-      case 'enCours':   color = _blue; bg = _surface; break;
-      case 'terminee':  color = _green; bg = _green50; break;
-      case 'livre':     color = _green; bg = _green50; break;
-      case 'refusee':   color = _red; bg = _red50; break;
-      case 'annulee':   color = _red; bg = _red50; break;
+      case 'enAttente':
+      case 'en_attente': color = _amber; bg = _amber50; label = 'En attente'; break;
+      case 'acceptee':  color = _blue; bg = _surface; label = 'Acceptée'; break;
+      case 'en_attente_recuperation': color = const Color(0xFF6366F1); bg = const Color(0xFFEEF2FF); label = 'Attente livreur'; break;
+      case 'livreur_present': color = const Color(0xFF6366F1); bg = const Color(0xFFEEF2FF); label = 'Livreur sur place'; break;
+      case 'enCours':
+      case 'en_cours':   color = _blue; bg = _surface; label = 'En cours'; break;
+      case 'terminee':
+      case 'livre':     color = _green; bg = _green50; label = 'Remis / Terminé'; break;
+      case 'refusee':   color = _red; bg = _red50; label = 'Refusée'; break;
+      case 'annulee':
+      case 'annule':    color = _red; bg = _red50; label = 'Annulée'; break;
       default:          color = Colors.grey; bg = Colors.grey.shade100;
     }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(10)),
-      child: Text(statut, style: TextStyle(fontSize: 10, color: color, fontWeight: FontWeight.bold)),
+      child: Text(label, style: TextStyle(fontSize: 10, color: color, fontWeight: FontWeight.bold)),
     );
   }
 
@@ -1512,8 +1617,7 @@ class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
                   Text(nom, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
                       maxLines: 1, overflow: TextOverflow.ellipsis),
                   const SizedBox(height: 4),
-                  if (hasPromo) ...
-[
+                  if (hasPromo)
                     Row(
                       children: [
                         Text('$prix FCFA',
@@ -1526,8 +1630,8 @@ class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
                         Text('$prixReduit FCFA',
                             style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFFDC2626))),
                       ],
-                    ),
-                  ] else
+                    )
+                  else
                     Text('$prix FCFA', style: const TextStyle(fontSize: 12, color: _blue, fontWeight: FontWeight.w600)),
                 ],
               ),
@@ -1567,8 +1671,11 @@ class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
   // ══════════════════════════════════════════════════════════════
 
   void _voirDetailsCommande(Map<String, dynamic> c) {
-    final String orderId  = c['id']?.toString() ?? '';
-    final String displayId = orderId.length > 8 ? orderId.substring(0, 8) : orderId;
+    final String numCmd = c['numero_commande']?.toString() ?? '';
+    final String orderId = c['id']?.toString() ?? '';
+    final String displayId = numCmd.isNotEmpty
+        ? numCmd
+        : (orderId.length > 8 ? 'GD-${orderId.substring(0, 8).toUpperCase()}' : orderId);
     final String acheteur  = c['acheteur_nom'] ?? c['nom_acheteur'] ?? c['acheteur'] ?? 'Inconnu';
     final String statut    = c['statut'] ?? 'enAttente';
     final int montant      = (c['montant_total'] as num?)?.toInt()
@@ -1661,6 +1768,12 @@ class _InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
                 ],
               ),
               const Divider(height: 24),
+
+              // ── Identification Commande ──
+              _detailSection('🔍 Identification commande', [
+                _detailRow('N° Commande', displayId),
+              ]),
+              const SizedBox(height: 14),
 
               // ── Acheteur ──
               _detailSection('👤 Acheteur', [

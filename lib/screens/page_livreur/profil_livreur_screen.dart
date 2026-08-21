@@ -487,9 +487,8 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                         boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 12, offset: const Offset(0, 4))]),
                     child: CircleAvatar(
                       radius: 56, backgroundColor: const Color(0xFFD6ECFF),
-                      backgroundImage: avatarUrl != null ? NetworkImage(avatarUrl) as ImageProvider
-                          : (avatarBase64 != null ? MemoryImage(base64Decode(avatarBase64)) : null),
-                      child: (avatarUrl == null && avatarBase64 == null)
+                      backgroundImage: SupabaseService.safeImageProvider(avatarUrl ?? avatarBase64),
+                      child: SupabaseService.safeImageProvider(avatarUrl ?? avatarBase64) == null
                           ? const Icon(Icons.person, size: 60, color: Color(0xFF90CAF9)) : null)),
                   Positioned(bottom: 4, right: 4,
                     child: Container(width: 34, height: 34,

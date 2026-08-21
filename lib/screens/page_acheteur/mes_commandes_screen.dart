@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../services/supabase_service.dart';
 import '../page_livreur/detail_suivi_livraison_screen.dart';
 
 // ─── Modèle Commande ────────────────────────────────────────────────────────
@@ -104,9 +105,93 @@ class _MesCommandesScreenState extends State<MesCommandesScreen> {
   static const _green = Color(0xFF16A34A);
   static const _purple = Color(0xFF7C3AED);
 
-  final _commandes = _demoCommandes();
-
+  List<Commande> _commandes = [];
+  bool _isLoading = true;
   StatutCommande? _filtreActif;
+
+  @override
+  void initState() {
+    super.initState();
+    _chargerCommandesReelles();
+  }
+
+  Future<void> _chargerCommandesReelles() async {
+    try {
+      final rows = await SupabaseService.fetchMesCommandesAcheteur();
+      if (rows.isNotEmpty) {
+        final List<Commande> list = [];
+        for (final r in rows) {
+          final id = r['id']?.toString() ?? 'CMD';
+          final shortId = id.length > 8 ? id.substring(0, 8) : id;
+          final statutStr = r['statut']?.toString() ?? 'en_attente';
+          final statut = (statutStr == 'en_cours' || statutStr == 'acceptee')
+              ? StatutCommande.enChemin
+              : StatutCommande.chezVendeuse;
+
+          // Date formatée
+          String dateFormatted = '';
+          final rawDate = r['created_at']?.toString();
+          if (rawDate != null) {
+            final dt = DateTime.tryParse(rawDate);
+            if (dt != null) {
+              dateFormatted = '${dt.day.toString().padLeft(2, '0')}/${dt.month.toString().padLeft(2, '0')}/${dt.year}';
+            }
+          }
+
+          // Articles
+          List<String> productNames = [];
+          final rawArticles = r['articles'] as List<dynamic>?;
+          if (rawArticles != null && rawArticles.isNotEmpty) {
+            for (final a in rawArticles) {
+              if (a is Map) {
+                final nom = a['name']?.toString() ?? 'Article';
+                productNames.add(nom);
+              }
+            }
+          }
+          if (productNames.isEmpty && r['nature_colis'] != null) {
+            productNames = r['nature_colis'].toString().split(',').map((s) => s.trim()).toList();
+          }
+          if (productNames.isEmpty) productNames = ['Commande GoDeliver'];
+
+          list.add(
+            Commande(
+              id: 'GD-$shortId',
+              date: dateFormatted.isNotEmpty ? dateFormatted : 'Récemment',
+              statut: statut,
+              boutiqueName: r['nom_boutique'] ?? 'Boutique GoDeliver',
+              totalAmount: (r['montant_total'] ?? r['montant'] ?? 0).toDouble(),
+              productNames: productNames,
+              imageUrl: 'https://picsum.photos/seed/$id/200/200',
+              itemCount: productNames.length,
+              estimatedDelivery: statut == StatutCommande.enChemin ? 'En livraison' : 'En préparation',
+            ),
+          );
+        }
+        if (mounted) {
+          setState(() {
+            _commandes = list;
+            _isLoading = false;
+          });
+        }
+      } else {
+        if (mounted) {
+          setState(() {
+            _commandes = _demoCommandes();
+            _isLoading = false;
+          });
+        }
+      }
+    } catch (e) {
+      debugPrint('Erreur chargement commandes acheteur: $e');
+      if (mounted) {
+        setState(() {
+          _commandes = _demoCommandes();
+          _isLoading = false;
+        });
+      }
+    }
+  }
 
   List<Commande> get _chezVendeuse =>
       _commandes.where((c) => c.statut == StatutCommande.chezVendeuse).toList();
@@ -268,6 +353,11 @@ class _MesCommandesScreenState extends State<MesCommandesScreen> {
 
   // ── Liste des commandes ─────────────────────────────────────────
   Widget _buildListeCommandes() {
+    if (_isLoading) {
+      return const Center(
+        child: CircularProgressIndicator(color: _teal),
+      );
+    }
     List<Commande> aAfficher = [];
     if (_filtreActif == null) {
       aAfficher = [..._chezVendeuse, ..._enChemin];
