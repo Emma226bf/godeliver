@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:image_picker/image_picker.dart';
 import 'notification_service.dart';
@@ -2150,6 +2152,162 @@ class SupabaseService {
     } catch (e) {
       debugPrint('fetchAllProfilesForAdmin error: $e');
       return [];
+    }
+  }
+
+  /// Convertit une chaîne (URL HTTP, Data URI base64, ou Base64 brut) en Uint8List sécurisé
+  static Uint8List? safeBase64Bytes(String? source) {
+    if (source == null || source.trim().isEmpty) return null;
+    try {
+      String clean = source.trim();
+      if (clean.contains(',')) {
+        clean = clean.split(',').last;
+      }
+      clean = clean.replaceAll(RegExp(r'\s+'), '');
+      while (clean.length % 4 != 0) {
+        clean += '=';
+      }
+      return base64Decode(clean);
+    } catch (e) {
+      debugPrint('safeBase64Bytes decoding error: $e');
+      return null;
+    }
+  }
+
+  /// Convertit une chaîne (URL HTTP/HTTPS, Data URI base64 ou Base64 brut) en ImageProvider sans jamais lever d'exception.
+  static ImageProvider? safeImageProvider(String? source) {
+    if (source == null || source.trim().isEmpty) return null;
+    final clean = source.trim();
+    if (clean.startsWith('http://') || clean.startsWith('https://')) {
+      return NetworkImage(clean);
+    }
+    final bytes = safeBase64Bytes(clean);
+    if (bytes != null && bytes.isNotEmpty) {
+      return MemoryImage(bytes);
+    }
+    return null;
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // ─── GESTION COMPLÈTE DES COMMANDES EN BASE DE DONNÉES ──────────────────────
+  // ═══════════════════════════════════════════════════════════════════════════
+
+  /// Récupère l'historique et les commandes en cours pour l'acheteur connecté
+  static Future<List<Map<String, dynamic>>> fetchMesCommandesAcheteur() async {
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) return [];
+    try {
+      final res = await client
+          .from('livraisons')
+          .select('*')
+          .eq('acheteur_id', userId)
+          .order('created_at', ascending: false);
+      return List<Map<String, dynamic>>.from(res);
+    } catch (e) {
+      debugPrint('fetchMesCommandesAcheteur error: $e');
+      return [];
+    }
+  }
+
+  /// Écoute en temps réel les commandes de l'acheteur connecté
+  static Stream<List<Map<String, dynamic>>> streamMesCommandesAcheteur() {
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) return const Stream.empty();
+    return client
+        .from('livraisons')
+        .stream(primaryKey: ['id'])
+        .eq('acheteur_id', userId)
+        .order('created_at', ascending: false);
+  }
+
+  /// Récupère toutes les commandes associées à une boutique (par ID ou nom)
+  static Future<List<Map<String, dynamic>>> fetchCommandesBoutique(
+    String shopId, {
+    String? shopName,
+  }) async {
+    try {
+      final query = client.from('livraisons').select('*');
+      final List<dynamic> res;
+      if (shopName != null && shopName.isNotEmpty) {
+        res = await query
+            .or('nom_boutique.eq.$shopId,nom_boutique.eq.$shopName')
+            .order('created_at', ascending: false);
+      } else {
+        res = await query
+            .eq('nom_boutique', shopId)
+            .order('created_at', ascending: false);
+      }
+      return List<Map<String, dynamic>>.from(res);
+    } catch (e) {
+      debugPrint('fetchCommandesBoutique error: $e');
+      return [];
+    }
+  }
+
+  /// Écoute en temps réel les commandes destinées à une boutique
+  static Stream<List<Map<String, dynamic>>> streamCommandesBoutique(
+    String shopId,
+  ) {
+    return client
+        .from('livraisons')
+        .stream(primaryKey: ['id'])
+        .eq('nom_boutique', shopId)
+        .order('created_at', ascending: false);
+  }
+
+  /// Annuler une commande et réincrémenter le stock si nécessaire
+  static Future<void> annulerCommande(
+    String orderId, {
+    String? motif,
+  }) async {
+    try {
+      // 1. Lire la commande pour connaître les articles et restaurer le stock
+      final order = await client
+          .from('livraisons')
+          .select('articles, statut')
+          .eq('id', orderId)
+          .maybeSingle();
+
+      final currentStatut = order?['statut']?.toString();
+      if (currentStatut == 'livre' || currentStatut == 'annule') {
+        throw Exception('Impossible d\'annuler une commande déjà $currentStatut');
+      }
+
+      // 2. Mettre à jour le statut
+      await client.from('livraisons').update({
+        'statut': 'annule',
+        if (motif != null) 'note_refus': motif,
+      }).eq('id', orderId);
+
+      // 3. Réincrémenter le stock des articles
+      final articles = order?['articles'] as List<dynamic>?;
+      if (articles != null) {
+        for (final it in articles) {
+          if (it is Map) {
+            final productId = it['productId'] ?? it['product_id'] ?? it['id'];
+            final qty = (it['quantity'] ?? it['quantite'] as num?)?.toInt() ?? 1;
+            if (productId != null) {
+              try {
+                final p = await client
+                    .from('products')
+                    .select('stock')
+                    .eq('id', productId.toString())
+                    .maybeSingle();
+                if (p != null) {
+                  final curStock = (p['stock'] as num?)?.toInt() ?? 0;
+                  await client
+                      .from('products')
+                      .update({'stock': curStock + qty})
+                      .eq('id', productId.toString());
+                }
+              } catch (_) {}
+            }
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint('annulerCommande error: $e');
+      rethrow;
     }
   }
 }

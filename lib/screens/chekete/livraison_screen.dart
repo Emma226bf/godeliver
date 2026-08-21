@@ -7,12 +7,12 @@ import 'accepter_livraison_screen.dart';
 import 'refuser_livraison_screen.dart';
 import '../page_livreur/confirmation_flow.dart';
 import '../chat_screen.dart';
-import '../../services/supabase_service.dart';
 import '../../services/godeliver_state.dart';
 import '../../services/supabase_service.dart';
 
 class Livraison {
   final String id;
+  final String numeroCommande;
   final String nomClient;
   final String adresseDepart;
   final String adresseArrivee;
@@ -27,13 +27,12 @@ class Livraison {
   final int tempsEstimeMin;
   bool arriveeConfirmee;
   String? codeConfirmation;
-  // Ajouté : nécessaire pour cibler le bon destinataire dans le Chat réel
-  // (Supabase). Reste optionnel (nullable) pour ne pas casser les usages
-  // existants tant que toutes les données réelles n'ont pas cet ID.
+  String? codeReception;
   final String? acheteurId;
 
   Livraison({
     required this.id,
+    this.numeroCommande = '',
     required this.nomClient,
     required this.adresseDepart,
     required this.adresseArrivee,
@@ -48,6 +47,7 @@ class Livraison {
     required this.tempsEstimeMin,
     this.arriveeConfirmee = false,
     this.codeConfirmation,
+    this.codeReception,
     this.acheteurId,
   });
 
@@ -202,9 +202,18 @@ class _LivraisonScreenState extends State<LivraisonScreen>
           heureStr = '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
         }
 
+        final rawId = row['id']?.toString() ?? '';
+        final numeroCmd = row['numero_commande']?.toString() ??
+            (rawId.length > 8 ? 'GD-${rawId.substring(0, 8).toUpperCase()}' : rawId);
+        final pin = row['code_pin']?.toString() ??
+            row['code_confirmation']?.toString() ??
+            '';
+        final reception = row['code_reception']?.toString() ?? '';
+
         loaded.add(
           Livraison(
-            id: row['id']?.toString() ?? '',
+            id: rawId,
+            numeroCommande: numeroCmd,
             nomClient: nomClient,
             adresseDepart: row['adresse_depart']?.toString() ?? 'Point de départ',
             adresseArrivee: row['adresse_arrivee']?.toString() ?? row['adresse']?.toString() ?? 'Ouagadougou',
@@ -218,7 +227,8 @@ class _LivraisonScreenState extends State<LivraisonScreen>
             distanceKm: (row['distance_km'] as num?)?.toDouble() ?? 2.5,
             tempsEstimeMin: (row['temps_estime_min'] as num?)?.toInt() ?? 15,
             arriveeConfirmee: row['arrivee_confirmee'] as bool? ?? false,
-            codeConfirmation: row['code_pin']?.toString() ?? row['code_confirmation']?.toString() ?? '12345',
+            codeConfirmation: pin,
+            codeReception: reception,
           ),
         );
       }
@@ -325,14 +335,15 @@ class _LivraisonScreenState extends State<LivraisonScreen>
 
   // ─── Marquer livré ────────────────────────────────────────────────────────
   void _marquerLivre(Livraison livraison) {
+    final codeValidation = (livraison.codeReception != null && livraison.codeReception!.isNotEmpty)
+        ? livraison.codeReception!
+        : (livraison.codeConfirmation ?? '123456');
+
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => LivreurCodeScreen(
-          // Corrigé : fallback à 6 chiffres, cohérent avec le reste.
-          // Ce fallback ne devrait normalement jamais être utilisé si
-          // codeConfirmation est toujours défini à l'acceptation.
-          codeAttendu: livraison.codeConfirmation ?? '123456',
+          codeAttendu: codeValidation,
           onValidated: () async {
 
 
@@ -1061,7 +1072,9 @@ class _LivraisonScreenState extends State<LivraisonScreen>
             child: Row(
               children: [
                 Text(
-                  livraison.id,
+                  livraison.numeroCommande.isNotEmpty
+                      ? livraison.numeroCommande
+                      : livraison.id,
                   style: const TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 13,
@@ -1240,6 +1253,61 @@ class _LivraisonScreenState extends State<LivraisonScreen>
                     ],
                   ),
                 ),
+                if (livraison.codeConfirmation != null &&
+                    livraison.codeConfirmation!.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF0FDF4),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: const Color(0xFF86EFAC),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.vpn_key_rounded,
+                          size: 14,
+                          color: Color(0xFF16A34A),
+                        ),
+                        const SizedBox(width: 8),
+                        const Text(
+                          'Code récupération :',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF16A34A),
+                          ),
+                        ),
+                        const Spacer(),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFDCFCE7),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            livraison.codeConfirmation!,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 2,
+                              color: Color(0xFF15803D),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 12),
 
                 // Montant

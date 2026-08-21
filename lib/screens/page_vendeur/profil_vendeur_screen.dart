@@ -414,6 +414,9 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
     final slogan   = _profileData?['slogan'] as String? ?? T.slogan;
     final coverUrl = _profileData?['cover_url'] as String? ?? _coverImageBase64 ?? '';
     final avatarUrl = _profileData?['avatar_url'] as String? ?? '';
+    final coverProvider = SupabaseService.safeImageProvider(coverUrl);
+    final avatarProvider = SupabaseService.safeImageProvider(
+        avatarUrl.isNotEmpty ? avatarUrl : goDeliverState.currentUserAvatarBase64);
 
     return Column(children: [
       Stack(clipBehavior: Clip.none, alignment: Alignment.bottomCenter, children: [
@@ -422,17 +425,15 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
           child: Container(
             height: 240, width: double.infinity,
             decoration: BoxDecoration(
-              gradient: coverUrl.isEmpty ? const LinearGradient(
+              gradient: coverProvider == null ? const LinearGradient(
                   begin: Alignment.topLeft, end: Alignment.bottomRight,
                   colors: [Color(0xFF42A5F5), Color(0xFF2979FF), Color(0xFF1565C0)],
                   stops: [0.0, 0.5, 1.0]) : null,
-              image: coverUrl.isNotEmpty ? DecorationImage(
-                  image: coverUrl.startsWith('http')
-                      ? NetworkImage(coverUrl) as ImageProvider
-                      : MemoryImage(base64Decode(coverUrl)),
+              image: coverProvider != null ? DecorationImage(
+                  image: coverProvider,
                   fit: BoxFit.cover) : null),
             child: Stack(children: [
-              if (coverUrl.isEmpty)
+              if (coverProvider == null)
                 Positioned(top: -30, right: -30,
                   child: Container(width: 160, height: 160,
                       decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: 0.1)))),
@@ -481,10 +482,8 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                     boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 12, offset: const Offset(0, 4))]),
                 child: CircleAvatar(
                   radius: 56, backgroundColor: const Color(0xFFD6ECFF),
-                  backgroundImage: avatarUrl.isNotEmpty ? NetworkImage(avatarUrl) as ImageProvider
-                      : (goDeliverState.currentUserAvatarBase64 != null
-                          ? MemoryImage(base64Decode(goDeliverState.currentUserAvatarBase64!)) : null),
-                  child: (avatarUrl.isEmpty && goDeliverState.currentUserAvatarBase64 == null)
+                  backgroundImage: avatarProvider,
+                  child: avatarProvider == null
                       ? const Icon(Icons.store, size: 60, color: Color(0xFF90CAF9)) : null)),
               Positioned(bottom: 4, right: 4,
                 child: Container(width: 34, height: 34,

@@ -172,14 +172,17 @@ class _NouvelleAnnonceScreenState extends State<NouvelleAnnonceScreen> {
       }
 
       // 2. Insérer le produit
+      final stockVal = int.tryParse(_stockController.text) ?? 1;
+      final prixVal = int.tryParse(_prixController.text) ?? 0;
       final discountVal = int.tryParse(_discountController.text);
       await SupabaseService.addAnnonce({
-        'name': _titreController.text,
-        'price': int.parse(_prixController.text),
-        'stock': int.parse(_stockController.text),
+        'name': _titreController.text.trim(),
+        'price': prixVal,
+        'stock': stockVal,
+        'initial_stock': stockVal,
         'category': _selectedCategory,
         'state': _selectedState,
-        'description': _descController.text,
+        'description': _descController.text.trim(),
         'shop_id': shopId,
         if (imageUrl != null) 'image_url': imageUrl,
         if (additionalImages.isNotEmpty) 'images_supplementaires': additionalImages,
@@ -190,7 +193,7 @@ class _NouvelleAnnonceScreenState extends State<NouvelleAnnonceScreen> {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Produit publié avec succès !')));
-        Navigator.pop(context);
+        Navigator.pop(context, true);
       }
     } catch (e) {
       if (mounted) {

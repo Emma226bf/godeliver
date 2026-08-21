@@ -365,6 +365,7 @@ class _PanierScreenState extends State<PanierScreen> {
                   quantity: i.quantity,
                   icon: i.icon,
                   productId: i.productId,
+                  shopId: i.shopId,
                 ),
               )
               .toList(),
