@@ -94,12 +94,10 @@ class _DetailLivraisonScreenState extends State<DetailLivraisonScreen> {
     setState(() => _statut = 'termine');
     widget.livraison.statut = 'termine';
 
-    // 1. Mettre à jour le statut dans la table livraisons de Supabase
+    // 1. Mettre à jour le statut et créditer le vendeur + livreur dans Supabase
     try {
-      await SupabaseService.client
-          .from('livraisons')
-          .update({'statut': 'termine'})
-          .eq('id', widget.livraison.id);
+      await SupabaseService.updateOrderStatus(widget.livraison.id, 'termine');
+      await SupabaseService.crediterLivreur(widget.livraison.id);
     } catch (e) {
       debugPrint('Erreur maj statut termine: $e');
     }

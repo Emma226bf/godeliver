@@ -165,12 +165,14 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
     try {
       final profile = await SupabaseService.getProfile();
       final activeRoles = await SupabaseService.getActiveRoles();
-      final soldeRaw = profile?['wallet_balance'];
+      final walletBalance = await SupabaseService.getWalletBalance();
+      final rawBalance = (profile?['wallet_balance'] as num?)?.toDouble() ?? 0.0;
+      final bestBalance = rawBalance > walletBalance ? rawBalance : walletBalance;
       if (mounted) setState(() {
         _profileData = profile;
         _isLoadingProfile = false;
         _activeRoles = activeRoles;
-        _solde = (soldeRaw as num?)?.toDouble() ?? 0.0;
+        _solde = bestBalance;
         _nomController.text = '${profile?['first_name'] ?? ''} ${profile?['last_name'] ?? ''}'.trim();
         _telephoneController.text = profile?['phone'] ?? '';
         _emailController.text = SupabaseService.client.auth.currentUser?.email ?? '';

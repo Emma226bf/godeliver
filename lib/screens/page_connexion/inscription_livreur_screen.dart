@@ -203,12 +203,13 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
           );
         }
 
-        // Mettre à jour le profil avec les 3 URLs
+        // Mettre à jour le profil avec les 3 URLs et initialiser le solde
         await SupabaseService.updateProfile({
           'birth_date': _dateNaissCtrl.text,
           'profession': _professionCtrl.text,
           'country': _pays,
           'city': _villeCtrl.text,
+          'wallet_balance': 0.0,
           if (cnibRectoUrl != null) 'document_url': cnibRectoUrl,
           if (cnibVersoUrl != null) 'cnib_verso_url': cnibVersoUrl,
           if (selfieUrl != null) 'selfie_url': selfieUrl,

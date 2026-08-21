@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../services/supabase_service.dart';
 import 'chat_screen.dart';
 import 'livraison_screen.dart';
 import 'accepter_livraison_screen.dart';
@@ -494,11 +495,18 @@ class _DetailLivraisonScreenState extends State<DetailLivraisonScreen> {
                         builder: (context) => LivreurCodeScreen(
                           codeAttendu:
                               widget.livraison.codeConfirmation ?? '123456',
-                          onValidated: () {
+                          onValidated: () async {
                             setState(() {
                               _statut = 'termine';
                               widget.livraison.statut = 'termine';
                             });
+                            // Mettre à jour la DB et créditer le livreur
+                            try {
+                              await SupabaseService.updateOrderStatus(widget.livraison.id, 'termine');
+                              await SupabaseService.crediterLivreur(widget.livraison.id);
+                            } catch (e) {
+                              debugPrint('Erreur maj statut/crédit livreur: $e');
+                            }
                           },
                         ),
                       ),

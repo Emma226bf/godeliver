@@ -104,9 +104,9 @@ class CadeauxScreen extends StatefulWidget {
 
 class _CadeauxScreenState extends State<CadeauxScreen> with TickerProviderStateMixin {
   int _tabIndex = 0;
-  int _totalLivraisons = 47; // Chargé dynamiquement depuis Supabase
-  int _pointsAccumuled = 1250;
-  int _totalGainsFCFA = 18500;
+  int _totalLivraisons = 0; // Chargé dynamiquement depuis Supabase
+  int _pointsAccumuled = 0;
+  int _totalGainsFCFA = 0;
   bool _loading = true;
 
   late AnimationController _wheelController;
@@ -178,7 +178,7 @@ class _CadeauxScreenState extends State<CadeauxScreen> with TickerProviderStateM
       recompenseMax: '1 000 FCFA',
       couleur: const Color(0xFF8D6E63),
       icon: Icons.card_giftcard,
-      ouvert: true,
+      ouvert: false,
     ),
     Coffre(
       id: 'c2',
@@ -187,7 +187,7 @@ class _CadeauxScreenState extends State<CadeauxScreen> with TickerProviderStateM
       recompenseMax: '2 500 FCFA',
       couleur: const Color(0xFFCD7F32),
       icon: Icons.inventory_2,
-      ouvert: true,
+      ouvert: false,
     ),
     Coffre(
       id: 'c3',
@@ -307,12 +307,35 @@ class _CadeauxScreenState extends State<CadeauxScreen> with TickerProviderStateM
             .or('statut.eq.termine,statut.eq.livre');
 
         final count = (resp as List).length;
-        if (mounted && count > 0) {
+        if (mounted) {
           setState(() {
             _totalLivraisons = count;
-            _pointsAccumuled = count * 25 + 75;
+            _pointsAccumuled = count * 25;
           });
         }
+
+        // Récupérer le cumul réel des gains et points réclamés
+        try {
+          final gainsResp = await SupabaseService.client
+              .from('livreur_gains')
+              .select('montant_fcfa, points_gagnes')
+              .eq('livreur_id', user.id);
+
+          if (gainsResp is List) {
+            int totalGains = 0;
+            int extraPoints = 0;
+            for (final g in gainsResp) {
+              totalGains += (g['montant_fcfa'] as num?)?.toInt() ?? 0;
+              extraPoints += (g['points_gagnes'] as num?)?.toInt() ?? 0;
+            }
+            if (mounted) {
+              setState(() {
+                _totalGainsFCFA = totalGains;
+                _pointsAccumuled = (count * 25) + extraPoints;
+              });
+            }
+          }
+        } catch (_) {}
 
         // Livraisons d'aujourd'hui uniquement
         try {
@@ -440,9 +463,7 @@ class _CadeauxScreenState extends State<CadeauxScreen> with TickerProviderStateM
             if (mounted) {
               setState(() {
                 for (var c in _coffres) {
-                  if (openNames.contains(c.nom)) {
-                    c.ouvert = true;
-                  }
+                  c.ouvert = openNames.contains(c.nom);
                 }
               });
             }
