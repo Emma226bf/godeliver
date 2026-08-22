@@ -9,9 +9,6 @@ import '../page_livreur/home_livreur_screen.dart';
 class InscriptionLivreurScreen extends StatefulWidget {
   final String? firstName;
   final String? lastName;
-  // ── Données de l'étape 1 (register_screen) ─────────────────────
-  // Transmises ici pour que le compte ne soit créé dans Supabase
-  // qu'une fois toutes les étapes complétées (dans _soumettre()).
   final String email;
   final String password;
   final String phone;
@@ -28,151 +25,105 @@ class InscriptionLivreurScreen extends StatefulWidget {
   });
 
   @override
-  State<InscriptionLivreurScreen> createState() =>
-      _InscriptionLivreurScreenState();
+  State<InscriptionLivreurScreen> createState() => _InscriptionLivreurScreenState();
 }
 
-class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
-    with TickerProviderStateMixin {
-  // ─── Couleurs ──────────────────────────────────────────────────
-  static const Color _primary = Color(0xFF2196F3);
-  static const Color _teal = Color(0xFF00BFA5);
-  static const Color _surface = Color(0xFFF4F7FB);
-  static const Color _dark = Color(0xFF1A1A2E);
-  static const Color _grey = Color(0xFF6B7280);
+class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen> {
+  int _etape = 0;
+  // 0 = infos perso, 1 = véhicule, 2 = documents, 3 = capacités, 4 = récap
 
-  // ─── Étape actuelle ────────────────────────────────────────────
-  int _etapeActuelle = 0;
-  final int _totalEtapes = 3;
+  static const Color _blue  = Color(0xFF1A56DB);
+  static const Color _teal  = Color(0xFF00BFA5);
+  static const Color _bg    = Color(0xFFF0F4FF);
+  static const Color _white = Color(0xFFFFFFFF);
+  static const Color _dark  = Color(0xFF0F172A);
+  static const Color _grey  = Color(0xFF64748B);
+  static const Color _green = Color(0xFF16A34A);
 
-  // ─── Contrôleurs Étape 1 — Infos personnelles ──────────────────
-  final _nomCtrl = TextEditingController();
-  final _prenomCtrl = TextEditingController();
-  final _dateNaissCtrl = TextEditingController();
-  final _professionCtrl = TextEditingController();
-  String _pays = 'Burkina Faso';
-  final _villeCtrl = TextEditingController();
-  final _formKey1 = GlobalKey<FormState>();
+  // ── Étape 0 : Infos perso ─────────────────────────────────────
+  final _nomCtrl        = TextEditingController();
+  final _prenomCtrl     = TextEditingController();
+  final _telephoneCtrl  = TextEditingController();
+  final _adresseCtrl    = TextEditingController();
+  DateTime? _dateNaissance;
 
-  // ─── Contrôleurs Étape 2 — Documents identité ──────────────────
-  String _typeDocument = 'CNIB';
-  final _numDocCtrl = TextEditingController();
-  XFile? _cnibRectoFile;  // Recto du document d'identité
-  XFile? _cnibVersoFile;  // Verso du document d'identité
-  XFile? _selfieFile;     // Selfie du livreur
-  final _formKey2 = GlobalKey<FormState>();
+  // ── Étape 1 : Véhicule ────────────────────────────────────────
+  String _typeVehicule = 'moto';
+  final _immatriculationCtrl = TextEditingController();
+  final _marqueCtrl          = TextEditingController();
+  XFile? _photoVehicule;
 
-  // ─── Listes ────────────────────────────────────────────────────
-  final List<String> _pays_liste = [
-    'Burkina Faso',
-    'Côte d\'Ivoire',
-    'Mali',
-    'Sénégal',
-    'Niger',
-    'Ghana',
-    'Bénin',
-    'Togo',
-    'Guinée',
-    'Autre',
-  ];
-  final List<String> _documents = ['CNIB', 'Passeport', 'Carte de résident'];
-  late AnimationController _animController;
-  late Animation<double> _fadeAnim;
+  // ── Étape 2 : Documents ───────────────────────────────────────
+  XFile? _photoCNIB;
+  XFile? _photoPermis;
+
+  // ── Étape 3 : Capacités ───────────────────────────────────────
+  bool _peutLivrerColis  = true;   // coché par défaut
+  bool _peutConduire     = false;
+  bool _peutCoursierPied = false;
+  // Note: si _peutConduire = true, le permis sera soumis pour validation admin
+
+  // ── Soumission ────────────────────────────────────────────────
+  bool _isLoading = false;
+  String? _erreur;
 
   @override
   void initState() {
     super.initState();
-    _animController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 400),
-    );
-    _fadeAnim = CurvedAnimation(parent: _animController, curve: Curves.easeOut);
-    _animController.forward();
-
-    // Pré-remplir prénom et nom depuis l'écran d'inscription
-    if (widget.firstName != null && widget.firstName!.isNotEmpty) {
-      _prenomCtrl.text = widget.firstName!;
-    }
-    if (widget.lastName != null && widget.lastName!.isNotEmpty) {
-      _nomCtrl.text = widget.lastName!;
-    }
+    if (widget.firstName != null) _prenomCtrl.text = widget.firstName!;
+    if (widget.lastName  != null) _nomCtrl.text    = widget.lastName!;
+    _telephoneCtrl.text = widget.phone;
   }
 
   @override
   void dispose() {
-    _animController.dispose();
-    _nomCtrl.dispose();
-    _prenomCtrl.dispose();
-    _dateNaissCtrl.dispose();
-    _professionCtrl.dispose();
-    _villeCtrl.dispose();
-    _numDocCtrl.dispose();
+    _nomCtrl.dispose(); _prenomCtrl.dispose(); _telephoneCtrl.dispose();
+    _adresseCtrl.dispose(); _immatriculationCtrl.dispose(); _marqueCtrl.dispose();
     super.dispose();
   }
 
-  // ─── Navigation entre étapes ───────────────────────────────────
-  void _etapeSuivante() {
-    bool valide = false;
-    switch (_etapeActuelle) {
-      case 0:
-        valide = _formKey1.currentState?.validate() ?? false;
-        break;
-      case 1:
-        valide = _formKey2.currentState?.validate() ?? false;
-        break;
-      case 2:
-        valide = true;
-        break;
-    }
-    if (!valide) return;
+  Future<XFile?> _pickImage(ImageSource source) async {
+    final picker = ImagePicker();
+    return picker.pickImage(source: source, imageQuality: 80);
+  }
 
-    if (_etapeActuelle < _totalEtapes - 1) {
-      setState(() => _etapeActuelle++);
-      _animController.reset();
-      _animController.forward();
-    } else {
-      _soumettre();
-    }
+  void _etapeSuivante() {
+    if (_etape < 4) setState(() => _etape++);
   }
 
   void _etapePrecedente() {
-    if (_etapeActuelle > 0) {
-      setState(() => _etapeActuelle--);
-      _animController.reset();
-      _animController.forward();
-    }
+    if (_etape > 0) setState(() => _etape--);
   }
 
-  void _soumettre() async {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => const Center(child: CircularProgressIndicator()),
-    );
+  Future<void> _soumettre() async {
+    setState(() { _isLoading = true; _erreur = null; });
     try {
-      // ── ÉTAPE 1 : Créer le compte Auth (signUp différé) ────────
-      // Le compte n'a PAS encore été créé dans Supabase. On le fait
-      // ici, une fois que TOUTES les étapes sont terminées.
+      // 1. Créer le compte Supabase
       await SupabaseService.signUp(
-        email:     widget.email,
-        password:  widget.password,
+        email: widget.email, password: widget.password,
         firstName: _prenomCtrl.text.trim(),
-        lastName:  _nomCtrl.text.trim(),
-        phone:     widget.phone,
-        role:      widget.role,
+        lastName: _nomCtrl.text.trim(),
+        phone: _telephoneCtrl.text.trim(),
+        role: widget.role,
       );
 
-      // ── ÉTAPE 2 : Sauvegarder localement ──────────────────────
-      await goDeliverState.saveProfileToPrefs(
-        name:  '${_prenomCtrl.text.trim()} ${_nomCtrl.text.trim()}',
-        email: widget.email,
-        phone: widget.phone,
-      );
+      // 2. Mettre à jour le profil avec les infos livreur
+      await SupabaseService.updateProfile({
+        'city':            _adresseCtrl.text.trim(),
+        'vehicle_type':    _typeVehicule,
+        'vehicle_plate':   _immatriculationCtrl.text.trim(),
+        'vehicle_brand':   _marqueCtrl.text.trim(),
+      });
 
-      // ── ÉTAPE 3 : Vérifier l'authentification et uploader ─────
+      // 3. Enregistrer les capacités dans la table capacites_acteurs
       final userId = SupabaseService.client.auth.currentUser?.id;
-
       if (userId != null) {
+        await SupabaseService.client.from('capacites_acteurs').upsert({
+          'acteur_id':          userId,
+          'peut_livrer_colis':  _peutLivrerColis,
+          'peut_conduire':      _peutConduire,
+          'peut_coursier_pied': _peutCoursierPied,
+          'permis_valide':      false, // toujours false à l'inscription
         String? cnibRectoUrl, cnibVersoUrl, selfieUrl;
 
         // Upload CNIB Recto
@@ -216,787 +167,529 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen>
         });
       }
 
-      if (!mounted) return;
-      Navigator.pop(context); // fermer le loading
+      // 4. Charger le profil dans goDeliverState
+      await goDeliverState.loadProfileFromPrefs();
 
-      showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (_) => AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE8F5E9),
-                  borderRadius: BorderRadius.circular(32),
-                ),
-                child: const Icon(
-                  Icons.check_circle_outline,
-                  color: Color(0xFF2E7D32),
-                  size: 36,
-                ),
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'Inscription terminée !',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 10),
-              const Text(
-                'Votre dossier a été enregistré avec succès.\n'
-                'Vous pouvez maintenant commencer à livrer.',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 13, color: Color(0xFF6B7280)),
-              ),
-              const SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () {
-                    Navigator.pop(context);
-                    Navigator.pushReplacement(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const HomeLivreurScreen(),
-                      ),
-                    );
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _primary,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                  child: const Text(
-                    'Commencer',
-                    style: TextStyle(color: Colors.white),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
+      if (!mounted) return;
+      Navigator.pushAndRemoveUntil(context,
+          MaterialPageRoute(builder: (_) => const HomeLivreurScreen()),
+          (route) => false);
     } catch (e) {
-      if (mounted) Navigator.pop(context); // fermer le loading en cas d'erreur
-
-      if (!mounted) return;
-      // Afficher l'erreur réelle pour debug
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Erreur inscription: ${e.toString()}'),
-          backgroundColor: Colors.red,
-          duration: const Duration(seconds: 6),
-        ),
-      );
+      setState(() { _isLoading = false; _erreur = e.toString(); });
     }
   }
 
-  // ─── BUILD ─────────────────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _surface,
+      backgroundColor: _bg,
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: _dark),
-          onPressed: _etapeActuelle == 0
-              ? () => Navigator.pop(context)
-              : _etapePrecedente,
-        ),
-        title: Text(
-          'Inscription Livreur',
-          style: const TextStyle(
-            color: _dark,
-            fontWeight: FontWeight.bold,
-            fontSize: 16,
-          ),
-        ),
+        backgroundColor: _blue, elevation: 0,
+        leading: _etape > 0
+            ? IconButton(icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 20),
+                onPressed: _etapePrecedente)
+            : IconButton(icon: const Icon(Icons.close_rounded, color: Colors.white),
+                onPressed: () => Navigator.pop(context)),
+        title: Text(_titreBarre, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
         centerTitle: true,
+        bottom: PreferredSize(preferredSize: const Size.fromHeight(4), child: _buildProgressBar()),
       ),
-      body: Column(
-        children: [
-          // ── Barre de progression ──────────────────────────────
-          _buildProgressBar(),
-          // ── Contenu étape ─────────────────────────────────────
-          Expanded(
-            child: FadeTransition(
-              opacity: _fadeAnim,
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(20),
-                physics: const BouncingScrollPhysics(),
-                child: _buildEtapeActuelle(),
-              ),
-            ),
-          ),
-          // ── Boutons navigation ────────────────────────────────
-          _buildBoutonsNavigation(),
-        ],
-      ),
+      body: _buildBody(),
+      bottomNavigationBar: _buildBottomBar(),
     );
   }
 
-  // ─── BARRE DE PROGRESSION ──────────────────────────────────────
-  Widget _buildProgressBar() {
-    final etapes = ['Infos perso.', 'Documents', 'Confirmation'];
-
-    return Container(
-      color: Colors.white,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: Column(
-        children: [
-          Row(
-            children: List.generate(_totalEtapes, (i) {
-              final fait = i < _etapeActuelle;
-              final actuelle = i == _etapeActuelle;
-              return Expanded(
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        children: [
-                          CircleAvatar(
-                            radius: 14,
-                            backgroundColor: fait
-                                ? _teal
-                                : actuelle
-                                ? _primary
-                                : Colors.grey.shade200,
-                            child: fait
-                                ? const Icon(
-                                    Icons.check,
-                                    color: Colors.white,
-                                    size: 14,
-                                  )
-                                : Text(
-                                    '${i + 1}',
-                                    style: TextStyle(
-                                      color: actuelle
-                                          ? Colors.white
-                                          : Colors.grey,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            etapes[i],
-                            style: TextStyle(
-                              fontSize: 9,
-                              color: actuelle ? _primary : Colors.grey,
-                              fontWeight: actuelle
-                                  ? FontWeight.bold
-                                  : FontWeight.normal,
-                            ),
-                            textAlign: TextAlign.center,
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (i < _totalEtapes - 1)
-                      Expanded(
-                        child: Container(
-                          height: 2,
-                          margin: const EdgeInsets.only(bottom: 16),
-                          color: i < _etapeActuelle
-                              ? _teal
-                              : Colors.grey.shade200,
-                        ),
-                      ),
-                  ],
-                ),
-              );
-            }),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ─── ÉTAPE ACTUELLE ────────────────────────────────────────────
-  Widget _buildEtapeActuelle() {
-    switch (_etapeActuelle) {
-      case 0:
-        return _buildEtape1();
-      case 1:
-        return _buildEtape2();
-      case 2:
-        return _buildEtape3();
-      default:
-        return _buildEtape1();
+  String get _titreBarre {
+    switch (_etape) {
+      case 0: return 'Informations personnelles';
+      case 1: return 'Votre véhicule';
+      case 2: return 'Documents';
+      case 3: return 'Mes capacités';
+      case 4: return 'Récapitulatif';
+      default: return '';
     }
   }
 
-  // ══════════════════════════════════════════════════════════════
-  // ÉTAPE 1 — Informations personnelles
-  // ══════════════════════════════════════════════════════════════
-  Widget _buildEtape1() {
-    return Form(
-      key: _formKey1,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _titreEtape(
-            'Informations personnelles',
-            'Renseignez vos informations de base',
-          ),
-          const SizedBox(height: 20),
-
-          // Nom + Prénom
-          Row(
-            children: [
-              Expanded(
-                child: _champTexte(
-                  controller: _prenomCtrl,
-                  label: 'Prénom',
-                  hint: 'Emmanuel',
-                  icon: Icons.person_outline,
-                  validator: (v) => v!.isEmpty ? 'Champ requis' : null,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _champTexte(
-                  controller: _nomCtrl,
-                  label: 'Nom',
-                  hint: 'Konaté',
-                  icon: Icons.person_outline,
-                  validator: (v) => v!.isEmpty ? 'Champ requis' : null,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-
-          // Date de naissance
-          _champTexte(
-            controller: _dateNaissCtrl,
-            label: 'Date de naissance',
-            hint: 'JJ/MM/AAAA',
-            icon: Icons.calendar_today_outlined,
-            keyboardType: TextInputType.datetime,
-            validator: (v) => v!.isEmpty ? 'Champ requis' : null,
-            onTap: () async {
-              final date = await showDatePicker(
-                context: context,
-                initialDate: DateTime(2000),
-                firstDate: DateTime(1950),
-                lastDate: DateTime.now(),
-              );
-              if (date != null) {
-                _dateNaissCtrl.text =
-                    '${date.day.toString().padLeft(2, '0')}/'
-                    '${date.month.toString().padLeft(2, '0')}/'
-                    '${date.year}';
-              }
-            },
-          ),
-          const SizedBox(height: 16),
-
-          // Profession
-          _champTexte(
-            controller: _professionCtrl,
-            label: 'Profession actuelle',
-            hint: 'Ex: Étudiant, Commerçant...',
-            icon: Icons.work_outline,
-            validator: (v) => v!.isEmpty ? 'Champ requis' : null,
-          ),
-          const SizedBox(height: 16),
-
-          // Pays
-          _buildLabel('Pays'),
-          const SizedBox(height: 6),
-          DropdownButtonFormField<String>(
-            value: _pays,
-            decoration: _inputDeco('Pays', Icons.flag_outlined),
-            items: _pays_liste
-                .map((p) => DropdownMenuItem(value: p, child: Text(p)))
-                .toList(),
-            onChanged: (val) => setState(() => _pays = val!),
-          ),
-          const SizedBox(height: 16),
-
-          // Ville
-          _champTexte(
-            controller: _villeCtrl,
-            label: 'Ville',
-            hint: 'Ex: Ouagadougou',
-            icon: Icons.location_city_outlined,
-            validator: (v) => v!.isEmpty ? 'Champ requis' : null,
-          ),
-        ],
-      ),
-    );
+  Widget _buildProgressBar() {
+    return Container(height: 4, color: Colors.white.withOpacity(0.3),
+      child: FractionallySizedBox(alignment: Alignment.centerLeft,
+          widthFactor: (_etape + 1) / 5, child: Container(color: Colors.white)));
   }
 
-  // ══════════════════════════════════════════════════════════════
-  // ÉTAPE 2 — Documents d'identité
-  // ══════════════════════════════════════════════════════════════
-  Widget _buildEtape2() {
-    return Form(
-      key: _formKey2,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _titreEtape(
-            'Documents d\'identité',
-            'Fournissez vos pièces justificatives',
-          ),
-          const SizedBox(height: 20),
-
-          // Type de document
-          _buildLabel('Type de document'),
-          const SizedBox(height: 6),
-          DropdownButtonFormField<String>(
-            value: _typeDocument,
-            decoration: _inputDeco('Type de document', Icons.badge_outlined),
-            items: _documents
-                .map((d) => DropdownMenuItem(value: d, child: Text(d)))
-                .toList(),
-            onChanged: (val) => setState(() => _typeDocument = val!),
-          ),
-          const SizedBox(height: 16),
-
-          // Numéro de document
-          _champTexte(
-            controller: _numDocCtrl,
-            label: 'Numéro du document',
-            hint: 'Ex: B1234567',
-            icon: Icons.numbers_outlined,
-            validator: (v) => v!.isEmpty ? 'Champ requis' : null,
-          ),
-          const SizedBox(height: 20),
-
-          // ── CNIB / Document — Recto ──────────────────────────────────────
-          _buildLabel('Photo $_typeDocument — Recto'),
-          const SizedBox(height: 8),
-          _uploadZone(
-            label: 'Prendre photo RECTO $_typeDocument',
-            icone: Icons.credit_card_outlined,
-            file: _cnibRectoFile,
-            onTap: () =>
-                _prendrePhoto((f) => setState(() => _cnibRectoFile = f)),
-          ),
-          const SizedBox(height: 16),
-
-          // ── CNIB / Document — Verso ──────────────────────────────────────
-          _buildLabel('Photo $_typeDocument — Verso'),
-          const SizedBox(height: 8),
-          _uploadZone(
-            label: 'Prendre photo VERSO $_typeDocument',
-            icone: Icons.credit_card_rounded,
-            file: _cnibVersoFile,
-            onTap: () =>
-                _prendrePhoto((f) => setState(() => _cnibVersoFile = f)),
-          ),
-          const SizedBox(height: 16),
-
-          // ── Selfie ───────────────────────────────────────────────────────
-          _buildLabel('Selfie (photo de votre visage)'),
-          const SizedBox(height: 8),
-          _uploadZone(
-            label: 'Prendre un selfie',
-            icone: Icons.face_outlined,
-            file: _selfieFile,
-            onTap: () =>
-                _prendreSelfie((f) => setState(() => _selfieFile = f)),
-          ),
-          const SizedBox(height: 12),
-
-          // ── Note sécurité ─────────────────────────────────────────────────
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: const Color(0xFFFFF8E1),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: const Color(0xFFFFCC02)),
-            ),
-            child: const Row(
-              children: [
-                Icon(Icons.info_outline, size: 16, color: Color(0xFF856404)),
-                SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Prenez 2 photos de votre CNIB (recto puis verso) et un selfie de votre visage. Vos documents sont sécurisés.',
-                    style: TextStyle(fontSize: 11, color: Color(0xFF856404)),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
+  Widget _buildBody() {
+    switch (_etape) {
+      case 0: return _buildInfosPerso();
+      case 1: return _buildVehicule();
+      case 2: return _buildDocuments();
+      case 3: return _buildCapacites();
+      case 4: return _buildRecap();
+      default: return const SizedBox();
+    }
   }
 
-  // ══════════════════════════════════════════════════════════════
-  // ÉTAPE 3 — Confirmation
-  // ══════════════════════════════════════════════════════════════
-  Widget _buildEtape3() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _titreEtape(
-          'Confirmation',
-          'Vérifiez vos informations avant de soumettre',
+  // ── Étape 0 : Infos perso ─────────────────────────────────────
+  Widget _buildInfosPerso() {
+    return SingleChildScrollView(padding: const EdgeInsets.all(20),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _sectionTitre('Vos informations personnelles'),
+        _champ(label: 'Prénom', controller: _prenomCtrl, icon: Icons.person_outline_rounded, hint: 'Votre prénom'),
+        const SizedBox(height: 14),
+        _champ(label: 'Nom', controller: _nomCtrl, icon: Icons.person_outline_rounded, hint: 'Votre nom de famille'),
+        const SizedBox(height: 14),
+        _champ(label: 'Téléphone', controller: _telephoneCtrl, icon: Icons.phone_outlined,
+            hint: '+226 XX XX XX XX', type: TextInputType.phone),
+        const SizedBox(height: 14),
+        _champ(label: 'Adresse / Secteur', controller: _adresseCtrl, icon: Icons.location_on_outlined,
+            hint: 'Ex: Secteur 15, Ouagadougou'),
+        const SizedBox(height: 14),
+        Text('Date de naissance', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: _dark)),
+        const SizedBox(height: 8),
+        GestureDetector(
+          onTap: () async {
+            final d = await showDatePicker(context: context,
+                initialDate: DateTime(1995), firstDate: DateTime(1950), lastDate: DateTime(2006));
+            if (d != null) setState(() => _dateNaissance = d);
+          },
+          child: Container(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            decoration: BoxDecoration(color: _white, borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: Colors.grey.shade300)),
+            child: Row(children: [
+              const Icon(Icons.calendar_today_rounded, color: _blue, size: 20),
+              const SizedBox(width: 10),
+              Text(_dateNaissance != null
+                  ? '${_dateNaissance!.day}/${_dateNaissance!.month}/${_dateNaissance!.year}'
+                  : 'Sélectionnez votre date de naissance',
+                  style: TextStyle(color: _dateNaissance != null ? _dark : _grey, fontSize: 14)),
+            ])),
         ),
         const SizedBox(height: 20),
+      ]));
+  }
 
-        // Récapitulatif
-        _carteRecap('Informations personnelles', [
-          _ligneRecap('Prénom', _prenomCtrl.text),
-          _ligneRecap('Nom', _nomCtrl.text),
-          _ligneRecap('Date de naissance', _dateNaissCtrl.text),
-          _ligneRecap('Profession', _professionCtrl.text),
-          _ligneRecap('Pays', _pays),
-          _ligneRecap('Ville', _villeCtrl.text),
-        ]),
+  // ── Étape 1 : Véhicule ────────────────────────────────────────
+  Widget _buildVehicule() {
+    final types = [
+      {'code': 'moto',   'label': 'Moto',   'icon': Icons.two_wheeler_rounded},
+      {'code': 'velo',   'label': 'Vélo',   'icon': Icons.pedal_bike_rounded},
+      {'code': 'voiture','label': 'Voiture','icon': Icons.directions_car_rounded},
+      {'code': 'aucun',  'label': 'À pied', 'icon': Icons.directions_walk_rounded},
+    ];
+    return SingleChildScrollView(padding: const EdgeInsets.all(20),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _sectionTitre('Type de véhicule'),
+        GridView.count(crossAxisCount: 2, shrinkWrap: true, crossAxisSpacing: 12, mainAxisSpacing: 12,
+          childAspectRatio: 2.5, physics: const NeverScrollableScrollPhysics(),
+          children: types.map((t) {
+            final selected = _typeVehicule == t['code'];
+            return GestureDetector(
+              onTap: () => setState(() => _typeVehicule = t['code'] as String),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: selected ? _blue.withOpacity(0.1) : _white,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: selected ? _blue : Colors.grey.shade300, width: selected ? 2 : 1)),
+                child: Row(children: [
+                  Icon(t['icon'] as IconData, color: selected ? _blue : _grey, size: 22),
+                  const SizedBox(width: 8),
+                  Text(t['label'] as String, style: TextStyle(fontWeight: FontWeight.w600,
+                      color: selected ? _blue : _dark, fontSize: 13)),
+                  if (selected) ...[const Spacer(), Icon(Icons.check_circle_rounded, color: _blue, size: 16)],
+                ])));
+          }).toList()),
+        if (_typeVehicule != 'aucun') ...[
+          const SizedBox(height: 20),
+          _sectionTitre('Informations du véhicule'),
+          _champ(label: 'Plaque d\'immatriculation', controller: _immatriculationCtrl,
+              icon: Icons.credit_card_rounded, hint: 'Ex: 12 AB 345'),
+          const SizedBox(height: 14),
+          _champ(label: 'Marque / Modèle', controller: _marqueCtrl,
+              icon: Icons.directions_car_rounded, hint: 'Ex: Honda CG 125'),
+          const SizedBox(height: 20),
+          _sectionTitre('Photo du véhicule'),
+          _boutonPhoto(_photoVehicule, 'Prendre une photo du véhicule', () async {
+            final f = await _pickImage(ImageSource.camera);
+            if (f != null) setState(() => _photoVehicule = f);
+          }),
+        ],
+        const SizedBox(height: 20),
+      ]));
+  }
+
+  // ── Étape 2 : Documents ───────────────────────────────────────
+  Widget _buildDocuments() {
+    return SingleChildScrollView(padding: const EdgeInsets.all(20),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _sectionTitre('Pièce d\'identité (CNIB)'),
+        _infoBox(Icons.info_outline_rounded, _blue,
+            'Votre CNIB sera vérifiée par notre équipe sous 24h. Assurez-vous que la photo est lisible.'),
         const SizedBox(height: 12),
-
-        _carteRecap('Documents', [
-          _ligneRecap('Type', _typeDocument),
-          _ligneRecap('Numéro', _numDocCtrl.text),
-          _ligneRecap(
-            '$_typeDocument Recto',
-            _cnibRectoFile != null ? '✅ Ajouté' : '❌ Manquant',
-          ),
-          _ligneRecap(
-            '$_typeDocument Verso',
-            _cnibVersoFile != null ? '✅ Ajouté' : '❌ Manquant',
-          ),
-          _ligneRecap(
-            'Selfie',
-            _selfieFile != null ? '✅ Ajouté' : '❌ Manquant',
-          ),
-        ]),
-        const SizedBox(height: 16),
-
-        // Message attente
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: const Color(0xFFE8F5E9),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: const Color(0xFF81C784)),
-          ),
-          child: const Row(
-            children: [
-              Icon(Icons.schedule, color: Color(0xFF2E7D32), size: 20),
-              SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Validation sous 24-48h',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF2E7D32),
-                      ),
-                    ),
-                    Text(
-                      'L\'administrateur Ibrahim KOURAOGO examinera votre dossier.',
-                      style: TextStyle(fontSize: 11, color: Color(0xFF388E3C)),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
+        _boutonPhoto(_photoCNIB, 'Photographier votre CNIB', () async {
+          final f = await _pickImage(ImageSource.camera);
+          if (f != null) setState(() => _photoCNIB = f);
+        }),
+        const SizedBox(height: 20),
+        _sectionTitre('Permis de conduire (optionnel)'),
+        _infoBox(Icons.info_outline_rounded, _teal,
+            'Le permis est requis uniquement si vous souhaitez proposer des services de chauffeur. '
+            'Il sera validé manuellement par notre équipe avant que vous apparaissiez comme chauffeur.'),
+        const SizedBox(height: 12),
+        _boutonPhoto(_photoPermis, 'Photographier votre permis (optionnel)', () async {
+          final f = await _pickImage(ImageSource.camera);
+          if (f != null) setState(() => _photoPermis = f);
+        }),
+        const SizedBox(height: 20),
+      ]));
   }
 
-  // ══════════════════════════════════════════════════════════════
-  // BOUTONS NAVIGATION
-  // ══════════════════════════════════════════════════════════════
-  Widget _buildBoutonsNavigation() {
-    return Container(
-      color: Colors.white,
-      padding: const EdgeInsets.all(16),
-      child: Row(
-        children: [
-          if (_etapeActuelle > 0)
-            Expanded(
-              child: OutlinedButton(
-                onPressed: _etapePrecedente,
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  side: const BorderSide(color: _primary),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-                child: const Text('Retour', style: TextStyle(color: _primary)),
-              ),
-            ),
-          if (_etapeActuelle > 0) const SizedBox(width: 12),
-          Expanded(
-            flex: 2,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF2196F3), Color(0xFF00C48C)],
-                ),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: ElevatedButton(
-                onPressed: _etapeSuivante,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.transparent,
-                  shadowColor: Colors.transparent,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-                child: Text(
-                  _etapeActuelle == _totalEtapes - 1
-                      ? 'Soumettre le dossier'
-                      : 'Continuer',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ),
-          ),
+  // ── Étape 3 : Capacités ───────────────────────────────────────
+  Widget _buildCapacites() {
+    return SingleChildScrollView(padding: const EdgeInsets.all(20),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _sectionTitre('Mes capacités'),
+        _infoBox(Icons.info_outline_rounded, _blue,
+            'Choisissez les services que vous souhaitez proposer. '
+            'Vous pouvez en choisir plusieurs. Vous pourrez modifier ces choix plus tard dans votre profil.'),
+        const SizedBox(height: 20),
+
+        // ── Livreur de colis ──
+        _carteCapacite(
+          icon: Icons.delivery_dining_rounded,
+          couleur: _blue,
+          titre: 'Livreur de colis',
+          description: 'Livrez des colis et produits achetés sur l\'application. '
+              'Disponible pour tous les livreurs inscrits.',
+          badge: 'Disponible immédiatement',
+          badgeColor: _green,
+          checked: _peutLivrerColis,
+          onChanged: (val) => setState(() => _peutLivrerColis = val),
+          documentsRequis: ['CNIB'],
+          validationAuto: true,
+        ),
+        const SizedBox(height: 14),
+
+        // ── Chauffeur ──
+        _carteCapacite(
+          icon: Icons.drive_eta_rounded,
+          couleur: const Color(0xFF00897B),
+          titre: 'Chauffeur (transport de personnes)',
+          description: 'Transportez des personnes avec votre véhicule. '
+              'Nécessite un permis de conduire valide qui sera vérifié par notre équipe.',
+          badge: 'Validation admin requise',
+          badgeColor: Colors.orange,
+          checked: _peutConduire,
+          onChanged: (val) {
+            setState(() => _peutConduire = val);
+            if (val && _photoPermis == null) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('N\'oubliez pas d\'ajouter votre permis à l\'étape précédente !'),
+                    backgroundColor: Colors.orange));
+            }
+          },
+          documentsRequis: ['CNIB', 'Permis de conduire'],
+          validationAuto: false,
+          avertissement: _peutConduire && _photoPermis == null
+              ? 'Vous n\'avez pas encore ajouté votre permis. Revenez à l\'étape Documents.'
+              : null,
+        ),
+        const SizedBox(height: 14),
+
+        // ── Coursier à pied ──
+        _carteCapacite(
+          icon: Icons.directions_walk_rounded,
+          couleur: const Color(0xFFF59E0B),
+          titre: 'Coursier à pied',
+          description: 'Effectuez des courses, commissions et livraisons courtes distances '
+              'sans véhicule. Idéal pour les zones denses de Ouagadougou.',
+          badge: 'Disponible immédiatement',
+          badgeColor: _green,
+          checked: _peutCoursierPied,
+          onChanged: (val) => setState(() => _peutCoursierPied = val),
+          documentsRequis: ['CNIB'],
+          validationAuto: true,
+        ),
+
+        const SizedBox(height: 20),
+
+        // Message si rien de coché
+        if (!_peutLivrerColis && !_peutConduire && !_peutCoursierPied)
+          _infoBox(Icons.warning_amber_rounded, Colors.red,
+              'Vous devez choisir au moins une capacité pour continuer.'),
+
+        // Récap des capacités choisies
+        if (_peutLivrerColis || _peutConduire || _peutCoursierPied) ...[
+          const SizedBox(height: 8),
+          Container(padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(color: _green.withOpacity(0.06), borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: _green.withOpacity(0.2))),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                const Icon(Icons.check_circle_rounded, color: _green, size: 16),
+                const SizedBox(width: 6),
+                const Text('Capacités sélectionnées', style: TextStyle(fontWeight: FontWeight.bold,
+                    color: _green, fontSize: 13)),
+              ]),
+              const SizedBox(height: 8),
+              if (_peutLivrerColis)  _recapCapacite('Livreur de colis', Icons.delivery_dining_rounded, _blue),
+              if (_peutConduire)     _recapCapacite('Chauffeur (en attente de validation)', Icons.drive_eta_rounded, Colors.orange),
+              if (_peutCoursierPied) _recapCapacite('Coursier à pied', Icons.directions_walk_rounded, const Color(0xFFF59E0B)),
+            ])),
         ],
-      ),
-    );
+        const SizedBox(height: 20),
+      ]));
   }
 
-  // ══════════════════════════════════════════════════════════════
-  // WIDGETS HELPERS
-  // ══════════════════════════════════════════════════════════════
-  Widget _titreEtape(String titre, String sous) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          titre,
-          style: const TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-            color: _dark,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(sous, style: const TextStyle(fontSize: 13, color: _grey)),
-      ],
-    );
-  }
-
-  Widget _buildLabel(String text) {
-    return Text(
-      text,
-      style: const TextStyle(
-        fontSize: 13,
-        fontWeight: FontWeight.w500,
-        color: _dark,
-      ),
-    );
-  }
-
-  Widget _champTexte({
-    required TextEditingController controller,
-    required String label,
-    required String hint,
-    required IconData icon,
-    TextInputType keyboardType = TextInputType.text,
-    String? Function(String?)? validator,
-    VoidCallback? onTap,
+  Widget _carteCapacite({
+    required IconData icon, required Color couleur,
+    required String titre, required String description,
+    required String badge, required Color badgeColor,
+    required bool checked, required Function(bool) onChanged,
+    required List<String> documentsRequis, required bool validationAuto,
+    String? avertissement,
   }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _buildLabel(label),
-        const SizedBox(height: 6),
-        TextFormField(
-          controller: controller,
-          keyboardType: keyboardType,
-          validator: validator,
-          readOnly: onTap != null,
-          onTap: onTap,
-          style: const TextStyle(fontSize: 14, color: _dark),
-          decoration: _inputDeco(hint, icon),
-        ),
-      ],
-    );
-  }
-
-  InputDecoration _inputDeco(String hint, IconData icon) {
-    return InputDecoration(
-      hintText: hint,
-      hintStyle: const TextStyle(color: Color(0xFFD1D5DB), fontSize: 13),
-      prefixIcon: Icon(icon, size: 18, color: Colors.grey),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      filled: true,
-      fillColor: Colors.white,
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
-        borderSide: const BorderSide(color: Color(0xFFD1D5DB)),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
-        borderSide: const BorderSide(color: _primary, width: 1.6),
-      ),
-      errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
-        borderSide: const BorderSide(color: Color(0xFFEF4444)),
-      ),
-      focusedErrorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
-        borderSide: const BorderSide(color: Color(0xFFEF4444), width: 1.6),
-      ),
-    );
-  }
-
-  Future<void> _prendrePhoto(Function(XFile) onPicked) async {
-    final ImagePicker picker = ImagePicker();
-    final XFile? image = await picker.pickImage(source: ImageSource.camera);
-    if (image != null) {
-      onPicked(image);
-    }
-  }
-
-  Future<void> _prendreSelfie(Function(XFile) onPicked) async {
-    final ImagePicker picker = ImagePicker();
-    final XFile? image = await picker.pickImage(
-      source: ImageSource.camera,
-      preferredCameraDevice: CameraDevice.front,
-    );
-    if (image != null) {
-      onPicked(image);
-    }
-  }
-
-  Widget _uploadZone({
-    required String label,
-    required IconData icone,
-    required XFile? file,
-    required VoidCallback onTap,
-  }) {
-    final uploaded = file != null;
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 300),
-        width: double.infinity,
-        padding: uploaded
-            ? EdgeInsets.zero
-            : const EdgeInsets.symmetric(vertical: 20),
-        decoration: BoxDecoration(
-          color: uploaded ? const Color(0xFFE8F5E9) : Colors.white,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: uploaded ? const Color(0xFF81C784) : Colors.grey.shade300,
-            width: uploaded ? 2 : 1,
-            style: BorderStyle.solid,
-          ),
-        ),
-        child: uploaded
-            ? ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: kIsWeb
-                    ? Image.network(
-                        file.path,
-                        height: 120,
-                        width: double.infinity,
-                        fit: BoxFit.cover,
-                      )
-                    : Image.file(
-                        File(file.path),
-                        height: 120,
-                        width: double.infinity,
-                        fit: BoxFit.cover,
-                      ),
-              )
-            : Column(
-                children: [
-                  Icon(icone, color: Colors.grey, size: 32),
-                  const SizedBox(height: 8),
-                  Text(
-                    label,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: Colors.grey,
-                      fontWeight: FontWeight.normal,
-                    ),
-                  ),
-                  const Text(
-                    'Appuyez pour prendre la photo',
-                    style: TextStyle(fontSize: 11, color: Colors.grey),
-                  ),
-                ],
-              ),
-      ),
-    );
-  }
-
-  Widget _carteRecap(String titre, List<Widget> lignes) {
     return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.grey.shade200),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            titre,
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.bold,
-              color: _primary,
-            ),
-          ),
-          const Divider(height: 16),
-          ...lignes,
+        color: checked ? couleur.withOpacity(0.06) : _white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: checked ? couleur : Colors.grey.shade200, width: checked ? 2 : 1)),
+      child: Column(children: [
+        // En-tête cliquable
+        InkWell(
+          onTap: () => onChanged(!checked),
+          borderRadius: BorderRadius.circular(16),
+          child: Padding(padding: const EdgeInsets.all(16),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Container(width: 48, height: 48,
+                decoration: BoxDecoration(
+                    color: checked ? couleur.withOpacity(0.15) : Colors.grey.shade100,
+                    borderRadius: BorderRadius.circular(12)),
+                child: Icon(icon, color: checked ? couleur : Colors.grey, size: 24)),
+              const SizedBox(width: 12),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Expanded(child: Text(titre, style: TextStyle(fontWeight: FontWeight.bold,
+                      fontSize: 14, color: checked ? couleur : _dark))),
+                  Checkbox(value: checked, onChanged: (v) => onChanged(v ?? false),
+                      activeColor: couleur, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4))),
+                ]),
+                Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(color: badgeColor.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
+                  child: Text(badge, style: TextStyle(fontSize: 11, color: badgeColor, fontWeight: FontWeight.w600))),
+                const SizedBox(height: 6),
+                Text(description, style: const TextStyle(fontSize: 12, color: _grey, height: 1.4)),
+              ])),
+            ])),
+        ),
+
+        // Documents requis
+        if (checked) ...[
+          Divider(height: 1, color: couleur.withOpacity(0.2)),
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Documents requis :', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: couleur)),
+              const SizedBox(height: 6),
+              ...documentsRequis.map((d) => Padding(padding: const EdgeInsets.only(bottom: 4),
+                child: Row(children: [
+                  Icon(Icons.check_circle_outline_rounded, size: 14, color: couleur),
+                  const SizedBox(width: 6),
+                  Text(d, style: const TextStyle(fontSize: 12, color: _grey)),
+                ]))),
+              if (!validationAuto) ...[
+                const SizedBox(height: 4),
+                Row(children: [
+                  Icon(Icons.admin_panel_settings_rounded, size: 14, color: Colors.orange),
+                  const SizedBox(width: 6),
+                  const Text('Validation manuelle par l\'équipe GoDeliver', style: TextStyle(fontSize: 12, color: Colors.orange)),
+                ]),
+              ],
+              if (avertissement != null) ...[
+                const SizedBox(height: 8),
+                _infoBox(Icons.warning_amber_rounded, Colors.orange, avertissement),
+              ],
+            ])),
         ],
-      ),
+      ]),
     );
   }
 
-  Widget _ligneRecap(String label, String valeur) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 110,
-            child: Text(
-              label,
-              style: const TextStyle(fontSize: 12, color: _grey),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              valeur.isEmpty ? '—' : valeur,
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: _dark,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
+  Widget _recapCapacite(String label, IconData icon, Color couleur) {
+    return Padding(padding: const EdgeInsets.only(bottom: 6),
+      child: Row(children: [
+        Icon(icon, size: 14, color: couleur),
+        const SizedBox(width: 6),
+        Text(label, style: TextStyle(fontSize: 12, color: couleur, fontWeight: FontWeight.w500)),
+      ]));
   }
+
+  // ── Étape 4 : Récapitulatif ───────────────────────────────────
+  Widget _buildRecap() {
+    return SingleChildScrollView(padding: const EdgeInsets.all(20),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _sectionTitre('Récapitulatif de votre inscription'),
+
+        Container(decoration: BoxDecoration(color: _white, borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Colors.grey.shade200)),
+          child: Column(children: [
+            _recapLigne('Prénom', _prenomCtrl.text, Icons.person_outline_rounded),
+            _div(),
+            _recapLigne('Nom', _nomCtrl.text, Icons.person_outline_rounded),
+            _div(),
+            _recapLigne('Téléphone', _telephoneCtrl.text, Icons.phone_outlined),
+            _div(),
+            _recapLigne('Email', widget.email, Icons.email_outlined),
+            _div(),
+            _recapLigne('Adresse', _adresseCtrl.text, Icons.location_on_outlined),
+            _div(),
+            _recapLigne('Véhicule', _typeVehicule == 'aucun' ? 'À pied' : _typeVehicule.capitalize(), Icons.two_wheeler_rounded),
+            if (_typeVehicule != 'aucun') ...[
+              _div(),
+              _recapLigne('Immatriculation', _immatriculationCtrl.text, Icons.credit_card_rounded),
+            ],
+          ])),
+
+        const SizedBox(height: 16),
+        _sectionTitre('Capacités sélectionnées'),
+        Container(padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(color: _white, borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: Colors.grey.shade200)),
+          child: Column(children: [
+            _capaciteRecapLigne('Livreur de colis', Icons.delivery_dining_rounded, _blue, _peutLivrerColis),
+            const SizedBox(height: 8),
+            _capaciteRecapLigne('Chauffeur', Icons.drive_eta_rounded, const Color(0xFF00897B), _peutConduire,
+                note: _peutConduire ? '(en attente validation permis)' : null),
+            const SizedBox(height: 8),
+            _capaciteRecapLigne('Coursier à pied', Icons.directions_walk_rounded, const Color(0xFFF59E0B), _peutCoursierPied),
+          ])),
+
+        if (_erreur != null) ...[
+          const SizedBox(height: 12),
+          _infoBox(Icons.error_outline_rounded, Colors.red, _erreur!),
+        ],
+        const SizedBox(height: 20),
+      ]));
+  }
+
+  Widget _capaciteRecapLigne(String label, IconData icon, Color couleur, bool actif, {String? note}) {
+    return Row(children: [
+      Icon(icon, size: 20, color: actif ? couleur : Colors.grey.shade300),
+      const SizedBox(width: 10),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500,
+            color: actif ? _dark : Colors.grey.shade400)),
+        if (note != null && actif)
+          Text(note, style: TextStyle(fontSize: 11, color: Colors.orange)),
+      ])),
+      Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+            color: actif ? couleur.withOpacity(0.1) : Colors.grey.shade100,
+            borderRadius: BorderRadius.circular(10)),
+        child: Text(actif ? 'Activé' : 'Non activé',
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600,
+                color: actif ? couleur : Colors.grey.shade400))),
+    ]);
+  }
+
+  // ── Bottom bar ────────────────────────────────────────────────
+  Widget _buildBottomBar() {
+    final canContinue = _etape == 3
+        ? (_peutLivrerColis || _peutConduire || _peutCoursierPied)
+        : true;
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+      decoration: BoxDecoration(color: _white,
+          boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.06), blurRadius: 10, offset: const Offset(0, -3))]),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        // Indicateur d'étapes
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: List.generate(5, (i) =>
+            Container(margin: const EdgeInsets.symmetric(horizontal: 3),
+              width: _etape == i ? 20 : 8, height: 8,
+              decoration: BoxDecoration(
+                  color: _etape >= i ? _blue : Colors.grey.shade300,
+                  borderRadius: BorderRadius.circular(4))))),
+        const SizedBox(height: 12),
+        SizedBox(width: double.infinity, height: 50,
+          child: ElevatedButton(
+            onPressed: canContinue ? (_etape == 4 ? _soumettre : _etapeSuivante) : null,
+            style: ElevatedButton.styleFrom(
+                backgroundColor: _blue,
+                disabledBackgroundColor: Colors.grey.shade300,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)), elevation: 0),
+            child: _isLoading
+                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                : Text(_etape == 4 ? 'Finaliser l\'inscription' : 'Continuer',
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15)))),
+      ]));
+  }
+
+  // ── Helpers UI ────────────────────────────────────────────────
+  Widget _sectionTitre(String t) => Padding(padding: const EdgeInsets.only(bottom: 12),
+      child: Text(t, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: _dark)));
+
+  Widget _champ({required String label, required TextEditingController controller,
+      required IconData icon, required String hint, TextInputType type = TextInputType.text}) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(label, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: _dark)),
+      const SizedBox(height: 6),
+      TextField(controller: controller, keyboardType: type,
+        decoration: InputDecoration(prefixIcon: Icon(icon, color: _blue, size: 20),
+          hintText: hint, hintStyle: const TextStyle(color: _grey, fontSize: 13),
+          filled: true, fillColor: _white,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: Colors.grey.shade300)),
+          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: Colors.grey.shade300)),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12))),
+    ]);
+  }
+
+  Widget _boutonPhoto(XFile? photo, String label, VoidCallback onTap) {
+    return GestureDetector(onTap: onTap,
+      child: Container(height: 120,
+        decoration: BoxDecoration(
+            color: photo != null ? _green.withOpacity(0.05) : _white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: photo != null ? _green : Colors.grey.shade300,
+                style: photo == null ? BorderStyle.solid : BorderStyle.solid, width: 1.5)),
+        child: photo == null
+            ? Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Icon(Icons.camera_alt_rounded, color: _blue, size: 32),
+                const SizedBox(height: 8),
+                Text(label, style: const TextStyle(color: _blue, fontWeight: FontWeight.w600, fontSize: 13)),
+              ])
+            : Stack(alignment: Alignment.center, children: [
+                ClipRRect(borderRadius: BorderRadius.circular(11),
+                  child: kIsWeb
+                      ? Container(color: _green.withOpacity(0.1),
+                          child: const Icon(Icons.check_circle_rounded, color: _green, size: 48))
+                      : Image.file(File(photo.path), fit: BoxFit.cover, width: double.infinity)),
+                Positioned(top: 8, right: 8,
+                  child: Container(padding: const EdgeInsets.all(4),
+                    decoration: const BoxDecoration(shape: BoxShape.circle, color: _green),
+                    child: const Icon(Icons.check_rounded, color: Colors.white, size: 14))),
+              ])));
+  }
+
+  Widget _recapLigne(String label, String value, IconData icon) {
+    return Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Row(children: [
+        Icon(icon, size: 18, color: _blue), const SizedBox(width: 10),
+        Expanded(child: Text(label, style: const TextStyle(color: _grey, fontSize: 13))),
+        Text(value.isEmpty ? '-' : value, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: _dark)),
+      ]));
+  }
+
+  Widget _div() => Divider(height: 1, color: Colors.grey.shade100, indent: 16, endIndent: 16);
+
+  Widget _infoBox(IconData icon, Color color, String texte) {
+    return Container(padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: color.withOpacity(0.06), borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: color.withOpacity(0.15))),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(icon, color: color, size: 16), const SizedBox(width: 8),
+        Expanded(child: Text(texte, style: TextStyle(color: color, fontSize: 12, height: 1.4))),
+      ]));
+  }
+}
+
+extension StringExtension on String {
+  String capitalize() => isEmpty ? this : '${this[0].toUpperCase()}${substring(1)}';
 }

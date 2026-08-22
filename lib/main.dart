@@ -3,7 +3,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'firebase_options.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'screens/page_connexion/welcome_screen.dart';
+import 'screens/splash_screen.dart';
 import 'services/godeliver_state.dart';
 import 'services/supabase_service.dart';
 import 'services/notification_service.dart';
@@ -20,9 +20,7 @@ Future<void> main() async {
   // 1. Initialiser Firebase (obligatoire avant FCM)
   // Corrigé : options manquantes causaient "FirebaseOptions cannot be null"
   // au démarrage sur le web (page blanche).
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   try {
     if (Firebase.apps.isEmpty) {
       await Firebase.initializeApp(
@@ -88,7 +86,7 @@ class _MyAppState extends State<MyApp> {
       title: 'GoDeliver',
       theme: AppTheme.lightTheme,
       navigatorObservers: [routeObserver],
-      home: const WelcomeScreen(),
+      home: const SplashScreen(),
     );
   }
 }
