@@ -12,6 +12,7 @@ import 'package:share_plus/share_plus.dart';
 class ReceiptData {
   final String numeroCommande;
   final String codePIN;
+  final String codeReception;
   final DateTime heuresPaiement;
   final String acheteurNom;
   final String acheteurTel;
@@ -28,6 +29,7 @@ class ReceiptData {
   const ReceiptData({
     required this.numeroCommande,
     required this.codePIN,
+    this.codeReception = '',
     required this.heuresPaiement,
     required this.acheteurNom,
     required this.acheteurTel,
@@ -49,9 +51,16 @@ class ReceiptData {
     return 'GD-${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}-$rand';
   }
 
-  // Générer un code PIN à 5 chiffres
+  // Générer un code PIN à 5 chiffres (Code récupération boutique)
   static String genererPIN() {
     return (10000 + Random().nextInt(90000)).toString();
+  }
+
+  // Générer un code de réception à 7 caractères alphanumériques (Code réception acheteur)
+  static String genererCodeReception() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    final rand = Random();
+    return List.generate(7, (index) => chars[rand.nextInt(chars.length)]).join();
   }
 }
 
@@ -88,8 +97,10 @@ class _ReceiptScreenState extends State<ReceiptScreen>
   static const _green = Color(0xFF16A34A);
   static const _bg = Color(0xFFF4F7FB);
 
+  bool _receptionVisible = false;
+  bool _copiedReception = false;
   bool _pinVisible = false;
-  bool _copied = false;
+  bool _copiedPin = false;
   bool _isLoading = false;
   final ScreenshotController _screenshotController = ScreenshotController();
   late AnimationController _checkController;
@@ -146,11 +157,22 @@ class _ReceiptScreenState extends State<ReceiptScreen>
         'à ${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
   }
 
-  void _copierPIN() {
-    Clipboard.setData(ClipboardData(text: widget.data.codePIN));
-    setState(() => _copied = true);
+  void _copierReception() {
+    final code = widget.data.codeReception.isNotEmpty
+        ? widget.data.codeReception
+        : widget.data.codePIN;
+    Clipboard.setData(ClipboardData(text: code));
+    setState(() => _copiedReception = true);
     Future.delayed(const Duration(seconds: 2), () {
-      if (mounted) setState(() => _copied = false);
+      if (mounted) setState(() => _copiedReception = false);
+    });
+  }
+
+  void _copierPin() {
+    Clipboard.setData(ClipboardData(text: widget.data.codePIN));
+    setState(() => _copiedPin = true);
+    Future.delayed(const Duration(seconds: 2), () {
+      if (mounted) setState(() => _copiedPin = false);
     });
   }
 
@@ -272,12 +294,14 @@ class _ReceiptScreenState extends State<ReceiptScreen>
             ),
             const SizedBox(height: 16),
 
-            // ── QR Code + PIN ──────────────────────────────────────
+            // ── Identification commande : N° + Code récupération + QR ──
             Container(
               padding: const EdgeInsets.all(16),
               decoration: _cardDeco(),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  // ── En-tête de section ──
                   Row(
                     children: [
                       const Icon(
@@ -287,7 +311,7 @@ class _ReceiptScreenState extends State<ReceiptScreen>
                       ),
                       const SizedBox(width: 8),
                       const Text(
-                        'Identification Livreur / Boutique',
+                        'Identification commande',
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 14,
@@ -298,12 +322,46 @@ class _ReceiptScreenState extends State<ReceiptScreen>
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Présentez ce QR Code + PIN à la boutique',
+                    'Présentez ce QR Code + code de récupération à la boutique',
                     style: TextStyle(fontSize: 11, color: _grey),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // ── Numéro de commande ──
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: _blue.withValues(alpha: 0.05),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: _blue.withValues(alpha: 0.15)),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.tag_rounded, color: _blue, size: 16),
+                        const SizedBox(width: 8),
+                        const Text(
+                          'N° Commande',
+                          style: TextStyle(fontSize: 11, color: _grey),
+                        ),
+                        const Spacer(),
+                        Text(
+                          widget.data.numeroCommande,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: _blue,
+                            letterSpacing: 1.2,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 16),
 
+                  // ── QR Code + Code récupération ──
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       // QR Code
                       Expanded(
@@ -318,11 +376,12 @@ class _ReceiptScreenState extends State<ReceiptScreen>
                                 border: Border.all(color: Colors.grey.shade200),
                               ),
                               child: CustomPaint(
-                                size: const Size(130, 130),
+                                size: const Size(120, 120),
                                 painter: _QRPainter(
                                   data:
                                       '${widget.data.numeroCommande}|'
                                       '${widget.data.codePIN}|'
+                                      '${widget.data.codeReception}|'
                                       '${widget.data.acheteurNom}|'
                                       '${widget.data.livreurNom}',
                                 ),
@@ -330,52 +389,55 @@ class _ReceiptScreenState extends State<ReceiptScreen>
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              'Scanner à la boutique',
+                              'Scanner par la boutique / livreur',
+                              textAlign: TextAlign.center,
                               style: TextStyle(fontSize: 10, color: _grey),
                             ),
                           ],
                         ),
                       ),
-                      const SizedBox(width: 16),
+                      const SizedBox(width: 14),
 
-                      // PIN
+                      // Codes de validation
                       Expanded(
-                        flex: 2,
+                        flex: 4,
                         child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
+                            // 1. Code Récupération Vendeur (5 chiffres)
                             Container(
-                              padding: const EdgeInsets.all(12),
+                              padding: const EdgeInsets.all(10),
                               decoration: BoxDecoration(
-                                color: _blue.withValues(alpha: 0.06),
-                                borderRadius: BorderRadius.circular(12),
+                                color: const Color(0xFF6366F1).withValues(alpha: 0.08),
+                                borderRadius: BorderRadius.circular(10),
                                 border: Border.all(
-                                  color: _blue.withValues(alpha: 0.2),
+                                  color: const Color(0xFF6366F1).withValues(alpha: 0.3),
                                 ),
                               ),
                               child: Column(
                                 children: [
                                   const Text(
-                                    'Code PIN',
+                                    'Code Récupération Colis',
+                                    textAlign: TextAlign.center,
                                     style: TextStyle(
-                                      fontSize: 11,
-                                      color: _grey,
-                                      fontWeight: FontWeight.w500,
+                                      fontSize: 10,
+                                      color: Color(0xFF4F46E5),
+                                      fontWeight: FontWeight.bold,
                                     ),
                                   ),
-                                  const SizedBox(height: 8),
+                                  const SizedBox(height: 4),
                                   Text(
                                     _pinVisible
                                         ? widget.data.codePIN
-                                        : '••••••',
+                                        : '•••••',
                                     style: TextStyle(
-                                      fontSize: 28,
+                                      fontSize: 17,
                                       fontWeight: FontWeight.bold,
-                                      color: _blue,
-                                      letterSpacing: _pinVisible ? 4 : 2,
+                                      color: const Color(0xFF4F46E5),
+                                      letterSpacing: _pinVisible ? 3 : 2,
                                     ),
                                   ),
-                                  const SizedBox(height: 8),
+                                  const SizedBox(height: 4),
                                   Row(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
@@ -387,44 +449,106 @@ class _ReceiptScreenState extends State<ReceiptScreen>
                                           _pinVisible
                                               ? Icons.visibility_off_rounded
                                               : Icons.visibility_rounded,
-                                          color: _blue,
-                                          size: 18,
+                                          color: const Color(0xFF4F46E5),
+                                          size: 16,
                                         ),
                                       ),
                                       const SizedBox(width: 10),
                                       GestureDetector(
-                                        onTap: _copierPIN,
+                                        onTap: _copierPin,
                                         child: Icon(
-                                          _copied
+                                          _copiedPin
                                               ? Icons.check_rounded
                                               : Icons.copy_rounded,
-                                          color: _copied ? _green : _blue,
-                                          size: 18,
+                                          color: _copiedPin ? _green : const Color(0xFF4F46E5),
+                                          size: 16,
                                         ),
                                       ),
                                     ],
                                   ),
+                                  const SizedBox(height: 4),
+                                  const Text(
+                                    'À montrer à la vendeuse / boutique',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(fontSize: 8.5, color: Color(0xFF6366F1), fontWeight: FontWeight.w500),
+                                  ),
                                 ],
                               ),
                             ),
-                            const SizedBox(height: 8),
+
+                            const SizedBox(height: 10),
+
+                            // 2. Code Réception Acheteur (7 caractères)
                             Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 5,
-                              ),
+                              padding: const EdgeInsets.all(10),
                               decoration: BoxDecoration(
-                                color: Colors.orange.withValues(alpha: 0.1),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: const Text(
-                                '⚠️ Ne partagez pas\nce code',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  color: Colors.orange,
-                                  fontWeight: FontWeight.w500,
+                                color: const Color(0xFF10B981).withValues(alpha: 0.08),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: const Color(0xFF10B981).withValues(alpha: 0.3),
                                 ),
+                              ),
+                              child: Column(
+                                children: [
+                                  const Text(
+                                    'Code Réception Colis',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      color: Color(0xFF047857),
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    _receptionVisible
+                                        ? (widget.data.codeReception.isNotEmpty
+                                            ? widget.data.codeReception
+                                            : widget.data.codePIN)
+                                        : '•••••••',
+                                    style: TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.bold,
+                                      color: const Color(0xFF047857),
+                                      letterSpacing: _receptionVisible ? 2 : 1.5,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      GestureDetector(
+                                        onTap: () => setState(
+                                          () => _receptionVisible = !_receptionVisible,
+                                        ),
+                                        child: Icon(
+                                          _receptionVisible
+                                              ? Icons.visibility_off_rounded
+                                              : Icons.visibility_rounded,
+                                          color: const Color(0xFF047857),
+                                          size: 16,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      GestureDetector(
+                                        onTap: _copierReception,
+                                        child: Icon(
+                                          _copiedReception
+                                              ? Icons.check_rounded
+                                              : Icons.copy_rounded,
+                                          color: _copiedReception ? _green : const Color(0xFF047857),
+                                          size: 16,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 4),
+                                  const Text(
+                                    'À donner au livreur à la livraison',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(fontSize: 8.5, color: Color(0xFF047857), fontWeight: FontWeight.w500),
+                                  ),
+                                ],
                               ),
                             ),
                           ],
@@ -608,8 +732,7 @@ class _ReceiptScreenState extends State<ReceiptScreen>
                   ),
                   _etape(
                     '2',
-                    'Il présente le QR Code ou le code PIN '
-                        '${_pinVisible ? widget.data.codePIN : "••••••"} à la boutique',
+                    'Le livreur présente son code de récupération à la boutique',
                   ),
                   _etape(
                     '3',
@@ -617,454 +740,17 @@ class _ReceiptScreenState extends State<ReceiptScreen>
                   ),
                   _etape(
                     '4',
-                    'Le livreur livre à : '
+                    'Le livreur se rend à : '
                         '${widget.data.adresseLivraison}',
                   ),
                   _etape(
                     '5',
-                    'Vous recevez votre commande et confirmez '
-                        'la réception',
+                    'Vous donnez votre code de réception à 7 caractères au livreur pour valider',
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 16),
-            // ── Confirmation paiement ─────────────────────────────
-            ScaleTransition(
-              scale: _checkAnimation,
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [_green, Color(0xFF22C55E)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: [
-                    BoxShadow(
-                      color: _green.withValues(alpha: 0.3),
-                      blurRadius: 16,
-                      offset: const Offset(0, 6),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  children: [
-                    Container(
-                      width: 60,
-                      height: 60,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.2),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.check_circle_rounded,
-                        color: Colors.white,
-                        size: 36,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    const Text(
-                      'Paiement confirmé !',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 20,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      _formatDate(widget.data.heuresPaiement),
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.85),
-                        fontSize: 12,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.2),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(
-                        widget.data.numeroCommande,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                          letterSpacing: 1.5,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
 
-            // ── QR Code + PIN ──────────────────────────────────────
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: _cardDeco(),
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.qr_code_scanner_rounded,
-                        color: _blue,
-                        size: 18,
-                      ),
-                      const SizedBox(width: 8),
-                      const Text(
-                        'Identification Livreur / Boutique',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
-                          color: _dark,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Présentez ce QR Code + PIN à la boutique',
-                    style: TextStyle(fontSize: 11, color: _grey),
-                  ),
-                  const SizedBox(height: 16),
-
-                  Row(
-                    children: [
-                      // QR Code
-                      Expanded(
-                        flex: 3,
-                        child: Column(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: Colors.grey.shade200),
-                              ),
-                              child: CustomPaint(
-                                size: const Size(130, 130),
-                                painter: _QRPainter(
-                                  data:
-                                      '${widget.data.numeroCommande}|'
-                                      '${widget.data.codePIN}|'
-                                      '${widget.data.acheteurNom}|'
-                                      '${widget.data.livreurNom}',
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              'Scanner à la boutique',
-                              style: TextStyle(fontSize: 10, color: _grey),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 16),
-
-                      // PIN
-                      Expanded(
-                        flex: 2,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: _blue.withValues(alpha: 0.06),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                  color: _blue.withValues(alpha: 0.2),
-                                ),
-                              ),
-                              child: Column(
-                                children: [
-                                  const Text(
-                                    'Code PIN',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: _grey,
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    _pinVisible
-                                        ? widget.data.codePIN
-                                        : '••••••',
-                                    style: TextStyle(
-                                      fontSize: 28,
-                                      fontWeight: FontWeight.bold,
-                                      color: _blue,
-                                      letterSpacing: _pinVisible ? 4 : 2,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      GestureDetector(
-                                        onTap: () => setState(
-                                          () => _pinVisible = !_pinVisible,
-                                        ),
-                                        child: Icon(
-                                          _pinVisible
-                                              ? Icons.visibility_off_rounded
-                                              : Icons.visibility_rounded,
-                                          color: _blue,
-                                          size: 18,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 10),
-                                      GestureDetector(
-                                        onTap: _copierPIN,
-                                        child: Icon(
-                                          _copied
-                                              ? Icons.check_rounded
-                                              : Icons.copy_rounded,
-                                          color: _copied ? _green : _blue,
-                                          size: 18,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.orange.withValues(alpha: 0.1),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: const Text(
-                                '⚠️ Ne partagez pas\nce code',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  color: Colors.orange,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            // ── Détails commande ──────────────────────────────────
-            _sectionCard(
-              icon: Icons.receipt_long_outlined,
-              titre: 'Détails de la commande',
-              child: Column(
-                children: [
-                  ...widget.data.articles.map(
-                    (a) => Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              color: _bg,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: const Icon(
-                              Icons.inventory_2_outlined,
-                              color: _blue,
-                              size: 20,
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  a.nom,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 13,
-                                    color: _dark,
-                                  ),
-                                ),
-                                Text(
-                                  a.detail,
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    color: _grey,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              Text(
-                                _fmt(a.prix),
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 13,
-                                  color: _blue,
-                                ),
-                              ),
-                              Text(
-                                'x${a.quantite}',
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  color: _grey,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const Divider(),
-                  _montantRow('Sous-total', _fmt(widget.data.sousTotal)),
-                  _montantRow(
-                    'Remise',
-                    '- ${_fmt(widget.data.remise)}',
-                    color: _green,
-                  ),
-                  _montantRow(
-                    'Frais livraison',
-                    _fmt(widget.data.fraisLivraison),
-                  ),
-                  const Divider(),
-                  _montantRow(
-                    'Total payé',
-                    _fmt(widget.data.total),
-                    isTotal: true,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            // ── Infos livraison ───────────────────────────────────
-            _sectionCard(
-              icon: Icons.local_shipping_outlined,
-              titre: 'Informations de livraison',
-              child: Column(
-                children: [
-                  _infoLigne(
-                    Icons.person_rounded,
-                    'Acheteur',
-                    widget.data.acheteurNom,
-                  ),
-                  _infoLigne(
-                    Icons.phone_rounded,
-                    'Téléphone',
-                    widget.data.acheteurTel,
-                  ),
-                  _infoLigne(
-                    Icons.storefront_rounded,
-                    'Boutique',
-                    widget.data.boutique,
-                  ),
-                  _infoLigne(
-                    Icons.delivery_dining_rounded,
-                    'Livreur',
-                    widget.data.livreurNom,
-                  ),
-                  _infoLigne(
-                    Icons.location_on_rounded,
-                    'Livraison',
-                    widget.data.adresseLivraison,
-                  ),
-                  _infoLigne(
-                    Icons.payment_rounded,
-                    'Paiement',
-                    widget.data.modePaiement,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            // ── Comment ça marche ─────────────────────────────────
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: _blue.withValues(alpha: 0.05),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: _blue.withValues(alpha: 0.2)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.info_outline_rounded,
-                        color: _blue,
-                        size: 16,
-                      ),
-                      const SizedBox(width: 6),
-                      const Text(
-                        'Comment récupérer votre commande ?',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13,
-                          color: _dark,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  _etape(
-                    '1',
-                    'Le livreur se rend à la boutique '
-                        '${widget.data.boutique}',
-                  ),
-                  _etape(
-                    '2',
-                    'Il présente le QR Code ou le code PIN '
-                        '${_pinVisible ? widget.data.codePIN : "••••••"} à la boutique',
-                  ),
-                  _etape(
-                    '3',
-                    'La boutique vérifie et remet le colis au livreur',
-                  ),
-                  _etape(
-                    '4',
-                    'Le livreur livre à : '
-                        '${widget.data.adresseLivraison}',
-                  ),
-                  _etape(
-                    '5',
-                    'Vous recevez votre commande et confirmez '
-                        'la réception',
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
 
             if (!forCapture) ...[
               const SizedBox(height: 16),

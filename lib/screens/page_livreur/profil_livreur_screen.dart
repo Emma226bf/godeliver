@@ -165,12 +165,14 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
     try {
       final profile = await SupabaseService.getProfile();
       final activeRoles = await SupabaseService.getActiveRoles();
-      final soldeRaw = profile?['wallet_balance'];
+      final walletBalance = await SupabaseService.getWalletBalance();
+      final rawBalance = (profile?['wallet_balance'] as num?)?.toDouble() ?? 0.0;
+      final bestBalance = rawBalance > walletBalance ? rawBalance : walletBalance;
       if (mounted) setState(() {
         _profileData = profile;
         _isLoadingProfile = false;
         _activeRoles = activeRoles;
-        _solde = (soldeRaw as num?)?.toDouble() ?? 0.0;
+        _solde = bestBalance;
         _nomController.text = '${profile?['first_name'] ?? ''} ${profile?['last_name'] ?? ''}'.trim();
         _telephoneController.text = profile?['phone'] ?? '';
         _emailController.text = SupabaseService.client.auth.currentUser?.email ?? '';
@@ -487,9 +489,8 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
                         boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 12, offset: const Offset(0, 4))]),
                     child: CircleAvatar(
                       radius: 56, backgroundColor: const Color(0xFFD6ECFF),
-                      backgroundImage: avatarUrl != null ? NetworkImage(avatarUrl) as ImageProvider
-                          : (avatarBase64 != null ? MemoryImage(base64Decode(avatarBase64)) : null),
-                      child: (avatarUrl == null && avatarBase64 == null)
+                      backgroundImage: SupabaseService.safeImageProvider(avatarUrl ?? avatarBase64),
+                      child: SupabaseService.safeImageProvider(avatarUrl ?? avatarBase64) == null
                           ? const Icon(Icons.person, size: 60, color: Color(0xFF90CAF9)) : null)),
                   Positioned(bottom: 4, right: 4,
                     child: Container(width: 34, height: 34,

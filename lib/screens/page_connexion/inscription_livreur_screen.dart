@@ -124,6 +124,46 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen> {
           'peut_conduire':      _peutConduire,
           'peut_coursier_pied': _peutCoursierPied,
           'permis_valide':      false, // toujours false à l'inscription
+        String? cnibRectoUrl, cnibVersoUrl, selfieUrl;
+
+        // Upload CNIB Recto
+        if (_cnibRectoFile != null) {
+          cnibRectoUrl = await SupabaseService.uploadImage(
+            _cnibRectoFile!,
+            'documents',
+            'cnib_recto_${DateTime.now().millisecondsSinceEpoch}.jpg',
+            subfolder: 'cnib',
+          );
+        }
+        // Upload CNIB Verso
+        if (_cnibVersoFile != null) {
+          cnibVersoUrl = await SupabaseService.uploadImage(
+            _cnibVersoFile!,
+            'documents',
+            'cnib_verso_${DateTime.now().millisecondsSinceEpoch}.jpg',
+            subfolder: 'cnib',
+          );
+        }
+        // Upload Selfie
+        if (_selfieFile != null) {
+          selfieUrl = await SupabaseService.uploadImage(
+            _selfieFile!,
+            'documents',
+            'selfie_${DateTime.now().millisecondsSinceEpoch}.jpg',
+            subfolder: 'selfies',
+          );
+        }
+
+        // Mettre à jour le profil avec les 3 URLs et initialiser le solde
+        await SupabaseService.updateProfile({
+          'birth_date': _dateNaissCtrl.text,
+          'profession': _professionCtrl.text,
+          'country': _pays,
+          'city': _villeCtrl.text,
+          'wallet_balance': 0.0,
+          if (cnibRectoUrl != null) 'document_url': cnibRectoUrl,
+          if (cnibVersoUrl != null) 'cnib_verso_url': cnibVersoUrl,
+          if (selfieUrl != null) 'selfie_url': selfieUrl,
         });
       }
 

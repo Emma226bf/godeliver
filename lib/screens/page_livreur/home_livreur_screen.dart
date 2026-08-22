@@ -50,9 +50,15 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
   Future<void> _fetchProfile() async {
     try {
       final profile = await SupabaseService.getProfile();
+      final calculatedBalance = await SupabaseService.getWalletBalance();
       if (mounted) {
         setState(() {
-          _livreurProfile = profile;
+          _livreurProfile = profile ?? {};
+          final rawBalance = (profile?['wallet_balance'] as num?)?.toDouble() ?? 0.0;
+          // Utiliser le max entre le solde du profil et le solde calculé des transactions
+          // pour toujours afficher la valeur la plus à jour
+          final bestBalance = rawBalance > calculatedBalance ? rawBalance : calculatedBalance;
+          _livreurProfile!['wallet_balance'] = bestBalance;
           _isLoadingProfile = false;
         });
       }
@@ -155,7 +161,12 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                 MaterialPageRoute(
                   builder: (_) => const LivraisonScreen(ongletInitial: 2, hideHeaders: true), // onglet 'En cours'
                 ),
-              );
+              ).then((_) {
+                if (mounted) {
+                  _fetchProfile();
+                  _fetchHistorique();
+                }
+              });
             }
           } else {
             goDeliverState.refuserDemande(nouvelleDemande.id, message: 'Expiré ou refusé');
@@ -993,7 +1004,12 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                   MaterialPageRoute(
                     builder: (_) => const ZoneLivraisonScreen(),
                   ),
-                );
+                ).then((_) {
+                  if (mounted) {
+                    _fetchProfile();
+                    _fetchHistorique();
+                  }
+                });
               },
             ),
             _optionItem(
@@ -1008,7 +1024,12 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                   MaterialPageRoute(
                     builder: (_) => const StatsLivreurScreen(),
                   ),
-                );
+                ).then((_) {
+                  if (mounted) {
+                    _fetchProfile();
+                    _fetchHistorique();
+                  }
+                });
               },
             ),
             _optionItem(
@@ -1028,7 +1049,12 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                       roleInterlocuteur: 'Assistance',
                     ),
                   ),
-                );
+                ).then((_) {
+                  if (mounted) {
+                    _fetchProfile();
+                    _fetchHistorique();
+                  }
+                });
               },
             ),
             _optionItem(
@@ -1043,7 +1069,12 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                   MaterialPageRoute(
                     builder: (_) => const ProfilLivreurScreen(),
                   ),
-                );
+                ).then((_) {
+                  if (mounted) {
+                    _fetchProfile();
+                    _fetchHistorique();
+                  }
+                });
               },
             ),
             const SizedBox(height: 8),
@@ -1349,7 +1380,12 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                       MaterialPageRoute(
                         builder: (_) => const LivraisonScreen(),
                       ),
-                    ),
+                    ).then((_) {
+                      if (mounted) {
+                        _fetchProfile();
+                        _fetchHistorique();
+                      }
+                    }),
                     behavior: HitTestBehavior.opaque,
                     child: Stack(
                       clipBehavior: Clip.none,
@@ -1401,7 +1437,12 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                       MaterialPageRoute(
                         builder: (_) => const HistoriqueLivraisonScreen(),
                       ),
-                    );
+                    ).then((_) {
+                      if (mounted) {
+                        _fetchProfile();
+                        _fetchHistorique();
+                      }
+                    });
                   }),
                   _buildNavItem(Icons.person_outline, 'Profil', false, () {
                     Navigator.push(
@@ -1409,7 +1450,12 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                       MaterialPageRoute(
                         builder: (context) => const ProfilLivreurScreen(),
                       ),
-                    );
+                    ).then((_) {
+                      if (mounted) {
+                        _fetchProfile();
+                        _fetchHistorique();
+                      }
+                    });
                   }, isProfileTab: true),
                 ],
               ),
@@ -2043,7 +2089,12 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                                         hideHeaders: true,
                                       ),
                                     ),
-                                  ),
+                                  ).then((_) {
+                                    if (mounted) {
+                                      _fetchProfile();
+                                      _fetchHistorique();
+                                    }
+                                  }),
                                 ),
                                 _buildActionButton(
                                   Icons.task_alt_rounded,
@@ -2054,7 +2105,12 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                                       builder: (_) =>
                                           const DemandesAccepteesScreen(),
                                     ),
-                                  ),
+                                  ).then((_) {
+                                    if (mounted) {
+                                      _fetchProfile();
+                                      _fetchHistorique();
+                                    }
+                                  }),
                                 ),
                                 _buildActionButton(
                                   Icons.account_balance_wallet_outlined,
@@ -2090,7 +2146,12 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                                       builder: (_) =>
                                           const HistoriqueLivraisonScreen(),
                                     ),
-                                  ),
+                                  ).then((_) {
+                                    if (mounted) {
+                                      _fetchProfile();
+                                      _fetchHistorique();
+                                    }
+                                  }),
                                   child: const Text(
                                     'Tout voir',
                                     style: TextStyle(
