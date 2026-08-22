@@ -196,6 +196,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   int _selectedDelivery = 0; // 0=express, 1=standard
   String? _selectedLivreurId;
   bool _isPlacingOrder = false;
+  bool _retraitEnPersonne = false;
+
   String _livreurRecherche = '';
   final _livreurRechercheController = TextEditingController();
 
@@ -776,6 +778,48 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         key: const ValueKey('delivery'),
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // ── Choix retrait / livraison ──
+          _sectionTitle(Icons.storefront_outlined, 'Mode de reception'),
+          const SizedBox(height: 12),
+          Row(children: [
+            Expanded(child: GestureDetector(
+              onTap: () => setState(() => _retraitEnPersonne = false),
+              child: Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: !_retraitEnPersonne ? _blue.withOpacity(0.08) : Colors.grey.shade50,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: !_retraitEnPersonne ? _blue : Colors.grey.shade300, width: !_retraitEnPersonne ? 2 : 1)),
+                child: Column(children: [
+                  Icon(Icons.delivery_dining_rounded, color: !_retraitEnPersonne ? _blue : Colors.grey, size: 28),
+                  const SizedBox(height: 6),
+                  Text('Se faire livrer', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: !_retraitEnPersonne ? _blue : Colors.grey)),
+                ])))),
+            const SizedBox(width: 12),
+            Expanded(child: GestureDetector(
+              onTap: () => setState(() => _retraitEnPersonne = true),
+              child: Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: _retraitEnPersonne ? const Color(0xFF00897B).withOpacity(0.08) : Colors.grey.shade50,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: _retraitEnPersonne ? const Color(0xFF00897B) : Colors.grey.shade300, width: _retraitEnPersonne ? 2 : 1)),
+                child: Column(children: [
+                  Icon(Icons.store_rounded, color: _retraitEnPersonne ? const Color(0xFF00897B) : Colors.grey, size: 28),
+                  const SizedBox(height: 6),
+                  Text('Retrait en boutique', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: _retraitEnPersonne ? const Color(0xFF00897B) : Colors.grey)),
+                ])))),
+          ]),
+          const SizedBox(height: 16),
+          if (_retraitEnPersonne)
+            Container(padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(color: const Color(0xFF00897B).withOpacity(0.06), borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFF00897B).withOpacity(0.2))),
+              child: Row(children: [
+                const Icon(Icons.info_outline_rounded, color: Color(0xFF00897B), size: 18),
+                const SizedBox(width: 10),
+                const Expanded(child: Text('Recuperez votre commande directement a la boutique. Presentez votre code a la caisse.', style: TextStyle(fontSize: 12, color: Color(0xFF00897B)))),
+              ])),
+          if (!_retraitEnPersonne) ...[
           _sectionTitle(Icons.location_on_outlined, 'Adresse de livraison'),
           const SizedBox(height: 16),
           _buildField(
@@ -834,6 +878,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             priceLabel: 'Gratuit',
           ),
           const SizedBox(height: 24),
+          ],
         ],
       ),
     );
