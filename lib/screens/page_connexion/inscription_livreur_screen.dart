@@ -124,47 +124,54 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen> {
           'peut_conduire':      _peutConduire,
           'peut_coursier_pied': _peutCoursierPied,
           'permis_valide':      false, // toujours false à l'inscription
-        String? cnibRectoUrl, cnibVersoUrl, selfieUrl;
-
-        // Upload CNIB Recto
-        if (_cnibRectoFile != null) {
-          cnibRectoUrl = await SupabaseService.uploadImage(
-            _cnibRectoFile!,
-            'documents',
-            'cnib_recto_${DateTime.now().millisecondsSinceEpoch}.jpg',
-            subfolder: 'cnib',
-          );
-        }
-        // Upload CNIB Verso
-        if (_cnibVersoFile != null) {
-          cnibVersoUrl = await SupabaseService.uploadImage(
-            _cnibVersoFile!,
-            'documents',
-            'cnib_verso_${DateTime.now().millisecondsSinceEpoch}.jpg',
-            subfolder: 'cnib',
-          );
-        }
-        // Upload Selfie
-        if (_selfieFile != null) {
-          selfieUrl = await SupabaseService.uploadImage(
-            _selfieFile!,
-            'documents',
-            'selfie_${DateTime.now().millisecondsSinceEpoch}.jpg',
-            subfolder: 'selfies',
-          );
-        }
-
-        // Mettre à jour le profil avec les 3 URLs et initialiser le solde
-        await SupabaseService.updateProfile({
-          'birth_date': _dateNaissCtrl.text,
-          'profession': _professionCtrl.text,
-          'country': _pays,
-          'city': _villeCtrl.text,
-          'wallet_balance': 0.0,
-          if (cnibRectoUrl != null) 'document_url': cnibRectoUrl,
-          if (cnibVersoUrl != null) 'cnib_verso_url': cnibVersoUrl,
-          if (selfieUrl != null) 'selfie_url': selfieUrl,
         });
+
+        String? cnibUrl, permisUrl, vehiculeUrl;
+
+        // Upload Photo CNIB
+        if (_photoCNIB != null) {
+          cnibUrl = await SupabaseService.uploadImage(
+            _photoCNIB!,
+            'documents',
+            'cnib_${DateTime.now().millisecondsSinceEpoch}.jpg',
+            subfolder: 'cnib',
+          );
+        }
+        // Upload Photo Permis
+        if (_photoPermis != null) {
+          permisUrl = await SupabaseService.uploadImage(
+            _photoPermis!,
+            'documents',
+            'permis_${DateTime.now().millisecondsSinceEpoch}.jpg',
+            subfolder: 'permis',
+          );
+        }
+        // Upload Photo Véhicule
+        if (_photoVehicule != null) {
+          vehiculeUrl = await SupabaseService.uploadImage(
+            _photoVehicule!,
+            'documents',
+            'vehicule_${DateTime.now().millisecondsSinceEpoch}.jpg',
+            subfolder: 'vehicules',
+          );
+        }
+
+        // Mettre à jour le profil avec les URLs et solde initial
+        await SupabaseService.updateProfile({
+          'country': 'Burkina Faso',
+          'city': _adresseCtrl.text.trim(),
+          'wallet_balance': 0.0,
+          if (cnibUrl != null) 'document_url': cnibUrl,
+          if (permisUrl != null) 'permis_url': permisUrl,
+          if (vehiculeUrl != null) 'vehicle_photo_url': vehiculeUrl,
+        });
+
+        // Sauvegarder localement
+        await goDeliverState.saveProfileToPrefs(
+          name: '${_prenomCtrl.text.trim()} ${_nomCtrl.text.trim()}',
+          email: widget.email,
+          phone: _telephoneCtrl.text.trim(),
+        );
       }
 
       // 4. Charger le profil dans goDeliverState
