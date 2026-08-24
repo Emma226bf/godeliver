@@ -2,579 +2,419 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import '../../services/supabase_service.dart';
-import '../../Backend/notification_triggers.dart';
+import '../../models/demande_service.dart';
+import '../page_acheteur/nouvelle_demande_screen.dart';
 
-class Livreur {
+// ─── Modèle acteur sur la carte ──────────────────────────────────────────────
+class _ActeurCarte {
   final String id;
   final String nom;
-  final String biographie;
-  final double noteClients;
-  final int totalLivraisons;
-  final bool disponible;
-  final String quartier;
+  final double note;
+  final int missions;
   final LatLng position;
+  final bool disponible;
+  final List<TypeService> capacites;
+  final String vehicule;
 
-  Livreur({
-    required this.id,
-    required this.nom,
-    required this.biographie,
-    required this.noteClients,
-    required this.totalLivraisons,
-    required this.disponible,
-    required this.quartier,
-    required this.position,
+  const _ActeurCarte({
+    required this.id, required this.nom, required this.note,
+    required this.missions, required this.position, required this.disponible,
+    required this.capacites, required this.vehicule,
   });
+
+  bool supporte(TypeService? type) {
+    if (type == null) return true;
+    if (type == TypeService.livraisonColis) {
+      return capacites.contains(TypeService.livraisonColis) ||
+             capacites.contains(TypeService.envoiColis) ||
+             capacites.contains(TypeService.coursierPied);
+    }
+    return capacites.contains(type);
+  }
 }
 
 class ListeLivreursScreen extends StatefulWidget {
   const ListeLivreursScreen({super.key});
-
   @override
   State<ListeLivreursScreen> createState() => _ListeLivreursScreenState();
 }
 
 class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
-  final MapController _mapController = MapController();
-  Livreur? _livreurSelectionne;
-  final TextEditingController _preoccupationsController =
-      TextEditingController();
-  final TextEditingController _rechercheController = TextEditingController();
+  static const Color _blue   = Color(0xFF1A56DB);
+  static const Color _green  = Color(0xFF16A34A);
+  static const Color _orange = Color(0xFFF59E0B);
 
-  String _recherche = '';
-  List<Livreur> _livreurs = [];
-  bool _isSearchExpanded = false;
+  // ── Filtre type de service ────────────────────────────────────
+  TypeService? _typeFiltre; // null = tous
 
-  @override
-  void initState() {
-    super.initState();
-    _livreurs = [];
-    _chargerLivreursReal();
-  }
+  // ── Carte ─────────────────────────────────────────────────────
+  final _mapController = MapController();
+  final LatLng _positionClient = const LatLng(12.3714, -1.5197);
 
-  @override
-  void dispose() {
-    _rechercheController.dispose();
-    _preoccupationsController.dispose();
-    super.dispose();
-  }
+  // ── Acteur sélectionné ────────────────────────────────────────
+  _ActeurCarte? _acteurSelectionne;
 
-  Future<void> _chargerLivreursReal() async {
-    try {
-      final list = await SupabaseService.fetchLivreurs();
-      final List<Livreur> loaded = [];
-      if (list.isNotEmpty) {
-        for (int i = 0; i < list.length; i++) {
-          final profile = list[i];
-          final profileId = profile['id'] as String? ?? 'L_real_$i';
-          final first = profile['first_name'] as String? ?? '';
-          final last = profile['last_name'] as String? ?? '';
-          final fullName = '$first $last'.trim();
-          final nom = fullName.isNotEmpty ? fullName : 'Livreur ${i + 1}';
+  // ── Données simulées (à remplacer par Supabase) ───────────────
+  final List<_ActeurCarte> _acteurs = [
+    _ActeurCarte(id: '1', nom: 'Moussa K.', note: 4.8, missions: 142,
+        position: const LatLng(12.375, -1.516), disponible: true,
+        capacites: [TypeService.livraisonColis, TypeService.envoiColis],
+        vehicule: 'Moto'),
+    _ActeurCarte(id: '2', nom: 'Fatima T.', note: 4.6, missions: 87,
+        position: const LatLng(12.368, -1.522), disponible: true,
+        capacites: [TypeService.envoiColis, TypeService.livraisonColis],
+        vehicule: 'Vélo'),
+    _ActeurCarte(id: '3', nom: 'Ibrahim S.', note: 4.9, missions: 203,
+        position: const LatLng(12.374, -1.513), disponible: false,
+        capacites: [TypeService.chauffeur, TypeService.livraisonColis],
+        vehicule: 'Voiture'),
+    _ActeurCarte(id: '4', nom: 'Aïcha B.', note: 4.7, missions: 55,
+        position: const LatLng(12.370, -1.525), disponible: true,
+        capacites: [TypeService.coursierPied],
+        vehicule: 'À pied'),
+    _ActeurCarte(id: '5', nom: 'Salif W.', note: 4.5, missions: 98,
+        position: const LatLng(12.366, -1.508), disponible: true,
+        capacites: [TypeService.chauffeur],
+        vehicule: 'Voiture'),
+    _ActeurCarte(id: '6', nom: 'David O.', note: 4.3, missions: 31,
+        position: const LatLng(12.378, -1.519), disponible: true,
+        capacites: [TypeService.coursierPied],
+        vehicule: 'À pied'),
+    _ActeurCarte(id: '7', nom: 'Mariam Z.', note: 4.8, missions: 176,
+        position: const LatLng(12.362, -1.511), disponible: true,
+        capacites: [TypeService.livraisonColis, TypeService.envoiColis],
+        vehicule: 'Moto'),
+  ];
 
-          final biographie =
-              profile['profession'] as String? ??
-              'Livreur professionnel GoDeliver.';
-          final disponible = profile['is_active'] as bool? ?? true;
-          final quartier = profile['city'] as String? ?? 'Ouagadougou';
+  List<_ActeurCarte> get _acteursFiltres =>
+      _acteurs.where((a) => a.supporte(_typeFiltre)).toList();
 
-          final latOffset = ((i + 1) * 0.007) * (i % 2 == 0 ? 1 : -1);
-          final lngOffset = ((i + 1) * 0.009) * (i % 2 == 0 ? -1 : 1);
-          final position = LatLng(12.3681 + latOffset, -1.5275 + lngOffset);
+  List<_ActeurCarte> get _acteursDisponibles =>
+      _acteursFiltres.where((a) => a.disponible).toList();
 
-          loaded.add(
-            Livreur(
-              id: profileId,
-              nom: nom,
-              biographie: biographie,
-              noteClients: 4.5 + (i % 5) * 0.1,
-              totalLivraisons: 10 + i * 5,
-              disponible: disponible,
-              quartier: quartier,
-              position: position,
-            ),
-          );
-        }
-      }
-      if (mounted) {
-        setState(() {
-          _livreurs = loaded;
-        });
-      }
-    } catch (e) {
-      print('Erreur chargement livreurs reels: $e');
+  // ── Couleur selon type ────────────────────────────────────────
+  Color _couleurType(TypeService? type) {
+    switch (type) {
+      case TypeService.livraisonColis: return _blue;
+      case TypeService.envoiColis:     return const Color(0xFF7C3AED);
+      case TypeService.chauffeur:      return const Color(0xFF00897B);
+      case TypeService.coursierPied:   return _orange;
+      case null:                       return _blue;
     }
   }
 
-  List<Livreur> get _livreursFiltres {
-    if (_recherche.trim().isEmpty) return _livreurs;
-    final r = _recherche.toLowerCase();
-    return _livreurs
-        .where(
-          (l) =>
-              l.nom.toLowerCase().contains(r) ||
-              l.quartier.toLowerCase().contains(r),
-        )
-        .toList();
-  }
-
-  void _selectionnerLivreur(Livreur livreur) {
-    setState(() {
-      _livreurSelectionne = livreur;
-    });
-    _mapController.move(livreur.position, 14.5);
-    _afficherBottomSheetLivreur(livreur);
-  }
-
-  void _afficherBottomSheetLivreur(Livreur livreur) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => _buildBottomSheetContent(livreur),
-    ).whenComplete(() {
-      setState(() {
-        _livreurSelectionne = null;
-      });
-      _preoccupationsController.clear();
-    });
-  }
-
-  Widget _buildBottomSheetContent(Livreur livreur) {
-    return Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom,
-      ),
-      child: Container(
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 5,
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade300,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
-            Row(
-              children: [
-                Container(
-                  width: 60,
-                  height: 60,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: const Color(0xFF2979FF).withValues(alpha: 0.1),
-                  ),
-                  child: const Icon(
-                    Icons.motorcycle,
-                    color: Color(0xFF2979FF),
-                    size: 30,
-                  ),
-                ),
-                const SizedBox(width: 15),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        livreur.nom,
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 5),
-                      Row(
-                        children: [
-                          const Icon(Icons.star, color: Colors.amber, size: 16),
-                          const SizedBox(width: 4),
-                          Text(
-                            '${livreur.noteClients} (${livreur.totalLivraisons} courses)',
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 5),
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.location_on,
-                            color: Colors.grey.shade500,
-                            size: 14,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            livreur.quartier,
-                            style: TextStyle(
-                              color: Colors.grey.shade600,
-                              fontSize: 13,
-                            ),
-                          ),
-                          const Spacer(),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: livreur.disponible
-                                  ? Colors.green.shade50
-                                  : Colors.red.shade50,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              livreur.disponible ? 'Disponible' : 'Occupé',
-                              style: TextStyle(
-                                color: livreur.disponible
-                                    ? Colors.green
-                                    : Colors.red,
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 15),
-            Text(
-              livreur.biographie,
-              style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
-            ),
-            const SizedBox(height: 20),
-            if (livreur.disponible) ...[
-              const Text(
-                'Vos préoccupations / instructions :',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: _preoccupationsController,
-                maxLines: 3,
-                decoration: InputDecoration(
-                  hintText:
-                      'Ex: Je suis au portail rouge, veuillez m\'appeler à votre arrivée...',
-                  hintStyle: TextStyle(
-                    color: Colors.grey.shade400,
-                    fontSize: 13,
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: Colors.grey.shade300),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: Colors.grey.shade300),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: Color(0xFF2979FF)),
-                  ),
-                  filled: true,
-                  fillColor: Colors.grey.shade50,
-                ),
-              ),
-              const SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                height: 50,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2979FF),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  onPressed: () {
-                    Navigator.pop(context); // close bottom sheet
-                    _confirmerLivraison(livreur);
-                  },
-                  child: const Text(
-                    'Confirmer le livreur',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-              ),
-            ] else ...[
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.red.shade50,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Text(
-                  'Ce livreur est actuellement occupé et ne peut pas prendre votre course.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.red),
-                ),
-              ),
-            ],
-            const SizedBox(height: 10),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _confirmerLivraison(Livreur livreur) async {
-    // Afficher un état de chargement pour l'envoi
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => AlertDialog(
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const CircularProgressIndicator(color: Color(0xFF2979FF)),
-            const SizedBox(height: 16),
-            Text(
-              'Transmission de la demande à ${livreur.nom}...',
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
-      ),
-    );
-
-    try {
-      final result = await SupabaseService.createOrder({
-        'livreur_id': livreur.id,
-        'livreur_nom': livreur.nom,
-        'nature_colis': _preoccupationsController.text.isNotEmpty
-            ? _preoccupationsController.text
-            : 'Demande de livraison directe',
-        'montant': 1500,
-        'frais_livraison': 1500,
-        'adresse_arrivee': 'Ouagadougou',
-        'statut': 'en_attente',
-      });
-
-      final orderId = result['id'] as String? ?? '';
-      if (orderId.isNotEmpty) {
-        await NotificationTriggers.demandeDirecte(
-          orderId: orderId,
-          livreurId: livreur.id,
-          adresse: 'Ouagadougou',
-          montant: '1500',
-        );
-      }
-    } catch (e) {
-      debugPrint('Erreur création commande dans ListeLivreursScreen: $e');
+  IconData _iconeType(TypeService? type) {
+    switch (type) {
+      case TypeService.livraisonColis: return Icons.shopping_bag_rounded;
+      case TypeService.envoiColis:     return Icons.send_rounded;
+      case TypeService.chauffeur:      return Icons.drive_eta_rounded;
+      case TypeService.coursierPied:   return Icons.directions_walk_rounded;
+      case null:                       return Icons.delivery_dining_rounded;
     }
+  }
 
-    if (!mounted) return;
-    Navigator.pop(context); // Ferme le dialog d'envoi
-
-    // Afficher que la demande est en attente du livreur
-    showDialog(
-      context: context,
-      builder: (_) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text(
-          'Demande envoyée ! ⏳',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            color: Color(0xFF2979FF),
-          ),
-        ),
-        content: Text(
-          'Votre demande a bien été notifiée à ${livreur.nom}. Vous recevrez une alerte dès qu\'il acceptera la course.',
-        ),
-        actions: [
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF2979FF),
-            ),
-            onPressed: () {
-              Navigator.pop(context); // Ferme le dialog
-              Navigator.pop(context); // Retour à l'accueil
-            },
-            child: const Text(
-              'Retour à l\'accueil',
-              style: TextStyle(color: Colors.white),
-            ),
-          ),
-        ],
-      ),
-    );
+  Color _couleurActeur(_ActeurCarte a) {
+    if (!a.disponible) return Colors.grey;
+    if (_typeFiltre != null) return _couleurType(_typeFiltre);
+    if (a.capacites.contains(TypeService.chauffeur)) return const Color(0xFF00897B);
+    if (a.capacites.contains(TypeService.coursierPied)) return _orange;
+    return _blue;
   }
 
   @override
   Widget build(BuildContext context) {
+    final acteursFiltres = _acteursFiltres;
+    final couleur = _couleurType(_typeFiltre);
+
     return Scaffold(
-      extendBodyBehindAppBar: true,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: Padding(
-          padding: const EdgeInsets.all(8.0),
-          child: Container(
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              shape: BoxShape.circle,
-            ),
-            child: IconButton(
-              icon: const Icon(Icons.arrow_back, color: Colors.black),
-              onPressed: () => Navigator.pop(context),
-            ),
+      backgroundColor: Colors.white,
+      body: Stack(children: [
+
+        // ── Grande carte OSM ──────────────────────────────────
+        FlutterMap(
+          mapController: _mapController,
+          options: MapOptions(
+            initialCenter: _positionClient,
+            initialZoom: 13,
+            onTap: (_, __) => setState(() => _acteurSelectionne = null),
           ),
+          children: [
+            TileLayer(
+              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+              userAgentPackageName: 'com.example.godeliver_2026'),
+            MarkerLayer(markers: [
+              // Position client
+              Marker(point: _positionClient, width: 44, height: 44,
+                child: Container(
+                  decoration: BoxDecoration(color: _blue, shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 3),
+                      boxShadow: [BoxShadow(color: _blue.withOpacity(0.4), blurRadius: 10)]),
+                  child: const Icon(Icons.person, color: Colors.white, size: 22))),
+
+              // Acteurs
+              ...acteursFiltres.map((a) {
+                final couleurA = _couleurActeur(a);
+                final isSelected = _acteurSelectionne?.id == a.id;
+                return Marker(
+                  point: a.position, width: 50, height: 50,
+                  child: GestureDetector(
+                    onTap: () => setState(() =>
+                        _acteurSelectionne = isSelected ? null : a),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      decoration: BoxDecoration(
+                        color: couleurA, shape: BoxShape.circle,
+                        border: Border.all(
+                            color: isSelected ? Colors.yellow : Colors.white,
+                            width: isSelected ? 3 : 2),
+                        boxShadow: [BoxShadow(
+                            color: couleurA.withOpacity(isSelected ? 0.6 : 0.3),
+                            blurRadius: isSelected ? 16 : 8)]),
+                      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                        Icon(_iconeType(a.capacites.isNotEmpty ? a.capacites.first : null),
+                            color: Colors.white, size: 18),
+                        if (!a.disponible)
+                          Container(width: 6, height: 6,
+                              decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle)),
+                      ])),
+                  ));
+              }),
+            ]),
+          ]),
+
+        // ── AppBar flottante ──────────────────────────────────
+        Positioned(top: 0, left: 0, right: 0,
+          child: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Row(children: [
+                GestureDetector(
+                  onTap: () => Navigator.pop(context),
+                  child: Container(width: 40, height: 40,
+                    decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle,
+                        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 8)]),
+                    child: const Icon(Icons.arrow_back_ios_new_rounded, size: 18))),
+                const SizedBox(width: 12),
+                Expanded(child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12),
+                      boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 8)]),
+                  child: Row(children: [
+                    Icon(Icons.location_searching_rounded, color: couleur, size: 16),
+                    const SizedBox(width: 8),
+                    Text('${_acteursDisponibles.length} acteur(s) disponible(s)',
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: couleur)),
+                    const Spacer(),
+                    Container(width: 8, height: 8,
+                        decoration: BoxDecoration(shape: BoxShape.circle,
+                            color: _typeFiltre == null ? _blue : couleur)),
+                  ]))),
+              ]))),
         ),
-        title: _isSearchExpanded
-            ? Container(
-                height: 40,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.1),
-                      blurRadius: 10,
-                    ),
-                  ],
-                ),
-                child: TextField(
-                  controller: _rechercheController,
-                  autofocus: true,
-                  onChanged: (val) => setState(() => _recherche = val),
-                  style: const TextStyle(color: Colors.black, fontSize: 13),
-                  decoration: InputDecoration(
-                    hintText: 'Rechercher un quartier, un livreur...',
-                    hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 12),
-                    prefixIcon: const Icon(Icons.search, color: Colors.grey, size: 16),
-                    border: InputBorder.none,
-                    contentPadding: const EdgeInsets.symmetric(vertical: 10),
-                  ),
-                ),
-              )
-            : Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.1),
-                      blurRadius: 10,
-                    ),
-                  ],
-                ),
-                child: const Text(
-                  'Livreurs à proximité',
-                  style: TextStyle(
-                    color: Colors.black,
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-        centerTitle: true,
-        actions: [
-          Padding(
-            padding: const EdgeInsets.all(8.0),
-            child: Container(
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                shape: BoxShape.circle,
-              ),
-              child: IconButton(
-                icon: Icon(
-                  _isSearchExpanded ? Icons.close : Icons.search,
-                  color: Colors.black,
-                  size: 20,
-                ),
-                onPressed: () {
-                  setState(() {
-                    if (_isSearchExpanded) {
-                      _isSearchExpanded = false;
-                      _recherche = '';
-                      _rechercheController.clear();
-                    } else {
-                      _isSearchExpanded = true;
-                    }
-                  });
-                },
-              ),
-            ),
-          ),
-        ],
-      ),
-      body: Stack(
-        children: [
-          FlutterMap(
-            mapController: _mapController,
-            options: const MapOptions(
-              initialCenter: LatLng(12.3681, -1.5275), // Ouagadougou
-              initialZoom: 13.5,
-            ),
-            children: [
-              TileLayer(
-                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                userAgentPackageName: 'com.godeliver.app',
-              ),
-              MarkerLayer(
-                markers: _livreursFiltres.map((livreur) {
-                  final isSelected = _livreurSelectionne?.id == livreur.id;
-                  return Marker(
-                    point: livreur.position,
-                    width: isSelected ? 60 : 40,
-                    height: isSelected ? 60 : 40,
-                    child: GestureDetector(
-                      onTap: () => _selectionnerLivreur(livreur),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 300),
-                        curve: Curves.elasticOut,
-                        decoration: BoxDecoration(
-                          color: livreur.disponible
-                              ? const Color(0xFF2979FF)
-                              : Colors.grey,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white, width: 2),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.2),
-                              blurRadius: 6,
-                              offset: const Offset(0, 3),
-                            ),
-                          ],
-                        ),
-                        child: Icon(
-                          Icons.motorcycle,
-                          color: Colors.white,
-                          size: isSelected ? 30 : 20,
-                        ),
-                      ),
-                    ),
-                  );
-                }).toList(),
-              ),
-            ],
-          ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton(
-        backgroundColor: Colors.white,
-        child: const Icon(Icons.my_location, color: Colors.black),
-        onPressed: () {
-          _mapController.move(const LatLng(12.3681, -1.5275), 13.5);
-        },
-      ),
+
+        // ── Fiche acteur sélectionné ──────────────────────────
+        if (_acteurSelectionne != null)
+          Positioned(top: 80, left: 16, right: 16,
+            child: _buildFicheActeur(_acteurSelectionne!)),
+
+        // ── Légende ───────────────────────────────────────────
+        Positioned(right: 16, top: 100,
+          child: Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12),
+                boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 8)]),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              _legendeItem(Colors.blue, 'Vous'),
+              const SizedBox(height: 6),
+              _legendeItem(_blue, 'Livreur colis'),
+              const SizedBox(height: 6),
+              _legendeItem(const Color(0xFF00897B), 'Chauffeur'),
+              const SizedBox(height: 6),
+              _legendeItem(_orange, 'Coursier pied'),
+              const SizedBox(height: 6),
+              _legendeItem(Colors.grey, 'Occupé'),
+            ]))),
+
+        // ── Panel bas : filtre + bouton ───────────────────────
+        // ── Filtres flottants en haut ─────────────────────────
+        Positioned(top: 70, left: 16, right: 16,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: Colors.white.withOpacity(0.88),
+              borderRadius: BorderRadius.circular(14),
+              boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 10)]),
+            child: Row(children: [
+              Expanded(child: _filtreChip(null, 'Tous', Icons.apps_rounded)),
+              const SizedBox(width: 8),
+              Expanded(child: _filtreChip(TypeService.livraisonColis, 'Livraison', Icons.delivery_dining_rounded)),
+              const SizedBox(width: 8),
+              Expanded(child: _filtreChip(TypeService.chauffeur, 'Chauffeur', Icons.drive_eta_rounded)),
+            ]))),
+        // ── Bouton bas flottant ───────────────────────────────
+        Positioned(bottom: 24, left: 16, right: 16,
+          child: ElevatedButton.icon(
+            onPressed: _typeFiltre == null
+                ? () => _afficherChoixType()
+                : () => _faireUneDemande(_typeFiltre!),
+            icon: Icon(_iconeType(_typeFiltre), color: Colors.white, size: 20),
+            label: Text(
+              _typeFiltre == null ? 'Faire une demande de service'
+                  : _typeFiltre == TypeService.livraisonColis ? 'Demander une livraison'
+                  : 'Rechercher un chauffeur',
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: couleur,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                padding: const EdgeInsets.symmetric(vertical: 14), elevation: 4))),
+      ]),
     );
+  }
+
+  Widget _filtreChip(TypeService? type, String label, IconData icon) {
+    final selected = _typeFiltre == type;
+    final couleur = _couleurType(type);
+    return GestureDetector(
+      onTap: () => setState(() { _typeFiltre = type; _acteurSelectionne = null; }),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? couleur.withOpacity(0.12) : Colors.grey.shade100,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: selected ? couleur : Colors.grey.shade300, width: selected ? 2 : 1)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(icon, size: 16, color: selected ? couleur : Colors.grey),
+          const SizedBox(width: 6),
+          Text(label, style: TextStyle(fontSize: 12, fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+              color: selected ? couleur : Colors.grey.shade600)),
+        ])));
+  }
+
+  Widget _buildFicheActeur(_ActeurCarte a) {
+    final couleurA = _couleurActeur(a);
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16),
+          boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.12), blurRadius: 16)]),
+      child: Row(children: [
+        CircleAvatar(radius: 28, backgroundColor: couleurA.withOpacity(0.1),
+            child: Icon(_iconeType(a.capacites.isNotEmpty ? a.capacites.first : null),
+                color: couleurA, size: 28)),
+        const SizedBox(width: 12),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(a.nom, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+          Row(children: [
+            const Icon(Icons.star_rounded, color: _orange, size: 14),
+            Text(' ${a.note} • ${a.missions} missions', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+          ]),
+          Text(a.vehicule, style: TextStyle(fontSize: 11, color: couleurA, fontWeight: FontWeight.w500)),
+          Wrap(spacing: 4, children: a.capacites.map((c) =>
+            Container(margin: const EdgeInsets.only(top: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(color: _couleurType(c).withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
+              child: Text(_labelType(c), style: TextStyle(fontSize: 10, color: _couleurType(c), fontWeight: FontWeight.w600)))
+          ).toList()),
+        ])),
+        Column(children: [
+          Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+                color: a.disponible ? _green.withOpacity(0.1) : Colors.grey.shade100,
+                borderRadius: BorderRadius.circular(10)),
+            child: Text(a.disponible ? 'Dispo' : 'Occupé',
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold,
+                    color: a.disponible ? _green : Colors.grey))),
+          const SizedBox(height: 8),
+          if (a.disponible)
+            ElevatedButton(
+              onPressed: () => _faireUneDemande(
+                  _typeFiltre ?? (a.capacites.isNotEmpty ? a.capacites.first : TypeService.livraisonColis)),
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: couleurA, minimumSize: const Size(70, 32),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)), elevation: 0),
+              child: const Text('Choisir', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold))),
+        ]),
+      ]));
+  }
+
+  Widget _legendeItem(Color couleur, String label) {
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      Container(width: 10, height: 10, decoration: BoxDecoration(color: couleur, shape: BoxShape.circle)),
+      const SizedBox(width: 4),
+      Text(label, style: const TextStyle(fontSize: 10, color: Colors.black87)),
+    ]);
+  }
+
+  void _afficherChoixType() {
+    showModalBottomSheet(context: context, backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => Padding(padding: const EdgeInsets.all(24),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Container(width: 40, height: 4,
+              decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2))),
+          const SizedBox(height: 16),
+          const Text('Quel type de service ?', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+          const SizedBox(height: 16),
+          ...TypeService.values.map((t) => ListTile(
+            leading: Container(padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(color: _couleurType(t).withOpacity(0.1), borderRadius: BorderRadius.circular(10)),
+              child: Icon(_iconeType(t), color: _couleurType(t), size: 22)),
+            title: Text(_labelType(t), style: const TextStyle(fontWeight: FontWeight.w600)),
+            trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14),
+            onTap: () { Navigator.pop(ctx); _faireUneDemande(t); })),
+        ])));
+  }
+
+  void _faireUneDemande(TypeService type) {
+    if (type == TypeService.livraisonColis) {
+      _afficherSousTypes();
+    } else {
+      Navigator.push(context, MaterialPageRoute(
+          builder: (_) => NouvelleDemandeLivraisonScreen(typeService: type)));
+    }
+  }
+
+  void _afficherSousTypes() {
+    showModalBottomSheet(
+      context: context, backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2))),
+          const SizedBox(height: 16),
+          const Text('Quel type de livraison ?', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+          const SizedBox(height: 16),
+          _sousTypeItem(ctx, TypeService.livraisonColis, 'Me faire livrer un colis', Icons.shopping_bag_rounded, _blue),
+          const SizedBox(height: 10),
+          _sousTypeItem(ctx, TypeService.envoiColis, 'Envoyer un colis', Icons.send_rounded, const Color(0xFF7C3AED)),
+          const SizedBox(height: 10),
+          _sousTypeItem(ctx, TypeService.coursierPied, 'Coursier a pied', Icons.directions_walk_rounded, _orange),
+          const SizedBox(height: 16),
+        ])));
+  }
+
+  Widget _sousTypeItem(BuildContext ctx, TypeService type, String label, IconData icon, Color couleur) {
+    return GestureDetector(
+      onTap: () { Navigator.pop(ctx); Navigator.push(context, MaterialPageRoute(builder: (_) => NouvelleDemandeLivraisonScreen(typeService: type))); },
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(color: couleur.withOpacity(0.06), borderRadius: BorderRadius.circular(12), border: Border.all(color: couleur.withOpacity(0.2))),
+        child: Row(children: [
+          Icon(icon, color: couleur, size: 22),
+          const SizedBox(width: 12),
+          Text(label, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: couleur)),
+          const Spacer(),
+          Icon(Icons.arrow_forward_ios_rounded, size: 14, color: couleur),
+        ])));
+  }
+
+  String _labelType(TypeService type) {
+    switch (type) {
+      case TypeService.livraisonColis: return 'Livraison colis';
+      case TypeService.envoiColis:     return 'Envoi de colis';
+      case TypeService.chauffeur:      return 'Chauffeur';
+      case TypeService.coursierPied:   return 'Coursier a pied';
+    }
   }
 }
