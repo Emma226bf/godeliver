@@ -6,6 +6,7 @@ import 'panier_screen.dart';
 import '../../models/product.dart';
 import 'favoris_screen.dart';
 import 'detail_boutique_screen.dart';
+import '../../utils/responsive_utils.dart';
 
 class DetailProduitScreen extends StatefulWidget {
   final String productName;
@@ -443,7 +444,7 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
 
   Widget _buildImageCarousel() {
     return SizedBox(
-      height: 300,
+      height: R.imgH(context, 0.35, min: 200, max: 380),
       width: double.infinity,
       child: Stack(
         children: [

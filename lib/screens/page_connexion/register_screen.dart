@@ -4,6 +4,7 @@ import 'inscription_livreur_screen.dart';
 import 'inscription_vendeur_screen.dart';
 import '../email_confirmation_screen.dart';
 import '../../widgets/Politique _de_confidentialité.dart';
+import '../../utils/responsive_utils.dart';
 
 enum UserRole { acheteur, clientVendeur, livreur }
 
@@ -277,7 +278,10 @@ class _RegisterScreenState extends State<RegisterScreen>
           ),
         ],
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 36),
+      padding: EdgeInsets.symmetric(
+        horizontal: R.px(context, 32, min: 16, max: 40),
+        vertical: R.py(context, 36, min: 20, max: 44),
+      ),
       child: Form(
         key: _formKey,
         child: Column(

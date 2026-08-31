@@ -412,15 +412,17 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               .map((i) => '${i.quantity}x ${i.name}')
               .join(', '),
           'articles': widget.items
-              .map((i) => {
-                    'name': i.name,
-                    'quantity': i.quantity,
-                    'price': i.price,
-                    if (i.productId != null) 'product_id': i.productId,
-                    if (i.productId != null) 'productId': i.productId,
-                    if (i.shopId != null || resolvedShopId != null)
-                      'shop_id': i.shopId ?? resolvedShopId,
-                  })
+              .map(
+                (i) => {
+                  'name': i.name,
+                  'quantity': i.quantity,
+                  'price': i.price,
+                  if (i.productId != null) 'product_id': i.productId,
+                  if (i.productId != null) 'productId': i.productId,
+                  if (i.shopId != null || resolvedShopId != null)
+                    'shop_id': i.shopId ?? resolvedShopId,
+                },
+              )
               .toList(),
           'montant': _grandTotal,
           'montant_total': _grandTotal,
@@ -449,7 +451,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               type: NotifType.nouvelleDemande,
               referenceId: orderId,
             );
-            debugPrint('🔔 Notification envoyée au vendeur: $resolvedVendeurId');
+            debugPrint(
+              '🔔 Notification envoyée au vendeur: $resolvedVendeurId',
+            );
           } catch (e) {
             debugPrint('⚠️ Erreur notification vendeur: $e');
           }
@@ -478,11 +482,18 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         // ─── Décrémenter le stock si applicable ──────────────────────────────
         for (final item in widget.items) {
           if (item.productId != null) {
-            debugPrint('📦 Décrément stock: ${item.productId} -${item.quantity}');
-            await SupabaseService.decrementStock(item.productId!, item.quantity);
+            debugPrint(
+              '📦 Décrément stock: ${item.productId} -${item.quantity}',
+            );
+            await SupabaseService.decrementStock(
+              item.productId!,
+              item.quantity,
+            );
             debugPrint('✅ Stock décrémenté pour ${item.name}');
           } else {
-            debugPrint('⚠️ productId NULL pour ${item.name} — décrément ignoré');
+            debugPrint(
+              '⚠️ productId NULL pour ${item.name} — décrément ignoré',
+            );
           }
         }
 
@@ -493,7 +504,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         globalCartItems.clear();
         success = true;
       } else {
-        throw Exception('Utilisateur non authentifié. Veuillez vous reconnecter.');
+        throw Exception(
+          'Utilisateur non authentifié. Veuillez vous reconnecter.',
+        );
       }
     } catch (e) {
       debugPrint('❌ Erreur _placeOrder: $e');

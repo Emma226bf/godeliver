@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../services/alert_media_service.dart';
+import '../../utils/responsive_utils.dart';
 
 class AcceptationLivraisonScreen extends StatefulWidget {
   final String orderId;
@@ -200,8 +201,8 @@ class _AcceptationLivraisonScreenState extends State<AcceptationLivraisonScreen>
                 children: [
                   // Cercle de fond
                   SizedBox(
-                    width: 110,
-                    height: 110,
+                    width: R.avatarR(context, 55) * 2,
+                    height: R.avatarR(context, 55) * 2,
                     child: CircularProgressIndicator(
                       value: 1.0,
                       strokeWidth: 6,
@@ -212,8 +213,8 @@ class _AcceptationLivraisonScreenState extends State<AcceptationLivraisonScreen>
                   ),
                   // Cercle de progression actif
                   SizedBox(
-                    width: 110,
-                    height: 110,
+                    width: R.avatarR(context, 55) * 2,
+                    height: R.avatarR(context, 55) * 2,
                     child: CircularProgressIndicator(
                       value: progress,
                       strokeWidth: 6,

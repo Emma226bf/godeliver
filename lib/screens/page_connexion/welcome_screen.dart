@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'login_screen.dart';
 import 'register_screen.dart';
 import '../page_acheteur/home_acheteur_screen.dart';
+import '../../utils/responsive_utils.dart';
 
 class WelcomeScreen extends StatefulWidget {
   const WelcomeScreen({super.key});
@@ -140,12 +141,12 @@ class _WelcomeScreenState extends State<WelcomeScreen>
 
                               // Carte des boutons
                               Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 24.0),
+                                padding: EdgeInsets.symmetric(horizontal: R.px(context, 24)),
                                 child: Container(
                                   width: double.infinity,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 24,
-                                    vertical: 28,
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: R.px(context, 24),
+                                    vertical: R.py(context, 28, min: 16, max: 36),
                                   ),
                                   decoration: BoxDecoration(
                                     color: Colors.white.withOpacity(0.92),
@@ -163,7 +164,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                                       // ── Bouton principal : Commencer ──
                                       SizedBox(
                                         width: double.infinity,
-                                        height: 48,
+                                        height: R.buttonH(context),
                                         child: DecoratedBox(
                                           decoration: BoxDecoration(
                                             gradient: const LinearGradient(
@@ -218,7 +219,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                                       // ── Bouton secondaire : J'ai déjà un compte ──
                                       SizedBox(
                                         width: double.infinity,
-                                        height: 48,
+                                        height: R.buttonH(context),
                                         child: OutlinedButton(
                                           onPressed: () {
                                             Navigator.push(

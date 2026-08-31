@@ -21,6 +21,7 @@ import 'commandes_acheteur_screen.dart';
 import '../page_livreur/nouvelle_livraison_screen.dart';
 import 'liste_boutiques_screen.dart';
 import '../../widgets/institutional_banner_carousel.dart';
+import '../../utils/responsive_utils.dart';
 
 // ─── Catalogue ───────────────────────────────────────────────────────────────
 List<Product> buildCatalogueAcheteurDemo() {
@@ -930,7 +931,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
     return Column(
       children: [
         SizedBox(
-          height: 148,
+          height: R.imgH(context, 0.175, min: 120, max: 200),
           child: PageView.builder(
             controller: _bannerCtrl,
             itemCount: _banners.length,

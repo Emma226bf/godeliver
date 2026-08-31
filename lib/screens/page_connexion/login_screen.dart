@@ -8,6 +8,7 @@ import '../page_vendeur/home_vendeur_screen.dart';
 import '../page_acheteur/home_acheteur_screen.dart';
 import '../admin_dashboard_screen.dart';
 import '../page_admin/super_admin_dashboard_screen.dart';
+import '../../utils/responsive_utils.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -374,7 +375,10 @@ class _LoginScreenState extends State<LoginScreen>
           ),
         ],
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
+      padding: EdgeInsets.symmetric(
+        horizontal: R.px(context, 28, min: 16, max: 36),
+        vertical: R.py(context, 32, min: 20, max: 40),
+      ),
       child: Form(
         key: _formKey,
         child: Column(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../services/supabase_service.dart';
 import '../../services/abonnement_service.dart';
 import 'detail_produit_screen.dart';
+import '../../utils/responsive_utils.dart';
 
 class DetailBoutiqueScreen extends StatefulWidget {
   final String boutiqueId;
@@ -254,7 +255,7 @@ class _DetailBoutiqueScreenState extends State<DetailBoutiqueScreen> {
                     alignment: Alignment.center,
                     children: [
                       Container(
-                        height: 150,
+                        height: R.imgH(context, 0.19, min: 110, max: 220),
                         width: double.infinity,
                         decoration: BoxDecoration(
                           color: Colors.grey.shade900,

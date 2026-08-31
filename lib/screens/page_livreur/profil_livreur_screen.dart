@@ -18,6 +18,7 @@ import '../../services/app_settings.dart';
 import '../../l10n/translations.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/language_theme_settings_widget.dart';
+import '../../utils/responsive_utils.dart';
 
 class ProfilLivreurScreen extends StatefulWidget {
   const ProfilLivreurScreen({super.key});
@@ -443,7 +444,7 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
             ClipPath(
               clipper: _HeaderCurveClipper(),
               child: Container(
-                height: 240, width: double.infinity,
+                height: R.imgH(context, 0.29, min: 180, max: 300), width: double.infinity,
                 decoration: const BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topLeft, end: Alignment.bottomRight,
@@ -483,7 +484,7 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
               child: GestureDetector(
                 onTap: _pickAndUploadAvatar,
                 child: Stack(children: [
-                  Container(width: 120, height: 120,
+                  Container(width: R.avatarR(context, 60) * 2, height: R.avatarR(context, 60) * 2,
                     decoration: BoxDecoration(shape: BoxShape.circle,
                         border: Border.all(color: _card, width: 4),
                         boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 12, offset: const Offset(0, 4))]),

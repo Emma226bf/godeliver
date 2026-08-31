@@ -16,7 +16,8 @@ class CommandeVendeur {
   final String heure;
   final String date;
   final String codePin;
-  String statut; // 'en_attente' | 'acceptee' | 'en_attente_recuperation' | 'livreur_present' | 'livre' | 'refusee'
+  String
+  statut; // 'en_attente' | 'acceptee' | 'en_attente_recuperation' | 'livreur_present' | 'livre' | 'refusee'
 
   CommandeVendeur({
     required this.id,
@@ -55,12 +56,27 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
 
   List<CommandeVendeur> get _enAttente =>
       _commandes.where((c) => c.statut == 'en_attente').toList();
-  List<CommandeVendeur> get _acceptees =>
-      _commandes.where((c) => c.statut == 'acceptee' || c.statut == 'en_attente_recuperation' || c.statut == 'livreur_present').toList();
-  List<CommandeVendeur> get _remises =>
-      _commandes.where((c) => c.statut == 'en_cours' || c.statut == 'remis_au_livreur' || c.statut == 'livre' || c.statut == 'terminee' || c.statut == 'termine').toList();
-  List<CommandeVendeur> get _refusees =>
-      _commandes.where((c) => c.statut == 'refusee' || c.statut == 'annule').toList();
+  List<CommandeVendeur> get _acceptees => _commandes
+      .where(
+        (c) =>
+            c.statut == 'acceptee' ||
+            c.statut == 'en_attente_recuperation' ||
+            c.statut == 'livreur_present',
+      )
+      .toList();
+  List<CommandeVendeur> get _remises => _commandes
+      .where(
+        (c) =>
+            c.statut == 'en_cours' ||
+            c.statut == 'remis_au_livreur' ||
+            c.statut == 'livre' ||
+            c.statut == 'terminee' ||
+            c.statut == 'termine',
+      )
+      .toList();
+  List<CommandeVendeur> get _refusees => _commandes
+      .where((c) => c.statut == 'refusee' || c.statut == 'annule')
+      .toList();
 
   // Stream subscription for real‑time orders
   StreamSubscription<List<Map<String, dynamic>>>? _orderSubscription;
@@ -113,7 +129,9 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
           for (final row in data) {
             final boutique = row['nom_boutique']?.toString();
             // Filtrer : garder les commandes de la boutique du vendeur
-            if (_mesBoutiqueIds.isNotEmpty && boutique != null && !_mesBoutiqueIds.contains(boutique)) {
+            if (_mesBoutiqueIds.isNotEmpty &&
+                boutique != null &&
+                !_mesBoutiqueIds.contains(boutique)) {
               continue;
             }
 
@@ -122,7 +140,8 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
             List<dynamic>? articles;
             if (rawArticles is List) {
               articles = rawArticles;
-            } else if (rawArticles is String && rawArticles.trim().startsWith('[')) {
+            } else if (rawArticles is String &&
+                rawArticles.trim().startsWith('[')) {
               try {
                 final decoded = jsonDecode(rawArticles.trim());
                 if (decoded is List) articles = decoded;
@@ -132,11 +151,15 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
             if (articles != null && articles.isNotEmpty) {
               final first = articles[0];
               if (first is Map) {
-                produit = first['name']?.toString() ?? first['nom']?.toString() ?? produit;
+                produit =
+                    first['name']?.toString() ??
+                    first['nom']?.toString() ??
+                    produit;
               } else if (first is String) {
                 produit = first;
               }
-            } else if (row['nature_colis'] != null && row['nature_colis'].toString().trim().isNotEmpty) {
+            } else if (row['nature_colis'] != null &&
+                row['nature_colis'].toString().trim().isNotEmpty) {
               produit = row['nature_colis'].toString();
             } else if (rawArticles is String && rawArticles.trim().isNotEmpty) {
               produit = rawArticles.toString();
@@ -159,7 +182,9 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
             final String rawId = row['id']?.toString() ?? '';
             final String displayId = numCmd.isNotEmpty
                 ? numCmd
-                : (rawId.length > 8 ? 'GD-${rawId.substring(0, 8).toUpperCase()}' : rawId);
+                : (rawId.length > 8
+                      ? 'GD-${rawId.substring(0, 8).toUpperCase()}'
+                      : rawId);
 
             loaded.add(
               CommandeVendeur(
@@ -168,10 +193,14 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
                 nomAcheteur: row['acheteur_nom']?.toString() ?? '',
                 produit: produit,
                 quantite: row['quantite'] as int? ?? 1,
-                montantTotal: (row['montant_total'] ?? row['montant'] ?? 0) as int,
+                montantTotal:
+                    (row['montant_total'] ?? row['montant'] ?? 0) as int,
                 heure: heureStr,
                 date: dateStr,
-                codePin: row['code_pin']?.toString() ?? row['code_confirmation']?.toString() ?? '',
+                codePin:
+                    row['code_pin']?.toString() ??
+                    row['code_confirmation']?.toString() ??
+                    '',
                 statut: row['statut']?.toString() ?? 'en_attente',
               ),
             );
@@ -185,8 +214,6 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
           }
         });
   }
-
-
 
   void _accepterCommande(CommandeVendeur cmd) {
     showDialog(
@@ -225,14 +252,14 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
               try {
                 await SupabaseService.client
                     .from('livraisons')
-                    .update({
-                      'statut': 'acceptee',
-                    })
+                    .update({'statut': 'acceptee'})
                     .eq('id', cmd.id);
               } catch (e) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: Text('Erreur lors de la mise à jour du statut: $e'),
+                    content: Text(
+                      'Erreur lors de la mise à jour du statut: $e',
+                    ),
                     backgroundColor: Colors.red,
                   ),
                 );
@@ -328,19 +355,27 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
             onPressed: () async {
               Navigator.pop(context);
               try {
-                await SupabaseService.client.from('livraisons').update({'statut': 'refusee', 'note_refus': raisonCtrl.text}).eq('id', cmd.id);
+                await SupabaseService.client
+                    .from('livraisons')
+                    .update({
+                      'statut': 'refusee',
+                      'note_refus': raisonCtrl.text,
+                    })
+                    .eq('id', cmd.id);
               } catch (e) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: Text('Erreur lors de la mise à jour du statut: $e'),
+                    content: Text(
+                      'Erreur lors de la mise à jour du statut: $e',
+                    ),
                     backgroundColor: Colors.red,
                   ),
                 );
                 return;
               }
               setState(() => cmd.statut = 'refusee');
-    // Switch to Refused tab
-    _tabController.animateTo(2);
+              // Switch to Refused tab
+              _tabController.animateTo(2);
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Row(
@@ -379,7 +414,9 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
       barrierDismissible: false,
       builder: (_) => StatefulBuilder(
         builder: (ctx, setLocal) => Dialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(
@@ -395,20 +432,32 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
                     ),
                     borderRadius: BorderRadius.circular(16),
                   ),
-                  child: const Icon(Icons.delivery_dining_rounded, color: Colors.white, size: 32),
+                  child: const Icon(
+                    Icons.delivery_dining_rounded,
+                    color: Colors.white,
+                    size: 32,
+                  ),
                 ),
                 const SizedBox(height: 16),
 
                 // Titre
                 const Text(
                   'Le livreur est là !',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1A1A2E)),
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF1A1A2E),
+                  ),
                 ),
                 const SizedBox(height: 6),
                 Text(
                   'Le livreur veut récupérer la commande ${cmd.numeroCommande}.\nEntrez le code de récupération pour valider la remise.',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 13, color: Color(0xFF6B7280), height: 1.5),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: Color(0xFF6B7280),
+                    height: 1.5,
+                  ),
                 ),
                 const SizedBox(height: 20),
 
@@ -428,27 +477,39 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
                   decoration: InputDecoration(
                     counterText: '',
                     hintText: '• • • • •',
-                    hintStyle: const TextStyle(letterSpacing: 8, color: Color(0xFFCBD5E1), fontSize: 22),
+                    hintStyle: const TextStyle(
+                      letterSpacing: 8,
+                      color: Color(0xFFCBD5E1),
+                      fontSize: 22,
+                    ),
                     filled: true,
-                    fillColor: codeErreur ? const Color(0xFFFEF2F2) : const Color(0xFFF8FAFF),
+                    fillColor: codeErreur
+                        ? const Color(0xFFFEF2F2)
+                        : const Color(0xFFF8FAFF),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
                       borderSide: BorderSide(
-                        color: codeErreur ? Colors.red : const Color(0xFFE2E8F0),
+                        color: codeErreur
+                            ? Colors.red
+                            : const Color(0xFFE2E8F0),
                         width: codeErreur ? 2 : 1,
                       ),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
                       borderSide: BorderSide(
-                        color: codeErreur ? Colors.red : const Color(0xFFE2E8F0),
+                        color: codeErreur
+                            ? Colors.red
+                            : const Color(0xFFE2E8F0),
                         width: codeErreur ? 2 : 1,
                       ),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
                       borderSide: BorderSide(
-                        color: codeErreur ? Colors.red : const Color(0xFF6366F1),
+                        color: codeErreur
+                            ? Colors.red
+                            : const Color(0xFF6366F1),
                         width: 2,
                       ),
                     ),
@@ -458,7 +519,8 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
                         color: const Color(0xFF6B7280),
                         size: 20,
                       ),
-                      onPressed: () => setLocal(() => codeVisible = !codeVisible),
+                      onPressed: () =>
+                          setLocal(() => codeVisible = !codeVisible),
                     ),
                   ),
                   onChanged: (_) {
@@ -467,19 +529,24 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
                 ),
 
                 // Message d'erreur
-                if (codeErreur) ...
-                  [
-                    const SizedBox(height: 8),
-                    const Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.error_outline, color: Colors.red, size: 14),
-                        SizedBox(width: 4),
-                        Text('Code incorrect. Réessayez.',
-                            style: TextStyle(color: Colors.red, fontSize: 12, fontWeight: FontWeight.w600)),
-                      ],
-                    ),
-                  ],
+                if (codeErreur) ...[
+                  const SizedBox(height: 8),
+                  const Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.error_outline, color: Colors.red, size: 14),
+                      SizedBox(width: 4),
+                      Text(
+                        'Code incorrect. Réessayez.',
+                        style: TextStyle(
+                          color: Colors.red,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
 
                 const SizedBox(height: 24),
 
@@ -491,21 +558,41 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
                         onPressed: () => Navigator.pop(ctx),
                         style: OutlinedButton.styleFrom(
                           side: const BorderSide(color: Color(0xFFE2E8F0)),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                           padding: const EdgeInsets.symmetric(vertical: 13),
                         ),
-                        child: const Text('Annuler', style: TextStyle(color: Color(0xFF6B7280), fontWeight: FontWeight.bold)),
+                        child: const Text(
+                          'Annuler',
+                          style: TextStyle(
+                            color: Color(0xFF6B7280),
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                       ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: ElevatedButton.icon(
-                        icon: const Icon(Icons.check_circle_rounded, size: 18, color: Colors.white),
-                        label: const Text('Confirmer', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                        icon: const Icon(
+                          Icons.check_circle_rounded,
+                          size: 18,
+                          color: Colors.white,
+                        ),
+                        label: const Text(
+                          'Confirmer',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF6366F1),
                           elevation: 0,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                           padding: const EdgeInsets.symmetric(vertical: 13),
                         ),
                         onPressed: () async {
@@ -530,19 +617,30 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
                               SnackBar(
                                 content: const Row(
                                   children: [
-                                    Icon(Icons.check_circle, color: Colors.white, size: 18),
+                                    Icon(
+                                      Icons.check_circle,
+                                      color: Colors.white,
+                                      size: 18,
+                                    ),
                                     SizedBox(width: 10),
-                                    Text('Colis remis au livreur ! En cours d\'acheminement 🚴'),
+                                    Text(
+                                      'Colis remis au livreur ! En cours d\'acheminement 🚴',
+                                    ),
                                   ],
                                 ),
                                 backgroundColor: const Color(0xFF16A34A),
                                 behavior: SnackBarBehavior.floating,
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
                               ),
                             );
                           } catch (e) {
                             ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text('Erreur : $e'), backgroundColor: Colors.red),
+                              SnackBar(
+                                content: Text('Erreur : $e'),
+                                backgroundColor: Colors.red,
+                              ),
                             );
                           }
                         },
@@ -787,8 +885,12 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
   }) {
     final isAcceptee = cmd.statut == 'acceptee';
     final isEnAttenteRecup = cmd.statut == 'en_attente_recuperation';
-    final isEnCours = cmd.statut == 'en_cours' || cmd.statut == 'remis_au_livreur';
-    final isLivre = cmd.statut == 'livre' || cmd.statut == 'terminee' || cmd.statut == 'termine';
+    final isEnCours =
+        cmd.statut == 'en_cours' || cmd.statut == 'remis_au_livreur';
+    final isLivre =
+        cmd.statut == 'livre' ||
+        cmd.statut == 'terminee' ||
+        cmd.statut == 'termine';
     final isRefusee = cmd.statut == 'refusee' || cmd.statut == 'annule';
 
     final Color couleurStatut = isLivre
@@ -837,10 +939,7 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
             offset: const Offset(0, 3),
           ),
         ],
-        border: Border.all(
-          color: couleurStatut.withOpacity(0.2),
-          width: 1,
-        ),
+        border: Border.all(color: couleurStatut.withOpacity(0.2), width: 1),
       ),
       child: Column(
         children: [
@@ -1070,14 +1169,20 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
                     decoration: BoxDecoration(
                       color: const Color(0xFFF0F9FF),
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFF38BDF8).withValues(alpha: 0.4)),
+                      border: Border.all(
+                        color: const Color(0xFF38BDF8).withValues(alpha: 0.4),
+                      ),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Row(
                           children: [
-                            Icon(Icons.delivery_dining_rounded, size: 16, color: Color(0xFF0284C7)),
+                            Icon(
+                              Icons.delivery_dining_rounded,
+                              size: 16,
+                              color: Color(0xFF0284C7),
+                            ),
                             SizedBox(width: 6),
                             Text(
                               'Remise du produit au livreur',
@@ -1092,22 +1197,36 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
                         const SizedBox(height: 8),
                         const Text(
                           'Lorsque le livreur se présente pour récupérer le produit, appuyez sur le bouton ci-dessous et saisissez le code de récupération qu’il vous présente.',
-                          style: TextStyle(fontSize: 11, color: Color(0xFF64748B), height: 1.5),
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: Color(0xFF64748B),
+                            height: 1.5,
+                          ),
                         ),
                         const SizedBox(height: 12),
                         SizedBox(
                           width: double.infinity,
                           child: ElevatedButton.icon(
                             onPressed: () => _verifierRemise(cmd),
-                            icon: const Icon(Icons.lock_open_rounded, size: 16, color: Colors.white),
+                            icon: const Icon(
+                              Icons.lock_open_rounded,
+                              size: 16,
+                              color: Colors.white,
+                            ),
                             label: const Text(
                               'Le livreur est là — Valider la remise',
-                              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
+                              ),
                             ),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: const Color(0xFF6366F1),
                               elevation: 0,
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
                               padding: const EdgeInsets.symmetric(vertical: 12),
                             ),
                           ),

@@ -6,6 +6,7 @@ import 'checkout_screen.dart';
 import '../chat_screen.dart';
 
 import '../../services/supabase_service.dart';
+import '../../utils/responsive_utils.dart';
 
 // ─── Palette GoDeliver Premium ────────────────────────────────────────────────
 const _blue = Color(0xFF1A56DB);
@@ -597,7 +598,7 @@ class _PanierScreenState extends State<PanierScreen> {
       ),
       child: Container(
         margin: const EdgeInsets.only(bottom: 14),
-        height: 110,
+        height: R.imgH(context, 0.13, min: 90, max: 130),
         decoration: BoxDecoration(
           color: _white,
           borderRadius: BorderRadius.circular(20),
@@ -617,8 +618,8 @@ class _PanierScreenState extends State<PanierScreen> {
                 left: Radius.circular(20),
               ),
               child: SizedBox(
-                width: 100,
-                height: 110,
+                width: R.imgH(context, 0.13, min: 90, max: 130),
+                height: R.imgH(context, 0.13, min: 90, max: 130),
                 child: item.imageUrl != null
                     ? Image.network(
                         item.imageUrl!,
