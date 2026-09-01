@@ -108,7 +108,7 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
       case TypeService.livraisonColis: return Icons.shopping_bag_rounded;
       case TypeService.envoiColis:     return Icons.send_rounded;
       case TypeService.chauffeur:      return Icons.drive_eta_rounded;
-      case TypeService.coursierPied:   return Icons.directions_walk_rounded;
+      case TypeService.coursierPied:   return Icons.directions_bus_rounded;
       case null:                       return Icons.delivery_dining_rounded;
     }
   }
@@ -230,7 +230,7 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
               const SizedBox(height: 6),
               _legendeItem(const Color(0xFF00897B), 'Chauffeur'),
               const SizedBox(height: 6),
-              _legendeItem(_orange, 'Coursier pied'),
+              _legendeItem(_orange, 'Expédition gare'),
               const SizedBox(height: 6),
               _legendeItem(Colors.grey, 'Occupé'),
             ]))),
@@ -389,7 +389,7 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
           const SizedBox(height: 10),
           _sousTypeItem(ctx, TypeService.envoiColis, 'Envoyer un colis', Icons.send_rounded, const Color(0xFF7C3AED)),
           const SizedBox(height: 10),
-          _sousTypeItem(ctx, TypeService.coursierPied, 'Coursier a pied', Icons.directions_walk_rounded, _orange),
+          _sousTypeItem(ctx, TypeService.coursierPied, 'Expédition à la gare', Icons.directions_bus_rounded, _orange),
           const SizedBox(height: 16),
         ])));
   }
@@ -414,7 +414,7 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
       case TypeService.livraisonColis: return 'Livraison colis';
       case TypeService.envoiColis:     return 'Envoi de colis';
       case TypeService.chauffeur:      return 'Chauffeur';
-      case TypeService.coursierPied:   return 'Coursier a pied';
+      case TypeService.coursierPied:   return 'Expédition à la gare';
     }
   }
 }

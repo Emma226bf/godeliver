@@ -258,7 +258,7 @@ class DemandeService {
       case TypeService.livraisonColis: return 'Me faire livrer un colis';
       case TypeService.envoiColis:     return 'Envoyer un colis';
       case TypeService.chauffeur:      return 'Rechercher un chauffeur';
-      case TypeService.coursierPied:   return 'Coursier à pied';
+      case TypeService.coursierPied:   return 'Expédition à la gare';
     }
   }
 }

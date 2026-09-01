@@ -123,13 +123,13 @@ class _DemandeServicesScreenState extends State<DemandeServicesScreen> {
 
             _buildTuile(
               type: TypeService.coursierPied,
-              icon: Icons.directions_walk_rounded,
+              icon: Icons.directions_bus_rounded,
               gradient: const [Color(0xFFF59E0B), Color(0xFFEF4444)],
-              titre: appSettings.isFrench ? 'Coursier\nà pied' : 'On-foot\ncourier',
+              titre: appSettings.isFrench ? 'Expédition\nà la gare' : 'Station\nshipping',
               description: appSettings.isFrench
-                  ? 'Courses, commissions et livraisons courtes distances'
-                  : 'Errands, commissions and short-distance deliveries',
-              badge: appSettings.isFrench ? 'Rapide' : 'Fast',
+                  ? 'Dépôt, récupération et expédition de colis en gare'
+                  : 'Drop-off, pick-up and parcel shipping at the station',
+              badge: appSettings.isFrench ? 'Gare & Bus' : 'Station & Bus',
             ),
 
             const SizedBox(height: 32),
