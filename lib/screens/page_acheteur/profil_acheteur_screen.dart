@@ -1461,7 +1461,6 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Container(
         decoration: BoxDecoration(
-          color: _cardColor,
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
@@ -1471,7 +1470,12 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
             ),
           ],
         ),
-        child: Column(children: items),
+        child: Material(
+          color: _cardColor,
+          borderRadius: BorderRadius.circular(16),
+          clipBehavior: Clip.antiAlias,
+          child: Column(children: items),
+        ),
       ),
     );
   }

@@ -401,13 +401,13 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen> {
         ),
         const SizedBox(height: 14),
 
-        // ── Coursier à pied ──
+        // ── Expédition à la gare ──
         _carteCapacite(
-          icon: Icons.directions_walk_rounded,
+          icon: Icons.directions_bus_rounded,
           couleur: const Color(0xFFF59E0B),
-          titre: 'Coursier à pied',
-          description: 'Effectuez des courses, commissions et livraisons courtes distances '
-              'sans véhicule. Idéal pour les zones denses de Ouagadougou.',
+          titre: 'Expédition à la gare',
+          description: 'Effectuez des dépôts, réceptions et expéditions de colis en gare '
+              'routière ou ferroviaire. Idéal pour les liaisons interurbaines.',
           badge: 'Disponible immédiatement',
           badgeColor: _green,
           checked: _peutCoursierPied,
@@ -439,7 +439,7 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen> {
               const SizedBox(height: 8),
               if (_peutLivrerColis)  _recapCapacite('Livreur de colis', Icons.delivery_dining_rounded, _blue),
               if (_peutConduire)     _recapCapacite('Chauffeur (en attente de validation)', Icons.drive_eta_rounded, Colors.orange),
-              if (_peutCoursierPied) _recapCapacite('Coursier à pied', Icons.directions_walk_rounded, const Color(0xFFF59E0B)),
+              if (_peutCoursierPied) _recapCapacite('Expédition à la gare', Icons.directions_bus_rounded, const Color(0xFFF59E0B)),
             ])),
         ],
         const SizedBox(height: 20),
@@ -565,7 +565,7 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen> {
             _capaciteRecapLigne('Chauffeur', Icons.drive_eta_rounded, const Color(0xFF00897B), _peutConduire,
                 note: _peutConduire ? '(en attente validation permis)' : null),
             const SizedBox(height: 8),
-            _capaciteRecapLigne('Coursier à pied', Icons.directions_walk_rounded, const Color(0xFFF59E0B), _peutCoursierPied),
+            _capaciteRecapLigne('Expédition à la gare', Icons.directions_bus_rounded, const Color(0xFFF59E0B), _peutCoursierPied),
           ])),
 
         if (_erreur != null) ...[

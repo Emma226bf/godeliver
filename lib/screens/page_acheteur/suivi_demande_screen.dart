@@ -68,7 +68,7 @@ class _SuiviDemandeScreenState extends State<SuiviDemandeScreen>
       case TypeService.livraisonColis: return Icons.shopping_bag_rounded;
       case TypeService.envoiColis:     return Icons.send_rounded;
       case TypeService.chauffeur:      return Icons.drive_eta_rounded;
-      case TypeService.coursierPied:   return Icons.directions_walk_rounded;
+      case TypeService.coursierPied:   return Icons.directions_bus_rounded;
     }
   }
 
