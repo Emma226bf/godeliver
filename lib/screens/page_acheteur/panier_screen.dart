@@ -309,24 +309,52 @@ class _PanierScreenState extends State<PanierScreen> {
   }
 
   void _choisirLivreur() {
+    _afficherChoixModeReception();
+  }
+
+  void _afficherChoixModeReception() {
     showModalBottomSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _LivreurSheet(
-        livreurs: _livreursDisponibles,
-        livreurActuel: _livreur,
-        fmt: _fmt,
-        onChoix: (l) => setState(() => _livreur = l),
-        onContinuer: (l) {
-          setState(() => _livreur = l);
-          Navigator.pop(context);
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            _renseignerLivraison(l);
-          });
-        },
-      ),
-    );
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2))),
+          const SizedBox(height: 20),
+          const Text('Comment souhaitez-vous recevoir votre commande ?', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16), textAlign: TextAlign.center),
+          const SizedBox(height: 20),
+          Row(children: [
+            Expanded(child: GestureDetector(
+              onTap: () { Navigator.pop(ctx); showModalBottomSheet(context: context, isScrollControlled: true, backgroundColor: Colors.transparent, builder: (_) => _LivreurSheet(livreurs: _livreursDisponibles, livreurActuel: _livreur, fmt: _fmt, onChoix: (l) => setState(() => _livreur = l), onContinuer: (l) { setState(() => _livreur = l); Navigator.pop(context); WidgetsBinding.instance.addPostFrameCallback((_) { _renseignerLivraison(l); }); })); },
+              child: Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(color: const Color(0xFF1A56DB).withOpacity(0.08), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFF1A56DB), width: 2)),
+                child: Column(children: [
+                  const Icon(Icons.delivery_dining_rounded, color: Color(0xFF1A56DB), size: 36),
+                  const SizedBox(height: 8),
+                  const Text('Se faire livrer', style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF1A56DB), fontSize: 14)),
+                  const SizedBox(height: 4),
+                  const Text('Un livreur vous apporte la commande', style: TextStyle(fontSize: 11, color: Colors.grey), textAlign: TextAlign.center),
+                ])))),
+            const SizedBox(width: 12),
+            Expanded(child: GestureDetector(
+              onTap: () { Navigator.pop(ctx); ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Commande confirmee. Recuperez-la directement a la boutique avec votre code.'), backgroundColor: Color(0xFF00897B))); },
+              child: Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(color: const Color(0xFF00897B).withOpacity(0.08), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFF00897B), width: 2)),
+                child: Column(children: [
+                  const Icon(Icons.store_rounded, color: Color(0xFF00897B), size: 36),
+                  const SizedBox(height: 8),
+                  const Text('Retrait en boutique', style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF00897B), fontSize: 14)),
+                  const SizedBox(height: 4),
+                  const Text('Venez chercher votre commande vous-meme', style: TextStyle(fontSize: 11, color: Colors.grey), textAlign: TextAlign.center),
+                ])))),
+          ]),
+          const SizedBox(height: 20),
+        ])));
+  }
+  void _choisirLivreurOld() {
   }
 
   void _renseignerLivraison(LivreurProche l) {
@@ -967,7 +995,7 @@ class _PanierScreenState extends State<PanierScreen> {
                           const SizedBox(width: 8),
                           Text(
                             _livreur == null
-                                ? 'Choisir un livreur'
+                                ? 'Comment recevoir ma commande ?'
                                 : 'Infos de livraison →',
                             style: const TextStyle(
                               color: _white,
