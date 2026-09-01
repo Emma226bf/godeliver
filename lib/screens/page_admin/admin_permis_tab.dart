@@ -229,7 +229,7 @@ extension _AdminPermisTab on _AdminDashboardScreenState {
             ],
             if (item['peut_coursier_pied'] == true) ...[
               const SizedBox(width: 8),
-              _badgeCap('Coursier pied', Icons.directions_walk_rounded, const Color(0xFFF59E0B)),
+              _badgeCap('Expédition gare', Icons.directions_bus_rounded, const Color(0xFFF59E0B)),
             ],
           ])),
         const SizedBox(height: 12),

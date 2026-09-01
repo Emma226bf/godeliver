@@ -104,7 +104,7 @@ class _NouvelleDemandeLivraisonScreenState extends State<NouvelleDemandeLivraiso
       case TypeService.livraisonColis: return Icons.shopping_bag_rounded;
       case TypeService.envoiColis:     return Icons.send_rounded;
       case TypeService.chauffeur:      return Icons.drive_eta_rounded;
-      case TypeService.coursierPied:   return Icons.directions_walk_rounded;
+      case TypeService.coursierPied:   return Icons.directions_bus_rounded;
     }
   }
 
@@ -113,7 +113,7 @@ class _NouvelleDemandeLivraisonScreenState extends State<NouvelleDemandeLivraiso
       case TypeService.livraisonColis: return 'Me faire livrer un colis';
       case TypeService.envoiColis:     return 'Envoyer un colis';
       case TypeService.chauffeur:      return 'Rechercher un chauffeur';
-      case TypeService.coursierPied:   return 'Coursier à pied';
+      case TypeService.coursierPied:   return 'Expédition à la gare';
     }
   }
 
@@ -434,11 +434,11 @@ class _NouvelleDemandeLivraisonScreenState extends State<NouvelleDemandeLivraiso
         ],
 
         if (widget.typeService == TypeService.coursierPied) ...[
-          _sectionTitre('Nature de la mission'),
+          _sectionTitre('Nature du service'),
           _buildNature([
-            {'code': 'course_marche', 'label': 'Course au marche', 'icon': Icons.shopping_cart},
-            {'code': 'achat_article', 'label': 'Achat d\'un article', 'icon': Icons.storefront},
-            {'code': 'livraison_courte', 'label': 'Livraison courte', 'icon': Icons.directions_walk},
+            {'code': 'depot_gare', 'label': 'Dépôt à la gare', 'icon': Icons.directions_bus_rounded},
+            {'code': 'recuperation_gare', 'label': 'Récupération en gare', 'icon': Icons.inventory_2_outlined},
+            {'code': 'achat_billet', 'label': 'Achat de ticket / billet', 'icon': Icons.confirmation_number_outlined},
             {'code': 'autre', 'label': 'Autre', 'icon': Icons.more_horiz},
           ]),
           const SizedBox(height: 20),
