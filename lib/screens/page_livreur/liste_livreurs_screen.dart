@@ -182,7 +182,7 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
             ]),
           ]),
 
-        // ── AppBar flottante ──────────────────────────────────
+        // ── AppBar flottante avec filtres ─────────────────────
         Positioned(top: 0, left: 0, right: 0,
           child: SafeArea(
             child: Padding(
@@ -194,31 +194,30 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
                     decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle,
                         boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 8)]),
                     child: const Icon(Icons.arrow_back_ios_new_rounded, size: 18))),
-                const SizedBox(width: 12),
+                const SizedBox(width: 10),
                 Expanded(child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12),
-                      boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 8)]),
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(24),
+                    boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 8)]),
                   child: Row(children: [
-                    Icon(Icons.location_searching_rounded, color: couleur, size: 16),
-                    const SizedBox(width: 8),
-                    Text('${_acteursDisponibles.length} acteur(s) disponible(s)',
-                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: couleur)),
-                    const Spacer(),
-                    Container(width: 8, height: 8,
-                        decoration: BoxDecoration(shape: BoxShape.circle,
-                            color: _typeFiltre == null ? _blue : couleur)),
+                    Expanded(child: _filtreChip(null, 'Tous', Icons.apps_rounded)),
+                    const SizedBox(width: 4),
+                    Expanded(child: _filtreChip(TypeService.livraisonColis, 'Livraison', Icons.delivery_dining_rounded)),
+                    const SizedBox(width: 4),
+                    Expanded(child: _filtreChip(TypeService.chauffeur, 'Chauffeur', Icons.drive_eta_rounded)),
                   ]))),
               ]))),
         ),
 
         // ── Fiche acteur sélectionné ──────────────────────────
         if (_acteurSelectionne != null)
-          Positioned(top: 80, left: 16, right: 16,
+          Positioned(top: 70, left: 16, right: 16,
             child: _buildFicheActeur(_acteurSelectionne!)),
 
         // ── Légende ───────────────────────────────────────────
-        Positioned(right: 16, top: 100,
+        Positioned(right: 16, top: 70,
           child: Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12),
@@ -235,22 +234,6 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
               _legendeItem(Colors.grey, 'Occupé'),
             ]))),
 
-        // ── Panel bas : filtre + bouton ───────────────────────
-        // ── Filtres flottants en haut ─────────────────────────
-        Positioned(top: 70, left: 16, right: 16,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.88),
-              borderRadius: BorderRadius.circular(14),
-              boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 10)]),
-            child: Row(children: [
-              Expanded(child: _filtreChip(null, 'Tous', Icons.apps_rounded)),
-              const SizedBox(width: 8),
-              Expanded(child: _filtreChip(TypeService.livraisonColis, 'Livraison', Icons.delivery_dining_rounded)),
-              const SizedBox(width: 8),
-              Expanded(child: _filtreChip(TypeService.chauffeur, 'Chauffeur', Icons.drive_eta_rounded)),
-            ]))),
         // ── Bouton bas flottant ───────────────────────────────
         Positioned(bottom: 24, left: 16, right: 16,
           child: ElevatedButton.icon(
@@ -278,17 +261,30 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
       onTap: () => setState(() { _typeFiltre = type; _acteurSelectionne = null; }),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
         decoration: BoxDecoration(
           color: selected ? couleur.withOpacity(0.12) : Colors.grey.shade100,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(color: selected ? couleur : Colors.grey.shade300, width: selected ? 2 : 1)),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(icon, size: 16, color: selected ? couleur : Colors.grey),
-          const SizedBox(width: 6),
-          Text(label, style: TextStyle(fontSize: 12, fontWeight: selected ? FontWeight.bold : FontWeight.normal,
-              color: selected ? couleur : Colors.grey.shade600)),
-        ])));
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 16, color: selected ? couleur : Colors.grey),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                label,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+                  color: selected ? couleur : Colors.grey.shade600,
+                ),
+              ),
+            ),
+          ],
+        )));
   }
 
   Widget _buildFicheActeur(_ActeurCarte a) {
