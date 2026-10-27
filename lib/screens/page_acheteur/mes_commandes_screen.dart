@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../../services/supabase_service.dart';
 import '../page_livreur/detail_suivi_livraison_screen.dart';
+import 'suivi_commande_screen.dart';
 
 // ─── Modèle Commande ────────────────────────────────────────────────────────
 enum StatutCommande { chezVendeuse, enChemin, livree, annulee }
@@ -18,6 +19,11 @@ class Commande {
   final String imageUrl;
   final int itemCount;
   final String? estimatedDelivery;
+  /// Achat boutique livré avec paiement après acceptation du livreur
+  /// (ouvre SuiviCommandeScreen).
+  final bool paiementApresAcceptation;
+  /// Étiquette qui remplace celle du statut (ex. « À payer »).
+  final String? etiquette;
 
   const Commande({
     required this.id,
@@ -30,6 +36,8 @@ class Commande {
     required this.imageUrl,
     this.itemCount = 1,
     this.estimatedDelivery,
+    this.paiementApresAcceptation = false,
+    this.etiquette,
   });
 }
 
@@ -91,6 +99,24 @@ class _MesCommandesScreenState extends State<MesCommandesScreen> {
           }
           final numero = r['numero_commande']?.toString();
 
+          // Nouveau parcours : achat boutique livré, payé après acceptation
+          final paiement = r['paiement_statut']?.toString();
+          final nouveauParcours = r['nom_boutique'] != null &&
+              paiement != null &&
+              statutStr != 'retrait_boutique';
+          String? etiquette;
+          if (nouveauParcours && paiement != 'paye') {
+            final note = r['note_refus']?.toString();
+            if (statutStr == 'en_cours' || statutStr == 'accepte') {
+              etiquette = 'À payer';
+            } else if (statutStr == 'refuse' ||
+                (statutStr == 'annule' && note == 'Délai de paiement dépassé')) {
+              etiquette = 'Choisir un livreur';
+            } else if (statutStr == 'en_attente') {
+              etiquette = 'Attente livreur';
+            }
+          }
+
           // Date formatée
           String dateFormatted = '';
           final rawDate = r['created_at']?.toString();
@@ -145,6 +171,8 @@ class _MesCommandesScreenState extends State<MesCommandesScreen> {
               imageUrl: 'https://picsum.photos/seed/$id/200/200',
               itemCount: productNames.length,
               estimatedDelivery: statut == StatutCommande.enChemin ? 'En livraison' : 'En préparation',
+              paiementApresAcceptation: nouveauParcours,
+              etiquette: etiquette,
             ),
           );
         }
@@ -377,7 +405,14 @@ class _MesCommandesScreenState extends State<MesCommandesScreen> {
 
   // ── Carte commande ──────────────────────────────────────────────
   Widget _buildCommandeCard(Commande cmd) {
-    final statusInfo = _getStatusInfo(cmd.statut);
+    final statusInfo = Map<String, dynamic>.from(_getStatusInfo(cmd.statut));
+    if (cmd.etiquette != null) {
+      statusInfo['label'] = cmd.etiquette;
+      statusInfo['icon'] = cmd.etiquette == 'À payer'
+          ? Icons.payment_rounded
+          : Icons.person_search_rounded;
+      statusInfo['color'] = _orange;
+    }
 
     return GestureDetector(
       onTap: () {
@@ -386,9 +421,11 @@ class _MesCommandesScreenState extends State<MesCommandesScreen> {
         Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (_) => DetailSuiviLivraisonScreen(livraisonId: cmd.livraisonId),
+            builder: (_) => cmd.paiementApresAcceptation
+                ? SuiviCommandeScreen(livraisonId: cmd.livraisonId)
+                : DetailSuiviLivraisonScreen(livraisonId: cmd.livraisonId),
           ),
-        );
+        ).then((_) => _chargerCommandesReelles());
       },
       child: Container(
         decoration: BoxDecoration(

@@ -161,7 +161,8 @@ class _NouvelleDemandeLivraisonScreenState extends State<NouvelleDemandeLivraiso
         final double note      = (profile['note_moyenne'] as num?)?.toDouble() ?? 0.0;
         final int missions     = (profile['total_missions'] as num?)?.toInt() ?? 0;
         final cap = profile['capacites_acteurs'] as Map<String, dynamic>?;
-        final bool peutLivrerColis  = cap?['peut_livrer_colis']  as bool? ?? false;
+        // Ancien compte sans ligne de capacités : livreur de colis par défaut
+        final bool peutLivrerColis  = cap == null || (cap['peut_livrer_colis'] as bool? ?? false);
         final bool peutConduire     = cap?['peut_conduire']      as bool? ?? false;
         final bool peutCoursierPied = cap?['peut_coursier_pied'] as bool? ?? false;
 
@@ -440,6 +441,9 @@ class _NouvelleDemandeLivraisonScreenState extends State<NouvelleDemandeLivraiso
         'statut': 'en_attente',
         // Le paiement intervient après acceptation de l'acteur (10 min max)
         'paiement_statut': 'en_attente',
+        if (_distanceKm != null) 'distance_km': double.parse(_distanceKm!.toStringAsFixed(2)),
+        if (_nomDestCtrl.text.trim().isNotEmpty) 'nom_destinataire': _nomDestCtrl.text.trim(),
+        if (_telDestCtrl.text.trim().isNotEmpty) 'tel_destinataire': _telDestCtrl.text.trim(),
         // Champs expéditeur (point B) — uniquement pour livraisonColis
         if (widget.typeService == TypeService.livraisonColis && !_retraitEnPersonne) ...{
           if (_nomExpCtrl.text.isNotEmpty)     'nom_expediteur':  _nomExpCtrl.text,

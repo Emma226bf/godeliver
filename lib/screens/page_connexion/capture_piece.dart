@@ -150,7 +150,7 @@ Future<bool> _afficherGuide(BuildContext context, TypePiece type) async {
         'Incluez les 2 lignes du bas (P<BFA…)',
         'Passeport à plat, sans reflet',
       ]),
-    TypePiece.plaque => (Icons.pin_outlined, 2.4, [
+    TypePiece.plaque => (Icons.pin_outlined, 1.5, [
         'Plaque de face, en entier',
         'Approchez-vous : les chiffres doivent être nets',
         'De jour ou bien éclairée',

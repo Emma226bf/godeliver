@@ -199,6 +199,13 @@ class InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
         if (st == 'en_attente') st = 'enAttente';
         else if (st == 'livre' || st == 'termine') st = 'terminee';
         else if (st == 'refuse' || st == 'annule') st = 'refusee';
+        // Achat livré pas encore payé (le client paie après l'acceptation du
+        // livreur) : la boutique ne prépare pas et ne remet rien.
+        final paiement = l['paiement_statut']?.toString();
+        if (paiement != null && paiement != 'paye' &&
+            (st == 'enAttente' || st == 'en_cours' || st == 'accepte')) {
+          st = 'attentePaiement';
+        }
 
         final String rawNum = l['numero_commande']?.toString() ?? '';
         final String formattedNum = rawNum.isNotEmpty
@@ -218,6 +225,7 @@ class InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
           // Pas de codes ici : ils sont contrôlés par le serveur.
           'collecte_verifiee': l['code_collecte_verifie'] == true,
           'source': 'livraison',
+          'paiement_statut': paiement,
           'created_at': l['created_at'],
         };
       }
@@ -460,7 +468,7 @@ class InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
 
     const statutsEnCours = ['acceptee', 'en_cours', 'en_attente_recuperation', 'livreur_present', 'retrait_boutique'];
     final int nbTotal      = _commandes.length;
-    final int nbEnAttente  = _commandes.where((c) => c['statut'] == 'enAttente').length;
+    final int nbEnAttente  = _commandes.where((c) => c['statut'] == 'enAttente' || c['statut'] == 'attentePaiement').length;
     final int nbAcceptees  = _commandes.where((c) => statutsEnCours.contains(c['statut'])).length;
     final int nbTerminees  = _commandes.where((c) => (c['statut'] == 'terminee' || c['statut'] == 'livre')).length;
     final int nbRefusees   = _commandes.where((c) => statutsAnnules.contains(c['statut'])).length;
@@ -581,7 +589,7 @@ class InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
             titre: '🔔 En attente de traitement ($nbEnAttente)',
             child: Column(
               children: _commandes
-                  .where((c) => c['statut'] == 'enAttente')
+                  .where((c) => c['statut'] == 'enAttente' || c['statut'] == 'attentePaiement')
                   .take(3)
                   .map((c) {
                     String id = (c['id']?.toString() ?? '').substring(0, 8);
@@ -1414,19 +1422,30 @@ class InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
             ),
           ],
           // Actions rapides selon le statut de la commande
-          if (statut == 'enAttente' || statut == 'acceptee') ...[
+          if (statut == 'attentePaiement') ...[
+            const SizedBox(height: 8),
+            const Text(
+              'Le client paiera dès qu\'un livreur aura accepté. Préparez la commande quand elle sera payée.',
+              style: TextStyle(fontSize: 10.5, color: Color(0xFF92400E)),
+            ),
+          ],
+          if (statut == 'enAttente' || statut == 'acceptee' || statut == 'attentePaiement') ...[
             const SizedBox(height: 10),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                if (statut == 'enAttente') ...[
+                if (statut == 'enAttente' || statut == 'attentePaiement') ...[
                   TextButton.icon(
                     onPressed: () async {
                       setState(() => _isLoading = true);
                       try {
                         await SupabaseService.client
                             .from('livraisons')
-                            .update({'statut': 'refusee'})
+                            .update(c['paiement_statut'] != null
+                                // Nouveau parcours : annulée avec motif (le
+                                // client ne doit pas croire que le livreur a refusé)
+                                ? {'statut': 'annule', 'note_refus': 'Refusée par la boutique'}
+                                : {'statut': 'refusee'})
                             .eq('id', orderId);
                         _snack('Commande refusée', _red);
                       } catch (e) {
@@ -1442,6 +1461,8 @@ class InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                     ),
                   ),
+                ],
+                if (statut == 'enAttente' && c['paiement_statut'] == null) ...[
                   const SizedBox(width: 8),
                   TextButton.icon(
                     onPressed: () async {
@@ -1506,6 +1527,7 @@ class InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
       case 'enAttente':
       case 'en_attente': color = _amber; bg = _amber50; label = 'En attente'; break;
       case 'acceptee':  color = _blue; bg = _surface; label = 'Acceptée'; break;
+      case 'attentePaiement': color = _amber; bg = _amber50; label = 'Attente paiement'; break;
       case 'en_attente_recuperation': color = const Color(0xFF6366F1); bg = const Color(0xFFEEF2FF); label = 'Attente livreur'; break;
       case 'livreur_present': color = const Color(0xFF6366F1); bg = const Color(0xFFEEF2FF); label = 'Livreur sur place'; break;
       case 'retrait_boutique': color = _teal; bg = const Color(0xFFE0F7F3); label = 'À retirer en boutique'; break;

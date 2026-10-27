@@ -228,9 +228,13 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen> {
           'license_plate': _immatriculationCtrl.text.trim(),
           if (plaquePath != null) 'photo_url': plaquePath,
         });
+
       }
 
-      // Sauvegarder localement
+      // Pays + sauvegarde locale du profil (pour tous les véhicules, à pied compris).
+      // Les pièces restent dans le bucket PRIVÉ (étape 2) : on ne les renvoie
+      // pas dans le bucket public « documents ».
+      await SupabaseService.updateProfile({'country': 'Burkina Faso'});
       await goDeliverState.saveProfileToPrefs(
         name: '${_prenomCtrl.text.trim()} ${_nomCtrl.text.trim()}',
         email: widget.email,
@@ -407,7 +411,7 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen> {
           const SizedBox(height: 20),
           _sectionTitre('Informations du véhicule'),
           _champ(label: 'Plaque d\'immatriculation', controller: _immatriculationCtrl,
-              icon: Icons.credit_card_rounded, hint: 'Ex: 12 AB 345'),
+              icon: Icons.credit_card_rounded, hint: 'Ex: 0920 1DQ 03'),
           const SizedBox(height: 14),
           _champ(label: 'Marque / Modèle', controller: _marqueCtrl,
               icon: Icons.directions_car_rounded, hint: 'Ex: Honda CG 125'),

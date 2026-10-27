@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../services/supabase_service.dart';
 import '../../Backend/notification_triggers.dart';
 
@@ -94,6 +95,15 @@ class _SuiviLivraisonScreenState extends State<SuiviLivraisonScreen> {
       !_collecteRequise ||
       _collecteOkLocal ||
       _livraison?['code_collecte_verifie'] == true;
+
+  /// Achat en boutique : c'est la BOUTIQUE qui valide la remise du colis,
+  /// en contrôlant le code que le livreur lui présente.
+  bool get _estBoutique => _livraison?['nom_boutique'] != null;
+
+  String? get _codeBoutique {
+    final c = (_livraison?['code_collecte'] ?? _livraison?['code_pin'])?.toString();
+    return (c == null || c.isEmpty) ? null : c;
+  }
 
   bool get _estAnnule => _statut == 'annule' || _statut == 'refuse';
 
@@ -201,7 +211,7 @@ class _SuiviLivraisonScreenState extends State<SuiviLivraisonScreen> {
                 _buildDetailsCommande(),
                 const SizedBox(height: 16),
                 if (_missionActive && _estPaye && !_collecteVerifiee)
-                  _buildSectionCodeCollecte(),
+                  _estBoutique ? _buildSectionCodeBoutique() : _buildSectionCodeCollecte(),
                 if (_missionActive && _estPaye && _collecteVerifiee)
                   _buildSectionCodeLivraison(),
                 if (_codeVerifie)
@@ -241,6 +251,11 @@ class _SuiviLivraisonScreenState extends State<SuiviLivraisonScreen> {
       desc = 'Rendez-vous chez le destinataire.';
       icone = Icons.local_shipping_rounded;
       couleur = _blue;
+    } else if (_missionActive && _estBoutique) {
+      titre = 'Paiement reçu — Allez à la boutique';
+      desc = 'Présentez votre code à la boutique : elle le contrôle et vous remet le colis.';
+      icone = Icons.storefront_rounded;
+      couleur = _blue;
     } else if (_missionActive) {
       titre = 'Paiement reçu — Allez au point de collecte';
       desc = 'Récupérez le colis chez l\'expéditeur.';
@@ -277,7 +292,8 @@ class _SuiviLivraisonScreenState extends State<SuiviLivraisonScreen> {
     final etapes = [
       _Etape('Mission acceptée',         Icons.check_rounded,          true),
       _Etape('Paiement client confirmé', Icons.payments_rounded,       _estPaye),
-      _Etape('Colis récupéré',           Icons.store_rounded,          _collecteVerifiee),
+      _Etape(_estBoutique ? 'Colis remis par la boutique' : 'Colis récupéré',
+                                         Icons.store_rounded,          _collecteVerifiee),
       _Etape('Livraison effectuée',      Icons.location_on_rounded,    _codeVerifie),
     ];
 
@@ -318,6 +334,9 @@ class _SuiviLivraisonScreenState extends State<SuiviLivraisonScreen> {
     final adresseA    = _livraison?['adresse_arrivee']  as String?;
     final natureColis = _livraison?['nature_colis']     as String?;
     final montant     = _livraison?['frais_livraison'] ?? _livraison?['montant'];
+    final distance    = (_livraison?['distance_km'] as num?)?.toDouble();
+    final nomDest     = (_livraison?['nom_destinataire'] ?? _livraison?['acheteur_nom'])?.toString();
+    final telDest     = (_livraison?['tel_destinataire'] ?? _livraison?['acheteur_tel'])?.toString();
 
     return Container(padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(color: _white, borderRadius: BorderRadius.circular(16),
@@ -333,9 +352,40 @@ class _SuiviLivraisonScreenState extends State<SuiviLivraisonScreen> {
                                  _infoLigne(Icons.place_rounded,       'Point collecte (B)', adresseB!, _purple),
         if ((adresseA ?? '').isNotEmpty)
                                  _infoLigne(Icons.location_on_rounded, 'Destinataire (A)',   adresseA!, Colors.red),
+        if ((nomDest ?? '').isNotEmpty)
+                                 _infoLigne(Icons.person_pin_circle_rounded, 'Reçoit le colis', nomDest!, Colors.red),
+        if ((telDest ?? '').isNotEmpty)
+                                 _infoLigne(Icons.phone_rounded,       'Tél. destinataire',  telDest!, Colors.red),
+        if (distance != null && distance > 0)
+                                 _infoLigne(Icons.route_rounded,       'Distance',
+                                     '${distance.toStringAsFixed(1)} km', _grey),
         if (natureColis != null) _infoLigne(Icons.inventory_2_outlined,'Nature du colis',    natureColis, _grey),
         if (montant != null)     _infoLigne(Icons.payments_rounded,    'Course',             '$montant FCFA', _green),
+        if ((telDest ?? '').isNotEmpty && !_estAnnule && !_codeVerifie) ...[
+          const SizedBox(height: 4),
+          SizedBox(width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () => _appeler(telDest!),
+              icon: const Icon(Icons.call_rounded, size: 18),
+              label: Text('Appeler ${(nomDest ?? '').isNotEmpty ? nomDest : 'le destinataire'}'),
+              style: OutlinedButton.styleFrom(foregroundColor: _green,
+                  side: const BorderSide(color: _green),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))))),
+        ],
       ]));
+  }
+
+  Future<void> _appeler(String numero) async {
+    final propre = numero.replaceAll(RegExp(r'[^0-9+]'), '');
+    final uri = Uri(scheme: 'tel', path: propre);
+    try {
+      if (!await launchUrl(uri)) throw Exception();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('Impossible de lancer l\'appel. Numéro : $numero')));
+    }
   }
 
   Widget _infoLigne(IconData icon, String label, String val, Color couleur) {
@@ -347,6 +397,54 @@ class _SuiviLivraisonScreenState extends State<SuiviLivraisonScreen> {
         Expanded(child: Text(val,
             style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _dark),
             maxLines: 2, overflow: TextOverflow.ellipsis)),
+      ]));
+  }
+
+  // ── Achat boutique : code à PRÉSENTER (la boutique le contrôle) ─
+  Widget _buildSectionCodeBoutique() {
+    final code = _codeBoutique;
+    return Container(
+      width: double.infinity, padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: _white, borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _purple.withOpacity(0.3), width: 1.5)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Container(padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(color: _purple.withOpacity(0.1), borderRadius: BorderRadius.circular(10)),
+            child: const Icon(Icons.storefront_rounded, color: _purple, size: 20)),
+          const SizedBox(width: 12),
+          const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Code à présenter à la boutique',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: _dark)),
+            Text('La boutique le saisit pour vous remettre le colis',
+                style: TextStyle(color: _grey, fontSize: 11)),
+          ])),
+        ]),
+        const SizedBox(height: 16),
+        Container(
+          width: double.infinity, padding: const EdgeInsets.symmetric(vertical: 16),
+          decoration: BoxDecoration(color: _purple.withOpacity(0.06), borderRadius: BorderRadius.circular(12)),
+          child: Center(child: Text(code ?? '—',
+              style: const TextStyle(fontSize: 30, fontWeight: FontWeight.bold, color: _purple, letterSpacing: 6)))),
+        const SizedBox(height: 14),
+        Row(children: const [
+          SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: _purple)),
+          SizedBox(width: 10),
+          Expanded(child: Text('En attente de la validation par la boutique… '
+              'Cet écran se met à jour tout seul.',
+              style: TextStyle(color: _grey, fontSize: 12))),
+        ]),
+        const SizedBox(height: 10),
+        Container(padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(color: _green.withOpacity(0.07), borderRadius: BorderRadius.circular(8)),
+          child: const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(Icons.lock_clock_outlined, color: _green, size: 16),
+            SizedBox(width: 8),
+            Expanded(child: Text('Le client a payé : l\'argent est bloqué chez GoDeliver. '
+                'Vos frais vous sont versés dès que vous saisissez le code de livraison du client.',
+                style: TextStyle(color: _green, fontSize: 11, height: 1.4))),
+          ])),
       ]));
   }
 
