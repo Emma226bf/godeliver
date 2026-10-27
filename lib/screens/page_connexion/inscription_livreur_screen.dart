@@ -228,54 +228,14 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen> {
           'license_plate': _immatriculationCtrl.text.trim(),
           if (plaquePath != null) 'photo_url': plaquePath,
         });
-
-        String? cnibUrl, permisUrl, vehiculeUrl;
-
-        // Upload Photo CNIB
-        if (_photoCNIB != null) {
-          cnibUrl = await SupabaseService.uploadImage(
-            _photoCNIB!,
-            'documents',
-            'cnib_${DateTime.now().millisecondsSinceEpoch}.jpg',
-            subfolder: 'cnib',
-          );
-        }
-        // Upload Photo Permis
-        if (_photoPermis != null) {
-          permisUrl = await SupabaseService.uploadImage(
-            _photoPermis!,
-            'documents',
-            'permis_${DateTime.now().millisecondsSinceEpoch}.jpg',
-            subfolder: 'permis',
-          );
-        }
-        // Upload Photo Véhicule
-        if (_photoVehicule != null) {
-          vehiculeUrl = await SupabaseService.uploadImage(
-            _photoVehicule!,
-            'documents',
-            'vehicule_${DateTime.now().millisecondsSinceEpoch}.jpg',
-            subfolder: 'vehicules',
-          );
-        }
-
-        // Mettre à jour le profil avec les URLs et solde initial
-        await SupabaseService.updateProfile({
-          'country': 'Burkina Faso',
-          'city': _adresseCtrl.text.trim(),
-          'wallet_balance': 0.0,
-          if (cnibUrl != null) 'document_url': cnibUrl,
-          if (permisUrl != null) 'permis_url': permisUrl,
-          if (vehiculeUrl != null) 'vehicle_photo_url': vehiculeUrl,
-        });
-
-        // Sauvegarder localement
-        await goDeliverState.saveProfileToPrefs(
-          name: '${_prenomCtrl.text.trim()} ${_nomCtrl.text.trim()}',
-          email: widget.email,
-          phone: _telephoneCtrl.text.trim(),
-        );
       }
+
+      // Sauvegarder localement
+      await goDeliverState.saveProfileToPrefs(
+        name: '${_prenomCtrl.text.trim()} ${_nomCtrl.text.trim()}',
+        email: widget.email,
+        phone: _telephoneCtrl.text.trim(),
+      );
 
       // 5. Capacités
       await SupabaseService.client.from('capacites_acteurs').upsert({
