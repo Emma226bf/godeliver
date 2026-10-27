@@ -228,18 +228,23 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
   List<Product> _catalogue = [];
 
   // ── Profil utilisateur (pour la salutation et l'avatar) ──
-  // Chargé une seule fois au démarrage, en parallèle du catalogue.
-  // N'affecte pas le reste de l'écran si l'appel échoue (les widgets
-  // de salutation/avatar gèrent eux-mêmes l'absence de données).
   String? _prenomUtilisateur;
   String? _nomUtilisateur;
   String? _avatarUrlUtilisateur;
+
+  // ── Compteurs dynamiques des commandes (temps réel) ──────────
+  // _commandesActives : commandes en cours ou chez le vendeur (badge "Achats")
+  // _commandesSuivies : commandes en livraison active (badge "Suivies")
+  int _commandesActives = 0;
+  int _commandesSuivies = 0;
+  StreamSubscription<List<Map<String, dynamic>>>? _commandesSub;
 
   @override
   void initState() {
     super.initState();
     _loadCatalogue();
     _loadProfilePrenom();
+    _abonnerCommandesStream();
     // Carousel
     _bannerCtrl = PageController(viewportFraction: 0.92);
     _bannerTimer = Timer.periodic(const Duration(seconds: 4), (_) {
@@ -373,6 +378,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
   @override
   void dispose() {
     routeObserver.unsubscribe(this);
+    _commandesSub?.cancel();
     _searchCtrl.dispose();
     _scrollCtrl.dispose();
     _bannerCtrl.dispose();
@@ -390,6 +396,40 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
   }).toList();
 
   int get _cartCount => globalCartItems.fold(0, (s, i) => s + i.quantity);
+
+  // ── Stream temps réel des commandes ──────────────────────────
+  void _abonnerCommandesStream() {
+    _commandesSub?.cancel();
+    _commandesSub = SupabaseService.streamMesCommandesAcheteur().listen(
+      (rows) {
+        if (!mounted) return;
+        int actives = 0; // chez vendeur ou en_attente
+        int suivies = 0; // en livraison active
+        for (final r in rows) {
+          final statut = r['statut']?.toString() ?? '';
+          switch (statut) {
+            case 'en_attente':
+            case 'nouvelle':
+            case 'pending':
+            case 'acceptee':
+            case 'retrait_boutique':
+              actives++;
+              break;
+            case 'en_cours':
+            case 'en_attente_recuperation':
+            case 'livreur_present':
+              suivies++;
+              break;
+          }
+        }
+        setState(() {
+          _commandesActives = actives;
+          _commandesSuivies = suivies;
+        });
+      },
+      onError: (_) {}, // silencieux si pas de connexion
+    );
+  }
 
   // ── Responsive ──────────────────────────────────────────────
   int _colonnes(double width) {
@@ -1083,16 +1123,18 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
         'icon': Icons.shopping_bag_outlined,
         'bg': const Color(0xFFEFF6FF),
         'color': const Color(0xFF1A56DB),
+        'badge': _commandesActives,
         'action': () => Navigator.push(
           context,
           MaterialPageRoute(builder: (_) => const CommandesAcheteurScreen()),
-        ),
+        ).then((_) => setState(() {})),
       },
       {
         'label': 'Boutiques',
         'icon': Icons.store,
         'bg': const Color(0xFFEAF3DE),
         'color': const Color(0xFF16A34A),
+        'badge': 0,
         'action': () => Navigator.push(
           context,
           MaterialPageRoute(builder: (_) => ListeBoutiquesScreen()),
@@ -1103,16 +1145,18 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
         'icon': Icons.shopping_cart_checkout_outlined,
         'bg': const Color(0xFFFFF7ED),
         'color': const Color(0xFFF59E0B),
+        'badge': _commandesSuivies,
         'action': () => Navigator.push(
           context,
           MaterialPageRoute(builder: (_) => const MesCommandesScreen()),
-        ),
+        ).then((_) => setState(() {})),
       },
       {
         'label': 'Favories',
         'icon': Icons.favorite_border_outlined,
         'bg': const Color(0xFFFDF2F8),
         'color': const Color(0xFFEC4899),
+        'badge': 0,
         'action': () => Navigator.push(
           context,
           MaterialPageRoute(builder: (_) => const FavorisScreen()),
@@ -1134,27 +1178,74 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                       onTap: s['action'] as VoidCallback,
                       child: Column(
                         children: [
-                          Container(
-                            width: 50,
-                            height: 50,
-                            decoration: BoxDecoration(
-                              color: s['bg'] as Color,
-                              borderRadius: BorderRadius.circular(14),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: (s['color'] as Color).withValues(
-                                    alpha: 0.12,
-                                  ),
-                                  blurRadius: 8,
-                                  offset: const Offset(0, 3),
+                          Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              Container(
+                                width: 50,
+                                height: 50,
+                                decoration: BoxDecoration(
+                                  color: s['bg'] as Color,
+                                  borderRadius: BorderRadius.circular(14),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: (s['color'] as Color).withValues(
+                                        alpha: 0.12,
+                                      ),
+                                      blurRadius: 8,
+                                      offset: const Offset(0, 3),
+                                    ),
+                                  ],
                                 ),
-                              ],
-                            ),
-                            child: Icon(
-                              s['icon'] as IconData,
-                              color: s['color'] as Color,
-                              size: 22,
-                            ),
+                                child: Icon(
+                                  s['icon'] as IconData,
+                                  color: s['color'] as Color,
+                                  size: 22,
+                                ),
+                              ),
+                              // Badge dynamique
+                              if ((s['badge'] as int) > 0)
+                                Positioned(
+                                  top: -5,
+                                  right: -5,
+                                  child: TweenAnimationBuilder<double>(
+                                    tween: Tween(begin: 0.5, end: 1.0),
+                                    duration: const Duration(milliseconds: 300),
+                                    curve: Curves.elasticOut,
+                                    builder: (_, scale, child) =>
+                                        Transform.scale(scale: scale, child: child),
+                                    child: Container(
+                                      constraints: const BoxConstraints(
+                                        minWidth: 18, minHeight: 18),
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 4, vertical: 1),
+                                      decoration: BoxDecoration(
+                                        color: Colors.red,
+                                        borderRadius: BorderRadius.circular(9),
+                                        border: Border.all(
+                                            color: Colors.white, width: 1.5),
+                                        boxShadow: [
+                                          BoxShadow(
+                                              color: Colors.red.withValues(
+                                                  alpha: 0.4),
+                                              blurRadius: 6,
+                                              offset: const Offset(0, 2)),
+                                        ],
+                                      ),
+                                      child: Text(
+                                        '${s['badge'] as int}',
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 9,
+                                          fontWeight: FontWeight.bold,
+                                          height: 1.2,
+                                        ),
+                                        textAlign: TextAlign.center,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
                           ),
                           const SizedBox(height: 5),
                           Text(
