@@ -70,7 +70,6 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
       heure: '10:32',
       date: 'Aujourd\'hui',
       statut: 'en_attente',
-      codePin: '1234',
     ),
     CommandeVendeur(
       id: 'mock-cmd-002',
@@ -82,7 +81,6 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
       heure: '09:15',
       date: 'Aujourd\'hui',
       statut: 'en_attente',
-      codePin: '5678',
     ),
     CommandeVendeur(
       id: 'mock-cmd-003',
@@ -94,7 +92,6 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
       heure: '08:45',
       date: 'Aujourd\'hui',
       statut: 'en_attente',
-      codePin: '9012',
     ),
     CommandeVendeur(
       id: 'mock-cmd-004',
@@ -106,7 +103,6 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
       heure: '07:30',
       date: 'Aujourd\'hui',
       statut: 'acceptee',
-      codePin: '3456',
     ),
   ];
 
