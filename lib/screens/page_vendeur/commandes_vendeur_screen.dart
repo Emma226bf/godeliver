@@ -19,6 +19,9 @@ class CommandeVendeur {
   // 'en_attente' | 'acceptee' | 'en_attente_recuperation' | 'livreur_present'
   // | 'retrait_boutique' | 'en_cours' | 'termine' | 'livre' | 'refusee' | 'annule'
   String statut;
+  /// null = ancienne commande / retrait ; 'en_attente' ou 'paye' = achat
+  /// livré payé après acceptation du livreur (argent bloqué jusqu'à la livraison).
+  final String? paiementStatut;
 
   CommandeVendeur({
     required this.id,
@@ -31,13 +34,27 @@ class CommandeVendeur {
     required this.date,
     this.collecteVerifiee = false,
     this.statut = 'en_attente',
+    this.paiementStatut,
   });
 
   /// Commande à retirer en boutique par le client (pas de livreur).
   bool get estRetrait => statut == 'retrait_boutique';
 
-  /// Le livreur a accepté la course et doit venir chercher le colis.
-  bool get livreurAttendu => statut == 'en_cours' && !collecteVerifiee;
+  /// Achat livré du nouveau parcours (le client paie après le livreur).
+  bool get nouveauParcours => paiementStatut != null && !estRetrait;
+
+  /// Payée par le client (les anciennes commandes sont considérées payées).
+  bool get estPayee => paiementStatut == null || paiementStatut == 'paye';
+
+  /// Client pas encore passé au paiement : NE PAS préparer ni remettre.
+  bool get attentePaiement =>
+      nouveauParcours &&
+      !estPayee &&
+      const ['en_attente', 'en_cours', 'accepte'].contains(statut);
+
+  /// Le livreur a accepté la course, le client a payé : le livreur vient
+  /// chercher le colis.
+  bool get livreurAttendu => statut == 'en_cours' && !collecteVerifiee && estPayee;
 }
 
 // ─── Écran ────────────────────────────────────────────────────────────────────
@@ -59,63 +76,27 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
   static const _textDark = Color(0xFF1A1A2E);
   static const _textGris = Color(0xFF6B7280);
 
-  static final List<CommandeVendeur> _initialMockCommandes = [
-    CommandeVendeur(
-      id: 'mock-cmd-001',
-      numeroCommande: 'CMD-001',
-      nomAcheteur: 'Aminata Ouédraogo',
-      produit: 'Faso Danfani × 2m',
-      quantite: 1,
-      montantTotal: 9000,
-      heure: '10:32',
-      date: 'Aujourd\'hui',
-      statut: 'en_attente',
-    ),
-    CommandeVendeur(
-      id: 'mock-cmd-002',
-      numeroCommande: 'CMD-002',
-      nomAcheteur: 'Boureima Sawadogo',
-      produit: 'Robe en laine',
-      quantite: 2,
-      montantTotal: 6000,
-      heure: '09:15',
-      date: 'Aujourd\'hui',
-      statut: 'en_attente',
-    ),
-    CommandeVendeur(
-      id: 'mock-cmd-003',
-      numeroCommande: 'CMD-003',
-      nomAcheteur: 'Fatimata Kaboré',
-      produit: 'Foutou banane × 3',
-      quantite: 3,
-      montantTotal: 6000,
-      heure: '08:45',
-      date: 'Aujourd\'hui',
-      statut: 'en_attente',
-    ),
-    CommandeVendeur(
-      id: 'mock-cmd-004',
-      numeroCommande: 'CMD-004',
-      nomAcheteur: 'Issouf Traoré',
-      produit: 'Chaussures en cuir',
-      quantite: 1,
-      montantTotal: 90000,
-      heure: '07:30',
-      date: 'Aujourd\'hui',
-      statut: 'acceptee',
-    ),
-  ];
-
-  final List<CommandeVendeur> _commandes = List.from(_initialMockCommandes);
+  // Plus de commandes de démonstration : un vendeur ne voit que ses vraies commandes.
+  final List<CommandeVendeur> _commandes = [];
 
   List<CommandeVendeur> get _enAttente =>
-      _commandes.where((c) => c.statut == 'en_attente' || c.statut == 'nouvelle' || c.statut == 'pending').toList();
-  List<CommandeVendeur> get _acceptees =>
-      _commandes.where((c) => c.statut == 'acceptee' || c.statut == 'en_attente_recuperation' || c.statut == 'livreur_present').toList();
-  List<CommandeVendeur> get _remises =>
-      _commandes.where((c) => c.statut == 'en_cours' || c.statut == 'remis_au_livreur' || c.statut == 'livre' || c.statut == 'terminee' || c.statut == 'termine').toList();
-  List<CommandeVendeur> get _refusees =>
-      _commandes.where((c) => c.statut == 'refusee' || c.statut == 'annule').toList();
+      _commandes.where((c) => const ['en_attente', 'nouvelle', 'pending'].contains(c.statut) || c.attentePaiement).toList();
+  /// À remettre : retraits en boutique + commandes acceptées dont le livreur
+  /// n'a pas encore récupéré le colis.
+  List<CommandeVendeur> get _acceptees => _commandes
+      .where((c) =>
+          c.estRetrait ||
+          c.livreurAttendu ||
+          const ['acceptee', 'en_attente_recuperation', 'livreur_present'].contains(c.statut))
+      .toList();
+  List<CommandeVendeur> get _remises => _commandes
+      .where((c) =>
+          (c.statut == 'en_cours' && c.collecteVerifiee) ||
+          const ['remis_au_livreur', 'livre', 'terminee', 'termine'].contains(c.statut))
+      .toList();
+  List<CommandeVendeur> get _refusees => _commandes
+      .where((c) => const ['refusee', 'refuse', 'annule', 'annulee'].contains(c.statut))
+      .toList();
 
   // Stream subscription for real‑time orders
   StreamSubscription<List<Map<String, dynamic>>>? _orderSubscription;
@@ -170,8 +151,9 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
             final vendeurId = row['vendeur_id']?.toString();
             final currentUserId = SupabaseService.client.auth.currentUser?.id;
 
-            // Filtrer si les boutiques du vendeur sont définies
-            if (_mesBoutiqueIds.isNotEmpty) {
+            // Ne garder QUE les commandes de la boutique du vendeur (une ligne
+            // sans boutique = demande de service d'un autre client).
+            {
               bool match = false;
               if (boutique != null && _mesBoutiqueIds.contains(boutique)) match = true;
               if (vendeurId != null && currentUserId != null && vendeurId == currentUserId) match = true;
@@ -187,18 +169,16 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
                   }
                 }
               }
-              if (!match && boutique != null) {
-                continue;
-              }
+              if (!match) continue;
             }
 
             String produit = 'Produit';
-            int quantite = row['quantite'] as int? ?? 1;
+            int quantite = (row['quantite'] as num?)?.toInt() ?? 1;
             final articles = row['articles'] as List<dynamic>?;
             if (articles != null && articles.isNotEmpty) {
               final first = articles[0] as Map<String, dynamic>;
               produit = first['name']?.toString() ?? produit;
-              quantite = (first['quantity'] ?? first['quantite'] ?? quantite) as int;
+              quantite = ((first['quantity'] ?? first['quantite'] ?? quantite) as num).toInt();
               if (articles.length > 1) {
                 produit = '$produit (+${articles.length - 1} autre${articles.length > 2 ? 's' : ''})';
               }
@@ -239,24 +219,23 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
                 nomAcheteur: row['acheteur_nom']?.toString() ?? 'Client GoDeliver',
                 produit: produit,
                 quantite: quantite,
-                montantTotal: (row['montant_total'] ?? row['montant'] ?? 0) as int,
+                montantTotal: ((row['montant_total'] ?? row['montant'] ?? 0) as num).toInt(),
                 heure: heureStr,
                 date: dateStr,
                 // Les codes ne sont plus lus ici : la boutique ne doit jamais
                 // connaître le code de livraison. Le contrôle se fait côté serveur.
                 collecteVerifiee: row['code_collecte_verifie'] == true,
                 statut: row['statut']?.toString() ?? 'en_attente',
+                paiementStatut: row['paiement_statut']?.toString(),
               ),
             );
           }
 
           if (mounted) {
             setState(() {
-              if (loaded.isNotEmpty) {
-                // Remplacer les commandes par les données de la base
-                _commandes.clear();
-                _commandes.addAll(loaded);
-              }
+              _commandes
+                ..clear()
+                ..addAll(loaded);
             });
           }
         }, onError: (err) {
@@ -409,7 +388,17 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
             onPressed: () async {
               Navigator.pop(context);
               try {
-                await SupabaseService.client.from('livraisons').update({'statut': 'refusee', 'note_refus': raisonCtrl.text}).eq('id', cmd.id);
+                final motif = raisonCtrl.text.trim();
+                await SupabaseService.client.from('livraisons').update(cmd.nouveauParcours
+                    ? {
+                        // « refusee » ferait croire au client que c'est le
+                        // LIVREUR qui a refusé : on annule avec le motif.
+                        'statut': 'annule',
+                        'note_refus': motif.isEmpty
+                            ? 'Refusée par la boutique'
+                            : 'Refusée par la boutique : $motif',
+                      }
+                    : {'statut': 'refusee', 'note_refus': motif}).eq('id', cmd.id);
               } catch (e) {
                 if (!mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
@@ -421,7 +410,7 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
                 return;
               }
               if (!mounted) return;
-              setState(() => cmd.statut = 'refusee');
+              setState(() => cmd.statut = cmd.nouveauParcours ? 'annule' : 'refusee');
               // Onglet « Refusées » (index 3 ; l'index 2 est « Remises »)
               _tabController.animateTo(3);
               ScaffoldMessenger.of(context).showSnackBar(
@@ -728,38 +717,70 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
     final isEnCours = cmd.statut == 'en_cours' || cmd.statut == 'remis_au_livreur';
     final isLivre = cmd.statut == 'livre' || cmd.statut == 'terminee' || cmd.statut == 'termine';
     final isRefusee = const ['refusee', 'refuse', 'annule', 'annulee'].contains(cmd.statut);
+    final isAttentePaiement = cmd.attentePaiement;
 
-    final Color couleurHeaderBg = isEnAttente
+    final isRetrait = cmd.estRetrait;
+    final isLivreurAttendu = cmd.livreurAttendu;
+    // « En livraison » seulement quand la boutique a remis le colis
+    final isEnCoursLivraison = (isEnCours && cmd.collecteVerifiee) || cmd.statut == 'remis_au_livreur';
+
+    final Color couleurHeaderBg = (isEnAttente || isAttentePaiement)
         ? const Color(0xFFFFFBEB) // Fond crème chaleureux
         : isLivre
             ? const Color(0xFFF0FDF4)
             : isRefusee
                 ? const Color(0xFFFEF2F2)
-                : const Color(0xFFEFF6FF);
+                : isRetrait
+                    ? const Color(0xFFECFDF8)
+                    : const Color(0xFFEFF6FF);
 
-    final Color couleurStatut = isEnAttente
-        ? const Color(0xFFD97706) // Ambre / orange
-        : isLivre
-            ? const Color(0xFF16A34A)
-            : isEnCours
-                ? const Color(0xFF2563EB)
-                : isRefusee
-                    ? const Color(0xFFDC2626)
-                    : const Color(0xFF0284C7);
-
-    final String libelleStatut = isEnAttente
-        ? 'En attente'
-        : isLivre
-            ? 'Livré'
-            : isEnCours
-                ? 'En livraison'
-                : isEnAttenteRecup
-                    ? 'Attente livreur'
-                    : isAcceptee
-                        ? 'Acceptée'
+    final Color couleurStatut = isLivre
+        ? const Color(0xFF16A34A)
+        : (isAttentePaiement || isEnAttente)
+            ? const Color(0xFFD97706) // Ambre / orange
+            : isRetrait
+                ? const Color(0xFF0F766E)
+                : isEnCoursLivraison
+                    ? const Color(0xFF2563EB)
+                    : (isLivreurAttendu || isAcceptee || isEnAttenteRecup)
+                        ? const Color(0xFF6366F1)
                         : isRefusee
-                            ? 'Refusée'
-                            : 'En attente';
+                            ? const Color(0xFFDC2626)
+                            : const Color(0xFF0284C7);
+
+    final String libelleStatut = isLivre
+        ? (cmd.statut == 'termine' ? 'Remis & terminé' : 'Livré')
+        : isAttentePaiement
+            ? 'Attente paiement client'
+            : isEnAttente
+                ? 'En attente'
+                : isRetrait
+                    ? 'À retirer en boutique'
+                    : isEnCoursLivraison
+                        ? 'En livraison'
+                        : isLivreurAttendu
+                            ? 'Livreur en route'
+                            : isEnAttenteRecup
+                                ? 'Attente livreur'
+                                : isAcceptee
+                                    ? 'Acceptée'
+                                    : isRefusee
+                                        ? (cmd.statut.startsWith('annul') ? 'Annulée' : 'Refusée')
+                                        : 'En attente';
+
+    final IconData iconeStatut = isLivre
+        ? Icons.check_circle_rounded
+        : isAttentePaiement
+            ? Icons.hourglass_top_rounded
+            : isRetrait
+                ? Icons.storefront_rounded
+                : isEnCoursLivraison
+                    ? Icons.delivery_dining_rounded
+                    : isLivreurAttendu
+                        ? Icons.two_wheeler_rounded
+                        : isRefusee
+                            ? Icons.cancel_outlined
+                            : Icons.check_circle_outline;
 
     final String dateTexte = cmd.heure.isNotEmpty
         ? '${cmd.date.isNotEmpty ? cmd.date : "Aujourd'hui"} à ${cmd.heure}'
@@ -803,7 +824,7 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
                   ),
                 ),
                 const Spacer(),
-                if (isEnAttente) ...[
+                if (isEnAttente && !isAttentePaiement) ...[
                   const Text('⏳ ', style: TextStyle(fontSize: 12)),
                   Text(
                     'En attente',
@@ -815,11 +836,7 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
                   ),
                 ] else ...[
                   Icon(
-                    isLivre
-                        ? Icons.check_circle_rounded
-                        : isRefusee
-                            ? Icons.cancel_outlined
-                            : Icons.check_circle_outline,
+                    iconeStatut,
                     size: 15,
                     color: couleurStatut,
                   ),
@@ -968,7 +985,46 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
                 ),
 
                 // ── Boutons d'action (En attente) ──
-                if (afficherActions) ...[
+                if (afficherActions && cmd.nouveauParcours) ...[
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Colors.orange.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(Icons.info_outline_rounded, size: 16, color: Colors.orange),
+                        SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Le client paiera dès qu\'un livreur aura accepté. Préparez la commande '
+                            'seulement quand elle passe « payée ». Votre argent est versé à la livraison.',
+                            style: TextStyle(fontSize: 11, color: Color(0xFF92400E), height: 1.4),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: () => _refuserCommande(cmd),
+                      icon: const Icon(Icons.close_rounded, size: 16, color: Colors.red),
+                      label: const Text('Refuser (produit indisponible)',
+                          style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+                      style: OutlinedButton.styleFrom(
+                        side: const BorderSide(color: Colors.red),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        padding: const EdgeInsets.symmetric(vertical: 11),
+                      ),
+                    ),
+                  ),
+                ],
+                if (afficherActions && !cmd.nouveauParcours) ...[
                   const SizedBox(height: 16),
                   Row(
                     children: [
@@ -1052,7 +1108,9 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
     final String consigne = retrait
         ? 'Le client vient chercher sa commande. Préparez-la, puis saisissez le code de retrait qu’il vous présente.'
         : actif
-            ? 'Le livreur a accepté la course. Quand il se présente, saisissez le code de collecte qu’il vous montre.'
+            ? (cmd.nouveauParcours
+                ? 'Le client a payé (argent bloqué chez GoDeliver). Quand le livreur se présente, saisissez le code de collecte qu’il vous montre. Vous serez payé à la livraison.'
+                : 'Le livreur a accepté la course. Quand il se présente, saisissez le code de collecte qu’il vous montre.')
             : 'Préparez la commande. Le bouton s’activera dès qu’un livreur aura accepté la course.';
 
     return Container(

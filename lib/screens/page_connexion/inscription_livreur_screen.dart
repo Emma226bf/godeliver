@@ -228,9 +228,13 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen> {
           'license_plate': _immatriculationCtrl.text.trim(),
           if (plaquePath != null) 'photo_url': plaquePath,
         });
+
       }
 
-      // Sauvegarder localement
+      // Pays + sauvegarde locale du profil (pour tous les véhicules, à pied compris).
+      // Les pièces restent dans le bucket PRIVÉ (étape 2) : on ne les renvoie
+      // pas dans le bucket public « documents ».
+      await SupabaseService.updateProfile({'country': 'Burkina Faso'});
       await goDeliverState.saveProfileToPrefs(
         name: '${_prenomCtrl.text.trim()} ${_nomCtrl.text.trim()}',
         email: widget.email,
