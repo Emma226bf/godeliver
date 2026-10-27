@@ -1,5 +1,8 @@
+import 'dart:convert';
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:http/http.dart' as http;
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'checkout_screen.dart';
@@ -96,62 +99,23 @@ class LivreurProche {
   });
 }
 
-const LatLng _positionBoutique = LatLng(12.3714, -1.5197);
+/// Position par défaut (centre de Ouagadougou) si la boutique n'a pas de coordonnées.
+const LatLng _centreOuaga = LatLng(12.3714, -1.5197);
 
-final List<LivreurProche> _livreursProches = [
-  const LivreurProche(
-    id: 'L001',
-    nom: 'Madi Konaté',
-    note: 4.8,
-    livraisons: 47,
-    distanceKm: 1.2,
-    tempsMin: 8,
-    disponible: true,
-    vehicule: 'Moto',
-    zone: 'Secteur 15',
-    prixLivraison: 500,
-    position: LatLng(12.3780, -1.5120),
-  ),
-  const LivreurProche(
-    id: 'L002',
-    nom: 'Adama Sawadogo',
-    note: 4.6,
-    livraisons: 63,
-    distanceKm: 2.1,
-    tempsMin: 14,
-    disponible: true,
-    vehicule: 'Moto',
-    zone: 'Patte d\'Oie',
-    prixLivraison: 750,
-    position: LatLng(12.3650, -1.5350),
-  ),
-  const LivreurProche(
-    id: 'L003',
-    nom: 'Issouf Compaoré',
-    note: 4.3,
-    livraisons: 21,
-    distanceKm: 3.5,
-    tempsMin: 22,
-    disponible: true,
-    vehicule: 'Vélo',
-    zone: 'Wemtenga',
-    prixLivraison: 400,
-    position: LatLng(12.3820, -1.5050),
-  ),
-  const LivreurProche(
-    id: 'L004',
-    nom: 'Fatou Traoré',
-    note: 4.9,
-    livraisons: 89,
-    distanceKm: 0.8,
-    tempsMin: 5,
-    disponible: false,
-    vehicule: 'Moto',
-    zone: 'Gounghin',
-    prixLivraison: 600,
-    position: LatLng(12.3680, -1.5280),
-  ),
-];
+/// Tarif de livraison marketplace = même formule que les demandes de service :
+/// 300 FCFA de prise en charge + 200 FCFA par km (boutique → adresse).
+/// Calculé dès que l'adresse de livraison est connue (étape « Infos de livraison »).
+const int _priseEnCharge = 300;
+const int _prixParKm = 200;
+
+/// Tarif appliqué si l'adresse n'a pas de coordonnées (adresse tapée à la main).
+const int _tarifLivraison = 500;
+
+int _fraisPourDistance(double km) => (km * _prixParKm).round() + _priseEnCharge;
+
+/// Remise GoDeliver appliquée au panier (FCFA). Mettre > 0 pour une promotion.
+/// Avant : 500 FCFA étaient retirés de TOUTES les commandes.
+const int _remiseGoDeliver = 0;
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // PANIER SCREEN — Design Premium GoDeliver
@@ -168,62 +132,87 @@ class _PanierScreenState extends State<PanierScreen> {
   List<LivreurProche> _livreursDisponibles = [];
   bool _chargementLivreurs = true;
 
+  // Boutique réelle de la commande (avant : « Boutique Sahel — Secteur 15 » pour tous)
+  String _boutiqueNom = 'Boutique';
+  String? _boutiqueAdresse;
+  LatLng _boutiquePos = _centreOuaga;
+
+  String get _boutiqueLibelle =>
+      _boutiqueAdresse != null ? '$_boutiqueNom — $_boutiqueAdresse' : _boutiqueNom;
+
+  String? get _shopId =>
+      globalCurrentShopId ?? _items.firstWhereOrNull((i) => i.shopId != null)?.shopId;
+
   @override
   void initState() {
     super.initState();
-    _chargerLivreurs();
+    _chargerBoutique().then((_) => _chargerLivreurs());
   }
 
-  /// Charge les vrais livreurs depuis Supabase
+  Future<void> _chargerBoutique() async {
+    final id = _shopId;
+    if (id == null || id.isEmpty) return;
+    try {
+      final row = await SupabaseService.client
+          .from('shops').select('*').eq('id', id).maybeSingle();
+      if (row == null || !mounted) return;
+      final lat = (row['latitude'] ?? row['lat']) as num?;
+      final lng = (row['longitude'] ?? row['lng']) as num?;
+      setState(() {
+        _boutiqueNom = (row['name'] ?? row['nom'] ?? row['shop_name'] ?? 'Boutique').toString();
+        final a = (row['address'] ?? row['adresse'] ?? row['location'])?.toString();
+        _boutiqueAdresse = (a != null && a.isNotEmpty) ? a : null;
+        if (lat != null && lng != null) _boutiquePos = LatLng(lat.toDouble(), lng.toDouble());
+      });
+    } catch (e) {
+      debugPrint('Chargement boutique : $e');
+    }
+  }
+
+  /// Charge les vrais livreurs depuis Supabase.
+  /// Avant : en cas d'erreur ou de liste vide, 4 livreurs FICTIFS étaient
+  /// proposés (id « L001 »…) et pouvaient être choisis pour une vraie commande.
   Future<void> _chargerLivreurs() async {
     try {
-      print('DEBUG Panier: Chargement des livreurs...');
       final livreurs = await SupabaseService.fetchLivreurs();
-      print('DEBUG Panier: ${livreurs.length} livreurs récupérés');
+      const distance = Distance();
+      final liste = livreurs.map((l) {
+        final nom = '${l['first_name'] ?? 'Livreur'} ${l['last_name'] ?? ''}'.trim();
+        final vehicles = l['vehicles'] as List? ?? [];
+        final vehicule = vehicles.isNotEmpty
+            ? (vehicles[0]['vehicle_type'] ?? 'Véhicule').toString()
+            : 'Véhicule';
+        final lat = (l['latitude'] as num?)?.toDouble();
+        final lng = (l['longitude'] as num?)?.toDouble();
+        final position = (lat != null && lng != null) ? LatLng(lat, lng) : _boutiquePos;
+        final km = distance.as(LengthUnit.Meter, position, _boutiquePos) / 1000;
+        return LivreurProche(
+          id: l['id']?.toString() ?? '',
+          nom: nom,
+          vehicule: vehicule,
+          zone: l['city']?.toString() ?? 'Ouagadougou',
+          note: (l['note_moyenne'] as num?)?.toDouble() ?? 0,
+          distanceKm: double.parse(km.toStringAsFixed(1)),
+          livraisons: (l['total_missions'] as num?)?.toInt() ?? 0,
+          tempsMin: 5 + (km * 3).round(), // ~20 km/h en ville + 5 min de prise en charge
+          prixLivraison: _tarifLivraison,
+          disponible: l['is_active'] == true,
+          position: position,
+        );
+      }).where((l) => l.id.isNotEmpty).toList()
+        ..sort((a, b) => a.distanceKm.compareTo(b.distanceKm));
 
       if (mounted) {
         setState(() {
-          _livreursDisponibles = livreurs.map((l) {
-            final nom =
-                '${l['first_name'] ?? 'Livreur'} ${l['last_name'] ?? ''}';
-            final vehicles = l['vehicles'] as List? ?? [];
-            final vehicule = vehicles.isNotEmpty
-                ? (vehicles[0]['vehicle_type'] ?? 'Véhicule')
-                : 'Véhicule';
-
-            return LivreurProche(
-              id: l['id'] ?? '',
-              nom: nom,
-              vehicule: vehicule,
-              zone: l['city'] ?? 'Ouagadougou',
-              note: 4.5, // À améliorer si note est en BD
-              distanceKm: 2.5, // Calculé plus tard
-              livraisons: 0, // À améliorer
-              tempsMin: 15,
-              prixLivraison: 500,
-              disponible: l['is_active'] == true,
-              position: const LatLng(12.3714, -1.5197),
-            );
-          }).toList();
-
-          // Fallback aux livreurs fictifs si aucun réel
-          if (_livreursDisponibles.isEmpty) {
-            print('⚠️  Aucun livreur en BD, fallback aux fictifs');
-            _livreursDisponibles = _livreursProches;
-          }
-
+          _livreursDisponibles = liste;
           _chargementLivreurs = false;
-          print(
-            'DEBUG Panier: ${_livreursDisponibles.length} livreurs affichés',
-          );
         });
       }
     } catch (e) {
-      print('ERROR Panier: Erreur chargement livreurs: $e');
-      // Fallback aux fictifs en cas d'erreur
+      debugPrint('Erreur chargement livreurs: $e');
       if (mounted) {
         setState(() {
-          _livreursDisponibles = _livreursProches;
+          _livreursDisponibles = [];
           _chargementLivreurs = false;
         });
       }
@@ -243,8 +232,13 @@ class _PanierScreenState extends State<PanierScreen> {
 
   List<CartItem> get _items => globalCartItems;
   int get _sub => _items.fold(0, (s, i) => s + i.price * i.quantity);
-  int get _disc => _sub > 0 ? 500 : 0;
-  int get _frais => _livreur?.prixLivraison ?? 0;
+  int get _disc => _sub > 0 ? _remiseGoDeliver.clamp(0, _sub) : 0;
+  /// Frais calculés à partir de la distance boutique → adresse (null tant que
+  /// l'adresse n'est pas choisie).
+  int? _fraisCalcules;
+  double? _distanceLivraisonKm;
+
+  int get _frais => _livreur == null ? 0 : (_fraisCalcules ?? _livreur!.prixLivraison);
   int get _total => _sub - _disc + _frais;
 
   void _inc(int i) {
@@ -326,7 +320,7 @@ class _PanierScreenState extends State<PanierScreen> {
           const SizedBox(height: 20),
           Row(children: [
             Expanded(child: GestureDetector(
-              onTap: () { Navigator.pop(ctx); showModalBottomSheet(context: context, isScrollControlled: true, backgroundColor: Colors.transparent, builder: (_) => _LivreurSheet(livreurs: _livreursDisponibles, livreurActuel: _livreur, fmt: _fmt, onChoix: (l) => setState(() => _livreur = l), onContinuer: (l) { setState(() => _livreur = l); Navigator.pop(context); WidgetsBinding.instance.addPostFrameCallback((_) { _renseignerLivraison(l); }); })); },
+              onTap: () { Navigator.pop(ctx); showModalBottomSheet(context: context, isScrollControlled: true, backgroundColor: Colors.transparent, builder: (_) => _LivreurSheet(livreurs: _livreursDisponibles, chargement: _chargementLivreurs, positionBoutique: _boutiquePos, livreurActuel: _livreur, fmt: _fmt, onChoix: (l) => setState(() => _livreur = l), onContinuer: (l) { setState(() { _livreur = l; _fraisCalcules = null; _distanceLivraisonKm = null; }); Navigator.pop(context); WidgetsBinding.instance.addPostFrameCallback((_) { _renseignerLivraison(l); }); })); },
               child: Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(color: const Color(0xFF1A56DB).withOpacity(0.08), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFF1A56DB), width: 2)),
@@ -339,7 +333,7 @@ class _PanierScreenState extends State<PanierScreen> {
                 ])))),
             const SizedBox(width: 12),
             Expanded(child: GestureDetector(
-              onTap: () { Navigator.pop(ctx); ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Commande confirmee. Recuperez-la directement a la boutique avec votre code.'), backgroundColor: Color(0xFF00897B))); },
+              onTap: () { Navigator.pop(ctx); _commanderRetrait(); },
               child: Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(color: const Color(0xFF00897B).withOpacity(0.08), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFF00897B), width: 2)),
@@ -354,7 +348,34 @@ class _PanierScreenState extends State<PanierScreen> {
           const SizedBox(height: 20),
         ])));
   }
-  void _choisirLivreurOld() {
+  /// Retrait en boutique : passe par la caisse comme une livraison, mais
+  /// sans livreur ni frais. La commande et ses codes sont réellement créés.
+  void _commanderRetrait() {
+    setState(() => _livreur = null);
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => CheckoutScreen(
+          items: _items
+              .map((i) => CheckoutItem(
+                    name: i.name,
+                    detail: '${i.brand} • ${i.detail}',
+                    price: i.price,
+                    quantity: i.quantity,
+                    icon: i.icon,
+                    productId: i.productId,
+                    shopId: i.shopId,
+                  ))
+              .toList(),
+          subTotal: _sub,
+          discount: _disc,
+          total: _sub - _disc,
+          retraitEnBoutique: true,
+          shopId: _shopId,
+          adresseDepart: _boutiqueLibelle,
+        ),
+      ),
+    );
   }
 
   void _renseignerLivraison(LivreurProche l) {
@@ -364,7 +385,8 @@ class _PanierScreenState extends State<PanierScreen> {
       backgroundColor: Colors.transparent,
       builder: (_) => _InfosLivraisonSheet(
         livreur: l,
-        boutique: 'Boutique Sahel — Secteur 15, Ouagadougou',
+        boutique: _boutiqueLibelle,
+        positionBoutique: _boutiquePos,
         fmt: _fmt,
         onConfirmer: (infos) {
           Navigator.pop(context);
@@ -378,6 +400,11 @@ class _PanierScreenState extends State<PanierScreen> {
 
   void _confirmer(Map<String, String> infos) {
     _dernieresInfos = infos;
+    // Frais selon la distance réelle boutique → adresse
+    setState(() {
+      _fraisCalcules = int.tryParse(infos['frais'] ?? '');
+      _distanceLivraisonKm = double.tryParse(infos['distanceKm'] ?? '');
+    });
     // ⚠️ NE PAS appeler envoyerDemande() ici.
     // La commande est insérée dans Supabase dans CheckoutScreen._placeOrder()
     // lors de la confirmation réelle du paiement par l'acheteur.
@@ -401,6 +428,7 @@ class _PanierScreenState extends State<PanierScreen> {
           subTotal: _sub,
           discount: _disc,
           total: _total,
+          distanceKm: _distanceLivraisonKm,
           livreurId: _livreur?.id,
           livreurNom: _livreur?.nom,
           adresseLivraison: infos['adresse'],
@@ -408,7 +436,8 @@ class _PanierScreenState extends State<PanierScreen> {
           telRecepteur: infos['tel'],
           acheteurNom: infos['acheteurNom'],
           acheteurTel: infos['acheteurTel'],
-          shopId: globalCurrentShopId ?? _items.firstWhereOrNull((i) => i.shopId != null)?.shopId,
+          shopId: _shopId,
+          adresseDepart: _boutiqueLibelle,
         ),
       ),
     );
@@ -872,8 +901,7 @@ class _PanierScreenState extends State<PanierScreen> {
                               ),
                               Text(
                                 '~${_livreur!.tempsMin} min · '
-                                '${_livreur!.distanceKm} km · '
-                                '${_fmt(_livreur!.prixLivraison)}',
+                                '${_livreur!.distanceKm} km de la boutique',
                                 style: TextStyle(
                                   fontSize: 11,
                                   color: _grey.withValues(alpha: 0.8),
@@ -920,12 +948,16 @@ class _PanierScreenState extends State<PanierScreen> {
                     children: [
                       _srow('Sous-total', _fmt(_sub)),
                       const SizedBox(height: 8),
-                      _srow('Remise GoDeliver', '- ${_fmt(_disc)}', disc: true),
+                      if (_disc > 0) ...[
+                        _srow('Remise GoDeliver', '- ${_fmt(_disc)}', disc: true),
+                      ],
                       if (_livreur != null) ...[
                         const SizedBox(height: 8),
                         _srow(
                           'Frais de livraison',
-                          _fmt(_livreur!.prixLivraison),
+                          _fraisCalcules != null
+                              ? '${_fmt(_frais)}${_distanceLivraisonKm != null ? ' (${_distanceLivraisonKm!.toStringAsFixed(1)} km)' : ''}'
+                              : 'Calculés avec l\'adresse',
                         ),
                       ],
                       Padding(
@@ -1038,6 +1070,8 @@ class _PanierScreenState extends State<PanierScreen> {
 // ═══════════════════════════════════════════════════════════════════════════════
 class _LivreurSheet extends StatefulWidget {
   final List<LivreurProche> livreurs;
+  final bool chargement;
+  final LatLng positionBoutique;
   final LivreurProche? livreurActuel;
   final String Function(num) fmt;
   final void Function(LivreurProche) onChoix;
@@ -1045,6 +1079,8 @@ class _LivreurSheet extends StatefulWidget {
 
   const _LivreurSheet({
     required this.livreurs,
+    required this.chargement,
+    required this.positionBoutique,
     required this.livreurActuel,
     required this.fmt,
     required this.onChoix,
@@ -1159,10 +1195,10 @@ class _LivreurSheetState extends State<_LivreurSheet> {
                 borderRadius: BorderRadius.circular(20),
                 child: FlutterMap(
                   mapController: _map,
-                  options: const MapOptions(
-                    initialCenter: _positionBoutique,
+                  options: MapOptions(
+                    initialCenter: widget.positionBoutique,
                     initialZoom: 13.5,
-                    interactionOptions: InteractionOptions(
+                    interactionOptions: const InteractionOptions(
                       flags: InteractiveFlag.all,
                     ),
                   ),
@@ -1175,7 +1211,7 @@ class _LivreurSheetState extends State<_LivreurSheet> {
                     CircleLayer(
                       circles: [
                         CircleMarker(
-                          point: _positionBoutique,
+                          point: widget.positionBoutique,
                           radius: 2500,
                           color: _blue.withValues(alpha: 0.06),
                           borderColor: _blue.withValues(alpha: 0.25),
@@ -1188,7 +1224,7 @@ class _LivreurSheetState extends State<_LivreurSheet> {
                       markers: [
                         // Boutique
                         Marker(
-                          point: _positionBoutique,
+                          point: widget.positionBoutique,
                           width: 56,
                           height: 62,
                           child: Column(
@@ -1361,7 +1397,21 @@ class _LivreurSheetState extends State<_LivreurSheet> {
           // Liste livreurs
           Expanded(
             flex: 4,
-            child: ListView.builder(
+            child: widget.chargement || widget.livreurs.isEmpty
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: widget.chargement
+                          ? const CircularProgressIndicator()
+                          : Text(
+                              'Aucun livreur disponible pour le moment.\n'
+                              'Réessayez plus tard ou choisissez le retrait en boutique.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(color: _grey, fontSize: 13),
+                            ),
+                    ),
+                  )
+                : ListView.builder(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               itemCount: widget.livreurs.length,
               physics: const BouncingScrollPhysics(),
@@ -1486,7 +1536,7 @@ class _LivreurSheetState extends State<_LivreurSheet> {
                                     color: _orange,
                                   ),
                                   Text(
-                                    ' ${l.note}',
+                                    l.note > 0 ? ' ${l.note.toStringAsFixed(1)}' : ' Nouveau',
                                     style: const TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w600,
@@ -1538,7 +1588,7 @@ class _LivreurSheetState extends State<_LivreurSheet> {
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Text(
-                                widget.fmt(l.prixLivraison),
+                                'Prix selon distance',
                                 style: const TextStyle(
                                   fontSize: 10,
                                   color: _white,
@@ -1555,6 +1605,8 @@ class _LivreurSheetState extends State<_LivreurSheet> {
                                     builder: (_) => ChatScreen(
                                       nomInterlocuteur: l.nom,
                                       interlocuteurDisponible: true,
+                                      interlocuteurId: l.id,
+                                      roleInterlocuteur: 'Livreur',
                                     ),
                                   ),
                                 ),
@@ -1699,12 +1751,14 @@ class _LivreurSheetState extends State<_LivreurSheet> {
 class _InfosLivraisonSheet extends StatefulWidget {
   final LivreurProche livreur;
   final String boutique;
+  final LatLng positionBoutique;
   final String Function(num) fmt;
   final void Function(Map<String, String>) onConfirmer;
 
   const _InfosLivraisonSheet({
     required this.livreur,
     required this.boutique,
+    required this.positionBoutique,
     required this.fmt,
     required this.onConfirmer,
   });
@@ -1725,8 +1779,84 @@ class _InfosLivraisonSheetState extends State<_InfosLivraisonSheet> {
 
   bool _cEstMoi = true;
   String _mode = 'gps';
-  LatLng _point = const LatLng(12.3714, -1.5197);
+  late LatLng _point = widget.positionBoutique;
   final _mapCtrl = MapController();
+
+  /// Point de livraison connu selon le mode choisi (null = pas de coordonnées)
+  LatLng? get _pointLivraison {
+    switch (_mode) {
+      case 'gps':
+        return _gpsPos;
+      case 'carte':
+        return _adrCtrl.text.isNotEmpty ? _point : null;
+      default:
+        final lat = double.tryParse(_latCtrl.text.replaceAll(',', '.'));
+        final lng = double.tryParse(_lngCtrl.text.replaceAll(',', '.'));
+        return (lat != null && lng != null) ? LatLng(lat, lng) : null;
+    }
+  }
+
+  double? get _distanceKm {
+    final p = _pointLivraison;
+    if (p == null) return null;
+    return const Distance().as(LengthUnit.Meter, widget.positionBoutique, p) / 1000;
+  }
+
+  int get _fraisEstimes {
+    final km = _distanceKm;
+    return km == null ? widget.livreur.prixLivraison : _fraisPourDistance(km);
+  }
+
+  // Position GPS réelle de l'acheteur
+  bool _gpsChargement = false;
+  LatLng? _gpsPos;
+  String? _gpsAdresse;
+  String? _gpsErreur;
+
+  @override
+  void initState() {
+    super.initState();
+    _localiser();
+  }
+
+  Future<void> _localiser() async {
+    setState(() { _gpsChargement = true; _gpsErreur = null; });
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        throw Exception('Activez la localisation du téléphone');
+      }
+      var perm = await Geolocator.checkPermission();
+      if (perm == LocationPermission.denied) perm = await Geolocator.requestPermission();
+      if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) {
+        throw Exception('Autorisez l\'accès à la position');
+      }
+      final pos = await Geolocator.getCurrentPosition(desiredAccuracy: LocationAccuracy.high);
+      final p = LatLng(pos.latitude, pos.longitude);
+      String? adresse;
+      try {
+        final resp = await http.get(
+          Uri.parse('https://nominatim.openstreetmap.org/reverse?format=json'
+              '&lat=${p.latitude}&lon=${p.longitude}&accept-language=fr'),
+          headers: {'User-Agent': 'GoDeliver/1.0'},
+        );
+        if (resp.statusCode == 200) {
+          adresse = json.decode(resp.body)['display_name']?.toString();
+        }
+      } catch (_) {}
+      if (!mounted) return;
+      setState(() {
+        _gpsPos = p;
+        _gpsAdresse = adresse;
+        _gpsChargement = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _gpsChargement = false;
+        _gpsErreur = e.toString().replaceFirst('Exception: ', '');
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -1825,7 +1955,7 @@ class _InfosLivraisonSheetState extends State<_InfosLivraisonSheet> {
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
-                    widget.fmt(widget.livreur.prixLivraison),
+                    widget.fmt(_fraisEstimes),
                     style: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w800,
@@ -1955,6 +2085,8 @@ class _InfosLivraisonSheetState extends State<_InfosLivraisonSheet> {
                     ),
                   ],
 
+                  const SizedBox(height: 10),
+                  _fraisCard(),
                   const SizedBox(height: 20),
 
                   // ── Vos informations ───────────────────────────
@@ -2082,7 +2214,7 @@ class _InfosLivraisonSheetState extends State<_InfosLivraisonSheet> {
                           ),
                         ),
                         Text(
-                          widget.fmt(widget.livreur.prixLivraison),
+                          widget.fmt(_fraisEstimes),
                           style: const TextStyle(
                             fontWeight: FontWeight.w900,
                             fontSize: 14,
@@ -2113,9 +2245,15 @@ class _InfosLivraisonSheetState extends State<_InfosLivraisonSheet> {
                 String adresse;
                 switch (_mode) {
                   case 'gps':
-                    adresse =
-                        'Position GPS — Secteur 15, Ouagadougou '
-                        '(12.3714, -1.5197)';
+                    final p = _gpsPos;
+                    if (p == null) {
+                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                        content: Text('Position GPS non obtenue : réessayez ou choisissez sur la carte.'),
+                      ));
+                      return;
+                    }
+                    final coords = '${p.latitude.toStringAsFixed(5)}, ${p.longitude.toStringAsFixed(5)}';
+                    adresse = _gpsAdresse != null ? '$_gpsAdresse ($coords)' : 'Position GPS ($coords)';
                     break;
                   case 'carte':
                     adresse = _adrCtrl.text.isNotEmpty
@@ -2133,6 +2271,8 @@ class _InfosLivraisonSheetState extends State<_InfosLivraisonSheet> {
                 widget.onConfirmer({
                   'adresse': adresse,
                   'estMoi': _cEstMoi.toString(),
+                  'frais': '$_fraisEstimes',
+                  if (_distanceKm != null) 'distanceKm': _distanceKm!.toStringAsFixed(2),
                   'acheteurNom': _acheteurNomCtrl.text,
                   'acheteurTel': _acheteurTelCtrl.text,
                   'recepteur': _cEstMoi ? _acheteurNomCtrl.text : _nomCtrl.text,
@@ -2243,10 +2383,13 @@ class _InfosLivraisonSheetState extends State<_InfosLivraisonSheet> {
   ) {
     final s = _mode == mode;
     return GestureDetector(
-      onTap: () => setState(() {
-        _mode = mode;
-        _adrCtrl.clear();
-      }),
+      onTap: () {
+        setState(() {
+          _mode = mode;
+          _adrCtrl.clear();
+        });
+        if (mode == 'gps' && _gpsPos == null && !_gpsChargement) _localiser();
+      },
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
@@ -2373,47 +2516,100 @@ class _InfosLivraisonSheetState extends State<_InfosLivraisonSheet> {
     );
   }
 
-  Widget _gpsCard() => Container(
-    padding: const EdgeInsets.all(14),
-    decoration: BoxDecoration(
-      color: const Color(0xFFDCFCE7),
-      borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: _green.withValues(alpha: 0.3)),
-    ),
-    child: Row(
-      children: [
-        Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            color: _green.withValues(alpha: 0.15),
-            borderRadius: BorderRadius.circular(10),
+  Widget _gpsCard() {
+    final ok = _gpsPos != null;
+    final couleur = _gpsErreur != null ? const Color(0xFFDC2626) : _green;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: couleur.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: couleur.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: couleur.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: _gpsChargement
+                ? Padding(
+                    padding: const EdgeInsets.all(9),
+                    child: CircularProgressIndicator(strokeWidth: 2, color: couleur))
+                : Icon(_gpsErreur != null ? Icons.location_off_rounded : Icons.my_location_rounded,
+                    color: couleur, size: 18),
           ),
-          child: const Icon(Icons.my_location_rounded, color: _green, size: 18),
-        ),
-        const SizedBox(width: 10),
-        const Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Position GPS détectée',
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  color: _green,
-                  fontSize: 13,
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _gpsChargement
+                      ? 'Localisation en cours…'
+                      : (ok ? 'Position GPS détectée' : 'Position non disponible'),
+                  style: TextStyle(fontWeight: FontWeight.w700, color: couleur, fontSize: 13),
                 ),
-              ),
-              Text(
-                'Secteur 15, Ouagadougou\nLat: 12.3714  Lng: -1.5197',
-                style: TextStyle(fontSize: 11, color: _grey),
-              ),
-            ],
+                if (ok)
+                  Text(
+                    '${_gpsAdresse ?? ''}${_gpsAdresse != null ? '\n' : ''}'
+                    'Lat: ${_gpsPos!.latitude.toStringAsFixed(5)}  Lng: ${_gpsPos!.longitude.toStringAsFixed(5)}',
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11, color: _grey),
+                  )
+                else if (_gpsErreur != null)
+                  Text(_gpsErreur!, style: TextStyle(fontSize: 11, color: _grey)),
+              ],
+            ),
           ),
-        ),
-      ],
-    ),
-  );
+          if (!_gpsChargement)
+            IconButton(
+              tooltip: 'Relocaliser',
+              icon: Icon(Icons.refresh_rounded, color: couleur),
+              onPressed: _localiser,
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// Frais de livraison calculés en direct selon la distance boutique → adresse
+  Widget _fraisCard() {
+    final km = _distanceKm;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: _white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: _blue.withValues(alpha: 0.2)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.route_rounded, color: _blue, size: 18),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              km != null
+                  ? 'Distance boutique → adresse : ${km.toStringAsFixed(1)} km\n'
+                    '$_priseEnCharge FCFA + $_prixParKm FCFA/km'
+                  : 'Indiquez une position (GPS, carte ou coordonnées) pour calculer '
+                    'les frais. Sinon : tarif forfaitaire.',
+              style: TextStyle(fontSize: 11.5, color: _grey, height: 1.35),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            widget.fmt(_fraisEstimes),
+            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: _blue),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _carteWidget() => ClipRRect(
     borderRadius: BorderRadius.circular(16),

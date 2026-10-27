@@ -31,6 +31,43 @@ class _ActeurCarte {
     }
     return capacites.contains(type);
   }
+
+  static _ActeurCarte fromSupabase(Map<String, dynamic> row) {
+    final caps = row['capacites_acteurs'] as Map<String, dynamic>? ?? {};
+
+    final List<TypeService> capacites = [];
+    if (caps['peut_livrer_colis'] == true) capacites.add(TypeService.livraisonColis);
+    if (caps['peut_coursier_pied'] == true) capacites.add(TypeService.coursierPied);
+    // Chauffeur uniquement si permis validé par admin
+    if (caps['peut_conduire'] == true && caps['permis_valide'] == true) {
+      capacites.add(TypeService.chauffeur);
+    }
+
+    final double lat = (row['latitude'] as num?)?.toDouble() ?? 12.3714;
+    final double lng = (row['longitude'] as num?)?.toDouble() ?? -1.5197;
+
+    String vehicule = 'Non renseigné';
+    final vehicles = row['vehicles'] as List?;
+    if (vehicles != null && vehicles.isNotEmpty) {
+      vehicule = vehicles.first['vehicle_type'] as String? ?? 'Véhicule';
+    } else if (row['vehicle_type'] != null) {
+      vehicule = row['vehicle_type'] as String;
+    }
+
+    final prenom = row['first_name'] as String? ?? '';
+    final nom = row['last_name'] as String? ?? '';
+
+    return _ActeurCarte(
+      id: row['id'] as String,
+      nom: '$prenom $nom'.trim(),
+      note: (row['note_moyenne'] as num?)?.toDouble() ?? 0.0,
+      missions: (row['nombre_missions'] as int?) ?? 0,
+      position: LatLng(lat, lng),
+      disponible: row['is_active'] as bool? ?? false,
+      capacites: capacites,
+      vehicule: vehicule,
+    );
+  }
 }
 
 class ListeLivreursScreen extends StatefulWidget {
@@ -44,47 +81,32 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
   static const Color _green  = Color(0xFF16A34A);
   static const Color _orange = Color(0xFFF59E0B);
 
-  // ── Filtre type de service ────────────────────────────────────
-  TypeService? _typeFiltre; // null = tous
-
-  // ── Carte ─────────────────────────────────────────────────────
+  TypeService? _typeFiltre;
   final _mapController = MapController();
   final LatLng _positionClient = const LatLng(12.3714, -1.5197);
-
-  // ── Acteur sélectionné ────────────────────────────────────────
   _ActeurCarte? _acteurSelectionne;
 
-  // ── Données simulées (à remplacer par Supabase) ───────────────
-  final List<_ActeurCarte> _acteurs = [
-    _ActeurCarte(id: '1', nom: 'Moussa K.', note: 4.8, missions: 142,
-        position: const LatLng(12.375, -1.516), disponible: true,
-        capacites: [TypeService.livraisonColis, TypeService.envoiColis],
-        vehicule: 'Moto'),
-    _ActeurCarte(id: '2', nom: 'Fatima T.', note: 4.6, missions: 87,
-        position: const LatLng(12.368, -1.522), disponible: true,
-        capacites: [TypeService.envoiColis, TypeService.livraisonColis],
-        vehicule: 'Vélo'),
-    _ActeurCarte(id: '3', nom: 'Ibrahim S.', note: 4.9, missions: 203,
-        position: const LatLng(12.374, -1.513), disponible: false,
-        capacites: [TypeService.chauffeur, TypeService.livraisonColis],
-        vehicule: 'Voiture'),
-    _ActeurCarte(id: '4', nom: 'Aïcha B.', note: 4.7, missions: 55,
-        position: const LatLng(12.370, -1.525), disponible: true,
-        capacites: [TypeService.coursierPied],
-        vehicule: 'À pied'),
-    _ActeurCarte(id: '5', nom: 'Salif W.', note: 4.5, missions: 98,
-        position: const LatLng(12.366, -1.508), disponible: true,
-        capacites: [TypeService.chauffeur],
-        vehicule: 'Voiture'),
-    _ActeurCarte(id: '6', nom: 'David O.', note: 4.3, missions: 31,
-        position: const LatLng(12.378, -1.519), disponible: true,
-        capacites: [TypeService.coursierPied],
-        vehicule: 'À pied'),
-    _ActeurCarte(id: '7', nom: 'Mariam Z.', note: 4.8, missions: 176,
-        position: const LatLng(12.362, -1.511), disponible: true,
-        capacites: [TypeService.livraisonColis, TypeService.envoiColis],
-        vehicule: 'Moto'),
-  ];
+  // Données depuis Supabase
+  List<_ActeurCarte> _acteurs = [];
+  bool _loading = true;
+  String? _erreur;
+
+  @override
+  void initState() {
+    super.initState();
+    _chargerLivreurs();
+  }
+
+  Future<void> _chargerLivreurs() async {
+    try {
+      setState(() { _loading = true; _erreur = null; });
+      final rows = await SupabaseService.fetchLivreursAvecCapacites();
+      final acteurs = rows.map((r) => _ActeurCarte.fromSupabase(r)).toList();
+      if (mounted) setState(() { _acteurs = acteurs; _loading = false; });
+    } catch (e) {
+      if (mounted) setState(() { _erreur = e.toString(); _loading = false; });
+    }
+  }
 
   List<_ActeurCarte> get _acteursFiltres =>
       _acteurs.where((a) => a.supporte(_typeFiltre)).toList();
@@ -92,7 +114,6 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
   List<_ActeurCarte> get _acteursDisponibles =>
       _acteursFiltres.where((a) => a.disponible).toList();
 
-  // ── Couleur selon type ────────────────────────────────────────
   Color _couleurType(TypeService? type) {
     switch (type) {
       case TypeService.livraisonColis: return _blue;
@@ -130,7 +151,6 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
       backgroundColor: Colors.white,
       body: Stack(children: [
 
-        // ── Grande carte OSM ──────────────────────────────────
         FlutterMap(
           mapController: _mapController,
           options: MapOptions(
@@ -143,7 +163,6 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
               urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
               userAgentPackageName: 'com.example.godeliver_2026'),
             MarkerLayer(markers: [
-              // Position client
               Marker(point: _positionClient, width: 44, height: 44,
                 child: Container(
                   decoration: BoxDecoration(color: _blue, shape: BoxShape.circle,
@@ -151,7 +170,6 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
                       boxShadow: [BoxShadow(color: _blue.withOpacity(0.4), blurRadius: 10)]),
                   child: const Icon(Icons.person, color: Colors.white, size: 22))),
 
-              // Acteurs
               ...acteursFiltres.map((a) {
                 final couleurA = _couleurActeur(a);
                 final isSelected = _acteurSelectionne?.id == a.id;
@@ -179,6 +197,10 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
                       ])),
                   ));
               }),
+       
+       
+       
+       
             ]),
           ]),
 
@@ -211,7 +233,6 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
               ]))),
         ),
 
-        // ── Fiche acteur sélectionné ──────────────────────────
         if (_acteurSelectionne != null)
           Positioned(top: 70, left: 16, right: 16,
             child: _buildFicheActeur(_acteurSelectionne!)),

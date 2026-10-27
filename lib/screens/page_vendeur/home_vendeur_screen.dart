@@ -259,6 +259,7 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
     _fetchProducts();
     _loadShopLocation();
     _loadProfilePrenom();
+    _chargerCommandesATraiter();
     _animController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 700),
@@ -811,8 +812,25 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
   }
 
   // ─── Bottom Navigation Bar ────────────────────────────────────────────────
-  // Nombre de commandes en attente (simulation)
-  int get _pendingOrdersCount => 2;
+  // Commandes à traiter (nouvelles + retraits en boutique), lues en base.
+  // (Avant : valeur fixe « 2 », affichée sur l'onglet Messages.)
+  int _pendingOrdersCount = 0;
+
+  Future<void> _chargerCommandesATraiter() async {
+    try {
+      final shop = await SupabaseService.getSellerShopDetails();
+      final shopId = shop?['id']?.toString();
+      if (shopId == null || shopId.isEmpty) return;
+      final rows = await SupabaseService.client
+          .from('livraisons')
+          .select('id')
+          .eq('nom_boutique', shopId)
+          .inFilter('statut', ['en_attente', 'retrait_boutique']);
+      if (mounted) setState(() => _pendingOrdersCount = (rows as List).length);
+    } catch (e) {
+      debugPrint('Erreur compteur commandes vendeur: $e');
+    }
+  }
 
   Widget _buildBottomBar() {
     final items = [
@@ -855,7 +873,7 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
 
   Widget _navItem(IconData icon, String label, int index) {
     final selected = _selectedNavIndex == index;
-    final hasBadge = index == 2 && _pendingOrdersCount > 0;
+    final hasBadge = index == 1 && _pendingOrdersCount > 0;
     return GestureDetector(
       onTap: () {
         switch (index) {
@@ -867,7 +885,7 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
             Navigator.push(
               context,
               MaterialPageRoute(builder: (_) => const CommandesVendeurScreen()),
-            );
+            ).then((_) => _chargerCommandesATraiter());
             setState(() => _selectedNavIndex = index);
             break;
           case 2:

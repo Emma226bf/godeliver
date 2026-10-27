@@ -4,10 +4,12 @@ import '../../services/supabase_service.dart';
 import '../page_livreur/detail_suivi_livraison_screen.dart';
 
 // ─── Modèle Commande ────────────────────────────────────────────────────────
-enum StatutCommande { chezVendeuse, enChemin }
+enum StatutCommande { chezVendeuse, enChemin, livree, annulee }
 
 class Commande {
   final String id;
+  /// Identifiant réel de la ligne `livraisons` (pour ouvrir le suivi).
+  final String livraisonId;
   final String date;
   final StatutCommande statut;
   final String boutiqueName;
@@ -19,6 +21,7 @@ class Commande {
 
   const Commande({
     required this.id,
+    this.livraisonId = '',
     required this.date,
     required this.statut,
     required this.boutiqueName,
@@ -29,64 +32,6 @@ class Commande {
     this.estimatedDelivery,
   });
 }
-
-// ─── Données démo ───────────────────────────────────────────────────────────
-List<Commande> _demoCommandes() => const [
-  // Chez la vendeuse
-  Commande(
-    id: 'CMD-9201',
-    date: '21 Mai 2026',
-    statut: StatutCommande.chezVendeuse,
-    boutiqueName: 'Sika Mode',
-    totalAmount: 45000,
-    productNames: ['Bazin richesse doré', 'Pagne Wax Vlisco'],
-    imageUrl: 'https://picsum.photos/seed/bazin/200/200',
-    itemCount: 2,
-  ),
-  Commande(
-    id: 'CMD-9198',
-    date: '20 Mai 2026',
-    statut: StatutCommande.chezVendeuse,
-    boutiqueName: 'ElectroShop',
-    totalAmount: 185000,
-    productNames: ['Réfrigérateur 210 L'],
-    imageUrl: 'https://picsum.photos/seed/frigo/200/200',
-    itemCount: 1,
-  ),
-  Commande(
-    id: 'CMD-9185',
-    date: '19 Mai 2026',
-    statut: StatutCommande.chezVendeuse,
-    boutiqueName: 'Artisanat BF',
-    totalAmount: 14400,
-    productNames: ['Faso Danfani artisanal 3m'],
-    imageUrl: 'https://picsum.photos/seed/fasodanfani/200/200',
-    itemCount: 1,
-  ),
-  // En chemin
-  Commande(
-    id: 'CMD-9150',
-    date: '18 Mai 2026',
-    statut: StatutCommande.enChemin,
-    boutiqueName: 'MaHome',
-    totalAmount: 31000,
-    productNames: ['Blender 750W Pro'],
-    imageUrl: 'https://picsum.photos/seed/blender/200/200',
-    itemCount: 1,
-    estimatedDelivery: '14:30',
-  ),
-  Commande(
-    id: 'CMD-9120',
-    date: '17 Mai 2026',
-    statut: StatutCommande.enChemin,
-    boutiqueName: 'Marché Bio',
-    totalAmount: 43250,
-    productNames: ['Riz Jasmine 25 kg', 'Huile rouge 5 L'],
-    imageUrl: 'https://picsum.photos/seed/riz/200/200',
-    itemCount: 2,
-    estimatedDelivery: '15:00',
-  ),
-];
 
 // ─── ÉCRAN MES COMMANDES ────────────────────────────────────────────────────
 class MesCommandesScreen extends StatefulWidget {
@@ -108,6 +53,7 @@ class _MesCommandesScreenState extends State<MesCommandesScreen> {
 
   List<Commande> _commandes = [];
   bool _isLoading = true;
+  String? _erreur;
   StatutCommande? _filtreActif;
 
   @override
@@ -119,15 +65,31 @@ class _MesCommandesScreenState extends State<MesCommandesScreen> {
   Future<void> _chargerCommandesReelles() async {
     try {
       final rows = await SupabaseService.fetchMesCommandesAcheteur();
-      if (rows.isNotEmpty) {
+      {
         final List<Commande> list = [];
         for (final r in rows) {
           final id = r['id']?.toString() ?? 'CMD';
           final shortId = id.length > 8 ? id.substring(0, 8) : id;
           final statutStr = r['statut']?.toString() ?? 'en_attente';
-          final statut = (statutStr == 'en_cours' || statutStr == 'acceptee')
-              ? StatutCommande.enChemin
-              : StatutCommande.chezVendeuse;
+          final StatutCommande statut;
+          switch (statutStr) {
+            case 'en_cours':
+            case 'acceptee':
+            case 'accepte':
+              statut = StatutCommande.enChemin;
+              break;
+            case 'termine':
+            case 'livre':
+              statut = StatutCommande.livree;
+              break;
+            case 'annule':
+            case 'refuse':
+              statut = StatutCommande.annulee;
+              break;
+            default:
+              statut = StatutCommande.chezVendeuse;
+          }
+          final numero = r['numero_commande']?.toString();
 
           // Date formatée
           String dateFormatted = '';
@@ -171,7 +133,10 @@ class _MesCommandesScreenState extends State<MesCommandesScreen> {
 
           list.add(
             Commande(
-              id: 'GD-$shortId',
+              id: (numero != null && numero.isNotEmpty)
+                  ? numero
+                  : 'GD-${shortId.toUpperCase()}',
+              livraisonId: id,
               date: dateFormatted.isNotEmpty ? dateFormatted : 'Récemment',
               statut: statut,
               boutiqueName: r['nom_boutique'] ?? 'Boutique GoDeliver',
@@ -186,22 +151,17 @@ class _MesCommandesScreenState extends State<MesCommandesScreen> {
         if (mounted) {
           setState(() {
             _commandes = list;
-            _isLoading = false;
-          });
-        }
-      } else {
-        if (mounted) {
-          setState(() {
-            _commandes = _demoCommandes();
+            _erreur = null;
             _isLoading = false;
           });
         }
       }
     } catch (e) {
+      // Plus de commandes de démo en cas d'erreur : on le dit à l'acheteur.
       debugPrint('Erreur chargement commandes acheteur: $e');
       if (mounted) {
         setState(() {
-          _commandes = _demoCommandes();
+          _erreur = 'Impossible de charger vos commandes.';
           _isLoading = false;
         });
       }
@@ -212,6 +172,9 @@ class _MesCommandesScreenState extends State<MesCommandesScreen> {
       _commandes.where((c) => c.statut == StatutCommande.chezVendeuse).toList();
   List<Commande> get _enChemin =>
       _commandes.where((c) => c.statut == StatutCommande.enChemin).toList();
+  List<Commande> get _terminees => _commandes
+      .where((c) => c.statut == StatutCommande.livree || c.statut == StatutCommande.annulee)
+      .toList();
 
   @override
   Widget build(BuildContext context) {
@@ -373,9 +336,25 @@ class _MesCommandesScreenState extends State<MesCommandesScreen> {
         child: CircularProgressIndicator(color: _teal),
       );
     }
+    if (_erreur != null && _commandes.isEmpty) {
+      return Center(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(_erreur!, style: const TextStyle(color: _grey, fontSize: 14)),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: () {
+              setState(() => _isLoading = true);
+              _chargerCommandesReelles();
+            },
+            icon: const Icon(Icons.refresh),
+            label: const Text('Réessayer'),
+          ),
+        ]),
+      );
+    }
     List<Commande> aAfficher = [];
     if (_filtreActif == null) {
-      aAfficher = [..._chezVendeuse, ..._enChemin];
+      aAfficher = [..._enChemin, ..._chezVendeuse, ..._terminees];
     } else if (_filtreActif == StatutCommande.chezVendeuse) {
       aAfficher = _chezVendeuse;
     } else if (_filtreActif == StatutCommande.enChemin) {
@@ -384,12 +363,15 @@ class _MesCommandesScreenState extends State<MesCommandesScreen> {
 
     if (aAfficher.isEmpty) return _buildEmptyState('Aucune commande');
 
-    return ListView.separated(
+    return RefreshIndicator(
+      onRefresh: _chargerCommandesReelles,
+      child: ListView.separated(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-      physics: const BouncingScrollPhysics(),
+      physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
       itemCount: aAfficher.length,
       separatorBuilder: (_, __) => const SizedBox(height: 12),
       itemBuilder: (_, i) => _buildCommandeCard(aAfficher[i]),
+      ),
     );
   }
 
@@ -399,15 +381,14 @@ class _MesCommandesScreenState extends State<MesCommandesScreen> {
 
     return GestureDetector(
       onTap: () {
-        if (cmd.statut == StatutCommande.enChemin) {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) =>
-                  const DetailSuiviLivraisonScreen(codeConfirmation: '0000'),
-            ),
-          );
-        }
+        // Suivi réel de la commande (avant : maquette avec le code '0000')
+        if (cmd.livraisonId.isEmpty) return;
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => DetailSuiviLivraisonScreen(livraisonId: cmd.livraisonId),
+          ),
+        );
       },
       child: Container(
         decoration: BoxDecoration(
@@ -647,6 +628,18 @@ class _MesCommandesScreenState extends State<MesCommandesScreen> {
           'label': 'En chemin',
           'icon': Icons.delivery_dining_rounded,
           'color': _purple,
+        };
+      case StatutCommande.livree:
+        return {
+          'label': 'Livrée',
+          'icon': Icons.check_circle_rounded,
+          'color': _green,
+        };
+      case StatutCommande.annulee:
+        return {
+          'label': 'Annulée',
+          'icon': Icons.cancel_rounded,
+          'color': Colors.red,
         };
     }
   }

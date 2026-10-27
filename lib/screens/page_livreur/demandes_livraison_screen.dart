@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import '../../services/godeliver_state.dart';
 import '../../services/supabase_service.dart';
@@ -234,11 +235,13 @@ class _DemandesLivraisonScreenState extends State<DemandesLivraisonScreen> {
           ],
         ),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.bug_report, color: Colors.red),
-            onPressed: _createTestOrder,
-            tooltip: 'Créer une commande de test',
-          ),
+          // Outil de développement : invisible dans l'application publiée
+          if (kDebugMode)
+            IconButton(
+              icon: const Icon(Icons.bug_report, color: Colors.red),
+              onPressed: _createTestOrder,
+              tooltip: 'Créer une commande de test',
+            ),
           IconButton(
             icon: const Icon(Icons.refresh_rounded, color: _blue),
             onPressed: _chargerDemandes,
@@ -291,7 +294,9 @@ class _DemandesLivraisonScreenState extends State<DemandesLivraisonScreen> {
     final rawId = d['id'].toString();
     final numeroCmd = d['numero_commande']?.toString() ??
         (rawId.length > 8 ? 'GD-${rawId.substring(0, 8).toUpperCase()}' : rawId);
-    final pin = d['code_pin']?.toString() ?? d['code_confirmation']?.toString() ?? '';
+    // Aucun code n'est affiché ici : code_confirmation est le code que le
+    // CLIENT donne à la livraison. L'afficher au livreur (comme avant)
+    // permettait de valider une livraison sans jamais voir le client.
 
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
@@ -421,60 +426,6 @@ class _DemandesLivraisonScreenState extends State<DemandesLivraisonScreen> {
                     ],
                   ),
                 ),
-                if (pin.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF0FDF4),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: const Color(0xFF86EFAC),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.vpn_key_rounded,
-                          size: 14,
-                          color: Color(0xFF16A34A),
-                        ),
-                        const SizedBox(width: 8),
-                        const Text(
-                          'Code récupération :',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF16A34A),
-                          ),
-                        ),
-                        const Spacer(),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFDCFCE7),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            pin,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 2,
-                              color: Color(0xFF15803D),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
                 const SizedBox(height: 10),
                 // Montants
                 Row(
@@ -643,7 +594,8 @@ class _DemandesLivraisonScreenState extends State<DemandesLivraisonScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '#${d['id'].toString().substring(0, 8).toUpperCase()}',
+                  d['numero_commande']?.toString() ??
+                      '#${(d['id'].toString().length > 8 ? d['id'].toString().substring(0, 8) : d['id'].toString()).toUpperCase()}',
                   style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.bold,
@@ -698,6 +650,7 @@ class _DemandesLivraisonScreenState extends State<DemandesLivraisonScreen> {
       case 'en_cours':
         return const Color(0xFF2196F3);
       case 'livre':
+      case 'termine':
         return const Color(0xFF00BFA5);
       case 'refuse':
       case 'annule':
@@ -714,6 +667,7 @@ class _DemandesLivraisonScreenState extends State<DemandesLivraisonScreen> {
       case 'en_cours':
         return 'En cours 🛵';
       case 'livre':
+      case 'termine':
         return 'Livré ✓';
       case 'refuse':
         return 'Refusé ✗';

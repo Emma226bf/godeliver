@@ -1,8 +1,10 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../services/supabase_service.dart';
 import 'register_screen.dart';
+import 'mot_de_passe_oublie_screen.dart';
 import '../page_livreur/home_livreur_screen.dart';
 import '../page_vendeur/home_vendeur_screen.dart';
 import '../page_acheteur/home_acheteur_screen.dart';
@@ -25,6 +27,10 @@ class _LoginScreenState extends State<LoginScreen>
   bool _obscurePassword = true;
   bool _isLoading = false;
   bool _isOAuthLoading = false;
+  // Évite une double navigation : la connexion e-mail navigue elle-même, et
+  // la réinitialisation du mot de passe ouvre une session temporaire.
+  bool _connexionEmailEnCours = false;
+  bool _reinitialisationEnCours = false;
 
   /// Listener pour détecter la connexion OAuth réussie via deep link
   late final subscription = SupabaseService.client.auth.onAuthStateChange
@@ -52,7 +58,7 @@ class _LoginScreenState extends State<LoginScreen>
   /// Appelé à chaque changement d'état auth (y compris après callback OAuth)
   Future<void> _onAuthStateChange(AuthState data) async {
     if (data.event == AuthChangeEvent.signedIn && data.session != null) {
-      if (!mounted) return;
+      if (!mounted || _connexionEmailEnCours || _reinitialisationEnCours) return;
       await _navigateAfterLogin();
     }
   }
@@ -171,6 +177,7 @@ class _LoginScreenState extends State<LoginScreen>
   void _handleLogin() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _isLoading = true);
+    _connexionEmailEnCours = true;
 
     try {
       await SupabaseService.signIn(
@@ -232,47 +239,50 @@ class _LoginScreenState extends State<LoginScreen>
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Erreur: ${e.toString()}'),
+          content: Text(_messageErreurConnexion(e)),
           backgroundColor: Colors.red,
         ),
       );
     } finally {
+      _connexionEmailEnCours = false;
       if (mounted) setState(() => _isLoading = false);
     }
   }
 
-  // ─── Mot de passe oublié ──────────────────────────────────────
-  void _handleForgotPassword() async {
-    final email = _emailController.text.trim();
-    if (email.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Veuillez d'abord saisir votre adresse email."),
-          backgroundColor: Color(0xFFF59E0B),
-        ),
-      );
-      return;
+  String _messageErreurConnexion(Object e) {
+    final m = (e is AuthException ? e.message : e.toString()).toLowerCase();
+    if (m.contains('invalid login credentials')) return 'E-mail ou mot de passe incorrect.';
+    if (m.contains('email not confirmed')) {
+      return 'Adresse e-mail non confirmée : ouvrez l\'e-mail de confirmation reçu.';
     }
+    if (m.contains('network') || m.contains('socket') || m.contains('failed host lookup')) {
+      return 'Pas de connexion Internet.';
+    }
+    return 'Connexion impossible. Réessayez.';
+  }
 
-    try {
-      await SupabaseService.client.auth.resetPasswordForEmail(email);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Un lien de réinitialisation a été envoyé à $email'),
-          backgroundColor: const Color(0xFF43A047),
-          duration: const Duration(seconds: 5),
-        ),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Erreur: ${e.toString()}'),
-          backgroundColor: Colors.red,
-        ),
-      );
-    }
+  // ─── Mot de passe oublié ──────────────────────────────────────
+  // Ouvre l'écran « code par e-mail ». Avant : un lien était envoyé, mais
+  // aucun écran de l'app ne permettait de saisir le nouveau mot de passe.
+  Future<void> _handleForgotPassword() async {
+    _reinitialisationEnCours = true;
+    final email = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => MotDePasseOublieScreen(emailInitial: _emailController.text),
+      ),
+    );
+    _reinitialisationEnCours = false;
+    if (email == null || !mounted) return;
+    _emailController.text = email;
+    _passwordController.clear();
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Mot de passe modifié ✅ Connectez-vous avec le nouveau.'),
+        backgroundColor: Color(0xFF43A047),
+        duration: Duration(seconds: 5),
+      ),
+    );
   }
 
   @override
@@ -338,8 +348,12 @@ class _LoginScreenState extends State<LoginScreen>
                           ),
                           const SizedBox(height: 28),
                           _buildFormCard(),
-                          const SizedBox(height: 16),
-                          _buildAccesRapide(),
+                          // Accès sans mot de passe : uniquement en développement
+                          // (avant : visible dans l'app publiée, y compris « Admin »)
+                          if (kDebugMode) ...[
+                            const SizedBox(height: 16),
+                            _buildAccesRapide(),
+                          ],
                         ],
                       ),
                     ),

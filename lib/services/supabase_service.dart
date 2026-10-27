@@ -1416,15 +1416,75 @@ class SupabaseService {
       return response;
     }
   }
+  /// Retourne les livreurs avec leurs capacités depuis capacites_acteurs
+static Future<List<Map<String, dynamic>>> fetchLivreursAvecCapacites() async {
+  try {
+    // Étape 1 : récupérer les livreurs actifs
+    final profiles = await client
+        .from('profiles')
+        .select('*, vehicles(*)')
+        .eq('role', 'livreur')
+        .eq('is_active', true);
+
+    debugPrint('fetchLivreursAvecCapacites: ${profiles.length} profils trouvés');
+    for (final p in profiles) {
+      debugPrint('  → profil id=${p['id']} name=${p['first_name']}');
+    }
+
+    if (profiles.isEmpty) return [];
+
+    // Étape 2 : récupérer leurs capacités via acteur_id
+    final ids = profiles.map((p) => p['id'].toString()).toList();
+    final caps = await client
+        .from('capacites_acteurs')
+        .select('*')
+        .inFilter('acteur_id', ids);
+
+    debugPrint('fetchLivreursAvecCapacites: ${caps.length} capacités trouvées');
+    for (final c in caps) {
+      debugPrint('  → cap acteur_id=${c['acteur_id']} peut_livrer=${c['peut_livrer_colis']}');
+    }
+
+    // Étape 3 : joindre manuellement
+    final capsMap = {
+      for (final c in caps) c['acteur_id'].toString(): c
+    };
+
+    return profiles.map((p) {
+      final cap = capsMap[p['id'].toString()];
+      debugPrint('  → JOIN ${p['first_name']} (${p['id']}) → cap=${cap != null ? 'OK' : 'NULL'}');
+      return {
+        ...p,
+        'capacites_acteurs': cap,
+      };
+    }).toList();
+  } catch (e) {
+    debugPrint('Erreur fetchLivreursAvecCapacites: $e');
+    final response = await client
+        .from('profiles')
+        .select('*, vehicles(*)')
+        .eq('role', 'livreur')
+        .eq('is_active', true);
+    return List<Map<String, dynamic>>.from(response);
+  }
+}
 
   /// Livreur accepte une demande
   static Future<void> accepterCommande(String orderId) async {
     final userId = client.auth.currentUser?.id;
     if (userId == null) throw Exception("Non authentifié");
-    await client
-        .from('livraisons')
-        .update({'statut': 'en_cours', 'livreur_id': userId})
-        .eq('id', orderId);
+    // date_acceptation (départ du délai de paiement de 10 min) est posée
+    // par le serveur (trigger gd_proteger_livraison), pas par l'app.
+    try {
+      await client
+          .from('livraisons')
+          .update({'statut': 'en_cours', 'livreur_id': userId})
+          .eq('id', orderId);
+    } on PostgrestException catch (e) {
+      // Compte livreur pas encore validé par l'admin (trigger gd_livreur_valide)
+      if (e.message.contains('validation')) throw Exception(e.message);
+      rethrow;
+    }
   }
 
   /// Livreur refuse une demande
@@ -1760,15 +1820,57 @@ class SupabaseService {
     return client.storage.from(bucket).getPublicUrl(path);
   }
 
-  // --- CODE DE CONFIRMATION LIVRAISON ---
+  // --- CODES DE LIVRAISON ---
 
-  /// Génère et stocke un code de confirmation à 6 chiffres pour une livraison acceptée
-  /// Corrigé : générait auparavant un code à 5 chiffres (10000-99999) basé sur
-  /// l'horloge système, incohérent avec l'écran de saisie livreur qui attend
-  /// 6 chiffres. Utilise maintenant Random() pour un vrai tirage aléatoire.
+  // ─── GÉNÉRATEURS DE CODES ────────────────────────────────────────────────
+
+  /// Code alphanumérique 7 caractères (majuscules + chiffres, sans 0/O/1/I).
+  /// Exemple : "A3K9X2B"
+  static String _genererCodeAlpha([int longueur = 7]) {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    final random = Random.secure();
+    return List.generate(longueur, (_) => chars[random.nextInt(chars.length)]).join();
+  }
+
+  /// Numéro de commande unique 7 chiffres (ex: "GD-4827361")
+  static String _genererNumeroCommande() {
+    final random = Random.secure();
+    final n = 1000000 + random.nextInt(9000000); // 7 chiffres
+    return 'GD-$n';
+  }
+
+  /// Génère et stocke en DB les 4 codes pour une livraison :
+  ///   - numero_commande  (7 chiffres, ex: "GD-4827361")
+  ///   - code_collecte    (7 car. alphanum)  : livreur → expéditeur pour récupérer le colis
+  ///   - code_confirmation (7 chiffres)      : acheteur → livreur à la remise du colis
+  ///   - code_reception   (7 car. alphanum)  : acheteur boutique → livreur à la remise
+  /// Retourne {'numero_commande', 'code_collecte', 'code_livraison', 'code_reception'}
+  static Future<Map<String, String>> genererDoubleCode(String livraisonId) async {
+    final random           = Random.secure();
+    final numeroCommande   = _genererNumeroCommande();
+    final codeCollecte     = _genererCodeAlpha();                            // 7 alphanum
+    final codeConfirmation = (1000000 + random.nextInt(9000000)).toString(); // 7 chiffres
+    final codeReception    = _genererCodeAlpha();                            // 7 alphanum
+
+    await client.from('livraisons').update({
+      'numero_commande':   numeroCommande,
+      'code_collecte':     codeCollecte,
+      'code_confirmation': codeConfirmation,
+      'code_reception':    codeReception,
+    }).eq('id', livraisonId);
+
+    return {
+      'numero_commande':  numeroCommande,
+      'code_collecte':    codeCollecte,
+      'code_livraison':   codeConfirmation,
+      'code_reception':   codeReception,
+    };
+  }
+
+  /// Rétrocompatibilité — génère uniquement code_confirmation (7 chiffres)
   static Future<String> genererCodeConfirmation(String livraisonId) async {
-    final random = Random();
-    final code = (100000 + random.nextInt(900000)).toString();
+    final random = Random.secure();
+    final code   = (1000000 + random.nextInt(9000000)).toString(); // 7 chiffres
 
     await client
         .from('livraisons')
@@ -1789,7 +1891,8 @@ class SupabaseService {
         .eq('id', livraisonId)
         .maybeSingle();
 
-    if (result != null && result['code_confirmation'] == codeSaisi) {
+    if (result != null &&
+        result['code_confirmation']?.toString().trim() == codeSaisi.trim()) {
       await client
           .from('livraisons')
           .update({
@@ -1805,6 +1908,245 @@ class SupabaseService {
       return true;
     }
     return false;
+  }
+
+  // ─── DEMANDES DE SERVICE : PAIEMENT, DÉLAI, CODES ─────────────────────
+  // Toute la logique sensible tourne côté serveur (fonctions Postgres
+  // SECURITY DEFINER, voir godeliver_securite_codes.sql). Les codes ne sont
+  // jamais dans la table `livraisons` (que le livreur lit en temps réel) :
+  // ils sont dans `livraison_codes`, lisible uniquement par l'acheteur.
+
+  /// Délai laissé à l'acheteur pour payer après l'acceptation de l'acteur.
+  /// (Affichage uniquement : le serveur applique son propre délai de 10 min.)
+  static const Duration delaiPaiement = Duration(minutes: 10);
+
+  static Map<String, dynamic> _resultatRpc(dynamic res) =>
+      res is Map ? Map<String, dynamic>.from(res) : <String, dynamic>{};
+
+  // ─── PIÈCES D'IDENTITÉ (bucket PRIVÉ) ────────────────────────────────────
+  // CNIB, passeport, permis et plaque vont dans « pieces_identite », privé :
+  // seul le propriétaire et l'admin peuvent les lire, via des liens signés
+  // temporaires. On enregistre en base le CHEMIN (« <id>/cnib_recto_….jpg »),
+  // pas une URL publique.
+  static const String bucketPieces = 'pieces_identite';
+
+  /// Envoie la photo et retourne son chemin dans le bucket privé.
+  static Future<String> uploadPieceIdentite(XFile file, String nom) async {
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) throw Exception('Non authentifié');
+    final path = '$userId/${nom}_${DateTime.now().millisecondsSinceEpoch}.jpg';
+    await client.storage.from(bucketPieces).uploadBinary(
+          path,
+          await file.readAsBytes(),
+          fileOptions: const FileOptions(upsert: true, contentType: 'image/jpeg'),
+        );
+    return path;
+  }
+
+  /// Lien affichable pour une pièce : URL signée (1 h) pour un chemin du
+  /// bucket privé, ou l'URL telle quelle pour les anciens fichiers publics.
+  static Future<String?> urlPieceIdentite(String? source, {int secondes = 3600}) async {
+    if (source == null || source.trim().isEmpty) return null;
+    if (source.startsWith('http')) return source;
+    try {
+      return await client.storage.from(bucketPieces).createSignedUrl(source, secondes);
+    } catch (e) {
+      debugPrint('Lien signé impossible ($source): $e');
+      return null;
+    }
+  }
+
+  // Colonnes de pièces d'identité concernées par la migration
+  static const colonnesPieces = ['document_url', 'cnib_verso_url', 'permis_url'];
+  static const _marqueurPublic = '/object/public/documents/';
+
+  /// true si cette valeur est une ancienne URL publique du bucket « documents ».
+  static bool estPiecePublique(dynamic v) =>
+      v is String && v.startsWith('http') && v.contains(_marqueurPublic);
+
+  /// ADMIN : déplace les anciennes pièces d'identité (bucket public
+  /// « documents ») vers le bucket privé, met à jour les chemins en base et
+  /// supprime le fichier public. Retourne (nombre déplacé, erreurs).
+  static Future<(int, List<String>)> migrerPiecesPubliques(
+    List<Map<String, dynamic>> users,
+  ) async {
+    var deplaces = 0;
+    final erreurs = <String>[];
+    for (final u in users) {
+      final uid = u['id']?.toString();
+      if (uid == null) continue;
+      for (final col in colonnesPieces) {
+        final url = u[col];
+        if (!estPiecePublique(url)) continue;
+        try {
+          var path = (url as String).split(_marqueurPublic).last;
+          path = Uri.decodeComponent(path.split('?').first);
+          final bytes = await client.storage.from('documents').download(path);
+          final ext = path.contains('.') ? path.split('.').last.toLowerCase() : 'jpg';
+          final nouveau = '$uid/${col.replaceAll('_url', '')}_migre_${DateTime.now().millisecondsSinceEpoch}.$ext';
+          await client.storage.from(bucketPieces).uploadBinary(
+                nouveau,
+                bytes,
+                fileOptions: FileOptions(
+                  upsert: true,
+                  contentType: ext == 'pdf' ? 'application/pdf' : 'image/$ext'.replaceAll('jpg', 'jpeg'),
+                ),
+              );
+          await client.from('profiles').update({col: nouveau}).eq('id', uid);
+          if (col == 'permis_url') {
+            await client.from('capacites_acteurs')
+                .update({'permis_url': nouveau})
+                .eq('acteur_id', uid)
+                .eq('permis_url', url);
+          }
+          await client.storage.from('documents').remove([path]);
+          deplaces++;
+        } catch (e) {
+          erreurs.add('${u['first_name'] ?? ''} ${u['last_name'] ?? ''} ($col) : $e');
+        }
+      }
+    }
+    return (deplaces, erreurs);
+  }
+
+  /// Le livreur envoie son dossier pour validation. Retourne null si OK,
+  /// sinon le message d'erreur (pièce manquante…).
+  static Future<String?> soumettreDossierLivreur() async {
+    final res = _resultatRpc(await client.rpc('soumettre_dossier_livreur'));
+    return res['ok'] == true ? null : (res['message']?.toString() ?? 'Envoi impossible');
+  }
+
+  /// Décision de l'admin : 'valide' ou 'refuse' (motif obligatoire).
+  static Future<String?> deciderDossierLivreur(
+    String userId,
+    String decision, {
+    String? motif,
+  }) async {
+    final res = _resultatRpc(await client.rpc('decider_dossier_livreur', params: {
+      'p_user_id': userId,
+      'p_decision': decision,
+      'p_motif': motif,
+    }));
+    return res['ok'] == true ? null : (res['message']?.toString() ?? 'Action impossible');
+  }
+
+  /// Confirme le paiement : le serveur vérifie l'acheteur, l'acceptation et
+  /// le délai, puis génère les codes. Lève une exception avec un message
+  /// lisible si le paiement est refusé (délai dépassé, déjà payé...).
+  static Future<Map<String, String>> confirmerPaiementDemande(
+    String livraisonId, {
+    required String moyenPaiement,
+  }) async {
+    final res = _resultatRpc(await client.rpc('confirmer_paiement_demande',
+        params: {'p_livraison_id': livraisonId, 'p_moyen': moyenPaiement}));
+    if (res['ok'] != true) {
+      throw Exception(res['message'] ?? 'Paiement refusé');
+    }
+    return {
+      'numero_commande': res['numero_commande']?.toString() ?? '',
+      'code_collecte':   res['code_collecte']?.toString() ?? '',
+      'code_livraison':  res['code_livraison']?.toString() ?? '',
+    };
+  }
+
+  /// Annule une demande non payée (acheteur uniquement).
+  /// Retourne null si l'annulation a réussi, sinon le message d'erreur.
+  static Future<String?> annulerDemandeNonPayee(
+    String livraisonId, {
+    String? motif,
+  }) async {
+    final res = _resultatRpc(await client.rpc('annuler_demande_non_payee',
+        params: {'p_livraison_id': livraisonId, 'p_motif': motif}));
+    return res['ok'] == true ? null : (res['message']?.toString() ?? 'Annulation impossible');
+  }
+
+  /// Codes d'une commande, générés par le SERVEUR (fonction codes_commande).
+  /// Marketplace : créés au premier appel, relus ensuite (même résultat).
+  /// Demande de service : disponibles seulement après paiement.
+  /// Acheteur uniquement. Retourne {'numero_commande','code_collecte','code_livraison'}.
+  static Future<Map<String, String>> codesCommande(String livraisonId) async {
+    final res = _resultatRpc(await client.rpc('codes_commande',
+        params: {'p_livraison_id': livraisonId}));
+    if (res['ok'] != true) {
+      throw Exception(res['message'] ?? 'Codes indisponibles');
+    }
+    return {
+      'numero_commande': res['numero_commande']?.toString() ?? '',
+      'code_collecte':   res['code_collecte']?.toString() ?? '',
+      'code_livraison':  res['code_livraison']?.toString() ?? '',
+    };
+  }
+
+  /// Contrôle d'un code par la BOUTIQUE (propriétaire uniquement, vérifié
+  /// par le serveur) :
+  ///  - commande en retrait → l'acheteur présente son code de retrait, la
+  ///    commande est terminée et le vendeur crédité ;
+  ///  - commande en livraison → le livreur présente le code de collecte, la
+  ///    collecte est validée.
+  /// Retourne null si le code est bon, sinon le message à afficher.
+  static Future<String?> verifierCodeBoutique(String livraisonId, String code) async {
+    final res = _resultatRpc(await client.rpc('verifier_code_boutique',
+        params: {'p_livraison_id': livraisonId, 'p_code': code}));
+    if (res['ok'] != true) return res['message']?.toString() ?? 'Code refusé';
+    if (res['type'] == 'retrait' && res['deja'] != true) {
+      try {
+        await _crediterVendeur(livraisonId);
+      } catch (e) {
+        debugPrint('Crédit vendeur après retrait $livraisonId : $e');
+      }
+    }
+    return null;
+  }
+
+  /// Codes d'une demande payée, lisibles uniquement par l'acheteur (RLS).
+  /// Retourne {'code_collecte', 'code_livraison'} ou null.
+  static Future<Map<String, String>?> getCodesDemande(String livraisonId) async {
+    final row = await client
+        .from('livraison_codes')
+        .select('code_collecte, code_confirmation')
+        .eq('livraison_id', livraisonId)
+        .maybeSingle();
+    if (row == null) return null;
+    return {
+      'code_collecte':  row['code_collecte']?.toString() ?? '',
+      'code_livraison': row['code_confirmation']?.toString() ?? '',
+    };
+  }
+
+  /// Vérifie le code de collecte dicté par l'expéditeur au livreur (point B).
+  /// Retourne null si le code est bon, sinon le message à afficher
+  /// (code incorrect + essais restants, trop d'essais, non payé...).
+  static Future<String?> verifierCodeCollecte(
+    String livraisonId,
+    String codeSaisi,
+  ) async {
+    final res = _resultatRpc(await client.rpc('verifier_code_collecte',
+        params: {'p_livraison_id': livraisonId, 'p_code': codeSaisi}));
+    return res['ok'] == true ? null : (res['message']?.toString() ?? 'Code refusé');
+  }
+
+  /// Vérifie le code de livraison dicté par le destinataire (point A) et
+  /// termine la mission côté serveur. Retourne null si OK, sinon le message.
+  static Future<String?> verifierCodeLivraisonDemande(
+    String livraisonId,
+    String codeSaisi,
+  ) async {
+    final res = _resultatRpc(await client.rpc('verifier_code_livraison',
+        params: {'p_livraison_id': livraisonId, 'p_code': codeSaisi}));
+    if (res['ok'] != true) {
+      return res['message']?.toString() ?? 'Code refusé';
+    }
+    if (res['deja_termine'] != true) {
+      // La livraison est validée côté serveur : un échec de crédit ne doit
+      // pas être présenté au livreur comme un code incorrect.
+      try {
+        await _crediterVendeur(livraisonId);
+        await crediterLivreur(livraisonId);
+      } catch (e) {
+        debugPrint('Crédit après livraison $livraisonId : $e');
+      }
+    }
+    return null;
   }
 
   /// Récupère le code de confirmation d'une livraison (côté client)

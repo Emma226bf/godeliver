@@ -364,8 +364,10 @@ class _RegisterScreenState extends State<RegisterScreen>
               keyboardType: TextInputType.emailAddress,
               validator: (v) {
                 if (v == null || v.isEmpty) return 'Requis';
-                if (!RegExp(r'^[\w-.]+@([\w-]+\.)+[\w]{2,4}$').hasMatch(v))
+                // Avant : extensions limitées à 4 lettres (.online, .agency refusés)
+                if (!RegExp(r'^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$').hasMatch(v.trim())) {
                   return 'Email invalide';
+                }
                 return null;
               },
             ),
@@ -389,7 +391,11 @@ class _RegisterScreenState extends State<RegisterScreen>
               ),
               validator: (v) {
                 if (v == null || v.isEmpty) return 'Requis';
-                if (v.length < 6) return 'Minimum 6 caractères';
+                // Même règle que pour « Mot de passe oublié »
+                if (v.length < 8) return 'Minimum 8 caractères';
+                if (!RegExp(r'[A-Za-z]').hasMatch(v) || !RegExp(r'\d').hasMatch(v)) {
+                  return 'Mélangez lettres et chiffres';
+                }
                 return null;
               },
             ),

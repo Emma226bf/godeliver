@@ -82,6 +82,8 @@ class CheckoutScreen extends StatefulWidget {
   final String? shopId;
   final String? adresseDepart;
   final double? distanceKm;
+  /// true = l'acheteur récupère lui-même la commande à la boutique (pas de livreur)
+  final bool retraitEnBoutique;
 
   const CheckoutScreen({
     super.key,
@@ -99,6 +101,7 @@ class CheckoutScreen extends StatefulWidget {
     this.shopId,
     this.adresseDepart,
     this.distanceKm,
+    this.retraitEnBoutique = false,
   });
 
   @override
@@ -121,7 +124,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   void initState() {
     super.initState();
     _currentStep = 0;
-    _livreurs = List.from(_mockLivreurs);
     _chargerLivreursReal();
     if (widget.livreurId != null) {
       _selectedLivreurId = widget.livreurId;
@@ -151,8 +153,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               'Livreur professionnel GoDeliver.';
           final disponible = profile['is_active'] as bool? ?? true;
           final zone = profile['city'] as String? ?? 'Ouagadougou';
-          final phone = profile['phone'] as String? ?? '+226 70 00 00 00';
-          final email = profile['email'] as String? ?? 'livreur@godeliver.com';
+          final phone = profile['phone'] as String? ?? '';
+          final email = profile['email'] as String? ?? '';
+          // Vraies statistiques (avant : valeurs inventées selon la position dans la liste)
+          final note = (profile['note_moyenne'] as num?)?.toDouble() ?? 0.0;
+          final missions = (profile['total_missions'] as num?)?.toInt() ?? 0;
 
           loaded.add(
             Livreur(
@@ -161,16 +166,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               email: email,
               telephone: phone,
               biographie: biographie,
-              noteClients: 4.5 + (i % 5) * 0.1,
-              noteApp: 4.4 + (i % 4) * 0.1,
-              tauxSatisfaction: 85.0 + (i % 3) * 5,
-              totalLivraisons: 10 + i * 5,
-              distanceTotale: 100.0 + i * 50,
+              noteClients: note,
+              noteApp: note,
+              tauxSatisfaction: 0,
+              totalLivraisons: missions,
+              distanceTotale: 0,
               disponible: disponible,
               zone: zone,
-              tempsEstime: disponible
-                  ? '${15 + (i % 3) * 5} min'
-                  : 'Indisponible',
+              tempsEstime: disponible ? '—' : 'Indisponible',
             ),
           );
         }
@@ -203,88 +206,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   // ─── Données livreurs ──────────────────────────────────────────────────────
 
-  static const List<Livreur> _mockLivreurs = [
-    Livreur(
-      id: 'L001',
-      nom: 'Madi Konaté',
-      email: 'madi.konate@gmail.com',
-      telephone: '+226 70 12 34 56',
-      biographie:
-          'Livreur expérimenté avec 2 ans d\'expérience à Ouagadougou. Rapide et fiable.',
-      noteClients: 4.8,
-      noteApp: 4.5,
-      tauxSatisfaction: 92.5,
-      totalLivraisons: 47,
-      distanceTotale: 320,
-      disponible: true,
-      zone: 'Secteur 15 - SIAO',
-      tempsEstime: '15-20 min',
-    ),
-    Livreur(
-      id: 'L002',
-      nom: 'Adama Sawadogo',
-      email: 'adama.saw@gmail.com',
-      telephone: '+226 76 98 76 54',
-      biographie:
-          'Spécialiste des livraisons urgentes. Connaissance parfaite de Ouagadougou.',
-      noteClients: 4.6,
-      noteApp: 4.7,
-      tauxSatisfaction: 88.0,
-      totalLivraisons: 63,
-      distanceTotale: 510,
-      disponible: true,
-      zone: "Patte d'Oie - Pissy",
-      tempsEstime: '20-30 min',
-    ),
-    Livreur(
-      id: 'L003',
-      nom: 'Fatou Traoré',
-      email: 'fatou.traore@gmail.com',
-      telephone: '+226 65 43 21 09',
-      biographie:
-          'Livreuse sérieuse et ponctuelle. Spécialisée dans les colis fragiles.',
-      noteClients: 4.9,
-      noteApp: 4.8,
-      tauxSatisfaction: 95.0,
-      totalLivraisons: 89,
-      distanceTotale: 720,
-      disponible: false,
-      zone: 'Gounghin - Ouaga 2000',
-      tempsEstime: 'Indisponible',
-    ),
-    Livreur(
-      id: 'L004',
-      nom: 'Issouf Compaoré',
-      email: 'issouf.comp@gmail.com',
-      telephone: '+226 71 11 22 33',
-      biographie:
-          'Nouveau livreur motivé. Disponible 7j/7 pour toutes vos livraisons.',
-      noteClients: 4.3,
-      noteApp: 4.2,
-      tauxSatisfaction: 82.0,
-      totalLivraisons: 21,
-      distanceTotale: 180,
-      disponible: true,
-      zone: 'Zone du Bois - Wemtenga',
-      tempsEstime: '25-35 min',
-    ),
-    Livreur(
-      id: 'L005',
-      nom: 'Salif Ouédraogo',
-      email: 'salif.oued@gmail.com',
-      telephone: '+226 78 55 44 33',
-      biographie:
-          'Livreur senior avec excellente connaissance du réseau routier de Ouaga.',
-      noteClients: 4.7,
-      noteApp: 4.6,
-      tauxSatisfaction: 91.0,
-      totalLivraisons: 134,
-      distanceTotale: 980,
-      disponible: true,
-      zone: 'Ouaga 2000 - Hamdalaye',
-      tempsEstime: '10-15 min',
-    ),
-  ];
 
   List<Livreur> get _livreursFiltres {
     final q = _livreurRecherche.toLowerCase();
@@ -294,17 +215,38 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     }).toList();
   }
 
-  Livreur? get _livreurChoisi => _selectedLivreurId == null
-      ? null
-      : _livreurs.firstWhere(
-          (l) => l.id == _selectedLivreurId,
-          orElse: () => _livreurs.first,
-        );
+  /// Livreur choisi dans le panier. Avant : si l'id n'était pas dans la liste,
+  /// le PREMIER livreur de la liste s'affichait à sa place.
+  Livreur? get _livreurChoisi {
+    if (widget.retraitEnBoutique || _selectedLivreurId == null) return null;
+    for (final l in _livreurs) {
+      if (l.id == _selectedLivreurId) return l;
+    }
+    if (widget.livreurNom == null) return null;
+    return Livreur(
+      id: _selectedLivreurId!, nom: widget.livreurNom!, email: '', telephone: '',
+      biographie: '', noteClients: 0, noteApp: 0, tauxSatisfaction: 0,
+      totalLivraisons: 0, distanceTotale: 0, disponible: true, zone: '', tempsEstime: '—',
+    );
+  }
+
+  static final _uuid = RegExp(
+      r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
 
   // ─── Logique ───────────────────────────────────────────────────────────────
 
-  int get _deliveryFee => _selectedDelivery == 0 ? 1500 : 0;
-  int get _grandTotal => widget.total + _deliveryFee;
+  // Le panier a DÉJÀ ajouté les frais du livreur dans widget.total.
+  // Avant : +1 500 FCFA « express » étaient rajoutés ici → frais comptés deux fois.
+  int get _deliveryFee => widget.retraitEnBoutique
+      ? 0
+      : (widget.total - (widget.subTotal - widget.discount)).clamp(0, 1 << 31);
+  int get _grandTotal => widget.subTotal - widget.discount + _deliveryFee;
+
+  List<String> get _paymentLabels => [
+        'Mobile Money',
+        'Carte bancaire',
+        widget.retraitEnBoutique ? 'Espèces en boutique' : 'Espèces à la livraison',
+      ];
   // 4 étapes maintenant
   static const _totalSteps = 2;
 
@@ -341,81 +283,71 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   Future<void> _placeOrder() async {
+    if (_isPlacingOrder) return; // évite les doubles commandes (double tap)
     setState(() => _isPlacingOrder = true);
-    bool success = false;
-    String? errorMessage;
-    final numeroCommande = ReceiptData.genererNumero();
-    final codePin = ReceiptData.genererPIN();
-    final codeReception = ReceiptData.genererCodeReception();
+
+    final userId = Supabase.instance.client.auth.currentUser?.id;
+    if (userId == null) {
+      setState(() => _isPlacingOrder = false);
+      _erreur('Utilisateur non authentifié. Veuillez vous reconnecter.');
+      return;
+    }
+
+    // Seul un vrai livreur (identifiant Supabase) peut être assigné
+    final livreurChoisi = widget.retraitEnBoutique ? null : (_selectedLivreurId ?? widget.livreurId);
+    final livreurCible = (livreurChoisi != null && _uuid.hasMatch(livreurChoisi)) ? livreurChoisi : null;
+
+    // ─── Boutique et vendeur ─────────────────────────────────────────────
+    String? resolvedShopId = widget.shopId;
+    if (resolvedShopId == null || resolvedShopId.isEmpty) {
+      for (final it in widget.items) {
+        if (it.shopId != null && it.shopId!.isNotEmpty) {
+          resolvedShopId = it.shopId;
+          break;
+        }
+      }
+    }
+    if (resolvedShopId == null || resolvedShopId.isEmpty) {
+      for (final it in widget.items) {
+        if (it.productId == null || it.productId!.isEmpty) continue;
+        try {
+          final pRow = await SupabaseService.client
+              .from('products').select('shop_id').eq('id', it.productId!).maybeSingle();
+          if (pRow?['shop_id'] != null) {
+            resolvedShopId = pRow!['shop_id'].toString();
+            break;
+          }
+        } catch (_) {}
+      }
+    }
+
+    String? resolvedVendeurId;
+    String nomBoutique = 'Boutique GoDeliver';
+    String? adresseBoutique;
+    if (resolvedShopId != null && resolvedShopId.isNotEmpty) {
+      try {
+        final shopRow = await SupabaseService.client
+            .from('shops').select('*').eq('id', resolvedShopId).maybeSingle();
+        resolvedVendeurId = shopRow?['owner_id']?.toString();
+        final n = (shopRow?['name'] ?? shopRow?['nom'] ?? shopRow?['shop_name'])?.toString();
+        if (n != null && n.isNotEmpty) nomBoutique = n;
+        final a = (shopRow?['address'] ?? shopRow?['adresse'] ?? shopRow?['location'])?.toString();
+        if (a != null && a.isNotEmpty) adresseBoutique = a;
+      } catch (_) {}
+    }
+
+    // ─── Création de la commande (sans aucun code : le serveur les génère) ─
+    String orderId;
     try {
-      final userId = Supabase.instance.client.auth.currentUser?.id;
-      final livreurCible = _selectedLivreurId ?? widget.livreurId;
-      debugPrint(
-        '🛒 _placeOrder (livraison directe) → userId=$userId, numCmd=$numeroCommande, livreurId=$livreurCible, codeReception=$codeReception',
-      );
-
-      if (userId != null) {
-        // ─── Résolution de la boutique et du vendeur associé ─────────────────
-        String? resolvedShopId = widget.shopId;
-        if (resolvedShopId == null || resolvedShopId.isEmpty) {
-          // Chercher dans les articles du panier
-          for (final it in widget.items) {
-            if (it.shopId != null && it.shopId!.isNotEmpty) {
-              resolvedShopId = it.shopId;
-              break;
-            }
-          }
-          // Si toujours pas trouvé, chercher via productId dans la table products
-          if (resolvedShopId == null || resolvedShopId.isEmpty) {
-            for (final it in widget.items) {
-              if (it.productId != null && it.productId!.isNotEmpty) {
-                try {
-                  final pRow = await SupabaseService.client
-                      .from('products')
-                      .select('shop_id')
-                      .eq('id', it.productId!)
-                      .maybeSingle();
-                  if (pRow != null && pRow['shop_id'] != null) {
-                    resolvedShopId = pRow['shop_id'].toString();
-                    break;
-                  }
-                } catch (_) {}
-              }
-            }
-          }
-        }
-
-        // Trouver l'owner_id (le vendeur) de la boutique pour lui envoyer la commande
-        String? resolvedVendeurId;
-        if (resolvedShopId != null && resolvedShopId.isNotEmpty) {
-          try {
-            final shopRow = await SupabaseService.client
-                .from('shops')
-                .select('owner_id')
-                .eq('id', resolvedShopId)
-                .maybeSingle();
-            resolvedVendeurId = shopRow?['owner_id']?.toString();
-          } catch (_) {}
-        }
-
-        debugPrint(
-          '🛒 Boutique résolue : $resolvedShopId | Vendeur propriétaire : $resolvedVendeurId',
-        );
-
-        // ─── Insertion DIRECTE dans la table 'livraisons' ─────────────────────
-        final result = await SupabaseService.createOrder({
-          'numero_commande': numeroCommande,
-          'acheteur_id': userId,
-          'acheteur_nom': widget.acheteurNom ?? 'Acheteur',
-          'acheteur_tel': widget.acheteurTel ?? '',
-          'livreur_id': livreurCible,
-          'livreur_nom': widget.livreurNom ?? 'Livreur',
-          'nature_colis': widget.items
-              .map((i) => '${i.quantity}x ${i.name}')
-              .join(', '),
-          'articles': widget.items
-              .map(
-                (i) => {
+      final result = await SupabaseService.createOrder({
+        'acheteur_id': userId,
+        'acheteur_nom': widget.acheteurNom ?? 'Acheteur',
+        'acheteur_tel': widget.acheteurTel ?? '',
+        'livreur_id': livreurCible,
+        if (livreurCible != null) 'livreur_nom': widget.livreurNom ?? 'Livreur',
+        'nature_colis': widget.items.map((i) => '${i.quantity}x ${i.name}').join(', '),
+        'articles': widget.items
+            .map((i) => {
                   'name': i.name,
                   'quantity': i.quantity,
                   'price': i.price,
@@ -423,56 +355,68 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   if (i.productId != null) 'productId': i.productId,
                   if (i.shopId != null || resolvedShopId != null)
                     'shop_id': i.shopId ?? resolvedShopId,
-                },
-              )
-              .toList(),
-          'montant': _grandTotal,
-          'montant_total': _grandTotal,
-          'frais_livraison': _deliveryFee,
-          'adresse_depart': widget.adresseDepart ?? 'Boutique',
-          'adresse_arrivee': widget.adresseLivraison ?? 'Ouagadougou',
-          'statut': 'en_attente',
-          'code_pin': codePin,
-          'code_confirmation': codePin,
-          'code_reception': codeReception,
-          if (resolvedShopId != null) 'nom_boutique': resolvedShopId,
-        });
-        final orderId = result['id'] as String;
-        debugPrint(
-          '✅ Livraison créée directement: $orderId — boutique: $resolvedShopId — livreur: $livreurCible',
+                })
+            .toList(),
+        'montant': _grandTotal,
+        'montant_total': _grandTotal,
+        'frais_livraison': _deliveryFee,
+        'adresse_depart': adresseBoutique ?? widget.adresseDepart ?? nomBoutique,
+        'adresse_arrivee': widget.retraitEnBoutique
+            ? 'Retrait en boutique'
+            : (widget.adresseLivraison ?? 'Ouagadougou'),
+        // 'retrait_boutique' : invisible pour les livreurs (pas une demande ouverte)
+        'statut': widget.retraitEnBoutique ? 'retrait_boutique' : 'en_attente',
+        if (resolvedShopId != null) 'nom_boutique': resolvedShopId,
+      });
+      orderId = result['id'].toString();
+    } catch (e) {
+      debugPrint('❌ Erreur création commande: $e');
+      if (mounted) setState(() => _isPlacingOrder = false);
+      _erreur('La commande n\'a pas pu être créée : $e');
+      return;
+    }
+
+    // À partir d'ici la commande EXISTE : aucune erreur secondaire ne doit
+    // faire croire à l'acheteur qu'elle a échoué (il recommanderait en double).
+
+    // ─── Codes de sécurité générés par le serveur ────────────────────────
+    Map<String, String>? codes;
+    for (var essai = 0; essai < 2 && codes == null; essai++) {
+      try {
+        codes = await SupabaseService.codesCommande(orderId);
+      } catch (e) {
+        debugPrint('⚠️ Génération des codes (essai ${essai + 1}) : $e');
+      }
+    }
+
+    // ─── Notifications (non bloquantes) ──────────────────────────────────
+    final montantTxt = _formatPrice(_grandTotal);
+    if (resolvedVendeurId != null && resolvedVendeurId.isNotEmpty) {
+      try {
+        await NotificationRepository.envoyer(
+          userId: resolvedVendeurId,
+          titre: widget.retraitEnBoutique
+              ? 'Commande à préparer (retrait en boutique) 🛍️'
+              : 'Nouvelle commande reçue ! 🛍️',
+          corps: 'Une commande de $montantTxt (${codes?['numero_commande'] ?? '#${orderId.substring(0, 8.clamp(0, orderId.length))}'}) a été passée pour vos produits.',
+          type: NotifType.nouvelleDemande,
+          referenceId: orderId,
         );
-
-        // ─── Notifier le Vendeur propriétaire de la boutique ─────────────────
-        if (resolvedVendeurId != null && resolvedVendeurId.isNotEmpty) {
-          try {
-            await NotificationRepository.envoyer(
-              userId: resolvedVendeurId,
-              titre: 'Nouvelle commande reçue ! 🛍️',
-              corps:
-                  'Une commande de ${_formatPrice(_grandTotal)} (#${orderId.substring(0, 8.clamp(0, orderId.length))}) a été passée pour vos produits.',
-              type: NotifType.nouvelleDemande,
-              referenceId: orderId,
-            );
-            debugPrint(
-              '🔔 Notification envoyée au vendeur: $resolvedVendeurId',
-            );
-          } catch (e) {
-            debugPrint('⚠️ Erreur notification vendeur: $e');
-          }
-        }
-
-        // Notifier le livreur sélectionné (ou tous si aucun sélectionné)
-        if (_selectedLivreurId != null) {
+      } catch (e) {
+        debugPrint('⚠️ Notification vendeur: $e');
+      }
+    }
+    if (!widget.retraitEnBoutique) {
+      try {
+        if (livreurCible != null) {
           await NotificationRepository.envoyer(
-            userId: _selectedLivreurId!,
+            userId: livreurCible,
             titre: 'Nouvelle demande de livraison 📦',
-            corps:
-                'Une nouvelle demande vous a été assignée. Adresse: ${widget.adresseLivraison ?? 'Non spécifiée'}',
+            corps: 'Une nouvelle demande vous a été assignée. Adresse: ${widget.adresseLivraison ?? 'Non spécifiée'}',
             type: NotifType.nouvelleDemande,
             referenceId: orderId,
           );
         } else {
-          // Notifier tous les livreurs disponibles
           await NotificationTriggers.nouvelleDemande(
             orderId: orderId,
             adresse: widget.adresseLivraison ?? 'Ouagadougou',
@@ -480,81 +424,44 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             vendeurId: resolvedVendeurId,
           );
         }
-
-        // ─── Décrémenter le stock si applicable ──────────────────────────────
-        for (final item in widget.items) {
-          if (item.productId != null) {
-            debugPrint(
-              '📦 Décrément stock: ${item.productId} -${item.quantity}',
-            );
-            await SupabaseService.decrementStock(
-              item.productId!,
-              item.quantity,
-            );
-            debugPrint('✅ Stock décrémenté pour ${item.name}');
-          } else {
-            debugPrint(
-              '⚠️ productId NULL pour ${item.name} — décrément ignoré',
-            );
-          }
-        }
-
-        // Note: total_sales est incrémenté automatiquement par le trigger
-        // Supabase "on_livraison_created_increment_sales" sur la table livraisons.
-
-        // ─── Vider le panier ─────────────────────────────────────────────────
-        globalCartItems.clear();
-        success = true;
-      } else {
-        throw Exception(
-          'Utilisateur non authentifié. Veuillez vous reconnecter.',
-        );
+      } catch (e) {
+        debugPrint('⚠️ Notification livreur: $e');
       }
-    } catch (e) {
-      debugPrint('❌ Erreur _placeOrder: $e');
-      errorMessage = e.toString();
     }
+
+    // ─── Stock (non bloquant) ────────────────────────────────────────────
+    for (final item in widget.items) {
+      if (item.productId == null) continue;
+      try {
+        await SupabaseService.decrementStock(item.productId!, item.quantity);
+      } catch (e) {
+        debugPrint('⚠️ Stock ${item.name}: $e');
+      }
+    }
+
+    globalCartItems.clear();
+    if (!mounted) return;
     setState(() => _isPlacingOrder = false);
 
-    if (!mounted) return;
-
-    if (!success) {
-      // Afficher l'erreur réelle à l'utilisateur
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Erreur lors de la commande: $errorMessage'),
-          backgroundColor: Colors.red.shade700,
-          duration: const Duration(seconds: 8),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-      return;
-    }
-
     final receipt = ReceiptData(
-      numeroCommande: numeroCommande,
-      codePIN: codePin,
-      codeReception: codeReception,
+      numeroCommande: codes?['numero_commande'] ??
+          'GD-${orderId.substring(0, 8.clamp(0, orderId.length)).toUpperCase()}',
+      codePIN: codes?['code_collecte'] ?? '',
+      codeReception: widget.retraitEnBoutique ? '' : (codes?['code_livraison'] ?? ''),
+      retraitEnBoutique: widget.retraitEnBoutique,
       heuresPaiement: DateTime.now(),
       acheteurNom: widget.acheteurNom ?? 'Acheteur',
       acheteurTel: widget.acheteurTel ?? '-',
-      boutique: 'Boutique GoDeliver',
-      livreurNom: widget.livreurNom ?? 'Livreur assigné',
-      adresseLivraison: widget.adresseLivraison ?? 'Ouagadougou',
-      modePaiement: [
-        'Mobile Money',
-        'Carte bancaire',
-        'Espèces à la livraison',
-      ][_selectedPayment],
+      boutique: nomBoutique,
+      livreurNom: widget.retraitEnBoutique
+          ? 'Aucun (retrait en boutique)'
+          : (widget.livreurNom ?? 'Livreur assigné'),
+      adresseLivraison: widget.retraitEnBoutique
+          ? (adresseBoutique ?? nomBoutique)
+          : (widget.adresseLivraison ?? 'Ouagadougou'),
+      modePaiement: _paymentLabels[_selectedPayment],
       articles: widget.items
-          .map(
-            (i) => ReceiptItem(
-              nom: i.name,
-              detail: i.detail,
-              prix: i.price,
-              quantite: i.quantity,
-            ),
-          )
+          .map((i) => ReceiptItem(nom: i.name, detail: i.detail, prix: i.price, quantite: i.quantity))
           .toList(),
       sousTotal: widget.subTotal,
       remise: widget.discount,
@@ -566,6 +473,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       context,
       MaterialPageRoute(builder: (_) => ReceiptScreen(data: receipt)),
     );
+  }
+
+  void _erreur(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(message),
+      backgroundColor: Colors.red.shade700,
+      duration: const Duration(seconds: 8),
+      behavior: SnackBarBehavior.floating,
+    ));
   }
 
   void _showSuccessDialog() {
@@ -1349,8 +1266,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       ),
       _PaymentMethod(
         icon: Icons.payments_outlined,
-        label: 'Espèces à la livraison',
-        sub: 'Paiement au livreur',
+        label: _paymentLabels[2],
+        sub: widget.retraitEnBoutique ? 'Paiement à la boutique' : 'Paiement au livreur',
       ),
     ];
 
@@ -1459,11 +1376,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   // ── Étape 4 : Récapitulatif ────────────────────────────────────────────────
 
   Widget _buildSummaryStep() {
-    final paymentLabels = [
-      'Mobile Money',
-      'Carte bancaire',
-      'Espèces à la livraison',
-    ];
+    final paymentLabels = _paymentLabels;
     final paymentIcons = [
       Icons.phone_android_rounded,
       Icons.credit_card_rounded,
@@ -1483,8 +1396,20 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         const SizedBox(height: 20),
 
         // ── Livreur choisi ──
-        _sectionTitle(Icons.delivery_dining, 'Livreur assigné'),
+        _sectionTitle(
+            widget.retraitEnBoutique ? Icons.store_rounded : Icons.delivery_dining,
+            widget.retraitEnBoutique ? 'Retrait en boutique' : 'Livreur assigné'),
         const SizedBox(height: 12),
+        if (widget.retraitEnBoutique)
+          _infoCard(children: [
+            _infoRow(Icons.info_outline_rounded,
+                'Vous récupérez la commande à la boutique avec votre code.'),
+          ]),
+        if (!widget.retraitEnBoutique && _livreurChoisi == null)
+          _infoCard(children: [
+            _infoRow(Icons.campaign_outlined,
+                'Votre demande sera proposée aux livreurs disponibles.'),
+          ]),
         if (_livreurChoisi != null)
           Container(
             padding: const EdgeInsets.all(16),
@@ -1532,7 +1457,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text(
-                      '⭐ ${_livreurChoisi!.noteClients}',
+                      _livreurChoisi!.noteClients > 0
+                          ? '⭐ ${_livreurChoisi!.noteClients.toStringAsFixed(1)}'
+                          : 'Nouveau',
                       style: const TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 13,
@@ -1550,16 +1477,18 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           ),
         const SizedBox(height: 20),
 
-        _sectionTitle(Icons.location_on_outlined, 'Livraison'),
-        const SizedBox(height: 12),
-        _infoCard(
-          children: [
-            _infoRow(Icons.person_outline_rounded, widget.nomRecepteur ?? '—'),
-            _infoRow(Icons.phone_outlined, widget.telRecepteur ?? '—'),
-            _infoRow(Icons.home_outlined, widget.adresseLivraison ?? '—'),
-          ],
-        ),
-        const SizedBox(height: 20),
+        if (!widget.retraitEnBoutique) ...[
+          _sectionTitle(Icons.location_on_outlined, 'Livraison'),
+          const SizedBox(height: 12),
+          _infoCard(
+            children: [
+              _infoRow(Icons.person_outline_rounded, widget.nomRecepteur ?? '—'),
+              _infoRow(Icons.phone_outlined, widget.telRecepteur ?? '—'),
+              _infoRow(Icons.home_outlined, widget.adresseLivraison ?? '—'),
+            ],
+          ),
+          const SizedBox(height: 20),
+        ],
         _sectionTitle(Icons.payment_outlined, 'Paiement'),
         const SizedBox(height: 12),
         _infoCard(
@@ -1585,7 +1514,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             const SizedBox(height: 8),
             _totalRow(
               'Livraison',
-              _deliveryFee == 0 ? 'Gratuit' : _formatPrice(_deliveryFee),
+              widget.retraitEnBoutique
+                  ? 'Retrait en boutique'
+                  : (_deliveryFee == 0 ? 'Gratuit' : _formatPrice(_deliveryFee)),
             ),
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 10),
@@ -1837,12 +1768,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         children: [
           Icon(icon, size: 16, color: _textGrey),
           const SizedBox(width: 10),
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 14,
-              color: _textDark,
-              fontWeight: FontWeight.w500,
+          Expanded(
+            child: Text(
+              value,
+              style: const TextStyle(
+                fontSize: 14,
+                color: _textDark,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ),
         ],
