@@ -9,6 +9,25 @@
       "client_info": {
         "mobilesdk_app_id": "1:574546340522:android:921cc5a83f82bb92d67ed3",
         "android_client_info": {
+          "package_name": "com.nexilys.godeliver"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD2ZEc1yGOSIVaHL1tOWVCeb5aycPtkDOc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:574546340522:android:921cc5a83f82bb92d67ed3",
+        "android_client_info": {
           "package_name": "com.example.godeliver_2026"
         }
       },

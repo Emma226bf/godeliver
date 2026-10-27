@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../services/supabase_service.dart';
+import '../../services/notification_service.dart';
 import 'register_screen.dart';
 import 'mot_de_passe_oublie_screen.dart';
 import '../page_livreur/home_livreur_screen.dart';
@@ -213,6 +214,11 @@ class _LoginScreenState extends State<LoginScreen>
 
       final profile = await SupabaseService.getProfile();
       if (!mounted) return;
+
+      // Enregistrer le token de notifications push si en attente
+      try {
+        await NotificationService.registerPendingToken();
+      } catch (_) {}
 
       final role = profile?['role'] as String? ?? '';
 

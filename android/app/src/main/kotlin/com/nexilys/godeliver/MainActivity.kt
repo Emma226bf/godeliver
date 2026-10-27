@@ -1,4 +1,4 @@
-package com.example.godeliver_2026
+package com.nexilys.godeliver
 
 import io.flutter.embedding.android.FlutterActivity
 

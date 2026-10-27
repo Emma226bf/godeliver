@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../Backend/notification_model.dart';
 import '../Backend/notification_repository.dart';
 import '../services/notification_service.dart';
+import 'page_acheteur/mes_commandes_screen.dart';
 
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
@@ -158,6 +159,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               if (idx != -1) _notifications[idx] = n.copyWith(lue: true);
             });
           }
+          if (mounted && n.referenceId != null && n.referenceId!.isNotEmpty) {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const MesCommandesScreen()),
+            );
+          }
         },
         child: Container(
           margin: const EdgeInsets.only(bottom: 10),
@@ -266,8 +273,30 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         ),
         const SizedBox(height: 8),
         Text(
-          'Vous êtes à jour !',
+          'Vous êtes à jour ! Vos notifications apparaîtront ici en temps réel.',
           style: TextStyle(fontSize: 13, color: Colors.grey[400]),
+        ),
+        const SizedBox(height: 24),
+        OutlinedButton.icon(
+          onPressed: () async {
+            if (_userId == null) return;
+            await NotificationRepository.envoyer(
+              userId: _userId!,
+              titre: 'Notification de test GoDeliver 🚀',
+              corps: 'Le système de notifications fonctionne parfaitement en temps réel !',
+              type: NotifType.nouveauMessage,
+            );
+          },
+          icon: const Icon(Icons.send_rounded, size: 16, color: _primary),
+          label: const Text(
+            'Envoyer une notification de test',
+            style: TextStyle(color: _primary, fontWeight: FontWeight.bold),
+          ),
+          style: OutlinedButton.styleFrom(
+            side: const BorderSide(color: _primary),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          ),
         ),
       ],
     ),

@@ -5,7 +5,7 @@
     id("com.google.gms.google-services")
 }
 android {
-    namespace = "com.example.godeliver_2026"
+    namespace = "com.nexilys.godeliver"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
     compileOptions {
@@ -14,7 +14,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_21
     }
     defaultConfig {
-        applicationId = "com.example.godeliver_2026"
+        applicationId = "com.nexilys.godeliver"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

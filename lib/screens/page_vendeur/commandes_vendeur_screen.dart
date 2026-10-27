@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../services/supabase_service.dart';
+import '../../Backend/notification_triggers.dart';
 import 'controle_code_boutique.dart';
 
 // ─── Modèle ───────────────────────────────────────────────────────────────────
@@ -307,6 +308,11 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
                       'statut': 'acceptee',
                     })
                     .eq('id', cmd.id);
+                try {
+                  await NotificationTriggers.vendeurAccepte(cmd.id);
+                } catch (e) {
+                  debugPrint('⚠️ Erreur notif vendeurAccepte: $e');
+                }
               } catch (e) {
                 if (!mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
@@ -410,6 +416,14 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
               Navigator.pop(context);
               try {
                 await SupabaseService.client.from('livraisons').update({'statut': 'refusee', 'note_refus': raisonCtrl.text}).eq('id', cmd.id);
+                try {
+                  await NotificationTriggers.vendeurRefuse(
+                    cmd.id,
+                    raison: raisonCtrl.text.trim().isNotEmpty ? raisonCtrl.text.trim() : null,
+                  );
+                } catch (e) {
+                  debugPrint('⚠️ Erreur notif vendeurRefuse: $e');
+                }
               } catch (e) {
                 if (!mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
