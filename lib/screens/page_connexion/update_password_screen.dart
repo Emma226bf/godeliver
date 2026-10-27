@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../services/supabase_service.dart';
+import '../../Backend/notification_triggers.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'login_screen.dart';
 
@@ -37,10 +38,25 @@ class _UpdatePasswordScreenState extends State<UpdatePasswordScreen> {
         UserAttributes(password: newPassword),
       );
 
+      // Notification et e-mail de confirmation
+      final user = SupabaseService.client.auth.currentUser;
+      if (user != null) {
+        try {
+          await NotificationTriggers.motDePasseModifie(user.id, email: user.email);
+        } catch (e) {
+          debugPrint('⚠️ Notif motDePasseModifie : $e');
+        }
+      }
+
+      // Déconnexion propre pour forcer la reconnexion avec le nouveau mdp
+      try {
+        await SupabaseService.client.auth.signOut();
+      } catch (_) {}
+
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Mot de passe mis à jour avec succès !'),
+          content: Text('Mot de passe mis à jour avec succès ! Connectez-vous.'),
           backgroundColor: Color(0xFF43A047),
           duration: Duration(seconds: 4),
         ),
@@ -96,7 +112,7 @@ class _UpdatePasswordScreenState extends State<UpdatePasswordScreen> {
                 borderRadius: BorderRadius.circular(20),
                 boxShadow: [
                   BoxShadow(
-                    color: const Color(0xFF2196F3).withOpacity(0.08),
+                    color: const Color(0xFF2196F3).withValues(alpha: 0.08),
                     blurRadius: 32,
                     offset: const Offset(0, 10),
                   ),

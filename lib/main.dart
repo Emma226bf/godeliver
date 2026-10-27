@@ -9,6 +9,7 @@ import 'services/supabase_service.dart';
 import 'services/notification_service.dart';
 import 'theme/app_theme.dart';
 import 'screens/page_connexion/update_password_screen.dart' as update_password;
+import 'screens/page_connexion/mot_de_passe_oublie_screen.dart';
 
 /// RouteObserver global — utilisé par HomeAcheteurScreen pour détecter le retour
 final RouteObserver<ModalRoute<void>> routeObserver =
@@ -67,12 +68,15 @@ class _MyAppState extends State<MyApp> {
     // Écoute des événements d'authentification pour intercepter le Deep Link
     Supabase.instance.client.auth.onAuthStateChange.listen((data) {
       if (data.event == AuthChangeEvent.passwordRecovery) {
-        // Redirige vers l'écran de mise à jour du mot de passe
-        navigatorKey.currentState?.push(
-          MaterialPageRoute(
-            builder: (_) => const update_password.UpdatePasswordScreen(),
-          ),
-        );
+        // N'ouvre UpdatePasswordScreen que si on vient d'un deep link (e-mail
+        // avec lien), et non du flow par code géré par MotDePasseOublieScreen.
+        if (!MotDePasseOublieScreen.codeFlowEnCours) {
+          navigatorKey.currentState?.push(
+            MaterialPageRoute(
+              builder: (_) => const update_password.UpdatePasswordScreen(),
+            ),
+          );
+        }
       }
       // Note : les événements signedIn OAuth sont gérés dans login_screen.dart
     });

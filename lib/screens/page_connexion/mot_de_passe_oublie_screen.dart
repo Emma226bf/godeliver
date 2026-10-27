@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../Backend/notification_triggers.dart';
 import '../../services/supabase_service.dart';
 
 /// Mot de passe oublié — par CODE reçu par e-mail (pas de lien).
@@ -21,6 +22,10 @@ import '../../services/supabase_service.dart';
 class MotDePasseOublieScreen extends StatefulWidget {
   final String emailInitial;
   const MotDePasseOublieScreen({super.key, this.emailInitial = ''});
+
+  /// Mis à true pendant la vérification OTP pour empêcher main.dart de pousser
+  /// UpdatePasswordScreen quand l'événement passwordRecovery est reçu.
+  static bool codeFlowEnCours = false;
 
   @override
   State<MotDePasseOublieScreen> createState() => _MotDePasseOublieScreenState();
@@ -139,6 +144,9 @@ class _MotDePasseOublieScreenState extends State<MotDePasseOublieScreen> {
     // le bouton tourner indéfiniment sans aucun message.
     const delai = Duration(seconds: 20);
     var etape = 'verification du code';
+    // Empêche main.dart de pousser UpdatePasswordScreen quand l'événement
+    // passwordRecovery est reçu pendant le flow par code.
+    MotDePasseOublieScreen.codeFlowEnCours = true;
     try {
       // Le code ouvre une session temporaire de récupération…
       await SupabaseService.client.auth
@@ -153,17 +161,29 @@ class _MotDePasseOublieScreenState extends State<MotDePasseOublieScreen> {
       await SupabaseService.client.auth
           .updateUser(UserAttributes(password: _mdpCtrl.text))
           .timeout(delai);
-      // Mot de passe changé : on referme la session (sans bloquer si le
-      // serveur tarde à répondre, le changement est déjà enregistré).
+      // Mot de passe changé : on envoie une notification de confirmation.
+      etape = 'notification';
+      try {
+        final userId = SupabaseService.client.auth.currentUser?.id;
+        if (userId != null) {
+          await NotificationTriggers.motDePasseModifie(userId, email: email);
+        }
+      } catch (e) {
+        debugPrint('⚠️ Notif motDePasseModifie : $e');
+      }
+      // Fermer la session (sans bloquer si le serveur tarde).
       etape = 'deconnexion';
       try {
         await SupabaseService.client.auth.signOut().timeout(const Duration(seconds: 8));
       } catch (e) {
         debugPrint('signOut après réinitialisation : $e');
       }
+      MotDePasseOublieScreen.codeFlowEnCours = false;
       if (!mounted) return;
+      // Retourner à la page de connexion avec l'e-mail pré-rempli.
       Navigator.pop(context, email);
     } on TimeoutException {
+      MotDePasseOublieScreen.codeFlowEnCours = false;
       debugPrint('Réinitialisation bloquée à l\'étape : $etape');
       if (!mounted) return;
       setState(() {
@@ -173,6 +193,7 @@ class _MotDePasseOublieScreenState extends State<MotDePasseOublieScreen> {
             : 'Le serveur ne répond pas pour enregistrer le mot de passe. Réessayez dans un instant.';
       });
     } catch (e) {
+      MotDePasseOublieScreen.codeFlowEnCours = false;
       debugPrint('Réinitialisation, étape « $etape » : $e');
       if (!mounted) return;
       setState(() {

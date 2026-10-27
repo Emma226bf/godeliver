@@ -180,12 +180,16 @@ class _NotificationLivreurScreenState extends State<NotificationLivreurScreen> {
       NotifType.demandeAnnulee: Colors.red,
       NotifType.messageAdmin: const Color(0xFFFF6F00),
       NotifType.nouveauMessage: const Color(0xFF9C27B0),
+      NotifType.bienvenue: const Color(0xFF00C853),
+      NotifType.motDePasseModifie: const Color(0xFF607D8B),
     };
     final icones = {
       NotifType.nouvelleDemande: Icons.delivery_dining_rounded,
       NotifType.demandeAnnulee: Icons.cancel_outlined,
       NotifType.messageAdmin: Icons.campaign_outlined,
       NotifType.nouveauMessage: Icons.chat_bubble_outline,
+      NotifType.bienvenue: Icons.celebration_outlined,
+      NotifType.motDePasseModifie: Icons.lock_outline,
     };
     final couleur = couleurs[n.type] ?? const Color(0xFF2196F3);
     final icone = icones[n.type] ?? Icons.notifications_outlined;
@@ -330,6 +334,10 @@ class _NotificationLivreurScreenState extends State<NotificationLivreurScreen> {
             builder: (_) => const MessagerielivreurScreen(),
           ),
         );
+        break;
+      case NotifType.bienvenue:
+      case NotifType.motDePasseModifie:
+        // Pas de navigation spécifique — simple notification informative.
         break;
     }
   }

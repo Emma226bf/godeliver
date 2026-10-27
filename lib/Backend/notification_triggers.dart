@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/notification_service.dart';
 import 'notification_model.dart';
@@ -198,6 +199,116 @@ class NotificationTriggers {
         nomAcheteur: nomAcheteur,
         montant: montant,
       );
+    }
+  }
+
+  // ── Helpers ──────────────────────────────────────────────────────
+
+  /// Récupère l'e-mail et le prénom d'un utilisateur.
+  static Future<Map<String, String?>> _getUserEmailPrenom(String userId) async {
+    try {
+      final row = await _db
+          .from('profiles')
+          .select('first_name, last_name')
+          .eq('id', userId)
+          .maybeSingle()
+          .timeout(const Duration(seconds: 4));
+      final email = _db.auth.currentUser?.email;
+      final prenom = row?['first_name']?.toString();
+      return {'email': email, 'prenom': prenom};
+    } catch (_) {
+      return {'email': _db.auth.currentUser?.email, 'prenom': null};
+    }
+  }
+
+  /// Envoie un e-mail via l'Edge Function `send-email`.
+  /// Échoue silencieusement si la fonction n'est pas déployée.
+  static Future<void> _envoyerEmail({
+    required String email,
+    required String type,
+    String? prenom,
+  }) async {
+    try {
+      await _db.functions.invoke('send-email', body: {
+        'to': email,
+        'type': type,
+        'prenom': prenom ?? '',
+      }).timeout(const Duration(seconds: 6));
+    } catch (e) {
+      // Non bloquant : si l'Edge Function n'est pas déployée,
+      // la notification in-app reste envoyée.
+      debugPrint('⚠️ Edge Function send-email : $e');
+    }
+  }
+
+  // ════════════════════════════════════════════════════════════════
+  // BIENVENUE APRÈS CRÉATION DE COMPTE
+  // ════════════════════════════════════════════════════════════════
+  static Future<void> bienvenue({
+    required String userId,
+    required String prenom,
+    String role = 'acheteur',
+    String? email,
+  }) async {
+    String corps;
+    switch (role) {
+      case 'livreur':
+        corps = 'Bienvenue $prenom ! Votre dossier est en cours de vérification. '
+            'Vous pourrez accepter des courses dès validation.';
+        break;
+      case 'client_vendeur':
+        corps = 'Bienvenue $prenom ! Votre boutique a été créée. '
+            'Vous pouvez dès maintenant recevoir et gérer vos commandes.';
+        break;
+      default:
+        corps = 'Bienvenue $prenom sur GoDeliver ! '
+            'Commandez facilement et suivez vos livraisons en temps réel.';
+    }
+    // 1. Notification in-app
+    try {
+      await NotificationRepository.envoyer(
+        userId: userId,
+        titre: '🎉 Bienvenue sur GoDeliver !',
+        corps: corps,
+        type: NotifType.bienvenue,
+      ).timeout(const Duration(seconds: 4));
+    } catch (e) {
+      debugPrint('⚠️ Notif in-app bienvenue : $e');
+    }
+    // 2. E-mail de bienvenue
+    final destEmail = (email != null && email.isNotEmpty)
+        ? email
+        : _db.auth.currentUser?.email;
+    if (destEmail != null && destEmail.isNotEmpty) {
+      await _envoyerEmail(email: destEmail, type: 'bienvenue', prenom: prenom);
+    }
+  }
+
+  // ════════════════════════════════════════════════════════════════
+  // MOT DE PASSE MODIFIÉ
+  // ════════════════════════════════════════════════════════════════
+  static Future<void> motDePasseModifie(String userId, {String? email}) async {
+    // Récupérer email et prénom avant la déconnexion
+    final info = await _getUserEmailPrenom(userId);
+    final destEmail = (email != null && email.isNotEmpty)
+        ? email
+        : (info['email'] ?? _db.auth.currentUser?.email);
+    final prenom = info['prenom'];
+    // 1. Notification in-app
+    try {
+      await NotificationRepository.envoyer(
+        userId: userId,
+        titre: '🔐 Mot de passe modifié',
+        corps: 'Votre mot de passe a été changé avec succès. '
+            'Si ce n\'était pas vous, contactez-nous immédiatement.',
+        type: NotifType.motDePasseModifie,
+      ).timeout(const Duration(seconds: 4));
+    } catch (e) {
+      debugPrint('⚠️ Notif in-app motDePasseModifie : $e');
+    }
+    // 2. E-mail de confirmation
+    if (destEmail != null && destEmail.isNotEmpty) {
+      await _envoyerEmail(email: destEmail, type: 'mot_de_passe_modifie', prenom: prenom);
     }
   }
 

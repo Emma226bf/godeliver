@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../services/supabase_service.dart';
 import '../../services/godeliver_state.dart';
 import '../../services/verification_document.dart';
+import '../../Backend/notification_triggers.dart';
 import '../page_livreur/home_livreur_screen.dart';
 import 'capture_piece.dart';
 import 'verification_email_screen.dart';
@@ -257,6 +258,18 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen> {
 
       // 7. Charger le profil dans goDeliverState
       await goDeliverState.loadProfileFromPrefs();
+
+      // Notification de bienvenue (non bloquante)
+      try {
+        await NotificationTriggers.bienvenue(
+          userId: userId,
+          prenom: _prenomCtrl.text.trim(),
+          role: 'livreur',
+          email: widget.email,
+        );
+      } catch (e) {
+        debugPrint('⚠️ Notif bienvenue livreur : $e');
+      }
 
       if (!mounted) return;
       await showDialog(

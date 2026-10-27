@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/supabase_service.dart';
 import '../services/godeliver_state.dart';
+import '../Backend/notification_triggers.dart';
 import 'page_acheteur/home_acheteur_screen.dart';
 import 'page_connexion/verification_email_screen.dart';
 
@@ -70,6 +71,21 @@ class _EmailConfirmationScreenState extends State<EmailConfirmationScreen> {
         phone: widget.phone,
       );
 
+      if (!mounted) return;
+      // Notification de bienvenue (non bloquante)
+      try {
+        final userId = SupabaseService.client.auth.currentUser?.id;
+        if (userId != null) {
+          await NotificationTriggers.bienvenue(
+            userId: userId,
+            prenom: widget.firstName,
+            role: 'acheteur',
+            email: widget.email,
+          );
+        }
+      } catch (e) {
+        debugPrint('⚠️ Notif bienvenue acheteur : $e');
+      }
       if (!mounted) return;
       Navigator.pushAndRemoveUntil(
         context,

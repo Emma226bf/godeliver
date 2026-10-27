@@ -6,9 +6,9 @@ import 'package:geolocator/geolocator.dart';
 import '../../services/supabase_service.dart';
 import '../../services/godeliver_state.dart';
 import '../../services/verification_document.dart';
+import '../../Backend/notification_triggers.dart';
 import 'capture_piece.dart';
 import 'verification_email_screen.dart';
-import '../page_acheteur/home_acheteur_screen.dart';
 import '../page_vendeur/home_vendeur_screen.dart';
 
 class InscriptionVendeurScreen extends StatefulWidget {
@@ -351,6 +351,23 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
             });
       }
 
+      if (!mounted) return;
+      // Notification de bienvenue (non bloquante)
+      try {
+        final userId = SupabaseService.client.auth.currentUser?.id;
+        if (userId != null) {
+          await NotificationTriggers.bienvenue(
+            userId: userId,
+            prenom: _prenomCtrl.text.trim().isNotEmpty
+                ? _prenomCtrl.text.trim()
+                : widget.firstName,
+            role: widget.role,
+            email: widget.email,
+          );
+        }
+      } catch (e) {
+        debugPrint('⚠️ Notif bienvenue vendeur : $e');
+      }
       if (!mounted) return;
       Navigator.pop(context); // Close loading
 
