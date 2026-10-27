@@ -44,8 +44,10 @@ class PositionLivreurService {
     if (_actif) return;
     _actif = true;
     erreur.value = null;
+    debugPrint('📍 Position livreur : démarrage du partage');
 
     if (!await _autorisation()) {
+      debugPrint('📍 Position livreur : autorisation refusée (${erreur.value})');
       _actif = false;
       partageActif.value = false;
       return;
@@ -56,9 +58,12 @@ class PositionLivreurService {
         locationSettings: const LocationSettings(accuracy: LocationAccuracy.high),
       ).timeout(const Duration(seconds: 20));
       if (!_actif) return;
+      debugPrint('📍 Position initiale : ${pos.latitude}, ${pos.longitude}');
       await _envoyer(pos, force: true);
     } catch (e) {
-      debugPrint('Position initiale : $e');
+      debugPrint('📍 Position initiale : $e');
+      erreur.value = 'Position GPS introuvable sur cet appareil. Activez la localisation '
+          '(sur PC : Paramètres Windows → Confidentialité → Localisation).';
     }
     if (!_actif) return;
 
@@ -147,8 +152,9 @@ class PositionLivreurService {
       }, onConflict: 'livreur_id').timeout(const Duration(seconds: 10));
       _dernierEnvoi = maintenant;
       if (erreur.value != null) erreur.value = null;
+      debugPrint('📍 Position envoyée : ${pos.latitude}, ${pos.longitude}');
     } catch (e) {
-      debugPrint('Envoi position : $e');
+      debugPrint('📍 Envoi position : $e');
       final m = e.toString().toLowerCase();
       if (m.contains('row-level security') || m.contains('42501')) {
         erreur.value = 'Votre compte doit être validé par l\'administration '
@@ -161,13 +167,17 @@ class PositionLivreurService {
 
   Future<bool> _autorisation() async {
     try {
-      if (!await Geolocator.isLocationServiceEnabled()) {
+      // Délais : sur PC/navigateur, ces appels peuvent rester bloqués
+      // indéfiniment si la localisation de l'appareil est coupée.
+      if (!await Geolocator.isLocationServiceEnabled().timeout(const Duration(seconds: 10))) {
         erreur.value = 'Activez la localisation (GPS) pour apparaître sur la carte des clients.';
         return false;
       }
-      var perm = await Geolocator.checkPermission();
+      var perm = await Geolocator.checkPermission().timeout(const Duration(seconds: 10));
+      debugPrint('📍 Permission position actuelle : $perm');
       if (perm == LocationPermission.denied) {
-        perm = await Geolocator.requestPermission();
+        perm = await Geolocator.requestPermission().timeout(const Duration(seconds: 60));
+        debugPrint('📍 Permission position après demande : $perm');
       }
       if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) {
         erreur.value = 'Autorisez l\'accès à la position pour apparaître sur la carte des clients.';
@@ -175,8 +185,9 @@ class PositionLivreurService {
       }
       return true;
     } catch (e) {
-      debugPrint('Permission position : $e');
-      erreur.value = 'Localisation indisponible sur cet appareil.';
+      debugPrint('📍 Permission position : $e');
+      erreur.value = 'Localisation indisponible : autorisez la position dans le navigateur '
+          'et activez la localisation de l\'appareil, puis réactivez « Disponible ».';
       return false;
     }
   }
