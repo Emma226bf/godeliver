@@ -524,24 +524,37 @@ class InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
     return Column(
       children: [
         // ── KPIs principaux ──
-        GridView.count(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          crossAxisCount: 2,
-          crossAxisSpacing: 10,
-          mainAxisSpacing: 10,
-          childAspectRatio: 1.8,
-          children: [
-            _kpiCard('Chiffre d\'affaires', '$ca F', '', true),
-            _kpiCard('Commandes totales', '$nbTotal', '', true),
-            _kpiCard(
-              'Note boutique',
-              noteMoyenne > 0 ? '${noteMoyenne.toStringAsFixed(1)} ⭐' : 'Aucun avis',
-              _shopRatings.isNotEmpty ? '${_shopRatings.length} avis' : 'sur 5',
-              noteMoyenne >= 4.0,
-            ),
-            _kpiCard('En attente', '$nbEnAttente', '', nbEnAttente == 0),
-          ],
+        // Cartes de hauteur fixe : 2 par ligne sur téléphone, 4 sur grand
+        // écran (avant : la hauteur suivait la largeur et les cartes
+        // devenaient immenses sur ordinateur).
+        LayoutBuilder(
+          builder: (context, contraintes) {
+            const espace = 10.0;
+            final colonnes = contraintes.maxWidth >= 720 ? 4 : 2;
+            final largeur = (contraintes.maxWidth - espace * (colonnes - 1)) / colonnes;
+            final cartes = [
+              _kpiCard('Chiffre d\'affaires', '${_formatMontant(ca)} F', '', true,
+                  icone: Icons.payments_outlined),
+              _kpiCard('Commandes totales', '$nbTotal', '', true,
+                  icone: Icons.receipt_long_outlined),
+              _kpiCard(
+                'Note boutique',
+                noteMoyenne > 0 ? '${noteMoyenne.toStringAsFixed(1)} ⭐' : 'Aucun avis',
+                _shopRatings.isNotEmpty ? '${_shopRatings.length} avis' : 'sur 5',
+                noteMoyenne >= 4.0,
+                icone: Icons.star_outline_rounded,
+              ),
+              _kpiCard('En attente', '$nbEnAttente', '', nbEnAttente == 0,
+                  icone: Icons.hourglass_top_rounded),
+            ];
+            return Wrap(
+              spacing: espace,
+              runSpacing: espace,
+              children: cartes
+                  .map((c) => SizedBox(width: largeur, height: 92, child: c))
+                  .toList(),
+            );
+          },
         ),
         const SizedBox(height: 14),
 
@@ -752,20 +765,42 @@ class InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
     );
   }
 
-  Widget _kpiCard(String label, String valeur, String sub, bool hausse) {
+  /// 125000 → « 125 000 »
+  String _formatMontant(int n) => n.toString().replaceAllMapped(
+      RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]} ');
+
+  Widget _kpiCard(String label, String valeur, String sub, bool hausse, {IconData? icone}) {
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(color: Colors.grey.shade200),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: TextStyle(fontSize: 11, color: Colors.grey[600])),
-          Text(valeur, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: _blue)),
+          Row(
+            children: [
+              if (icone != null) ...[
+                Icon(icone, size: 15, color: _blue),
+                const SizedBox(width: 6),
+              ],
+              Expanded(
+                child: Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11, color: Colors.grey[600])),
+              ),
+            ],
+          ),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(valeur,
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: _blue)),
+          ),
           if(sub.isNotEmpty)
           Row(
             children: [

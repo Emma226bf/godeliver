@@ -212,7 +212,7 @@ class _TransfertArgentScreenState extends State<TransfertArgentScreen> {
               _buildInputField(
                 label: 'Numéro du destinataire',
                 controller: _recipientController,
-                hint: 'Ex: 07 00 00 00 00',
+                hint: 'Ex: 67 56 71 84',
                 icon: Icons.phone_android,
                 keyboardType: TextInputType.phone,
               ),

@@ -462,7 +462,7 @@ class _LoginScreenState extends State<LoginScreen>
             const SizedBox(height: 6),
             _buildTextField(
               controller: _emailController,
-              hint: 'exemple@email.com',
+              hint: 'chekete10@gmail.com',
               prefixIcon: const Icon(Icons.email_outlined, color: Color(0xFF2196F3), size: 20),
               keyboardType: TextInputType.emailAddress,
               validator: (v) =>

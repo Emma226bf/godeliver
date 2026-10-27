@@ -823,7 +823,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           _buildField(
             controller: _nomController,
             label: 'Nom complet',
-            hint: 'Ex. Ouédraogo Issouf',
+            hint: 'Ex. KOURAOGO Ibrahim',
             icon: Icons.person_outline_rounded,
             validator: (v) =>
                 (v == null || v.isEmpty) ? 'Champ obligatoire' : null,
@@ -832,7 +832,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           _buildField(
             controller: _telephoneController,
             label: 'Téléphone',
-            hint: 'Ex. 70 00 00 00',
+            hint: 'Ex. 67 56 71 84',
             icon: Icons.phone_outlined,
             keyboardType: TextInputType.phone,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -1431,7 +1431,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           _buildField(
             controller: _mobileController,
             label: 'Numéro Mobile Money',
-            hint: 'Ex. 70 00 00 00',
+            hint: 'Ex. 67 56 71 84',
             icon: Icons.phone_outlined,
             keyboardType: TextInputType.phone,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],

@@ -256,7 +256,7 @@ class _MotDePasseOublieScreenState extends State<MotDePasseOublieScreen> {
       const SizedBox(height: 20),
       _champ(
         controller: _emailCtrl,
-        hint: 'exemple@email.com',
+        hint: 'chekete10@gmail.com',
         icon: Icons.email_outlined,
         clavier: TextInputType.emailAddress,
         onSubmitted: (_) => _envoyerCode(),
