@@ -440,6 +440,9 @@ class _NouvelleDemandeLivraisonScreenState extends State<NouvelleDemandeLivraiso
         'statut': 'en_attente',
         // Le paiement intervient après acceptation de l'acteur (10 min max)
         'paiement_statut': 'en_attente',
+        if (_distanceKm != null) 'distance_km': double.parse(_distanceKm!.toStringAsFixed(2)),
+        if (_nomDestCtrl.text.trim().isNotEmpty) 'nom_destinataire': _nomDestCtrl.text.trim(),
+        if (_telDestCtrl.text.trim().isNotEmpty) 'tel_destinataire': _telDestCtrl.text.trim(),
         // Champs expéditeur (point B) — uniquement pour livraisonColis
         if (widget.typeService == TypeService.livraisonColis && !_retraitEnPersonne) ...{
           if (_nomExpCtrl.text.isNotEmpty)     'nom_expediteur':  _nomExpCtrl.text,

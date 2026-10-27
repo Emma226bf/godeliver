@@ -89,7 +89,15 @@ class _LivraisonScreenState extends State<LivraisonScreen>
   /// Code de collecte à présenter au vendeur (commandes marketplace uniquement).
   final Map<String, String> _codeCollecteAffiche = {};
 
+  /// Nom de la personne qui réceptionne le colis, quand ce n'est pas le client.
+  final Map<String, String> _destinataires = {};
+
   bool _estDemandeService(Livraison l) => _demandesService.containsKey(l.id);
+
+  static String? _nonVide(dynamic v) {
+    final t = v?.toString().trim();
+    return (t == null || t.isEmpty) ? null : t;
+  }
 
   /// Temps réel : la liste se recharge dès qu'une livraison change en base
   /// (paiement du client, collecte validée par la boutique, annulation…).
@@ -141,6 +149,7 @@ class _LivraisonScreenState extends State<LivraisonScreen>
       final List<Livraison> loaded = [];
       _demandesService.clear();
       _codeCollecteAffiche.clear();
+      _destinataires.clear();
       for (final row in rows) {
         final buyer = row['acheteur'] as Map<String, dynamic>?;
         final first = buyer?['first_name'] as String? ?? '';
@@ -161,14 +170,27 @@ class _LivraisonScreenState extends State<LivraisonScreen>
         }
 
         final rawId = row['id']?.toString() ?? '';
+        final dest = _nonVide(row['nom_destinataire']);
+        if (dest != null && dest.toLowerCase() != nomClient.toLowerCase()) {
+          _destinataires[rawId] = dest;
+        }
         final numeroCmd = row['numero_commande']?.toString() ??
             (rawId.length > 8 ? 'GD-${rawId.substring(0, 8).toUpperCase()}' : rawId);
+        // paiement_statut renseigné = parcours par codes (demande de service
+        // OU achat boutique payé après acceptation).
         final estService = row['paiement_statut'] != null;
         if (estService) {
+          final boutique = row['nom_boutique'] != null;
           _demandesService[rawId] = {
             'paiement_statut': row['paiement_statut'],
             'code_collecte_verifie': row['code_collecte_verifie'] == true,
+            'boutique': boutique,
           };
+          // Achat boutique payé : code à présenter à la boutique
+          final collecte = row['code_collecte']?.toString() ?? '';
+          if (boutique && collecte.isNotEmpty && row['code_collecte_verifie'] != true) {
+            _codeCollecteAffiche[rawId] = collecte;
+          }
         } else {
           // Marketplace : le livreur présente ce code au vendeur pour récupérer
           final collecte = row['code_collecte']?.toString() ?? row['code_pin']?.toString() ?? '';
@@ -193,8 +215,13 @@ class _LivraisonScreenState extends State<LivraisonScreen>
             montant: (row['montant'] as num?)?.toDouble() ?? (row['frais_livraison'] as num?)?.toDouble() ?? 1500.0,
             date: dateStr,
             heure: heureStr,
-            telephone: row['telephone']?.toString() ?? row['acheteur_tel']?.toString() ?? '+226 70 00 00 00',
-            distanceKm: (row['distance_km'] as num?)?.toDouble() ?? 2.5,
+            // On appelle la personne qui RÉCEPTIONNE le colis en priorité
+            telephone: _nonVide(row['tel_destinataire']) ??
+                _nonVide(row['telephone']) ??
+                _nonVide(row['acheteur_tel']) ??
+                '',
+            // 0 = distance inconnue (anciennes commandes) → affiché « — »
+            distanceKm: (row['distance_km'] as num?)?.toDouble() ?? 0,
             tempsEstimeMin: (row['temps_estime_min'] as num?)?.toInt() ?? 15,
             arriveeConfirmee: row['arrivee_confirmee'] as bool? ?? false,
             codeConfirmation: codeLivraison,
@@ -631,15 +658,20 @@ class _LivraisonScreenState extends State<LivraisonScreen>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      livraison.nomClient,
+                      _destinataires[livraison.id] ?? livraison.nomClient,
                       style: const TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 16,
                         color: Color(0xFF1A1A2E),
                       ),
                     ),
+                    if (_destinataires[livraison.id] != null)
+                      Text(
+                        'Destinataire (commande de ${livraison.nomClient})',
+                        style: const TextStyle(fontSize: 11, color: Color(0xFF6B7280)),
+                      ),
                     Text(
-                      livraison.telephone,
+                      livraison.telephone.isEmpty ? 'Numéro non renseigné' : livraison.telephone,
                       style: const TextStyle(
                         fontSize: 13,
                         color: Color(0xFF6B7280),
@@ -1146,7 +1178,9 @@ class _LivraisonScreenState extends State<LivraisonScreen>
                           ),
                           const SizedBox(width: 4),
                           Text(
-                            '${livraison.distanceKm} km',
+                            livraison.distanceKm > 0
+                                ? '${livraison.distanceKm.toStringAsFixed(1)} km'
+                                : '— km',
                             style: const TextStyle(
                               fontSize: 11,
                               color: Color(0xFF2979FF),
@@ -1533,6 +1567,7 @@ class _LivraisonScreenState extends State<LivraisonScreen>
     final infos = _demandesService[livraison.id] ?? const {};
     final paye = infos['paiement_statut'] == 'paye';
     final collecte = infos['code_collecte_verifie'] == true;
+    final boutique = infos['boutique'] == true;
 
     final String libelle;
     final IconData icone;
@@ -1541,6 +1576,10 @@ class _LivraisonScreenState extends State<LivraisonScreen>
       libelle = 'Attente paiement client';
       icone = Icons.hourglass_top_rounded;
       couleur = Colors.orange;
+    } else if (!collecte && boutique) {
+      libelle = 'Aller à la boutique';
+      icone = Icons.storefront_rounded;
+      couleur = const Color(0xFF7C4DFF);
     } else if (!collecte) {
       libelle = 'Saisir code collecte';
       icone = Icons.key_rounded;

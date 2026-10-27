@@ -2087,15 +2087,33 @@ static Future<List<Map<String, dynamic>>> fetchLivreursAvecCapacites() async {
   static Future<String?> verifierCodeBoutique(String livraisonId, String code) async {
     final res = _resultatRpc(await client.rpc('verifier_code_boutique',
         params: {'p_livraison_id': livraisonId, 'p_code': code}));
+    // Le vendeur est crédité par le SERVEUR (retrait validé).
     if (res['ok'] != true) return res['message']?.toString() ?? 'Code refusé';
-    if (res['type'] == 'retrait' && res['deja'] != true) {
-      try {
-        await _crediterVendeur(livraisonId);
-      } catch (e) {
-        debugPrint('Crédit vendeur après retrait $livraisonId : $e');
-      }
-    }
     return null;
+  }
+
+  /// Commande boutique non payée : l'acheteur choisit un autre livreur
+  /// (refus, délai dépassé ou pas de réponse). Retourne null si OK.
+  static Future<String?> changerLivreurCommande(
+    String livraisonId,
+    String livreurId,
+    String livreurNom,
+  ) async {
+    final res = _resultatRpc(await client.rpc('changer_livreur_commande', params: {
+      'p_livraison_id': livraisonId,
+      'p_livreur_id': livreurId,
+      'p_livreur_nom': livreurNom,
+    }));
+    return res['ok'] == true ? null : (res['message']?.toString() ?? 'Changement impossible');
+  }
+
+  /// Suit une seule commande en temps réel.
+  static Stream<Map<String, dynamic>?> streamCommande(String livraisonId) {
+    return client
+        .from('livraisons')
+        .stream(primaryKey: ['id'])
+        .eq('id', livraisonId)
+        .map((rows) => rows.isEmpty ? null : rows.first);
   }
 
   /// Codes d'une demande payée, lisibles uniquement par l'acheteur (RLS).
@@ -2133,18 +2151,10 @@ static Future<List<Map<String, dynamic>>> fetchLivreursAvecCapacites() async {
   ) async {
     final res = _resultatRpc(await client.rpc('verifier_code_livraison',
         params: {'p_livraison_id': livraisonId, 'p_code': codeSaisi}));
+    // Bon code : le SERVEUR termine la livraison et débloque l'argent
+    // (boutique 97 % des articles, livreur ses frais), une seule fois.
     if (res['ok'] != true) {
       return res['message']?.toString() ?? 'Code refusé';
-    }
-    if (res['deja_termine'] != true) {
-      // La livraison est validée côté serveur : un échec de crédit ne doit
-      // pas être présenté au livreur comme un code incorrect.
-      try {
-        await _crediterVendeur(livraisonId);
-        await crediterLivreur(livraisonId);
-      } catch (e) {
-        debugPrint('Crédit après livraison $livraisonId : $e');
-      }
     }
     return null;
   }

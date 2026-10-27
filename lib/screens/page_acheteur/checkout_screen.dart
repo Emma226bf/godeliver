@@ -6,6 +6,7 @@ import '../../Backend/notification_model.dart';
 import '../../services/supabase_service.dart';
 import 'panier_screen.dart' show globalCartItems;
 import 'receipt_screen.dart';
+import 'suivi_commande_screen.dart';
 import 'package:flutter/services.dart';
 import '../page_livreur/profil_public_livreur_screen.dart';
 
@@ -264,6 +265,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   void _nextStep() {
     // Vérifier numéro mobile money si sélectionné
     if (_currentStep == 0 &&
+        widget.retraitEnBoutique &&
         _selectedPayment == 0 &&
         _mobileController.text.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -367,6 +369,17 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         // 'retrait_boutique' : invisible pour les livreurs (pas une demande ouverte)
         'statut': widget.retraitEnBoutique ? 'retrait_boutique' : 'en_attente',
         if (resolvedShopId != null) 'nom_boutique': resolvedShopId,
+        // Livraison : l'acheteur paiera quand le livreur aura accepté.
+        // L'argent reste chez GoDeliver jusqu'au code de livraison.
+        if (!widget.retraitEnBoutique) 'paiement_statut': 'en_attente',
+        // Distance boutique → adresse (affichée au livreur avant d'accepter)
+        if (!widget.retraitEnBoutique && widget.distanceKm != null)
+          'distance_km': double.parse(widget.distanceKm!.toStringAsFixed(2)),
+        // Personne qui reçoit le colis (l'acheteur ou une autre personne)
+        if (!widget.retraitEnBoutique && (widget.nomRecepteur ?? '').trim().isNotEmpty)
+          'nom_destinataire': widget.nomRecepteur!.trim(),
+        if (!widget.retraitEnBoutique && (widget.telRecepteur ?? '').trim().isNotEmpty)
+          'tel_destinataire': widget.telRecepteur!.trim(),
       });
       orderId = result['id'].toString();
     } catch (e) {
@@ -378,6 +391,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
     // À partir d'ici la commande EXISTE : aucune erreur secondaire ne doit
     // faire croire à l'acheteur qu'elle a échoué (il recommanderait en double).
+
+    if (!widget.retraitEnBoutique) {
+      await _apresCommandeLivraison(orderId, livreurCible);
+      return;
+    }
 
     // ─── Codes de sécurité générés par le serveur ────────────────────────
     Map<String, String>? codes;
@@ -472,6 +490,40 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(builder: (_) => ReceiptScreen(data: receipt)),
+    );
+  }
+
+  /// Commande livrée : pas de codes, pas de stock, pas de vendeur prévenu
+  /// tant que l'acheteur n'a pas payé. Le serveur s'en charge au paiement.
+  Future<void> _apresCommandeLivraison(String orderId, String? livreurCible) async {
+    try {
+      if (livreurCible != null) {
+        await NotificationRepository.envoyer(
+          userId: livreurCible,
+          titre: 'Nouvelle course boutique 📦',
+          corps: 'Une commande vous est proposée. Livraison : ${widget.adresseLivraison ?? 'Non spécifiée'}. '
+              'Acceptez-la : le client paiera ensuite.',
+          type: NotifType.nouvelleDemande,
+          referenceId: orderId,
+        );
+      } else {
+        await NotificationTriggers.nouvelleDemande(
+          orderId: orderId,
+          adresse: widget.adresseLivraison ?? 'Ouagadougou',
+          montant: _grandTotal.toString(),
+          vendeurId: null,
+        );
+      }
+    } catch (e) {
+      debugPrint('⚠️ Notification livreur: $e');
+    }
+
+    globalCartItems.clear();
+    if (!mounted) return;
+    setState(() => _isPlacingOrder = false);
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(builder: (_) => SuiviCommandeScreen(livraisonId: orderId)),
     );
   }
 
@@ -1253,6 +1305,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   // ── Étape 3 : Paiement ─────────────────────────────────────────────────────
 
   Widget _buildPaymentStep() {
+    if (!widget.retraitEnBoutique) return _buildPaiementApresAcceptation();
     final methods = [
       _PaymentMethod(
         icon: Icons.phone_android_rounded,
@@ -1373,6 +1426,74 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     );
   }
 
+  /// Livraison : le paiement se fait après l'acceptation du livreur.
+  Widget _buildPaiementApresAcceptation() {
+    Widget etape(String numero, String texte) => Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Container(
+              width: 26,
+              height: 26,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: _blue.withValues(alpha: 0.1),
+                shape: BoxShape.circle,
+              ),
+              child: Text(numero,
+                  style: const TextStyle(color: _blue, fontWeight: FontWeight.bold, fontSize: 12)),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(texte,
+                  style: const TextStyle(fontSize: 13, color: _textDark, height: 1.4)),
+            ),
+          ]),
+        );
+    return Column(
+      key: const ValueKey('payment'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _sectionTitle(Icons.payment_outlined, 'Comment se passe le paiement'),
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFFE5E7EB)),
+          ),
+          child: Column(children: [
+            etape('1', 'Vous confirmez la commande : rien n\'est payé pour l\'instant.'),
+            etape('2', 'Le livreur accepte la course. Vous avez alors 10 minutes pour payer (Mobile Money ou carte).'),
+            etape('3', 'Le livreur récupère le colis à la boutique, puis vous le remet.'),
+            etape('4', 'Vous lui donnez votre code de livraison : c\'est seulement à ce moment que la boutique et le livreur sont payés.'),
+          ]),
+        ),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: _green.withValues(alpha: 0.06),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: _green.withValues(alpha: 0.25)),
+          ),
+          child: const Row(children: [
+            Icon(Icons.verified_user_rounded, color: _green, size: 20),
+            SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Votre argent est gardé par GoDeliver jusqu\'à la livraison. '
+                'Si le livreur refuse, vous en choisissez un autre sans repayer.',
+                style: TextStyle(fontSize: 12, color: _textDark, height: 1.4),
+              ),
+            ),
+          ]),
+        ),
+        const SizedBox(height: 24),
+      ],
+    );
+  }
+
   // ── Étape 4 : Récapitulatif ────────────────────────────────────────────────
 
   Widget _buildSummaryStep() {
@@ -1485,6 +1606,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               _infoRow(Icons.person_outline_rounded, widget.nomRecepteur ?? '—'),
               _infoRow(Icons.phone_outlined, widget.telRecepteur ?? '—'),
               _infoRow(Icons.home_outlined, widget.adresseLivraison ?? '—'),
+              if (widget.distanceKm != null)
+                _infoRow(Icons.route_rounded,
+                    'Distance : ${widget.distanceKm!.toStringAsFixed(1)} km depuis la boutique'),
             ],
           ),
           const SizedBox(height: 20),
@@ -1493,10 +1617,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         const SizedBox(height: 12),
         _infoCard(
           children: [
-            _infoRow(
-              paymentIcons[_selectedPayment],
-              paymentLabels[_selectedPayment],
-            ),
+            widget.retraitEnBoutique
+                ? _infoRow(
+                    paymentIcons[_selectedPayment],
+                    paymentLabels[_selectedPayment],
+                  )
+                : _infoRow(
+                    Icons.lock_clock_outlined,
+                    'Après acceptation du livreur (argent bloqué jusqu\'à la livraison)',
+                  ),
           ],
         ),
         const SizedBox(height: 20),
