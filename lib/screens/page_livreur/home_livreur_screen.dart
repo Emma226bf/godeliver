@@ -18,6 +18,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import '../../services/alert_media_service.dart';
+import '../../services/position_livreur_service.dart';
 
 class HomeLivreurScreen extends StatefulWidget {
   const HomeLivreurScreen({super.key});
@@ -115,6 +116,13 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
     _animController.forward();
     // ── Écouter les nouvelles demandes de l'acheteur ──
     goDeliverState.addListener(_onNouvellesDemandes);
+    // Partage de la position GPS quand le livreur est en ligne
+    goDeliverState.addListener(_synchroniserPosition);
+    _synchroniserPosition();
+  }
+
+  void _synchroniserPosition() {
+    PositionLivreurService.instance.synchroniser(_isAvailable);
   }
 
   final Set<String> _shownOrderIds = {};
@@ -181,6 +189,8 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
   void dispose() {
     _animController.dispose();
     goDeliverState.removeListener(_onNouvellesDemandes);
+    goDeliverState.removeListener(_synchroniserPosition);
+    PositionLivreurService.instance.arreter();
     super.dispose();
   }
 
@@ -1871,6 +1881,20 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
                                   ),
                                 ],
                               ),
+                            ),
+
+                            // ── Alerte GPS (position refusée ou coupée) ──
+                            ValueListenableBuilder<String?>(
+                              valueListenable: PositionLivreurService.instance.erreur,
+                              builder: (_, msg, __) => msg == null
+                                  ? const SizedBox.shrink()
+                                  : Padding(
+                                      padding: const EdgeInsets.only(top: 8),
+                                      child: Text(
+                                        '📍 $msg',
+                                        style: const TextStyle(fontSize: 12, color: Colors.red),
+                                      ),
+                                    ),
                             ),
 
                             const SizedBox(height: 16),

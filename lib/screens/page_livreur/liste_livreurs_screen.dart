@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import '../../services/carte_config.dart';
 import '../../services/supabase_service.dart';
 import '../../models/demande_service.dart';
 import '../page_acheteur/nouvelle_demande_screen.dart';
@@ -11,7 +14,9 @@ class _ActeurCarte {
   final String nom;
   final double note;
   final int missions;
+  /// Position GPS réelle, envoyée par l'application du livreur en ligne.
   final LatLng position;
+  /// En ligne et libre (false = en course : affiché « Occupé »).
   final bool disponible;
   final List<TypeService> capacites;
   final String vehicule;
@@ -21,6 +26,10 @@ class _ActeurCarte {
     required this.missions, required this.position, required this.disponible,
     required this.capacites, required this.vehicule,
   });
+
+  _ActeurCarte avecPosition(LatLng p, {required bool disponible}) => _ActeurCarte(
+        id: id, nom: nom, note: note, missions: missions, position: p,
+        disponible: disponible, capacites: capacites, vehicule: vehicule);
 
   bool supporte(TypeService? type) {
     if (type == null) return true;
@@ -43,8 +52,6 @@ class _ActeurCarte {
       capacites.add(TypeService.chauffeur);
     }
 
-    final double lat = (row['latitude'] as num?)?.toDouble() ?? 12.3714;
-    final double lng = (row['longitude'] as num?)?.toDouble() ?? -1.5197;
 
     String vehicule = 'Non renseigné';
     final vehicles = row['vehicles'] as List?;
@@ -61,9 +68,11 @@ class _ActeurCarte {
       id: row['id'] as String,
       nom: '$prenom $nom'.trim(),
       note: (row['note_moyenne'] as num?)?.toDouble() ?? 0.0,
-      missions: (row['nombre_missions'] as int?) ?? 0,
-      position: LatLng(lat, lng),
-      disponible: row['is_active'] as bool? ?? false,
+      missions: (row['nombre_missions'] as num?)?.toInt() ??
+          (row['total_missions'] as num?)?.toInt() ?? 0,
+      // Remplacée par la position GPS réelle dès qu'elle arrive
+      position: CarteConfig.centreParDefaut,
+      disponible: true,
       capacites: capacites,
       vehicule: vehicule,
     );
@@ -83,29 +92,123 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
 
   TypeService? _typeFiltre;
   final _mapController = MapController();
-  final LatLng _positionClient = const LatLng(12.3714, -1.5197);
-  _ActeurCarte? _acteurSelectionne;
+  LatLng _positionClient = CarteConfig.centreParDefaut;
+  bool _clientLocalise = false;
+  String? _acteurSelectionneId;
 
-  // Données depuis Supabase
-  List<_ActeurCarte> _acteurs = [];
+  // Livreurs validés (profils) et leurs positions GPS en temps réel
+  final Map<String, _ActeurCarte> _profils = {};
+  final Map<String, Map<String, dynamic>> _positions = {};
   bool _loading = true;
   String? _erreur;
+
+  StreamSubscription<List<Map<String, dynamic>>>? _fluxPositions;
+  Timer? _rafraichissement;
+  Timer? _rechargementProfils;
 
   @override
   void initState() {
     super.initState();
     _chargerLivreurs();
+    _ecouterPositions();
+    _localiserClient();
+    // Une position qui n'est plus mise à jour (livreur parti, réseau coupé)
+    // doit disparaître de la carte : on réévalue régulièrement.
+    _rafraichissement = Timer.periodic(const Duration(seconds: 15), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _fluxPositions?.cancel();
+    _rafraichissement?.cancel();
+    _rechargementProfils?.cancel();
+    super.dispose();
   }
 
   Future<void> _chargerLivreurs() async {
     try {
       setState(() { _loading = true; _erreur = null; });
+      // Livreurs validés par l'administration uniquement
       final rows = await SupabaseService.fetchLivreursAvecCapacites();
-      final acteurs = rows.map((r) => _ActeurCarte.fromSupabase(r)).toList();
-      if (mounted) setState(() { _acteurs = acteurs; _loading = false; });
+      if (!mounted) return;
+      setState(() {
+        _profils
+          ..clear()
+          ..addEntries(rows.map((r) {
+            final a = _ActeurCarte.fromSupabase(r);
+            return MapEntry(a.id, a);
+          }));
+        _loading = false;
+      });
     } catch (e) {
       if (mounted) setState(() { _erreur = e.toString(); _loading = false; });
     }
+  }
+
+  /// Positions en temps réel (le serveur ne renvoie que les livreurs en
+  /// ligne dont la position a moins de 2 minutes).
+  void _ecouterPositions() {
+    _fluxPositions = SupabaseService.client
+        .from('positions_livreurs')
+        .stream(primaryKey: ['livreur_id'])
+        .listen((rows) {
+          if (!mounted) return;
+          setState(() {
+            _positions
+              ..clear()
+              ..addEntries(rows.map((r) => MapEntry(r['livreur_id'].toString(), r)));
+          });
+          // Un livreur en ligne absent de la liste (validé depuis) : on recharge
+          final inconnus = rows.any((r) => !_profils.containsKey(r['livreur_id'].toString()));
+          if (inconnus && !_loading) {
+            _rechargementProfils?.cancel();
+            _rechargementProfils = Timer(const Duration(seconds: 3), _chargerLivreurs);
+          }
+        }, onError: (e) => debugPrint('Positions livreurs : $e'));
+  }
+
+  Future<void> _localiserClient() async {
+    final p = await Localisation.positionActuelle();
+    if (p == null || !mounted) return;
+    setState(() {
+      _positionClient = p;
+      _clientLocalise = true;
+    });
+    _mapController.move(p, 14);
+  }
+
+  bool _positionFraiche(Map<String, dynamic> pos) {
+    if (pos['en_ligne'] != true) return false;
+    final maj = DateTime.tryParse(pos['maj_le']?.toString() ?? '');
+    if (maj == null) return false;
+    return DateTime.now().toUtc().difference(maj.toUtc()) < CarteConfig.fraicheurPosition;
+  }
+
+  /// Livreurs validés ET en ligne, placés à leur vraie position.
+  List<_ActeurCarte> get _acteurs {
+    final liste = <_ActeurCarte>[];
+    _positions.forEach((id, pos) {
+      final profil = _profils[id];
+      if (profil == null || !_positionFraiche(pos)) return;
+      final lat = (pos['latitude'] as num?)?.toDouble();
+      final lng = (pos['longitude'] as num?)?.toDouble();
+      if (lat == null || lng == null) return;
+      liste.add(profil.avecPosition(LatLng(lat, lng), disponible: pos['occupe'] != true));
+    });
+    // Les plus proches du client d'abord
+    liste.sort((a, b) => Localisation.distanceKm(_positionClient, a.position)
+        .compareTo(Localisation.distanceKm(_positionClient, b.position)));
+    return liste;
+  }
+
+  _ActeurCarte? get _acteurSelectionne {
+    if (_acteurSelectionneId == null) return null;
+    for (final a in _acteurs) {
+      if (a.id == _acteurSelectionneId) return a;
+    }
+    return null; // parti hors ligne entre-temps
   }
 
   List<_ActeurCarte> get _acteursFiltres =>
@@ -156,12 +259,12 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
           options: MapOptions(
             initialCenter: _positionClient,
             initialZoom: 13,
-            onTap: (_, __) => setState(() => _acteurSelectionne = null),
+            onTap: (_, __) => setState(() => _acteurSelectionneId = null),
           ),
           children: [
             TileLayer(
-              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-              userAgentPackageName: 'com.example.godeliver_2026'),
+              urlTemplate: CarteConfig.urlTuiles,
+              userAgentPackageName: CarteConfig.userAgent),
             MarkerLayer(markers: [
               Marker(point: _positionClient, width: 44, height: 44,
                 child: Container(
@@ -172,12 +275,13 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
 
               ...acteursFiltres.map((a) {
                 final couleurA = _couleurActeur(a);
-                final isSelected = _acteurSelectionne?.id == a.id;
+                final isSelected = _acteurSelectionneId == a.id;
                 return Marker(
+                  key: ValueKey('livreur_${a.id}'),
                   point: a.position, width: 50, height: 50,
                   child: GestureDetector(
                     onTap: () => setState(() =>
-                        _acteurSelectionne = isSelected ? null : a),
+                        _acteurSelectionneId = isSelected ? null : a.id),
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 200),
                       decoration: BoxDecoration(
@@ -197,12 +301,28 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
                       ])),
                   ));
               }),
-       
-       
-       
-       
             ]),
+            const RichAttributionWidget(
+              attributions: [TextSourceAttribution(CarteConfig.attribution)],
+            ),
           ]),
+
+        // ── Nombre de livreurs en ligne + recentrer ───────────
+        Positioned(left: 16, bottom: 90,
+          child: _buildCompteur(acteursFiltres.length)),
+        Positioned(right: 16, bottom: 90,
+          child: FloatingActionButton.small(
+            heroTag: 'recentrer_livreurs',
+            backgroundColor: Colors.white,
+            onPressed: () {
+              if (_clientLocalise) {
+                _mapController.move(_positionClient, 14);
+              } else {
+                _localiserClient();
+              }
+            },
+            child: Icon(_clientLocalise ? Icons.my_location_rounded : Icons.location_searching_rounded,
+                color: _blue))),
 
         // ── AppBar flottante avec filtres ─────────────────────
         Positioned(top: 0, left: 0, right: 0,
@@ -279,7 +399,7 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
     final selected = _typeFiltre == type;
     final couleur = _couleurType(type);
     return GestureDetector(
-      onTap: () => setState(() { _typeFiltre = type; _acteurSelectionne = null; }),
+      onTap: () => setState(() { _typeFiltre = type; _acteurSelectionneId = null; }),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
@@ -323,9 +443,14 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
           Text(a.nom, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
           Row(children: [
             const Icon(Icons.star_rounded, color: _orange, size: 14),
-            Text(' ${a.note} • ${a.missions} missions', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+            Text(' ${a.note.toStringAsFixed(1)} • ${a.missions} missions', style: const TextStyle(fontSize: 12, color: Colors.grey)),
           ]),
           Text(a.vehicule, style: TextStyle(fontSize: 11, color: couleurA, fontWeight: FontWeight.w500)),
+          Text(
+            _clientLocalise
+                ? 'À ${Localisation.distanceKm(_positionClient, a.position).toStringAsFixed(1)} km de vous'
+                : 'Activez votre position pour voir la distance',
+            style: const TextStyle(fontSize: 11, color: Colors.black54)),
           Wrap(spacing: 4, children: a.capacites.map((c) =>
             Container(margin: const EdgeInsets.only(top: 4),
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -352,6 +477,42 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
               child: const Text('Choisir', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold))),
         ]),
       ]));
+  }
+
+  Widget _buildCompteur(int nb) {
+    final String texte;
+    if (_loading) {
+      texte = 'Recherche des livreurs…';
+    } else if (_erreur != null) {
+      texte = 'Livreurs indisponibles';
+    } else if (nb == 0) {
+      texte = 'Aucun livreur en ligne pour le moment';
+    } else {
+      texte = '$nb livreur${nb > 1 ? 's' : ''} en ligne';
+    }
+    return GestureDetector(
+      onTap: _erreur != null ? _chargerLivreurs : null,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 8)]),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (_loading)
+            const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2))
+          else
+            Container(width: 8, height: 8, decoration: BoxDecoration(
+                color: nb > 0 ? _green : Colors.grey, shape: BoxShape.circle)),
+          const SizedBox(width: 6),
+          Text(texte, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+          if (_erreur != null) ...[
+            const SizedBox(width: 6),
+            const Icon(Icons.refresh_rounded, size: 16),
+          ],
+        ]),
+      ),
+    );
   }
 
   Widget _legendeItem(Color couleur, String label) {

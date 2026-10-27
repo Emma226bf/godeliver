@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../widgets/localisation_boutique.dart';
 import '../../services/supabase_service.dart';
 import '../../Backend/notification_triggers.dart';
 
@@ -210,6 +211,14 @@ class _SuiviLivraisonScreenState extends State<SuiviLivraisonScreen> {
                 ],
                 _buildDetailsCommande(),
                 const SizedBox(height: 16),
+                // Achat boutique : où récupérer le colis (carte + itinéraire)
+                if (_estBoutique && _missionActive && !_collecteVerifiee) ...[
+                  const Text('Boutique où récupérer le colis',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: _dark)),
+                  const SizedBox(height: 8),
+                  LocalisationBoutique(boutiqueId: _livraison!['nom_boutique'].toString()),
+                  const SizedBox(height: 16),
+                ],
                 if (_missionActive && _estPaye && !_collecteVerifiee)
                   _estBoutique ? _buildSectionCodeBoutique() : _buildSectionCodeCollecte(),
                 if (_missionActive && _estPaye && _collecteVerifiee)
