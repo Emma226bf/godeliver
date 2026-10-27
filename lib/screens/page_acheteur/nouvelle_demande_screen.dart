@@ -161,7 +161,8 @@ class _NouvelleDemandeLivraisonScreenState extends State<NouvelleDemandeLivraiso
         final double note      = (profile['note_moyenne'] as num?)?.toDouble() ?? 0.0;
         final int missions     = (profile['total_missions'] as num?)?.toInt() ?? 0;
         final cap = profile['capacites_acteurs'] as Map<String, dynamic>?;
-        final bool peutLivrerColis  = cap?['peut_livrer_colis']  as bool? ?? false;
+        // Ancien compte sans ligne de capacités : livreur de colis par défaut
+        final bool peutLivrerColis  = cap == null || (cap['peut_livrer_colis'] as bool? ?? false);
         final bool peutConduire     = cap?['peut_conduire']      as bool? ?? false;
         final bool peutCoursierPied = cap?['peut_coursier_pied'] as bool? ?? false;
 
