@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -394,12 +393,6 @@ class _LoginScreenState extends State<LoginScreen>
                           ),
                           const SizedBox(height: 28),
                           _buildFormCard(),
-                          // Accès sans mot de passe : uniquement en développement
-                          // (avant : visible dans l'app publiée, y compris « Admin »)
-                          if (kDebugMode) ...[
-                            const SizedBox(height: 16),
-                            _buildAccesRapide(),
-                          ],
                         ],
                       ),
                     ),
@@ -715,98 +708,6 @@ class _LoginScreenState extends State<LoginScreen>
             fontSize: 13,
             fontWeight: FontWeight.bold,
             height: 1.3,
-          ),
-        ),
-      ),
-    );
-  }
-
-  // ─── Accès rapide (mode démo) ─────────────────────────────────
-  Widget _buildAccesRapide() {
-    return Container(
-      constraints: const BoxConstraints(maxWidth: 480),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.7),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFFFCC02)),
-      ),
-      child: Column(
-        children: [
-          const Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.info_outline, size: 14, color: Color(0xFF856404)),
-              SizedBox(width: 6),
-              Text(
-                'Mode démo — Accès rapide',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Color(0xFF856404),
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              _boutonAcces('Acheteur', Icons.shopping_bag_outlined, () {
-                Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(builder: (_) => const HomeAcheteurScreen()),
-                );
-              }),
-              const SizedBox(width: 8),
-              _boutonAcces('Livreur', Icons.delivery_dining, () {
-                Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(builder: (_) => const HomeLivreurScreen()),
-                );
-              }),
-              const SizedBox(width: 8),
-              _boutonAcces('Vendeur', Icons.store_outlined, () {
-                Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(builder: (_) => const HomeVendeurScreen()),
-                );
-              }),
-              const SizedBox(width: 8),
-              _boutonAcces('Admin', Icons.admin_panel_settings_outlined, () {
-                Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const SuperAdminDashboardScreen(),
-                  ),
-                );
-              }),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _boutonAcces(String label, IconData icon, VoidCallback onTap) {
-    return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: Colors.grey.shade300),
-          ),
-          child: Column(
-            children: [
-              Icon(icon, size: 20, color: const Color(0xFF2196F3)),
-              const SizedBox(height: 4),
-              Text(
-                label,
-                style: const TextStyle(fontSize: 11, color: Color(0xFF374151)),
-              ),
-            ],
           ),
         ),
       ),
