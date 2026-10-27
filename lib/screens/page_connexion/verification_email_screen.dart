@@ -21,8 +21,17 @@ Future<void> confirmerEmailSiNecessaire(
   AuthResponse reponse,
   String email,
 ) async {
-  if (reponse.session != null || SupabaseService.client.auth.currentSession != null) {
-    return;
+  // Confirmation désactivée : signUp a déjà ouvert la session du NOUVEAU compte
+  if (reponse.session != null) return;
+
+  // Un AUTRE compte peut être resté connecté dans ce navigateur / cet appareil
+  // (tests avec plusieurs comptes). Avant, on croyait alors l'e-mail déjà
+  // confirmé : l'écran du code était sauté et les documents pouvaient être
+  // enregistrés sur le mauvais compte. On ferme cette session.
+  final actuel = SupabaseService.client.auth.currentUser;
+  if (actuel != null) {
+    if (actuel.id == reponse.user?.id) return; // c'est bien le nouveau compte
+    await SupabaseService.client.auth.signOut();
   }
   // Supabase renvoie un utilisateur « vide » (sans identité) quand l'e-mail
   // appartient déjà à un compte confirmé : il n'enverra aucun code.

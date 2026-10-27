@@ -18,7 +18,7 @@ class CarteConfig {
   static const String attribution = '© OpenStreetMap';
 
   /// Identifiant de l'application envoyé au serveur de tuiles.
-  static const String userAgent = 'com.example.godeliver_2026';
+  static const String userAgent = 'com.nexilys.godeliver';
 
   /// Centre par défaut : Ouagadougou.
   static const LatLng centreParDefaut = LatLng(12.3714, -1.5197);

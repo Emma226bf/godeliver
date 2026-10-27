@@ -6,6 +6,7 @@ import '../../services/supabase_service.dart';
 import '../../services/notification_service.dart';
 import 'register_screen.dart';
 import 'mot_de_passe_oublie_screen.dart';
+import 'verification_email_screen.dart';
 import '../page_livreur/home_livreur_screen.dart';
 import '../page_vendeur/home_vendeur_screen.dart';
 import '../page_acheteur/home_acheteur_screen.dart';
@@ -179,6 +180,7 @@ class _LoginScreenState extends State<LoginScreen>
     if (!_formKey.currentState!.validate()) return;
     setState(() => _isLoading = true);
     _connexionEmailEnCours = true;
+    var relancerConnexion = false;
 
     try {
       await SupabaseService.signIn(
@@ -243,23 +245,61 @@ class _LoginScreenState extends State<LoginScreen>
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(_messageErreurConnexion(e)),
-          backgroundColor: Colors.red,
-        ),
-      );
+      if (_emailNonConfirme(e)) {
+        // Compte créé mais jamais confirmé : on propose tout de suite de
+        // saisir le code (avant : simple message, sans champ pour le code).
+        relancerConnexion = await _confirmerEmail(_emailController.text.trim().toLowerCase());
+      }
+      // (pas de « return » ici : il sauterait la reconnexion après le finally)
+      if (!relancerConnexion && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(_messageErreurConnexion(e)),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
     } finally {
       _connexionEmailEnCours = false;
       if (mounted) setState(() => _isLoading = false);
     }
+    // E-mail confirmé : on termine la connexion automatiquement
+    if (relancerConnexion && mounted) _handleLogin();
+  }
+
+  bool _emailNonConfirme(Object e) {
+    final m = (e is AuthException ? e.message : e.toString()).toLowerCase();
+    return m.contains('email not confirmed');
+  }
+
+  /// Envoie un nouveau code puis ouvre l'écran de saisie.
+  /// Retourne true si l'adresse est maintenant confirmée.
+  Future<bool> _confirmerEmail(String email) async {
+    try {
+      await SupabaseService.client.auth.resend(type: OtpType.signup, email: email);
+    } catch (e) {
+      // Trop rapproché d'un envoi précédent : le dernier code reçu reste valable
+      debugPrint('Renvoi du code de confirmation : $e');
+    }
+    if (!mounted) return false;
+    final ok = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => VerificationEmailScreen(email: email)),
+    );
+    if (ok == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Adresse e-mail confirmée ✅ Connexion en cours…'),
+        backgroundColor: Color(0xFF43A047),
+      ));
+    }
+    return ok == true;
   }
 
   String _messageErreurConnexion(Object e) {
     final m = (e is AuthException ? e.message : e.toString()).toLowerCase();
     if (m.contains('invalid login credentials')) return 'E-mail ou mot de passe incorrect.';
     if (m.contains('email not confirmed')) {
-      return 'Adresse e-mail non confirmée : ouvrez l\'e-mail de confirmation reçu.';
+      return 'Adresse e-mail non confirmée : saisissez le code reçu par e-mail pour activer votre compte.';
     }
     if (m.contains('network') || m.contains('socket') || m.contains('failed host lookup')) {
       return 'Pas de connexion Internet.';
