@@ -2113,6 +2113,31 @@ static Future<List<Map<String, dynamic>>> fetchLivreursAvecCapacites() async {
     };
   }
 
+  /// Récupère les codes de sécurité en lot pour plusieurs livraisons/commandes
+  static Future<Map<String, Map<String, String>>> fetchCodesLivraisons(List<String> ids) async {
+    if (ids.isEmpty) return {};
+    try {
+      final rows = await client
+          .from('livraison_codes')
+          .select('livraison_id, code_collecte, code_confirmation, code_reception')
+          .inFilter('livraison_id', ids);
+      final Map<String, Map<String, String>> result = {};
+      for (final r in rows) {
+        final lid = r['livraison_id']?.toString();
+        if (lid != null && lid.isNotEmpty) {
+          result[lid] = {
+            'code_collecte': r['code_collecte']?.toString() ?? '',
+            'code_livraison': (r['code_confirmation'] ?? r['code_reception'])?.toString() ?? '',
+          };
+        }
+      }
+      return result;
+    } catch (e) {
+      debugPrint('fetchCodesLivraisons error: $e');
+      return {};
+    }
+  }
+
   /// Vérifie le code de collecte dicté par l'expéditeur au livreur (point B).
   /// Retourne null si le code est bon, sinon le message à afficher
   /// (code incorrect + essais restants, trop d'essais, non payé...).

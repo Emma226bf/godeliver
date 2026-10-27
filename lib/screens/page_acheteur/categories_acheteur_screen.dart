@@ -35,7 +35,32 @@ class CategoriesAcheteurScreen extends StatelessWidget {
       imageUrl: 'https://picsum.photos/seed/aliments/600/400',
       icon: Icons.restaurant_rounded,
     ),
+    _CategoryItem(
+      name: 'Habitation',
+      description: 'Maison, décoration et équipement',
+      imageUrl: 'https://picsum.photos/seed/habitation/600/400',
+      icon: Icons.home_work_rounded,
+    ),
+    _CategoryItem(
+      name: 'Autre',
+      description: 'Articles et accessoires divers',
+      imageUrl: 'https://picsum.photos/seed/autre/600/400',
+      icon: Icons.category_rounded,
+    ),
   ];
+
+  void _selectCategory(BuildContext context, String categoryName) {
+    if (Navigator.canPop(context)) {
+      Navigator.pop(context, categoryName);
+    } else {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => HomeAcheteurScreen(initialCategory: categoryName),
+        ),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -85,12 +110,7 @@ class CategoriesAcheteurScreen extends StatelessWidget {
                 final category = _categories[index];
                 return _CategoryCard(
                   item: category,
-                  onTap: () {
-                    Navigator.pushReplacement(
-                      context,
-                      MaterialPageRoute(builder: (_) => HomeAcheteurScreen()),
-                    );
-                  },
+                  onTap: () => _selectCategory(context, category.name),
                 );
               },
             ),
@@ -101,14 +121,7 @@ class CategoriesAcheteurScreen extends StatelessWidget {
               width: double.infinity,
               height: 48,
               child: ElevatedButton(
-                onPressed: () {
-                  Navigator.pushReplacement(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const HomeAcheteurScreen(),
-                    ),
-                  );
-                },
+                onPressed: () => _selectCategory(context, 'Tout'),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF2196F3),
                   foregroundColor: Colors.white,
@@ -134,23 +147,23 @@ class _CategoryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        child: Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.06),
-                blurRadius: 14,
-                offset: const Offset(0, 5),
-              ),
-            ],
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.06),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
           ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
