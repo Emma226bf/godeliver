@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 import '../../services/supabase_service.dart';
+import '../../widgets/selecteur_position_boutique.dart';
 
 class ParametresBoutiqueScreen extends StatefulWidget {
   const ParametresBoutiqueScreen({super.key});
@@ -22,6 +24,14 @@ class _ParametresBoutiqueScreenState extends State<ParametresBoutiqueScreen> {
   bool _isLoading = true;
   bool _isSaving = false;
   String? _shopId;
+  LatLng? _position;
+  bool _positionManquante = false;
+
+  void _lirePosition(Map<String, dynamic>? shop) {
+    final lat = (shop?['latitude'] as num?)?.toDouble();
+    final lng = (shop?['longitude'] as num?)?.toDouble();
+    _position = (lat != null && lng != null) ? LatLng(lat, lng) : null;
+  }
 
   @override
   void initState() {
@@ -38,6 +48,7 @@ class _ParametresBoutiqueScreenState extends State<ParametresBoutiqueScreen> {
         _villeController.text = shop['city'] ?? '';
         _descController.text = shop['description'] ?? '';
         _adresseController.text = shop['address'] ?? '';
+        _lirePosition(shop);
       } else {
         // If no shop details found, maybe create a default one
         final newShopId = await SupabaseService.getOrCreateSellerShop();
@@ -48,6 +59,7 @@ class _ParametresBoutiqueScreenState extends State<ParametresBoutiqueScreen> {
           _villeController.text = newShop['city'] ?? '';
           _descController.text = newShop['description'] ?? '';
           _adresseController.text = newShop['address'] ?? '';
+          _lirePosition(newShop);
         }
       }
     } catch (e) {
@@ -61,6 +73,14 @@ class _ParametresBoutiqueScreenState extends State<ParametresBoutiqueScreen> {
 
   Future<void> _saveShopDetails() async {
     if (!_formKey.currentState!.validate() || _shopId == null) return;
+    if (_position == null) {
+      setState(() => _positionManquante = true);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Indiquez la position de votre boutique sur la carte.'),
+        backgroundColor: Colors.orange,
+      ));
+      return;
+    }
 
     setState(() => _isSaving = true);
     try {
@@ -69,6 +89,8 @@ class _ParametresBoutiqueScreenState extends State<ParametresBoutiqueScreen> {
         'city': _villeController.text.trim(),
         'description': _descController.text.trim(),
         'address': _adresseController.text.trim(),
+        'latitude': _position!.latitude,
+        'longitude': _position!.longitude,
       });
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Paramètres enregistrés')));
@@ -106,6 +128,28 @@ class _ParametresBoutiqueScreenState extends State<ParametresBoutiqueScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (_position == null) ...[
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      margin: const EdgeInsets.only(bottom: 16),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFF8E1),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFFFCC02)),
+                      ),
+                      child: const Row(children: [
+                        Icon(Icons.location_off_rounded, color: Color(0xFF856404)),
+                        SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'Votre boutique n\'est pas encore localisée. Indiquez sa position plus bas : '
+                            'les clients pourront s\'y rendre et les livreurs la trouver.',
+                            style: TextStyle(fontSize: 12, color: Color(0xFF856404)),
+                          ),
+                        ),
+                      ]),
+                    ),
+                  ],
                   const Text('Informations de la boutique', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: _textDark)),
                   const SizedBox(height: 16),
                   TextFormField(
@@ -152,6 +196,17 @@ class _ParametresBoutiqueScreenState extends State<ParametresBoutiqueScreen> {
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
                       prefixIcon: const Icon(Icons.description, color: _primaryColor),
                     ),
+                  ),
+                  const SizedBox(height: 24),
+                  const Text('Position de la boutique *', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: _textDark)),
+                  const SizedBox(height: 12),
+                  SelecteurPositionBoutique(
+                    position: _position,
+                    erreur: _positionManquante,
+                    onChange: (p) => setState(() {
+                      _position = p;
+                      _positionManquante = false;
+                    }),
                   ),
                   const SizedBox(height: 32),
                   SizedBox(

@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -6,6 +5,7 @@ import '../../services/supabase_service.dart';
 import '../../services/notification_service.dart';
 import 'register_screen.dart';
 import 'mot_de_passe_oublie_screen.dart';
+import 'verification_email_screen.dart';
 import '../page_livreur/home_livreur_screen.dart';
 import '../page_vendeur/home_vendeur_screen.dart';
 import '../page_acheteur/home_acheteur_screen.dart';
@@ -179,6 +179,7 @@ class _LoginScreenState extends State<LoginScreen>
     if (!_formKey.currentState!.validate()) return;
     setState(() => _isLoading = true);
     _connexionEmailEnCours = true;
+    var relancerConnexion = false;
 
     try {
       await SupabaseService.signIn(
@@ -243,23 +244,61 @@ class _LoginScreenState extends State<LoginScreen>
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(_messageErreurConnexion(e)),
-          backgroundColor: Colors.red,
-        ),
-      );
+      if (_emailNonConfirme(e)) {
+        // Compte créé mais jamais confirmé : on propose tout de suite de
+        // saisir le code (avant : simple message, sans champ pour le code).
+        relancerConnexion = await _confirmerEmail(_emailController.text.trim().toLowerCase());
+      }
+      // (pas de « return » ici : il sauterait la reconnexion après le finally)
+      if (!relancerConnexion && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(_messageErreurConnexion(e)),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
     } finally {
       _connexionEmailEnCours = false;
       if (mounted) setState(() => _isLoading = false);
     }
+    // E-mail confirmé : on termine la connexion automatiquement
+    if (relancerConnexion && mounted) _handleLogin();
+  }
+
+  bool _emailNonConfirme(Object e) {
+    final m = (e is AuthException ? e.message : e.toString()).toLowerCase();
+    return m.contains('email not confirmed');
+  }
+
+  /// Envoie un nouveau code puis ouvre l'écran de saisie.
+  /// Retourne true si l'adresse est maintenant confirmée.
+  Future<bool> _confirmerEmail(String email) async {
+    try {
+      await SupabaseService.client.auth.resend(type: OtpType.signup, email: email);
+    } catch (e) {
+      // Trop rapproché d'un envoi précédent : le dernier code reçu reste valable
+      debugPrint('Renvoi du code de confirmation : $e');
+    }
+    if (!mounted) return false;
+    final ok = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => VerificationEmailScreen(email: email)),
+    );
+    if (ok == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Adresse e-mail confirmée ✅ Connexion en cours…'),
+        backgroundColor: Color(0xFF43A047),
+      ));
+    }
+    return ok == true;
   }
 
   String _messageErreurConnexion(Object e) {
     final m = (e is AuthException ? e.message : e.toString()).toLowerCase();
     if (m.contains('invalid login credentials')) return 'E-mail ou mot de passe incorrect.';
     if (m.contains('email not confirmed')) {
-      return 'Adresse e-mail non confirmée : ouvrez l\'e-mail de confirmation reçu.';
+      return 'Adresse e-mail non confirmée : saisissez le code reçu par e-mail pour activer votre compte.';
     }
     if (m.contains('network') || m.contains('socket') || m.contains('failed host lookup')) {
       return 'Pas de connexion Internet.';
@@ -354,12 +393,6 @@ class _LoginScreenState extends State<LoginScreen>
                           ),
                           const SizedBox(height: 28),
                           _buildFormCard(),
-                          // Accès sans mot de passe : uniquement en développement
-                          // (avant : visible dans l'app publiée, y compris « Admin »)
-                          if (kDebugMode) ...[
-                            const SizedBox(height: 16),
-                            _buildAccesRapide(),
-                          ],
                         ],
                       ),
                     ),
@@ -675,98 +708,6 @@ class _LoginScreenState extends State<LoginScreen>
             fontSize: 13,
             fontWeight: FontWeight.bold,
             height: 1.3,
-          ),
-        ),
-      ),
-    );
-  }
-
-  // ─── Accès rapide (mode démo) ─────────────────────────────────
-  Widget _buildAccesRapide() {
-    return Container(
-      constraints: const BoxConstraints(maxWidth: 480),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.7),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFFFCC02)),
-      ),
-      child: Column(
-        children: [
-          const Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.info_outline, size: 14, color: Color(0xFF856404)),
-              SizedBox(width: 6),
-              Text(
-                'Mode démo — Accès rapide',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Color(0xFF856404),
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              _boutonAcces('Acheteur', Icons.shopping_bag_outlined, () {
-                Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(builder: (_) => const HomeAcheteurScreen()),
-                );
-              }),
-              const SizedBox(width: 8),
-              _boutonAcces('Livreur', Icons.delivery_dining, () {
-                Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(builder: (_) => const HomeLivreurScreen()),
-                );
-              }),
-              const SizedBox(width: 8),
-              _boutonAcces('Vendeur', Icons.store_outlined, () {
-                Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(builder: (_) => const HomeVendeurScreen()),
-                );
-              }),
-              const SizedBox(width: 8),
-              _boutonAcces('Admin', Icons.admin_panel_settings_outlined, () {
-                Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const SuperAdminDashboardScreen(),
-                  ),
-                );
-              }),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _boutonAcces(String label, IconData icon, VoidCallback onTap) {
-    return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: Colors.grey.shade300),
-          ),
-          child: Column(
-            children: [
-              Icon(icon, size: 20, color: const Color(0xFF2196F3)),
-              const SizedBox(height: 4),
-              Text(
-                label,
-                style: const TextStyle(fontSize: 11, color: Color(0xFF374151)),
-              ),
-            ],
           ),
         ),
       ),

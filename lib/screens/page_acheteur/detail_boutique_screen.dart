@@ -3,6 +3,7 @@ import '../../services/supabase_service.dart';
 import '../../services/abonnement_service.dart';
 import 'detail_produit_screen.dart';
 import '../../utils/responsive_utils.dart';
+import '../../widgets/localisation_boutique.dart';
 
 class DetailBoutiqueScreen extends StatefulWidget {
   final String boutiqueId;
@@ -511,6 +512,15 @@ class _DetailBoutiqueScreenState extends State<DetailBoutiqueScreen> {
                     ],
                   ),
                 ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            // ── Localisation : mini-carte + bouton « Y aller » ──
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16.0),
+              child: LocalisationBoutique(
+                boutiqueId: widget.boutiqueId,
+                nomBoutique: widget.boutiqueName,
               ),
             ),
             const SizedBox(height: 16),
