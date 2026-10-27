@@ -165,21 +165,38 @@ class VerificationDocument {
         case TypePiece.plaque:
           final lue = _lirePlaque(texte);
           details['plaque_lue'] = lue;
-          if (lue == null) {
+          final saisie = _clePlaque(plaqueSaisie ?? '');
+          final texteCle = _clePlaque(texte);
+          // Numéro tapé retrouvé tel quel, DANS L'ORDRE de la plaque
+          final dansLOrdre = saisie.length >= 5 &&
+              (texteCle.contains(saisie) || (lue != null && _clePlaque(lue) == saisie));
+          // Chiffres en indice (petits caractères) mal lus ou non lus par
+          // l'OCR : on tolère 1 ou 2 chiffres tapés absents de la photo.
+          final texteEspaces = _normaliser(texte)
+              .replaceAll(RegExp(r'[^A-Z0-9 ]'), '')
+              .replaceAll('O', '0')
+              .replaceAll('I', '1');
+          final avecIndice = !dansLOrdre && saisie.length >= 7 &&
+              _variantesSansIndice(saisie).any((r) => r.hasMatch(texteEspaces));
+          if (lue == null && !dansLOrdre && !avecIndice) {
             return _refus(details, 'Aucune plaque d\'immatriculation lisible. '
                 'Photographiez la plaque de face, de près, en entier.');
           }
-          final saisie = _compact(plaqueSaisie ?? '');
           if (saisie.isNotEmpty) {
-            final correspond = _compact(lue) == saisie ||
-                _compact(texte).contains(saisie);
+            final correspond = dansLOrdre || avecIndice;
             details['plaque_correspond'] = correspond;
+            if (avecIndice) details['plaque_indice_tolere'] = true;
             if (!correspond) {
-              return _refus(details, 'La plaque lue ($lue) ne correspond pas au numéro saisi '
+              if (lue != null && _memesMorceaux(lue, saisie)) {
+                details['plaque_ordre'] = false;
+                return _refus(details, 'Le numéro saisi (${plaqueSaisie!.trim()}) n\'est pas dans '
+                    'le même ordre que sur la plaque. Saisissez-le comme sur la photo : $lue');
+              }
+              return _refus(details, 'La plaque lue (${lue ?? '?'}) ne correspond pas au numéro saisi '
                   '(${plaqueSaisie!.trim()}). Vérifiez le numéro ou reprenez la photo.');
             }
           }
-          return _ok(details, 'Plaque $lue reconnue.');
+          return _ok(details, 'Plaque ${lue ?? plaqueSaisie!.trim()} reconnue.');
       }
     } catch (e) {
       // ML Kit indisponible ou erreur : on ne bloque pas l'inscription,
@@ -234,10 +251,76 @@ class VerificationDocument {
     return candidats.any(texte.contains);
   }
 
-  /// Plaque burkinabè : 2 chiffres, 1 à 3 lettres, 2 à 4 chiffres (ex. 11 GH 1234).
+  /// Confusions fréquentes de l'OCR dans une zone qui doit être en chiffres.
+  static String _enChiffres(String s) {
+    const map = {'O': '0', 'Q': '0', 'D': '0', 'I': '1', 'L': '1', 'Z': '2', 'S': '5', 'B': '8', 'G': '6'};
+    return s.split('').map((c) => map[c] ?? c).join();
+  }
+
+  /// Plaque burkinabè actuelle (moto et voiture) sur 2 lignes :
+  ///   0920        → numéro (4 chiffres)
+  ///   1DQ 03      → série (1 chiffre + 2 lettres) + code (2 chiffres)
+  /// soit « 0920 1DQ 03 ». L'ancien format (11 GH 1234) reste accepté.
   static String? _lirePlaque(String texte) {
-    final m = RegExp(r'\b(\d{2})\s?([A-Z]{1,3})\s?(\d{2,4})\b').firstMatch(texte);
-    if (m == null) return null;
-    return '${m.group(1)} ${m.group(2)} ${m.group(3)}';
+    final t = _normaliser(texte);
+    final nouveau = RegExp(
+        r'(?<![A-Z0-9])([0-9OQDILZSBG]{4}) ?([0-9IL][A-Z0-9]{2}) ?([0-9OQDILZSBG]{2})(?![A-Z0-9])');
+    for (final m in nouveau.allMatches(t)) {
+      final numero = _enChiffres(m.group(1)!);
+      final serie = _enChiffres(m.group(2)![0]) + m.group(2)!.substring(1);
+      final code = _enChiffres(m.group(3)!);
+      if (RegExp(r'^\d{4}$').hasMatch(numero) &&
+          RegExp(r'^\d[A-Z0-9]{2}$').hasMatch(serie) &&
+          RegExp(r'[A-Z]').hasMatch(serie.substring(1)) &&
+          RegExp(r'^\d{2}$').hasMatch(code)) {
+        return '$numero $serie $code';
+      }
+    }
+    final ancien = RegExp(r'\b(\d{2})\s?([A-Z]{1,3})\s?(\d{2,4})\b').firstMatch(t);
+    if (ancien == null) return null;
+    return '${ancien.group(1)} ${ancien.group(2)} ${ancien.group(3)}';
+  }
+
+  /// Forme compacte pour comparer : sans espaces ni tirets, O→0 et I→1
+  /// (appliqué des deux côtés, l'OCR confond souvent ces caractères).
+  static String _clePlaque(String s) =>
+      _compact(s).replaceAll('O', '0').replaceAll('I', '1');
+
+  /// Mêmes morceaux que la plaque lue, mais dans un autre ordre
+  /// (ex. « 1DQ 03 0920 » au lieu de « 0920 1DQ 03 ») → message dédié.
+  static bool _memesMorceaux(String lue, String saisieCle) {
+    final p = lue.split(' ').map(_clePlaque).toList();
+    if (p.length != 3) return false;
+    const ordres = [
+      [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0],
+    ];
+    return ordres.any((o) => o.map((i) => p[i]).join() == saisieCle);
+  }
+
+  /// Numéro saisi privé d'1 ou 2 chiffres consécutifs : ce sont les chiffres
+  /// en indice que l'OCR peut manquer. Les autres caractères doivent être lus
+  /// dans le même ordre, et à l'endroit du chiffre manquant la photo ne doit
+  /// montrer AUCUN autre chiffre (sinon c'est une erreur de saisie, pas un
+  /// indice non lu).
+  static Iterable<RegExp> _variantesSansIndice(String saisieCle) sync* {
+    String motif(String s) => s.split('').map(RegExp.escape).join(' ?');
+    for (var n = 1; n <= 2; n++) {
+      for (var i = 0; i + n <= saisieCle.length; i++) {
+        final morceau = saisieCle.substring(i, i + n);
+        if (!RegExp(r'^\d+$').hasMatch(morceau)) continue;
+        final avant = saisieCle.substring(0, i);
+        final apres = saisieCle.substring(i + n);
+        if (avant.length + apres.length < 6) continue;
+        if (avant.isEmpty) {
+          yield RegExp('(?<![0-9])(?<![0-9] )${motif(apres)}');
+        } else if (apres.isEmpty) {
+          // Suivi d'un petit groupe de chiffres = un vrai chiffre lu, donc
+          // une erreur de saisie. Un long numéro (autocollant QR) est ignoré.
+          yield RegExp('${motif(avant)}(?! ?[0-9]{1,5}(?![0-9]))');
+        } else {
+          yield RegExp('${motif(avant)} ?${motif(apres)}');
+        }
+      }
+    }
   }
 }

@@ -411,7 +411,7 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen> {
           const SizedBox(height: 20),
           _sectionTitre('Informations du véhicule'),
           _champ(label: 'Plaque d\'immatriculation', controller: _immatriculationCtrl,
-              icon: Icons.credit_card_rounded, hint: 'Ex: 12 AB 345'),
+              icon: Icons.credit_card_rounded, hint: 'Ex: 0920 1DQ 03'),
           const SizedBox(height: 14),
           _champ(label: 'Marque / Modèle', controller: _marqueCtrl,
               icon: Icons.directions_car_rounded, hint: 'Ex: Honda CG 125'),
