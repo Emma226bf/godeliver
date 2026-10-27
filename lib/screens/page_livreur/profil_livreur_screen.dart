@@ -72,22 +72,32 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
   Color get _secBg  => AppTheme.sectionBg(_isDark);
   Color get _border => AppTheme.borderColor(_isDark);
 
+  int _totalLivraisons = 0;
+
+  int get _nombreLivraisonsReel {
+    final raw = _profileData?['total_missions'] ?? _profileData?['nombre_missions'];
+    if (raw is num && raw > 0) return raw.toInt();
+    return _totalLivraisons;
+  }
+
   Map<String, dynamic> get _badgeNiveau {
-    const int livraisons = 47;
+    final int livraisons = _nombreLivraisonsReel;
     if (livraisons >= 100) {
       return {'label': T.expert, 'icon': Icons.military_tech,
         'couleur': const Color(0xFFFFD700), 'description': '100+ livraisons',
         'progression': 1.0, 'prochainNiveau': null, 'restant': 0};
     } else if (livraisons >= 50) {
+      final double p = ((livraisons - 50) / 50.0).clamp(0.0, 1.0);
       return {'label': T.confirmed, 'icon': Icons.verified,
         'couleur': const Color(0xFF2979FF), 'description': '50+ livraisons',
-        'progression': livraisons / 100.0, 'prochainNiveau': T.expert,
+        'progression': p, 'prochainNiveau': T.expert,
         'restant': 100 - livraisons};
     } else {
+      final double p = (livraisons / 50.0).clamp(0.0, 1.0);
       return {'label': T.beginner, 'icon': Icons.star_outline,
         'couleur': const Color(0xFF43A047),
         'description': appSettings.isFrench ? 'Moins de 50 livraisons' : 'Less than 50 deliveries',
-        'progression': livraisons / 50.0, 'prochainNiveau': T.confirmed,
+        'progression': p, 'prochainNiveau': T.confirmed,
         'restant': 50 - livraisons};
     }
   }
@@ -169,11 +179,21 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
       final walletBalance = await SupabaseService.getWalletBalance();
       final rawBalance = (profile?['wallet_balance'] as num?)?.toDouble() ?? 0.0;
       final bestBalance = rawBalance > walletBalance ? rawBalance : walletBalance;
+      
+      int count = 0;
+      try {
+        final hist = await SupabaseService.fetchHistoriqueLivreur(
+          statusList: const ['termine', 'livre'],
+        );
+        count = hist.length;
+      } catch (_) {}
+
       if (mounted) setState(() {
         _profileData = profile;
         _isLoadingProfile = false;
         _activeRoles = activeRoles;
         _solde = bestBalance;
+        _totalLivraisons = count;
         _nomController.text = '${profile?['first_name'] ?? ''} ${profile?['last_name'] ?? ''}'.trim();
         _telephoneController.text = profile?['phone'] ?? '';
         _emailController.text = SupabaseService.client.auth.currentUser?.email ?? '';

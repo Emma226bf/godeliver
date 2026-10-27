@@ -117,6 +117,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       NotifType.commandePayee: const Color(0xFF00C853),
       NotifType.messageAdmin: const Color(0xFFFF6F00),
       NotifType.nouveauMessage: _primary,
+      NotifType.bienvenue: const Color(0xFF00C853),
+      NotifType.motDePasseModifie: const Color(0xFF607D8B),
     };
     final icones = {
       NotifType.commandeAcceptee: Icons.check_circle_outline,
@@ -129,6 +131,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       NotifType.commandePayee: Icons.payments_outlined,
       NotifType.messageAdmin: Icons.campaign_outlined,
       NotifType.nouveauMessage: Icons.chat_bubble_outline,
+      NotifType.bienvenue: Icons.celebration_outlined,
+      NotifType.motDePasseModifie: Icons.lock_outline,
     };
     final couleur = couleurs[n.type] ?? _primary;
     final icone = icones[n.type] ?? Icons.notifications_outlined;

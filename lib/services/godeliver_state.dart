@@ -141,9 +141,32 @@ class GoDeliverState extends ChangeNotifier {
   // ─── Disponibilité livreur (partagée entre Home et Profil) ────────────────
   bool _isAvailable = true;
   bool get isAvailable => _isAvailable;
-  void setAvailable(bool value) {
+
+  void setAvailableLocal(bool value) {
+    if (_isAvailable != value) {
+      _isAvailable = value;
+      notifyListeners();
+    }
+  }
+
+  Future<void> setAvailable(bool value) async {
     _isAvailable = value;
     notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('livreur_is_available', value);
+    } catch (_) {}
+    try {
+      final userId = SupabaseService.client.auth.currentUser?.id;
+      if (userId != null) {
+        await SupabaseService.client
+            .from('profiles')
+            .update({'is_active': value})
+            .eq('id', userId);
+      }
+    } catch (e) {
+      debugPrint('Erreur mise à jour disponibilité livreur: $e');
+    }
   }
 
   // ─── Préférences locales (Thème et Langue) ──────────────────────────────
@@ -193,6 +216,10 @@ class GoDeliverState extends ChangeNotifier {
     _selectedTheme = prefs.getString('selected_theme') ?? 'Clair';
     _selectedLanguage = prefs.getString('selected_language') ?? 'Français';
     _selectedPaymentMethod = prefs.getString('selected_payment_method') ?? 'Orange Money';
+    final savedDispo = prefs.getBool('livreur_is_available');
+    if (savedDispo != null) {
+      _isAvailable = savedDispo;
+    }
     notifyListeners();
   }
 
@@ -339,8 +366,9 @@ class GoDeliverState extends ChangeNotifier {
   List<DemandeLivraison> get demandes => List.unmodifiable(_demandes);
 
   /// Retourne uniquement les demandes en attente assignées au livreur connecté.
-  /// Filtre sur livreur_id pour éviter qu'un livreur voie les demandes des autres.
+  /// Si le livreur est marqué indisponible, aucune nouvelle demande n'est retournée.
   List<DemandeLivraison> get demandesEnAttente {
+    if (!_isAvailable) return [];
     final currentUserId = SupabaseService.client.auth.currentUser?.id;
     return _demandes.where((d) {
       if (d.statut != StatutDemande.enAttente) return false;

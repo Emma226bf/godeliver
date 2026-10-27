@@ -173,12 +173,16 @@ class _NotificationVendeurScreenState extends State<NotificationVendeurScreen> {
       NotifType.commandePayee: const Color(0xFF00C853),
       NotifType.messageAdmin: const Color(0xFFFF6F00),
       NotifType.nouveauMessage: const Color(0xFF2196F3),
+      NotifType.bienvenue: const Color(0xFF00C853),
+      NotifType.motDePasseModifie: const Color(0xFF607D8B),
     };
     final icones = {
       NotifType.nouvelleCommande: Icons.shopping_cart_outlined,
       NotifType.commandePayee: Icons.payments_outlined,
       NotifType.messageAdmin: Icons.campaign_outlined,
       NotifType.nouveauMessage: Icons.chat_bubble_outline,
+      NotifType.bienvenue: Icons.celebration_outlined,
+      NotifType.motDePasseModifie: Icons.lock_outline,
     };
     final couleur = couleurs[n.type] ?? const Color(0xFF2196F3);
     final icone = icones[n.type] ?? Icons.notifications_outlined;
