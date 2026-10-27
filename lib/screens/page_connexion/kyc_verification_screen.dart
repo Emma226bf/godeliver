@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:image_picker/image_picker.dart';
 import '../../services/supabase_service.dart';
+import '../../services/verification_document.dart';
+import 'capture_piece.dart';
 
 /// Écran "Mes Documents" du livreur.
 ///
@@ -42,10 +44,19 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
   // inutilement le document à chaque ouverture de l'écran.
   String _typeDocument = 'CNIB';
   final List<String> _documents = ['CNIB', 'Passeport', 'Permis de conduire'];
-  XFile? _documentFile;
-  String? _documentUrl; // URL existante en base
+  // Nouvelles photos (contrôlées automatiquement, sauf le permis)
+  PieceCapturee? _recto;   // CNIB recto ou page passeport
+  PieceCapturee? _verso;   // CNIB verso
+  XFile? _permisFile;
+  // Liens signés (bucket privé) des pièces déjà envoyées
+  String? _documentUrl;
+  String? _versoUrl;
+  String? _permisUrl;
   bool _documentDejaEnvoye = false;
   bool _isUploadingDocument = false;
+
+  // Statut du dossier : non_soumis | en_attente | valide | refuse
+  String get _statut => _profile?['statut_validation']?.toString() ?? 'non_soumis';
 
   // ── Véhicule & équipement (optionnel) ─────────────────────────────
   // Section repliable (voir _sectionVehiculeOuverte) car ces champs ne
@@ -58,8 +69,8 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
   // et accents exacts requis, sinon l'insertion échoue).
   final List<String> _vehicules = ['Moto', 'Tricycle', 'Vélo', 'Voiture'];
   final _plaqueCtrl = TextEditingController();
-  XFile? _photoPlaqueFile;
-  String? _photoPlaqueUrl; // URL existante en base
+  PieceCapturee? _photoPlaque;
+  String? _photoPlaqueUrl; // lien signé de la photo existante
   bool _aSacLivraison = false;
   bool _demandeAssurance = false;
   bool _isSavingVehicule = false;
@@ -89,20 +100,25 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
     try {
       final profile = await SupabaseService.getProfile();
       final vehicle = await SupabaseService.getVehicle();
+      // Les pièces sont dans un bucket privé : liens signés temporaires
+      final urls = await Future.wait([
+        SupabaseService.urlPieceIdentite(profile?['document_url']?.toString()),
+        SupabaseService.urlPieceIdentite(profile?['cnib_verso_url']?.toString()),
+        SupabaseService.urlPieceIdentite(profile?['permis_url']?.toString()),
+        SupabaseService.urlPieceIdentite(vehicle?['photo_url']?.toString()),
+      ]);
       if (mounted) {
         setState(() {
           _profile = profile;
           // Le document peut être enregistré soit sous document_url
           // (CNIB/Passeport) soit sous permis_url (permis de conduire).
           final aDocumentUrl = profile?['document_url'] != null;
-          final aPermisUrl = profile?['permis_url'] != null;
-          _documentDejaEnvoye = aDocumentUrl || aPermisUrl;
-          if (_documentDejaEnvoye) {
-            _documentUrl = profile?['document_url'] ?? profile?['permis_url'];
-            _typeDocument =
-                profile?['document_type'] ??
-                (aPermisUrl ? 'Permis de conduire' : 'CNIB');
-          }
+          _documentDejaEnvoye = aDocumentUrl;
+          _documentUrl = urls[0];
+          _versoUrl = urls[1];
+          _permisUrl = urls[2];
+          final type = profile?['document_type']?.toString();
+          if (type == 'CNIB' || type == 'Passeport') _typeDocument = type!;
 
           // Pré-remplir les champs véhicule depuis la base de données
           if (vehicle != null) {
@@ -111,7 +127,7 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
               _typeVehicule = type;
             }
             _plaqueCtrl.text = vehicle['license_plate'] ?? '';
-            _photoPlaqueUrl = vehicle['photo_url'];
+            _photoPlaqueUrl = urls[3];
             _aSacLivraison = vehicle['a_sac_livraison'] ?? false;
             _demandeAssurance = vehicle['demande_assurance'] ?? false;
             _vehiculeCharge = true;
@@ -136,49 +152,73 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
 
   Future<void> _prendrePhoto(void Function(XFile) onPicked) async {
     final picker = ImagePicker();
-    final image = await picker.pickImage(source: ImageSource.camera);
+    final image = await picker.pickImage(source: ImageSource.camera, imageQuality: 85);
     if (image != null) onPicked(image);
   }
 
-  Future<void> _choisirPhotoGalerie(void Function(XFile) onPicked) async {
-    final picker = ImagePicker();
-    final image = await picker.pickImage(source: ImageSource.gallery);
-    if (image != null) onPicked(image);
+  Future<void> _capturer(TypePiece type, void Function(PieceCapturee) onOk) async {
+    final res = await capturerPiece(
+      context,
+      type,
+      nom: _profile?['last_name']?.toString(),
+      prenom: _profile?['first_name']?.toString(),
+      plaqueSaisie: type == TypePiece.plaque ? _plaqueCtrl.text : null,
+    );
+    if (res != null && mounted) setState(() => onOk(res));
   }
+
+  bool get _documentPret => switch (_typeDocument) {
+        'CNIB' => _recto != null && _verso != null,
+        'Passeport' => _recto != null,
+        _ => _permisFile != null,
+      };
 
   // ── Envoi du document d'identité ──────────────────────────────────
-  // Upload la photo du document choisi (CNIB/Passeport/Permis) sur le
-  // bucket "documents", puis enregistre l'URL dans la bonne colonne de
-  // `profiles` :
-  //   - permis_url    → utilisée UNIQUEMENT si le type sélectionné est
-  //                      "Permis de conduire" (colonne dédiée existante
-  //                      côté base de données)
-  //   - document_url  → utilisée pour tous les autres types (CNIB,
-  //                      Passeport)
-  // La colonne `document_type` (texte libre) garde une trace du type
-  // exact choisi par le livreur, pour pouvoir l'afficher plus tard sans
-  // avoir à deviner depuis quelle colonne l'URL provient.
+  // Les photos vont dans le bucket PRIVÉ « pieces_identite » ; on enregistre
+  // leur chemin. Une pièce remplacée repasse le compte « en attente » (trigger
+  // côté serveur) puis le dossier est renvoyé à l'administration.
   Future<void> _envoyerDocument() async {
-    if (_documentFile == null) return;
+    if (!_documentPret) return;
     setState(() => _isUploadingDocument = true);
     try {
-      final url = await SupabaseService.uploadImage(
-        _documentFile!,
-        'documents',
-        'doc_${DateTime.now().millisecondsSinceEpoch}.jpg',
-        subfolder: 'identite',
-      );
-      // Le permis de conduire a sa propre colonne (permis_url) dans la
-      // table profiles, distincte de document_url utilisée pour
-      // CNIB/Passeport.
-      final estPermis = _typeDocument == 'Permis de conduire';
-      await SupabaseService.updateProfile({
-        if (estPermis) 'permis_url': url else 'document_url': url,
-        'document_type': _typeDocument,
-      });
+      if (_typeDocument == 'Permis de conduire') {
+        final path = await SupabaseService.uploadPieceIdentite(_permisFile!, 'permis');
+        await SupabaseService.updateProfile({'permis_url': path});
+        final uid = SupabaseService.client.auth.currentUser?.id;
+        if (uid != null) {
+          await SupabaseService.client
+              .from('capacites_acteurs')
+              .update({'permis_url': path, 'permis_valide': false})
+              .eq('acteur_id', uid);
+        }
+      } else {
+        final estCnib = _typeDocument == 'CNIB';
+        final recto = await SupabaseService.uploadPieceIdentite(
+            _recto!.fichier, estCnib ? 'cnib_recto' : 'passeport');
+        final verso = estCnib
+            ? await SupabaseService.uploadPieceIdentite(_verso!.fichier, 'cnib_verso')
+            : null;
+        final verif = Map<String, dynamic>.from(
+            (_profile?['verif_auto'] as Map?) ?? const {});
+        verif.remove('cnib_recto');
+        verif.remove('cnib_verso');
+        verif.remove('passeport');
+        verif[estCnib ? 'cnib_recto' : 'passeport'] = _recto!.details;
+        if (estCnib) verif['cnib_verso'] = _verso!.details;
+        await SupabaseService.updateProfile({
+          'document_type': _typeDocument,
+          'document_url': recto,
+          'cnib_verso_url': verso,
+          'verif_auto': verif,
+        });
+        final erreur = await SupabaseService.soumettreDossierLivreur();
+        if (erreur != null) throw Exception(erreur);
+      }
       if (!mounted) return;
       setState(() {
-        _documentDejaEnvoye = true;
+        _recto = null;
+        _verso = null;
+        _permisFile = null;
         _isUploadingDocument = false;
       });
       ScaffoldMessenger.of(context).showSnackBar(
@@ -187,11 +227,15 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
           backgroundColor: _green,
         ),
       );
+      _loadProfile();
     } catch (e) {
       if (!mounted) return;
       setState(() => _isUploadingDocument = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Erreur : $e'), backgroundColor: Colors.red),
+        SnackBar(
+          content: Text('Erreur : ${e.toString().replaceFirst('Exception: ', '')}'),
+          backgroundColor: Colors.red,
+        ),
       );
     }
   }
@@ -221,13 +265,13 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
       //    Si aucune photo n'est fournie, on n'envoie pas la clé
       //    "photo_url" pour ne pas écraser une éventuelle valeur existante.
       String? photoPlaqueUrl;
-      if (_photoPlaqueFile != null) {
-        photoPlaqueUrl = await SupabaseService.uploadImage(
-          _photoPlaqueFile!,
-          'documents',
-          'plaque_${DateTime.now().millisecondsSinceEpoch}.jpg',
-          subfolder: 'vehicules',
-        );
+      if (_photoPlaque != null) {
+        photoPlaqueUrl = await SupabaseService.uploadPieceIdentite(
+            _photoPlaque!.fichier, 'plaque');
+        final verif = Map<String, dynamic>.from(
+            (_profile?['verif_auto'] as Map?) ?? const {});
+        verif['plaque'] = _photoPlaque!.details;
+        await SupabaseService.updateProfile({'verif_auto': verif});
       }
 
       // Upsert : met à jour si un véhicule existe déjà, sinon crée.
@@ -241,7 +285,11 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
       });
 
       if (!mounted) return;
-      setState(() => _isSavingVehicule = false);
+      setState(() {
+        _isSavingVehicule = false;
+        _photoPlaque = null;
+      });
+      _loadProfile();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('✓ Informations véhicule enregistrées'),
@@ -303,6 +351,8 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  _bandeauStatut(),
+                  const SizedBox(height: 20),
                   // ── Infos déjà saisies à l'inscription ──────────
                   _titreSection('Vos informations', Icons.person_outline),
                   const SizedBox(height: 4),
@@ -319,7 +369,7 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
                   const SizedBox(height: 4),
                   Text(
                     _documentDejaEnvoye
-                        ? 'Votre document a déjà été soumis.'
+                        ? 'Votre pièce a été envoyée. Vous pouvez la remplacer.'
                         : 'Requis pour activer votre compte livreur.',
                     style: TextStyle(fontSize: 12, color: _grey),
                   ),
@@ -508,9 +558,11 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
               children: [
                 const Icon(Icons.check_circle, color: _green, size: 20),
                 const SizedBox(width: 8),
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'Document soumis — en attente de validation',
+                    _statut == 'valide'
+                        ? 'Pièce validée par GoDeliver'
+                        : 'Pièce envoyée ($_typeDocument)',
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
@@ -533,19 +585,45 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
             label: 'Type de document',
             valeur: _typeDocument,
             options: _documents,
-            onChanged: (v) => setState(() => _typeDocument = v),
+            onChanged: (v) => setState(() {
+              _typeDocument = v;
+              _recto = null;
+              _verso = null;
+            }),
           ),
           const SizedBox(height: 14),
-          _zoneUpload(
-            file: _documentFile,
-            existingUrl: _documentUrl,
-            label: 'Photo $_typeDocument (recto-verso)',
-            onPrendre: () =>
-                _prendrePhoto((f) => setState(() => _documentFile = f)),
-            onGalerie: () =>
-                _choisirPhotoGalerie((f) => setState(() => _documentFile = f)),
-          ),
-          if (_documentFile != null) ...[
+          if (_typeDocument == 'CNIB') ...[
+            _zoneUpload(
+              file: _recto?.fichier,
+              existingUrl: _recto == null ? _documentUrl : null,
+              label: 'CNIB — recto (face avec photo)',
+              statut: _recto,
+              onPrendre: () => _capturer(TypePiece.cnibRecto, (p) => _recto = p),
+            ),
+            const SizedBox(height: 14),
+            _zoneUpload(
+              file: _verso?.fichier,
+              existingUrl: _verso == null ? _versoUrl : null,
+              label: 'CNIB — verso',
+              statut: _verso,
+              onPrendre: () => _capturer(TypePiece.cnibVerso, (p) => _verso = p),
+            ),
+          ] else if (_typeDocument == 'Passeport')
+            _zoneUpload(
+              file: _recto?.fichier,
+              existingUrl: _recto == null ? _documentUrl : null,
+              label: 'Passeport — page photo',
+              statut: _recto,
+              onPrendre: () => _capturer(TypePiece.passeport, (p) => _recto = p),
+            )
+          else
+            _zoneUpload(
+              file: _permisFile,
+              existingUrl: _permisFile == null ? _permisUrl : null,
+              label: 'Permis de conduire',
+              onPrendre: () => _prendrePhoto((f) => setState(() => _permisFile = f)),
+            ),
+          if (_documentPret) ...[
             const SizedBox(height: 14),
             SizedBox(
               width: double.infinity,
@@ -626,14 +704,18 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
           ),
           const SizedBox(height: 14),
           _zoneUpload(
-            file: _photoPlaqueFile,
-            existingUrl: _photoPlaqueUrl,
+            file: _photoPlaque?.fichier,
+            existingUrl: _photoPlaque == null ? _photoPlaqueUrl : null,
             label: 'Photo de la plaque d\'immatriculation',
-            onPrendre: () =>
-                _prendrePhoto((f) => setState(() => _photoPlaqueFile = f)),
-            onGalerie: () => _choisirPhotoGalerie(
-              (f) => setState(() => _photoPlaqueFile = f),
-            ),
+            statut: _photoPlaque,
+            onPrendre: () {
+              if (_plaqueCtrl.text.trim().isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                    content: Text('Saisissez d\'abord le numéro de plaque.')));
+                return;
+              }
+              _capturer(TypePiece.plaque, (p) => _photoPlaque = p);
+            },
           ),
           const SizedBox(height: 16),
           _ligneCheckbox(
@@ -773,7 +855,7 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
     String? existingUrl,
     required String label,
     required VoidCallback onPrendre,
-    required VoidCallback onGalerie,
+    PieceCapturee? statut,
   }) {
     final uploadedLocal = file != null;
     final hasExisting = existingUrl != null && existingUrl.isNotEmpty;
@@ -842,43 +924,87 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
               ],
             ),
           ),
+        if (statut != null) ...[
+          const SizedBox(height: 6),
+          Row(children: [
+            Icon(
+              statut.forcee
+                  ? Icons.report_gmailerrorred_rounded
+                  : statut.verification.verifie
+                      ? Icons.verified_rounded
+                      : Icons.hourglass_top_rounded,
+              size: 16,
+              color: statut.forcee
+                  ? Colors.red
+                  : statut.verification.verifie ? _green : Colors.orange,
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                statut.forcee
+                    ? 'Non reconnue — vérification manuelle'
+                    : statut.verification.verifie
+                        ? statut.verification.message
+                        : 'Sera vérifiée par notre équipe',
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+              ),
+            ),
+          ]),
+        ],
         const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: onPrendre,
-                icon: const Icon(Icons.camera_alt_outlined, size: 16),
-                label: Text(showImage ? 'Remplacer' : 'Prendre photo'),
-                style: OutlinedButton.styleFrom(
-                  side: const BorderSide(color: _blue),
-                  foregroundColor: _blue,
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: onPrendre,
+            icon: const Icon(Icons.camera_alt_outlined, size: 16),
+            label: Text(showImage ? 'Reprendre la photo' : 'Prendre la photo'),
+            style: OutlinedButton.styleFrom(
+              side: const BorderSide(color: _blue),
+              foregroundColor: _blue,
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
               ),
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: onGalerie,
-                icon: const Icon(Icons.photo_library_outlined, size: 16),
-                label: const Text('Galerie'),
-                style: OutlinedButton.styleFrom(
-                  side: BorderSide(color: Colors.grey.shade300),
-                  foregroundColor: _grey,
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
       ],
+    );
+  }
+
+  /// Bandeau en haut : où en est la validation du compte.
+  Widget _bandeauStatut() {
+    final motif = _profile?['motif_refus']?.toString();
+    final (Color c, IconData i, String titre, String texte) = switch (_statut) {
+      'valide' => (_green, Icons.verified_rounded, 'Compte validé',
+          'Vos documents ont été vérifiés. Vous pouvez accepter des courses.'),
+      'en_attente' => (Colors.orange, Icons.hourglass_top_rounded, 'En attente de validation',
+          'Notre équipe vérifie vos documents (sous 24 h en général).'),
+      'refuse' => (Colors.red, Icons.cancel_rounded, 'Documents refusés',
+          '${motif != null && motif.isNotEmpty ? 'Motif : $motif. ' : ''}'
+              'Remplacez la pièce concernée ci-dessous : votre dossier sera renvoyé.'),
+      _ => (_grey, Icons.info_outline_rounded, 'Dossier incomplet',
+          'Envoyez votre pièce d\'identité pour activer votre compte livreur.'),
+    };
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: c.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: c.withValues(alpha: 0.35)),
+      ),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(i, color: c),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(titre, style: TextStyle(fontWeight: FontWeight.bold, color: c, fontSize: 14)),
+            const SizedBox(height: 4),
+            Text(texte, style: const TextStyle(fontSize: 12, color: _darkBlue, height: 1.4)),
+          ]),
+        ),
+      ]),
     );
   }
 

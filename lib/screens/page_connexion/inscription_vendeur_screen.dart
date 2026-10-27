@@ -5,6 +5,9 @@ import 'package:image_picker/image_picker.dart';
 import 'package:geolocator/geolocator.dart';
 import '../../services/supabase_service.dart';
 import '../../services/godeliver_state.dart';
+import '../../services/verification_document.dart';
+import 'capture_piece.dart';
+import 'verification_email_screen.dart';
 import '../page_acheteur/home_acheteur_screen.dart';
 import '../page_vendeur/home_vendeur_screen.dart';
 
@@ -129,8 +132,30 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
   // ─── Contrôleurs Étape 3 — Documents ───────────────────────────
   String _typeDocument    = 'CNIB';
   final _numDocCtrl       = TextEditingController();
-  XFile? _cnibFile;
+  // CNIB : recto + verso contrôlés ; Passeport : page photo contrôlée ;
+  // Carte de résident : recto + verso, contrôlés par l'admin uniquement.
+  PieceCapturee? _rectoVerifie;
+  PieceCapturee? _versoVerifie;
+  XFile? _rectoResident;
+  XFile? _versoResident;
   XFile? _photoBoutiqueFile;
+
+  bool get _estResident => _typeDocument == 'Carte de résident';
+  bool get _documentsComplets => switch (_typeDocument) {
+        'CNIB' => _rectoVerifie != null && _versoVerifie != null,
+        'Passeport' => _rectoVerifie != null,
+        _ => _rectoResident != null && _versoResident != null,
+      };
+
+  Future<void> _capturer(TypePiece type, void Function(PieceCapturee) onOk) async {
+    final res = await capturerPiece(
+      context,
+      type,
+      nom: _nomCtrl.text.trim(),
+      prenom: _prenomCtrl.text.trim(),
+    );
+    if (res != null && mounted) setState(() => onOk(res));
+  }
   final _formKey3         = GlobalKey<FormState>();
 
   // ─── Listes ────────────────────────────────────────────────────
@@ -188,7 +213,18 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
     switch (_etapeActuelle) {
       case 0: valide = _formKey1.currentState?.validate() ?? false; break;
       case 1: valide = _formKey2.currentState?.validate() ?? false; break;
-      case 2: valide = _formKey3.currentState?.validate() ?? false; break;
+      case 2:
+        valide = _formKey3.currentState?.validate() ?? false;
+        if (valide && !_documentsComplets) {
+          valide = false;
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(_typeDocument == 'Passeport'
+                ? 'Photographiez la page photo de votre passeport.'
+                : 'Photographiez le recto ET le verso de votre $_typeDocument.'),
+            backgroundColor: Colors.orange,
+          ));
+        }
+        break;
       case 3: valide = true; break;
     }
     if (!valide) return;
@@ -216,11 +252,12 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
       barrierDismissible: false,
       builder: (_) => const Center(child: CircularProgressIndicator()),
     );
+    var chargementOuvert = true; // le dialogue de chargement est affiché
     try {
       // ── ÉTAPE 1 : Créer le compte Auth (signUp différé) ────────
       // Le compte n'a PAS encore été créé dans Supabase. On le fait
       // ici, une fois que TOUTES les étapes sont terminées.
-      await SupabaseService.signUp(
+      final reponse = await SupabaseService.signUp(
         email:     widget.email,
         password:  widget.password,
         firstName: _prenomCtrl.text.trim().isNotEmpty
@@ -233,6 +270,22 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
         role:      widget.role,
       );
 
+      // Code de confirmation par e-mail, si activé dans Supabase.
+      // On ferme d'abord le chargement pour afficher l'écran du code.
+      if (!mounted) return;
+      if (reponse.session == null && SupabaseService.client.auth.currentSession == null) {
+        Navigator.pop(context);
+        chargementOuvert = false;
+        await confirmerEmailSiNecessaire(context, reponse, widget.email);
+        if (!mounted) return;
+        chargementOuvert = true;
+        showDialog(
+          context: context,
+          barrierDismissible: false,
+          builder: (_) => const Center(child: CircularProgressIndicator()),
+        );
+      }
+
       // ── ÉTAPE 2 : Sauvegarder localement ──────────────────────
       await goDeliverState.saveProfileToPrefs(
         name:  '${widget.firstName} ${widget.lastName}',
@@ -243,12 +296,32 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
       // ── ÉTAPE 3 : Vérifier l'authentification et uploader ─────
       final userId = SupabaseService.client.auth.currentUser?.id;
 
-      if (userId != null) {
-        String? cnibUrl, photoBoutiqueUrl;
+      if (userId == null) {
+        throw Exception('Compte créé : confirmez votre adresse e-mail, puis connectez-vous '
+            'pour terminer la création de votre boutique.');
+      }
+      {
+        String? photoBoutiqueUrl;
 
-        if (_cnibFile != null) {
-          cnibUrl = await SupabaseService.uploadImage(_cnibFile!, 'documents', 'cnib_${DateTime.now().millisecondsSinceEpoch}.jpg', subfolder: 'cnib');
+        // Pièce d'identité → bucket PRIVÉ (avant : bucket public « documents »,
+        // lisible par quiconque avait le lien)
+        final estCnib = _typeDocument == 'CNIB';
+        final rectoPath = await SupabaseService.uploadPieceIdentite(
+          _estResident ? _rectoResident! : _rectoVerifie!.fichier,
+          estCnib ? 'cnib_recto' : (_estResident ? 'resident_recto' : 'passeport'),
+        );
+        String? versoPath;
+        if (estCnib) {
+          versoPath = await SupabaseService.uploadPieceIdentite(_versoVerifie!.fichier, 'cnib_verso');
+        } else if (_estResident) {
+          versoPath = await SupabaseService.uploadPieceIdentite(_versoResident!, 'resident_verso');
         }
+        final verifAuto = <String, dynamic>{
+          if (estCnib) 'cnib_recto': _rectoVerifie!.details,
+          if (estCnib) 'cnib_verso': _versoVerifie!.details,
+          if (_typeDocument == 'Passeport') 'passeport': _rectoVerifie!.details,
+        };
+
         if (_photoBoutiqueFile != null) {
           photoBoutiqueUrl = await SupabaseService.uploadImage(_photoBoutiqueFile!, 'documents', 'boutique_${DateTime.now().millisecondsSinceEpoch}.jpg', subfolder: 'boutiques');
         }
@@ -259,7 +332,10 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
           'profession': _professionCtrl.text,
           'country': _pays,
           'city': _villeCtrl.text,
-          if (cnibUrl != null) 'document_url': cnibUrl,
+          'document_type': _typeDocument,
+          'document_url': rectoPath,
+          'cnib_verso_url': versoPath,
+          if (verifAuto.isNotEmpty) 'verif_auto': verifAuto,
         });
 
         // 2. Créer la boutique (avec position GPS si capturée)
@@ -334,13 +410,13 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
         ),
       );
     } catch (e) {
-      if (mounted) Navigator.pop(context); // fermer le loading en cas d'erreur
+      if (mounted && chargementOuvert) Navigator.pop(context); // fermer le loading
       
       if (!mounted) return;
       // Afficher l'erreur réelle pour debug
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Erreur inscription: ${e.toString()}'),
+          content: Text(messageErreurInscription(e)),
           backgroundColor: Colors.red,
           duration: const Duration(seconds: 6),
         ),
@@ -790,8 +866,13 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
             items: _documents
                 .map((d) => DropdownMenuItem(value: d, child: Text(d)))
                 .toList(),
-            onChanged: (val) =>
-                setState(() => _typeDocument = val!),
+            onChanged: (val) => setState(() {
+              _typeDocument = val!;
+              _rectoVerifie = null;
+              _versoVerifie = null;
+              _rectoResident = null;
+              _versoResident = null;
+            }),
           ),
           const SizedBox(height: 16),
 
@@ -805,15 +886,35 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
           ),
           const SizedBox(height: 20),
 
-          // Upload document
-          _buildLabel('Photo $_typeDocument (recto-verso)'),
-          const SizedBox(height: 8),
-          _uploadZone(
-            label: 'Prendre photo $_typeDocument',
-            icone: Icons.camera_alt_outlined,
-            file: _cnibFile,
-            onTap: () => _prendrePhoto((f) => setState(() => _cnibFile = f)),
-          ),
+          // Photos de la pièce
+          if (_typeDocument == 'CNIB') ...[
+            _zonePiece('Recto de la CNIB (face avec photo)', _rectoVerifie,
+                () => _capturer(TypePiece.cnibRecto, (p) => _rectoVerifie = p)),
+            const SizedBox(height: 14),
+            _zonePiece('Verso de la CNIB', _versoVerifie,
+                () => _capturer(TypePiece.cnibVerso, (p) => _versoVerifie = p)),
+          ] else if (_typeDocument == 'Passeport')
+            _zonePiece('Page photo du passeport', _rectoVerifie,
+                () => _capturer(TypePiece.passeport, (p) => _rectoVerifie = p))
+          else ...[
+            _buildLabel('Recto de la carte de résident'),
+            const SizedBox(height: 8),
+            _uploadZone(
+              label: 'Prendre le recto',
+              icone: Icons.camera_alt_outlined,
+              file: _rectoResident,
+              onTap: () => _prendrePhoto((f) => setState(() => _rectoResident = f)),
+            ),
+            const SizedBox(height: 14),
+            _buildLabel('Verso de la carte de résident'),
+            const SizedBox(height: 8),
+            _uploadZone(
+              label: 'Prendre le verso',
+              icone: Icons.camera_alt_outlined,
+              file: _versoResident,
+              onTap: () => _prendrePhoto((f) => setState(() => _versoResident = f)),
+            ),
+          ],
           const SizedBox(height: 12),
 
           // Note sécurité
@@ -831,7 +932,8 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
                 SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Vos documents sont sécurisés et ne seront utilisés que pour la vérification.',
+                    'Vos documents sont stockés dans un espace privé : seuls vous et '
+                    'l\'administration GoDeliver y avez accès.',
                     style: TextStyle(
                         fontSize: 11, color: Color(0xFF856404)),
                   ),
@@ -880,8 +982,8 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
         _carteRecap('Documents', [
           _ligneRecap('Type', _typeDocument),
           _ligneRecap('Numéro', _numDocCtrl.text),
-          _ligneRecap(_typeDocument,
-              _cnibFile != null ? '✅ Ajouté' : '❌ Manquant'),
+          _ligneRecap('Photos',
+              _documentsComplets ? '✅ Ajoutées' : '❌ Manquantes'),
         ]),
         const SizedBox(height: 16),
 
@@ -1029,6 +1131,45 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
     if (image != null) {
       onPicked(image);
     }
+  }
+
+  /// Zone photo d'une pièce contrôlée automatiquement.
+  Widget _zonePiece(String label, PieceCapturee? piece, VoidCallback onTap) {
+    final v = piece?.verification;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      _buildLabel(label),
+      const SizedBox(height: 8),
+      _uploadZone(
+        label: 'Prendre la photo',
+        icone: Icons.camera_alt_outlined,
+        file: piece?.fichier,
+        onTap: onTap,
+      ),
+      if (piece != null) ...[
+        const SizedBox(height: 6),
+        Row(children: [
+          Icon(
+            piece.forcee
+                ? Icons.report_gmailerrorred_rounded
+                : v!.verifie ? Icons.verified_rounded : Icons.hourglass_top_rounded,
+            size: 16,
+            color: piece.forcee
+                ? Colors.red
+                : v!.verifie ? const Color(0xFF2E7D32) : Colors.orange,
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              piece.forcee
+                  ? 'Non reconnue — vérification manuelle'
+                  : v!.verifie ? v.message : 'Sera vérifiée par notre équipe',
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+            ),
+          ),
+          TextButton(onPressed: onTap, child: const Text('Reprendre')),
+        ]),
+      ],
+    ]);
   }
 
   Widget _buildLabel(String text) {

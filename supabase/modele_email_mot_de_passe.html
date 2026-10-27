@@ -1,0 +1,32 @@
+<!-- Supabase → Authentication → Emails → Templates → « Reset Password »
+     Sujet conseillé : Votre code GoDeliver pour changer de mot de passe
+     {{ .Token }} est remplacé par le code à 6 chiffres. -->
+<div style="margin:0;padding:24px 12px;background:#f4f8fd;font-family:Arial,Helvetica,sans-serif;">
+  <div style="max-width:480px;margin:0 auto;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e5edf7;">
+    <div style="background:linear-gradient(90deg,#2196F3,#00C48C);background-color:#2196F3;padding:20px 24px;">
+      <span style="color:#ffffff;font-size:22px;font-weight:bold;">GoDeliver</span>
+    </div>
+    <div style="padding:28px 24px;color:#1a1a2e;">
+      <h1 style="margin:0 0 12px;font-size:19px;">Changement de mot de passe</h1>
+      <p style="margin:0 0 20px;font-size:14px;line-height:1.5;color:#374151;">
+        Bonjour,<br>
+        Vous avez demandé à changer le mot de passe de votre compte GoDeliver.
+        Saisissez ce code dans l'application :
+      </p>
+      <div style="text-align:center;margin:0 0 20px;">
+        <span style="display:inline-block;padding:14px 22px;background:#f0f6ff;border:1px solid #cbdcf8;border-radius:12px;font-size:30px;font-weight:bold;letter-spacing:8px;color:#1a1a2e;">{{ .Token }}</span>
+      </div>
+      <p style="margin:0 0 8px;font-size:13px;line-height:1.5;color:#6b7280;">
+        Ce code expire dans 1 heure. Ne le communiquez à personne :
+        l'équipe GoDeliver ne vous le demandera jamais.
+      </p>
+      <p style="margin:0;font-size:13px;line-height:1.5;color:#6b7280;">
+        Vous n'êtes pas à l'origine de cette demande ? Ignorez cet e-mail,
+        votre mot de passe reste inchangé.
+      </p>
+    </div>
+    <div style="padding:14px 24px;background:#f9fafb;font-size:11px;color:#9ca3af;text-align:center;">
+      GoDeliver — La livraison rapide à portée de main · Ouagadougou, Burkina Faso
+    </div>
+  </div>
+</div>

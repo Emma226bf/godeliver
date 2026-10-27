@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'dart:math';
@@ -5,10 +6,10 @@ import '../../Backend/notification_triggers.dart';
 import 'detail_livraison_screen.dart';
 import 'accepter_livraison_screen.dart';
 import 'refuser_livraison_screen.dart';
-import '../page_livreur/confirmation_flow.dart';
 import '../chat_screen.dart';
 import '../../services/godeliver_state.dart';
 import '../../services/supabase_service.dart';
+import '../page_livreur/suivi_livraison_screen.dart';
 
 class Livraison {
   final String id;
@@ -79,86 +80,40 @@ class _LivraisonScreenState extends State<LivraisonScreen>
   String _filtreDistance = 'Tous';
 
   bool _isLoading = true;
-  List<Livraison> _livraisons = [
-    Livraison(
-      id: 'LIV001',
-      nomClient: 'Aminata Ouédraogo',
-      adresseDepart: 'Secteur 15, Ouagadougou',
-      adresseArrivee: 'SIAO, Ouagadougou',
-      natureColis: 'Documents administratifs',
-      urgence: 'urgent',
-      statut: 'en_attente',
-      montant: 2500,
-      date: 'Aujourd\'hui',
-      heure: '10:30',
-      telephone: '+226 70 12 34 56',
-      distanceKm: 3.5,
-      tempsEstimeMin: 12,
-      acheteurId: 'DEMO_CLIENT_001',
-    ),
-    Livraison(
-      id: 'LIV002',
-      nomClient: 'Boureima Sawadogo',
-      adresseDepart: 'Patte d\'Oie, Ouagadougou',
-      adresseArrivee: 'Pissy, Ouagadougou',
-      natureColis: 'Médicaments fragiles',
-      urgence: 'urgent',
-      statut: 'en_cours',
-      montant: 3000,
-      date: 'Aujourd\'hui',
-      heure: '09:15',
-      telephone: '+226 76 98 76 54',
-      distanceKm: 8.2,
-      tempsEstimeMin: 25,
-      codeConfirmation: '543210',
-      acheteurId: 'DEMO_CLIENT_002',
-    ),
-    Livraison(
-      id: 'LIV003',
-      nomClient: 'Fatimata Kaboré',
-      adresseDepart: 'Gounghin, Ouagadougou',
-      adresseArrivee: 'Ouaga 2000, Ouagadougou',
-      natureColis: 'Vêtements et chaussures',
-      urgence: 'normal',
-      statut: 'en_attente',
-      montant: 1500,
-      date: 'Aujourd\'hui',
-      heure: '11:00',
-      telephone: '+226 65 43 21 09',
-      distanceKm: 15.0,
-      tempsEstimeMin: 40,
-    ),
-    Livraison(
-      id: 'LIV004',
-      nomClient: 'Issouf Traoré',
-      adresseDepart: 'Zone du Bois, Ouagadougou',
-      adresseArrivee: 'Wemtenga, Ouagadougou',
-      natureColis: 'Matériel informatique',
-      urgence: 'pas_presse',
-      statut: 'termine',
-      montant: 4000,
-      date: 'Hier',
-      heure: '14:30',
-      telephone: '+226 71 11 22 33',
-      distanceKm: 6.8,
-      tempsEstimeMin: 20,
-    ),
-    Livraison(
-      id: 'LIV005',
-      nomClient: 'Mariam Compaoré',
-      adresseDepart: 'Dassasgho, Ouagadougou',
-      adresseArrivee: 'Tampouy, Ouagadougou',
-      natureColis: 'Produits alimentaires',
-      urgence: 'normal',
-      statut: 'annule',
-      montant: 2000,
-      date: 'Hier',
-      heure: '16:45',
-      telephone: '+226 79 55 66 77',
-      distanceKm: 12.3,
-      tempsEstimeMin: 35,
-    ),
-  ];
+  List<Livraison> _livraisons = [];
+
+  /// Demandes de service (paiement_statut renseigné), par id. Elles se
+  /// valident uniquement par codes, côté serveur, dans SuiviLivraisonScreen.
+  final Map<String, Map<String, dynamic>> _demandesService = {};
+
+  /// Code de collecte à présenter au vendeur (commandes marketplace uniquement).
+  final Map<String, String> _codeCollecteAffiche = {};
+
+  bool _estDemandeService(Livraison l) => _demandesService.containsKey(l.id);
+
+  /// Temps réel : la liste se recharge dès qu'une livraison change en base
+  /// (paiement du client, collecte validée par la boutique, annulation…).
+  /// Avant : chargée une seule fois → « Attente paiement client » restait
+  /// affiché alors que le client avait déjà payé.
+  StreamSubscription<List<Map<String, dynamic>>>? _tempsReel;
+  Timer? _rechargeDiffere;
+
+  void _ecouterTempsReel() {
+    _tempsReel?.cancel();
+    _tempsReel = SupabaseService.client
+        .from('livraisons')
+        .stream(primaryKey: ['id'])
+        .listen(
+          (_) {
+            // Regroupe les rafales d'événements en un seul rechargement
+            _rechargeDiffere?.cancel();
+            _rechargeDiffere = Timer(const Duration(milliseconds: 400), () {
+              if (mounted) _chargerLivraisonsReal();
+            });
+          },
+          onError: (e) => debugPrint('Temps réel livraisons: $e'),
+        );
+  }
 
   @override
   void initState() {
@@ -172,6 +127,7 @@ class _LivraisonScreenState extends State<LivraisonScreen>
       setState(() {});
     });
     _chargerLivraisonsReal();
+    _ecouterTempsReel();
     goDeliverState.addListener(_onStateChanged);
   }
 
@@ -183,6 +139,8 @@ class _LivraisonScreenState extends State<LivraisonScreen>
     try {
       final rows = await SupabaseService.fetchDemandesLivreur();
       final List<Livraison> loaded = [];
+      _demandesService.clear();
+      _codeCollecteAffiche.clear();
       for (final row in rows) {
         final buyer = row['acheteur'] as Map<String, dynamic>?;
         final first = buyer?['first_name'] as String? ?? '';
@@ -205,10 +163,22 @@ class _LivraisonScreenState extends State<LivraisonScreen>
         final rawId = row['id']?.toString() ?? '';
         final numeroCmd = row['numero_commande']?.toString() ??
             (rawId.length > 8 ? 'GD-${rawId.substring(0, 8).toUpperCase()}' : rawId);
-        final pin = row['code_pin']?.toString() ??
-            row['code_confirmation']?.toString() ??
-            '';
-        final reception = row['code_reception']?.toString() ?? '';
+        final estService = row['paiement_statut'] != null;
+        if (estService) {
+          _demandesService[rawId] = {
+            'paiement_statut': row['paiement_statut'],
+            'code_collecte_verifie': row['code_collecte_verifie'] == true,
+          };
+        } else {
+          // Marketplace : le livreur présente ce code au vendeur pour récupérer
+          final collecte = row['code_collecte']?.toString() ?? row['code_pin']?.toString() ?? '';
+          if (collecte.isNotEmpty) _codeCollecteAffiche[rawId] = collecte;
+        }
+        // Code attendu à la LIVRAISON = celui du client (code_confirmation).
+        // Avant : c'était le code de collecte, affiché sur la carte → le livreur
+        // pouvait valider la livraison en recopiant ce qu'il voyait.
+        const codeLivraison = ''; // jamais chargé côté livreur
+        const reception = '';
 
         loaded.add(
           Livraison(
@@ -227,7 +197,7 @@ class _LivraisonScreenState extends State<LivraisonScreen>
             distanceKm: (row['distance_km'] as num?)?.toDouble() ?? 2.5,
             tempsEstimeMin: (row['temps_estime_min'] as num?)?.toInt() ?? 15,
             arriveeConfirmee: row['arrivee_confirmee'] as bool? ?? false,
-            codeConfirmation: pin,
+            codeConfirmation: codeLivraison,
             codeReception: reception,
           ),
         );
@@ -249,6 +219,8 @@ class _LivraisonScreenState extends State<LivraisonScreen>
   @override
   void dispose() {
     goDeliverState.removeListener(_onStateChanged);
+    _tempsReel?.cancel();
+    _rechargeDiffere?.cancel();
     _tabController.dispose();
     super.dispose();
   }
@@ -265,7 +237,7 @@ class _LivraisonScreenState extends State<LivraisonScreen>
         break;
       case 3: // Historique
         result = result
-            .where((l) => l.statut == 'termine' || l.statut == 'livre' || l.statut == 'annule')
+            .where((l) => const ['termine', 'livre', 'annule', 'refuse'].contains(l.statut))
             .toList();
         break;
     }
@@ -302,10 +274,25 @@ class _LivraisonScreenState extends State<LivraisonScreen>
       ),
     );
     if (result == true) {
-      setState(() => livraison.statut = 'en_cours');
-      _tabController.animateTo(2);
       try {
         await SupabaseService.accepterCommande(livraison.id);
+      } catch (e) {
+        // Ex. compte livreur pas encore validé : on l'explique au lieu
+        // d'afficher la course comme acceptée.
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(e.toString().replaceFirst('Exception: ', '')),
+            backgroundColor: Colors.red,
+          ));
+        }
+        _chargerLivraisonsReal();
+        return;
+      }
+      if (mounted) {
+        setState(() => livraison.statut = 'en_cours');
+        _tabController.animateTo(2);
+      }
+      try {
         await NotificationTriggers.livreurAccepte(livraison.id);
       } catch (_) {}
       _chargerLivraisonsReal();
@@ -333,52 +320,22 @@ class _LivraisonScreenState extends State<LivraisonScreen>
     }
   }
 
-  // ─── Marquer livré ────────────────────────────────────────────────────────
-  void _marquerLivre(Livraison livraison) {
-    final codeValidation = (livraison.codeReception != null && livraison.codeReception!.isNotEmpty)
-        ? livraison.codeReception!
-        : (livraison.codeConfirmation ?? '123456');
-
-    Navigator.push(
+  // ─── Ouvrir la mission (demandes de service : saisie des codes) ──────────
+  Future<void> _ouvrirMission(Livraison livraison) async {
+    await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => LivreurCodeScreen(
-          codeAttendu: codeValidation,
-          onValidated: () async {
-
-
-            setState(() => livraison.statut = 'termine');
-            try {
-              await SupabaseService.updateOrderStatus(livraison.id, 'livre');
-              await NotificationTriggers.livraisonTerminee(livraison.id);
-            } catch (_) {}
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Row(
-                  children: [
-                    const Icon(
-                      Icons.check_circle,
-                      color: Colors.white,
-                      size: 18,
-                    ),
-                    const SizedBox(width: 10),
-                    Text('🎉 Livraison ${livraison.id} terminée !'),
-                  ],
-                ),
-                backgroundColor: const Color(0xFF43A047),
-                behavior: SnackBarBehavior.floating,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-            );
-            _tabController.animateTo(3);
-            _chargerLivraisonsReal();
-          },
-        ),
+        builder: (_) => SuiviLivraisonScreen(livraisonId: livraison.id),
       ),
     );
+    if (mounted) _chargerLivraisonsReal();
   }
+
+  // ─── Marquer livré ────────────────────────────────────────────────────────
+  // Toute livraison (demande de service OU commande marketplace) se valide
+  // par le code du client, vérifié par le SERVEUR dans SuiviLivraisonScreen.
+  // Avant : comparaison locale avec un code lisible par le livreur.
+  void _marquerLivre(Livraison livraison) => _ouvrirMission(livraison);
 
   // ─── Confirmer arrivée ────────────────────────────────────────────────────
   void _confirmerArrivee(Livraison livraison) {
@@ -883,7 +840,7 @@ class _LivraisonScreenState extends State<LivraisonScreen>
   }
 
   Widget _buildStatsRapides() {
-    final terminees = _livraisons.where((l) => l.statut == 'termine').length;
+    final terminees = _livraisons.where((l) => l.statut == 'termine' || l.statut == 'livre').length;
     final enCours = _livraisons.where((l) => l.statut == 'en_cours').length;
     final gainJour = _livraisons
         .where((l) => l.statut == 'termine' && l.date == 'Aujourd\'hui')
@@ -1045,6 +1002,15 @@ class _LivraisonScreenState extends State<LivraisonScreen>
   }
 
   Widget _buildCarteLivraison(Livraison livraison) {
+    final ouvrable = _estDemandeService(livraison) && livraison.statut == 'en_cours';
+    return GestureDetector(
+      onTap: ouvrable ? () => _ouvrirMission(livraison) : null,
+      child: _buildCarteContenu(livraison),
+    );
+  }
+
+  Widget _buildCarteContenu(Livraison livraison) {
+    final codeCollecte = _codeCollecteAffiche[livraison.id];
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(
@@ -1253,8 +1219,9 @@ class _LivraisonScreenState extends State<LivraisonScreen>
                     ],
                   ),
                 ),
-                if (livraison.codeConfirmation != null &&
-                    livraison.codeConfirmation!.isNotEmpty) ...[
+                // Code à présenter au vendeur (marketplace). Les demandes de
+                // service n'affichent jamais de code au livreur.
+                if (codeCollecte != null) ...[
                   const SizedBox(height: 8),
                   Container(
                     padding: const EdgeInsets.symmetric(
@@ -1295,7 +1262,7 @@ class _LivraisonScreenState extends State<LivraisonScreen>
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
-                            livraison.codeConfirmation!,
+                            codeCollecte,
                             style: const TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.bold,
@@ -1379,6 +1346,9 @@ class _LivraisonScreenState extends State<LivraisonScreen>
 
       // ── En cours : Confirmer arrivée + Contacter + Livré ──
       case 'en_cours':
+        if (_estDemandeService(livraison)) {
+          return _buildBoutonsDemandeService(livraison);
+        }
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -1557,6 +1527,65 @@ class _LivraisonScreenState extends State<LivraisonScreen>
     }
   }
 
+  /// Demande de service en cours : un seul bouton, qui indique l'étape suivante
+  /// et ouvre la mission (saisie du code de collecte puis de livraison).
+  Widget _buildBoutonsDemandeService(Livraison livraison) {
+    final infos = _demandesService[livraison.id] ?? const {};
+    final paye = infos['paiement_statut'] == 'paye';
+    final collecte = infos['code_collecte_verifie'] == true;
+
+    final String libelle;
+    final IconData icone;
+    final Color couleur;
+    if (!paye) {
+      libelle = 'Attente paiement client';
+      icone = Icons.hourglass_top_rounded;
+      couleur = Colors.orange;
+    } else if (!collecte) {
+      libelle = 'Saisir code collecte';
+      icone = Icons.key_rounded;
+      couleur = const Color(0xFF7C4DFF);
+    } else {
+      libelle = 'Saisir code livraison';
+      icone = Icons.lock_open_rounded;
+      couleur = const Color(0xFF43A047);
+    }
+
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.end,
+      children: [
+        OutlinedButton.icon(
+          onPressed: () => _contacterClient(livraison),
+          icon: const Icon(Icons.phone_rounded, size: 12),
+          label: const Text('Contacter', style: TextStyle(fontSize: 11)),
+          style: OutlinedButton.styleFrom(
+            side: const BorderSide(color: Color(0xFF2979FF)),
+            foregroundColor: const Color(0xFF2979FF),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            minimumSize: Size.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          ),
+        ),
+        const SizedBox(width: 6),
+        ElevatedButton.icon(
+          onPressed: () => _ouvrirMission(livraison),
+          icon: Icon(icone, size: 12),
+          label: Text(libelle,
+              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: couleur,
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            minimumSize: Size.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildBadgeUrgence(String urgence) {
     Color color;
     String label;
@@ -1610,6 +1639,9 @@ class _LivraisonScreenState extends State<LivraisonScreen>
       case 'termine':
       case 'livre':
         label = '✅ Terminé';
+        break;
+      case 'refuse':
+        label = '❌ Refusé';
         break;
       default:
         label = '❌ Annulé';

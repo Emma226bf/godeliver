@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../models/demande_service.dart';
-import '../page_livreur/confirmation_flow.dart';
+import '../../services/supabase_service.dart';
 
 /// Écran de paiement après acceptation de l'acteur.
 /// Étapes : choix moyen → saisie numéro → OTP simulé → confirmation
@@ -10,6 +11,10 @@ class PaiementServiceScreen extends StatefulWidget {
   final String nomActeur;
   final double noteActeur;
   final Color couleurType;
+  /// ID de la ligne `livraisons` dans Supabase
+  final String livraisonId;
+  /// Montant enregistré en base (colonne `montant`). Prioritaire sur le calcul local.
+  final int? montant;
 
   const PaiementServiceScreen({
     super.key,
@@ -17,6 +22,8 @@ class PaiementServiceScreen extends StatefulWidget {
     required this.nomActeur,
     required this.noteActeur,
     required this.couleurType,
+    required this.livraisonId,
+    this.montant,
   });
 
   @override
@@ -48,8 +55,12 @@ class _PaiementServiceScreenState extends State<PaiementServiceScreen> {
   ];
 
   // ── Prix ─────────────────────────────────────────────────────
-  int get _prixBase => (widget.demande.distanceKm ?? 2.0 * 200).round() + 300;
-  int get _total    => _prixBase + widget.demande.montantAssurance;
+  // Même formule que nouvelle_demande_screen : (distance × 200) + 300, 500 si distance inconnue.
+  // Le montant enregistré en base reste la référence quand il est disponible.
+  int get _prixBase => widget.demande.distanceKm != null
+      ? (widget.demande.distanceKm! * 200).round() + 300
+      : 500;
+  int get _total => widget.montant ?? (_prixBase + widget.demande.montantAssurance);
 
   Timer? _otpTimer;
   int _secondesOTP = 120;
@@ -88,6 +99,27 @@ class _PaiementServiceScreenState extends State<PaiementServiceScreen> {
     _demarrerTimerOTP();
   }
 
+  // Codes générés après le paiement (numero_commande, code_collecte, code_livraison)
+  Map<String, String>? _codes;
+
+  /// Enregistre le paiement côté serveur (fonction confirmer_paiement_demande),
+  /// qui vérifie le délai de 10 min et génère les codes de sécurité.
+  Future<bool> _enregistrerPaiement() async {
+    try {
+      final codes = await SupabaseService.confirmerPaiementDemande(
+          widget.livraisonId, moyenPaiement: _moyenChoisi ?? 'inconnu');
+      _codes = codes;
+      return true;
+    } catch (e) {
+      if (mounted) {
+        final msg = e.toString().replaceFirst('Exception: ', '');
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text('Paiement non enregistré : $msg'), backgroundColor: Colors.red));
+      }
+      return false;
+    }
+  }
+
   Future<void> _validerOTP() async {
     if (_otpCtrl.text != _otpSimule) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -96,15 +128,17 @@ class _PaiementServiceScreenState extends State<PaiementServiceScreen> {
     }
     setState(() => _isLoading = true);
     await Future.delayed(const Duration(seconds: 2)); // Simulation traitement
+    final ok = await _enregistrerPaiement();
     if (!mounted) return;
-    setState(() { _isLoading = false; _etape = 3; });
+    setState(() { _isLoading = false; if (ok) _etape = 3; });
   }
 
-  void _validerCarteInfo() async {
+  Future<void> _validerCarteInfo() async {
     setState(() => _isLoading = true);
     await Future.delayed(const Duration(seconds: 2));
+    final ok = await _enregistrerPaiement();
     if (!mounted) return;
-    setState(() { _isLoading = false; _etape = 3; });
+    setState(() { _isLoading = false; if (ok) _etape = 3; });
   }
 
   @override
@@ -128,6 +162,7 @@ class _PaiementServiceScreenState extends State<PaiementServiceScreen> {
       body: _buildBody(),
     );
   }
+
 
   Widget _buildBody() {
     switch (_etape) {
@@ -395,8 +430,9 @@ class _PaiementServiceScreenState extends State<PaiementServiceScreen> {
 
   // ── Étape 3 : Confirmation ────────────────────────────────────
   Widget _buildConfirme() {
-    // Générer un code de confirmation (réutilise le système existant)
-    final codeClient = _genererCode();
+    final codeClient   = _codes?['code_livraison'];
+    final codeCollecte = _codes?['code_collecte'];
+    final numero       = _codes?['numero_commande'];
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
@@ -415,8 +451,8 @@ class _PaiementServiceScreenState extends State<PaiementServiceScreen> {
             style: const TextStyle(fontSize: 14, color: Color(0xFF64748B))),
         const SizedBox(height: 24),
 
-        // Code de livraison client
-        Container(
+        // Code de livraison client (le vrai code_confirmation stocké en base)
+        if (codeClient != null) Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
               gradient: LinearGradient(colors: [widget.couleurType, widget.couleurType.withOpacity(0.7)]),
@@ -432,9 +468,39 @@ class _PaiementServiceScreenState extends State<PaiementServiceScreen> {
             const Text('Donnez ce code au livreur à la réception pour confirmer la livraison.',
                 style: TextStyle(color: Colors.white70, fontSize: 11),
                 textAlign: TextAlign.center),
+            const SizedBox(height: 10),
+            TextButton.icon(
+              onPressed: () {
+                Clipboard.setData(ClipboardData(text: codeClient));
+                ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Code copié !')));
+              },
+              icon: const Icon(Icons.copy_rounded, color: Colors.white, size: 16),
+              label: const Text('Copier', style: TextStyle(color: Colors.white))),
           ]),
         ),
         const SizedBox(height: 16),
+
+        if (codeCollecte != null) ...[
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFF7C3AED).withOpacity(0.3), width: 1.5)),
+            child: Column(children: [
+              const Text('Code de collecte',
+                  style: TextStyle(color: Color(0xFF64748B), fontSize: 12)),
+              const SizedBox(height: 6),
+              Text(codeCollecte, style: const TextStyle(color: Color(0xFF7C3AED), fontSize: 26,
+                  fontWeight: FontWeight.bold, letterSpacing: 6)),
+              const SizedBox(height: 6),
+              const Text('À envoyer à la personne qui détient le colis : elle le dictera au livreur.',
+                  style: TextStyle(color: Color(0xFF64748B), fontSize: 11), textAlign: TextAlign.center),
+            ]),
+          ),
+          const SizedBox(height: 16),
+        ],
 
         // Infos récap
         Container(
@@ -443,6 +509,10 @@ class _PaiementServiceScreenState extends State<PaiementServiceScreen> {
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: Colors.grey.shade200)),
           child: Column(children: [
+            if (numero != null) ...[
+              _recapLigne('N° de commande', numero, Icons.confirmation_number_rounded),
+              _divider(),
+            ],
             _recapLigne('Acteur', widget.nomActeur, Icons.person_rounded),
             _divider(),
             _recapLigne('Moyen de paiement', _moyenLabel ?? '', Icons.payment_rounded),
@@ -455,9 +525,10 @@ class _PaiementServiceScreenState extends State<PaiementServiceScreen> {
 
         SizedBox(width: double.infinity,
           child: ElevatedButton.icon(
-            onPressed: () => Navigator.of(context).popUntil((r) => r.isFirst),
-            icon: const Icon(Icons.home_rounded, color: Colors.white),
-            label: const Text('Retour à l\'accueil',
+            // Retour au suivi : les codes y restent consultables
+            onPressed: () => Navigator.pop(context),
+            icon: const Icon(Icons.track_changes_rounded, color: Colors.white),
+            label: const Text('Suivre ma demande',
                 style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
             style: ElevatedButton.styleFrom(
                 backgroundColor: widget.couleurType,
@@ -465,12 +536,6 @@ class _PaiementServiceScreenState extends State<PaiementServiceScreen> {
                 padding: const EdgeInsets.symmetric(vertical: 14), elevation: 0))),
       ]),
     );
-  }
-
-  String _genererCode() {
-    // Réutilise la logique de Livraison.genererCode()
-    final rand = DateTime.now().millisecondsSinceEpoch % 1000000;
-    return rand.toString().padLeft(6, '0');
   }
 
   Widget _recapLigne(String label, String value, IconData icon, {Color? valueColor}) {
