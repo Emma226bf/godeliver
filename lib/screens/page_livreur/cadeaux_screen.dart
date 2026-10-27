@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../services/supabase_service.dart';
+import '../../utils/responsive_utils.dart';
 
 // ── Models ───────────────────────────────────────────────────────────────────
 
@@ -1384,8 +1385,8 @@ class _CadeauxScreenState extends State<CadeauxScreen> with TickerProviderStateM
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           itemCount: _coffres.length,
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: R.gridCols(context, defaultCols: 2),
             childAspectRatio: 0.95,
             crossAxisSpacing: 12,
             mainAxisSpacing: 12,
@@ -1498,8 +1499,8 @@ class _CadeauxScreenState extends State<CadeauxScreen> with TickerProviderStateM
                 return Transform.rotate(
                   angle: angle,
                   child: Container(
-                    width: 260,
-                    height: 260,
+                    width: R.imgH(context, 0.31, min: 200, max: 300),
+                    height: R.imgH(context, 0.31, min: 200, max: 300),
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       boxShadow: [

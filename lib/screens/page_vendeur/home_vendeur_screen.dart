@@ -30,7 +30,8 @@ class HomeVendeurScreen extends StatefulWidget {
 
 class _HomeVendeurScreenState extends State<HomeVendeurScreen>
     with TickerProviderStateMixin {
-  final GlobalKey<InterfaceVendeurScreenState> _interfaceKey = GlobalKey<InterfaceVendeurScreenState>();
+  final GlobalKey<InterfaceVendeurScreenState> _interfaceKey =
+      GlobalKey<InterfaceVendeurScreenState>();
   int _selectedNavIndex = 0;
   int _selectedCategoryIndex = 0;
 
@@ -83,7 +84,8 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
         // la ville déclarée sur la boutique comme repli.
         final villeBoutique = shop?['city'] as String?;
         setState(() {
-          _shopLocationLabel = (villeBoutique != null && villeBoutique.isNotEmpty)
+          _shopLocationLabel =
+              (villeBoutique != null && villeBoutique.isNotEmpty)
               ? villeBoutique
               : 'Ouagadougou';
           _isLoadingLocation = false;
@@ -189,7 +191,7 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
   @override
   void initState() {
     super.initState();
-    
+
     _banners = [
       BannerData(
         title: 'Obtenez votre\nfibre orange à 0f',
@@ -233,7 +235,11 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
         title: 'Nouveautés\nTextile & Mode',
         subtitle: 'Découvrez la collection',
         buttonLabel: 'Voir tout',
-        gradient: const [Color(0xFF4527A0), Color(0xFF7C4DFF), Color(0xFF9575CD)],
+        gradient: const [
+          Color(0xFF4527A0),
+          Color(0xFF7C4DFF),
+          Color(0xFF9575CD),
+        ],
         onButtonTap: () {
           Navigator.push(
             context,
@@ -302,7 +308,10 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
               const SizedBox(height: 16),
               // Le tableau de bord et le contenu de la boutique s'affichent juste en dessous
               Expanded(
-                child: InterfaceVendeurScreen(key: _interfaceKey, isEmbedded: true),
+                child: InterfaceVendeurScreen(
+                  key: _interfaceKey,
+                  isEmbedded: true,
+                ),
               ),
             ],
           ),
@@ -389,7 +398,9 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
                           ),
                         const SizedBox(width: 6),
                         ConstrainedBox(
-                          constraints: BoxConstraints(maxWidth: showBrandText ? 110 : 80),
+                          constraints: BoxConstraints(
+                            maxWidth: showBrandText ? 110 : 80,
+                          ),
                           child: Text(
                             _shopLocationLabel,
                             maxLines: 1,
@@ -643,9 +654,7 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
         onTap: () {
           Navigator.push(
             context,
-            MaterialPageRoute(
-              builder: (_) => const InterfaceVendeurScreen(),
-            ),
+            MaterialPageRoute(builder: (_) => const InterfaceVendeurScreen()),
           );
         },
         child: Container(
@@ -672,16 +681,26 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Icon(Icons.storefront_rounded, color: Colors.white, size: 36),
+                  const Icon(
+                    Icons.storefront_rounded,
+                    color: Colors.white,
+                    size: 36,
+                  ),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.white.withValues(alpha: 0.2),
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: const Text(
                       'Gérer',
-                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
                 ],
@@ -698,7 +717,11 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
               const SizedBox(height: 4),
               Row(
                 children: [
-                  const Icon(Icons.location_on_rounded, color: Colors.white70, size: 14),
+                  const Icon(
+                    Icons.location_on_rounded,
+                    color: Colors.white70,
+                    size: 14,
+                  ),
                   const SizedBox(width: 4),
                   Expanded(
                     child: Text(
@@ -875,7 +898,7 @@ class _HomeVendeurScreenState extends State<HomeVendeurScreen>
             );
             setState(() => _selectedNavIndex = index);
             break;
-         case 3:
+          case 3:
             // Profil
             Navigator.push(
               context,

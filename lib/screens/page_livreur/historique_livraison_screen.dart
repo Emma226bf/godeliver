@@ -352,15 +352,21 @@ class _HistoriqueLivraisonScreenState extends State<HistoriqueLivraisonScreen> {
                 ),
                 child: Row(
                   children: [
-                    Text(
-                      livraison.id,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
-                        color: Color(0xFF1A1A2E),
+                    Expanded(
+                      child: Text(
+                        livraison.id.length > 8
+                            ? '#${livraison.id.substring(0, 8).toUpperCase()}'
+                            : '#${livraison.id}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                          color: Color(0xFF1A1A2E),
+                        ),
                       ),
                     ),
-                    const Spacer(),
+                    const SizedBox(width: 8),
                     Text(
                       '${livraison.date} • ${livraison.heure}',
                       style: const TextStyle(
@@ -425,17 +431,22 @@ class _HistoriqueLivraisonScreenState extends State<HistoriqueLivraisonScreen> {
                           ),
                         ),
                         const SizedBox(width: 10),
-                        Text(
-                          livraison.nomClient,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 15,
-                            color: Color(0xFF1A1A2E),
+                        Expanded(
+                          child: Text(
+                            livraison.nomClient,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                              color: Color(0xFF1A1A2E),
+                            ),
                           ),
                         ),
-                        const Spacer(),
-                        if (estTerminee)
+                        if (estTerminee) ...[
+                          const SizedBox(width: 8),
                           Row(
+                            mainAxisSize: MainAxisSize.min,
                             children: [
                               const Icon(
                                 Icons.access_time_filled,
@@ -453,6 +464,7 @@ class _HistoriqueLivraisonScreenState extends State<HistoriqueLivraisonScreen> {
                               ),
                             ],
                           ),
+                        ],
                       ],
                     ),
                     const SizedBox(height: 16),

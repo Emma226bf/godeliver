@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../services/supabase_service.dart';
 import 'detail_boutique_screen.dart';
+import '../../utils/responsive_utils.dart';
 
 class Boutique {
   final String id;
@@ -295,14 +296,14 @@ class _ListeBoutiquesScreenState extends State<ListeBoutiquesScreen> {
             ClipRRect(
               borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
               child: SizedBox(
-                height: 110,
+                height: R.imgH(context, 0.14, min: 80, max: 150),
                 width: double.infinity,
                 child: Image.network(
                   boutique.coverUrl!,
                   fit: BoxFit.cover,
                   errorBuilder: (_, __, ___) => Container(
                     color: Colors.grey.shade100,
-                    height: 110,
+                    height: R.imgH(context, 0.14, min: 80, max: 150),
                   ),
                 ),
               ),
