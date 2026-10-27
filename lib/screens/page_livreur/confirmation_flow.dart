@@ -78,12 +78,16 @@ class ClientCodeScreen extends StatelessWidget {
                                 ),
                               ),
                               const SizedBox(height: 30),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: code
-                                    .split('')
-                                    .map((char) => _buildCodeDigit(char))
-                                    .toList(),
+                              // FittedBox : 7 cases tiennent même sur un petit écran
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: code
+                                      .split('')
+                                      .map((char) => _buildCodeDigit(char))
+                                      .toList(),
+                                ),
                               ),
                               const SizedBox(height: 30),
                               const Text(
@@ -203,10 +207,15 @@ class _LivreurCodeScreenState extends State<LivreurCodeScreen> {
         imageQuality: 85,
       );
 
+      // Aucune lecture de QR n'est faite sur la photo : on ne valide JAMAIS
+      // une livraison sur une simple photo (avant : toute photo validait).
       if (photo != null && mounted) {
         if (modalContext.mounted) Navigator.pop(modalContext);
-        widget.onValidated();
-        _showSuccessDialog();
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Lecture du QR code pas encore disponible : saisissez le code à 7 chiffres.'),
+          backgroundColor: Colors.orange,
+          duration: Duration(seconds: 4),
+        ));
       }
     } catch (e) {
       debugPrint('Erreur ouverture caméra: $e');
@@ -347,7 +356,8 @@ class _LivreurCodeScreenState extends State<LivreurCodeScreen> {
     final input = _textCtrl.text.trim().toUpperCase();
     final expected = widget.codeAttendu.trim().toUpperCase();
 
-    if (input == expected) {
+    // Un code vide ne doit jamais valider (avant : champ vide == code vide → validé)
+    if (expected.isNotEmpty && input.isNotEmpty && input == expected) {
       widget.onValidated();
       _showSuccessDialog();
     } else {
@@ -451,7 +461,7 @@ class _LivreurCodeScreenState extends State<LivreurCodeScreen> {
               ),
               const SizedBox(height: 8),
               const Text(
-                'Demandez à l\'acheteur son code de réception (7 caractères) ou scannez son QR Code.',
+                'Demandez à l\'acheteur son code de confirmation (7 chiffres) ou scannez son QR Code.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: Colors.white60, fontSize: 14, height: 1.4),
               ),
@@ -491,6 +501,7 @@ class _LivreurCodeScreenState extends State<LivreurCodeScreen> {
                 textCapitalization: TextCapitalization.characters,
                 textAlign: TextAlign.center,
                 maxLength: 7,
+                keyboardType: TextInputType.number,
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 26,
@@ -499,7 +510,7 @@ class _LivreurCodeScreenState extends State<LivreurCodeScreen> {
                 ),
                 decoration: InputDecoration(
                   counterText: '',
-                  hintText: '• • • • • • •',
+                  hintText: '• • • • • •',
                   hintStyle: TextStyle(
                     color: Colors.white.withValues(alpha: 0.2),
                     letterSpacing: 8,

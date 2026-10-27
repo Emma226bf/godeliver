@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../services/supabase_service.dart';
+import 'controle_code_boutique.dart';
 
 // ─── Modèle ───────────────────────────────────────────────────────────────────
 class CommandeVendeur {
@@ -14,8 +14,11 @@ class CommandeVendeur {
   final int montantTotal;
   final String heure;
   final String date;
-  final String codePin;
-  String statut; // 'en_attente' | 'acceptee' | 'en_attente_recuperation' | 'livreur_present' | 'livre' | 'refusee'
+  /// Le livreur a présenté le bon code de collecte à la boutique.
+  final bool collecteVerifiee;
+  // 'en_attente' | 'acceptee' | 'en_attente_recuperation' | 'livreur_present'
+  // | 'retrait_boutique' | 'en_cours' | 'termine' | 'livre' | 'refusee' | 'annule'
+  String statut;
 
   CommandeVendeur({
     required this.id,
@@ -26,9 +29,15 @@ class CommandeVendeur {
     required this.montantTotal,
     required this.heure,
     required this.date,
-    this.codePin = '',
+    this.collecteVerifiee = false,
     this.statut = 'en_attente',
   });
+
+  /// Commande à retirer en boutique par le client (pas de livreur).
+  bool get estRetrait => statut == 'retrait_boutique';
+
+  /// Le livreur a accepté la course et doit venir chercher le colis.
+  bool get livreurAttendu => statut == 'en_cours' && !collecteVerifiee;
 }
 
 // ─── Écran ────────────────────────────────────────────────────────────────────
@@ -237,7 +246,9 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
                 montantTotal: (row['montant_total'] ?? row['montant'] ?? 0) as int,
                 heure: heureStr,
                 date: dateStr,
-                codePin: row['code_pin']?.toString() ?? row['code_confirmation']?.toString() ?? '',
+                // Les codes ne sont plus lus ici : la boutique ne doit jamais
+                // connaître le code de livraison. Le contrôle se fait côté serveur.
+                collecteVerifiee: row['code_collecte_verifie'] == true,
                 statut: row['statut']?.toString() ?? 'en_attente',
               ),
             );
@@ -301,13 +312,16 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
                     })
                     .eq('id', cmd.id);
               } catch (e) {
+                if (!mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text('Erreur lors de la mise à jour du statut: $e'),
                     backgroundColor: Colors.red,
                   ),
                 );
+                return;
               }
+              if (!mounted) return;
               setState(() => cmd.statut = 'acceptee');
               // Switch to Accepted tab
               _tabController.animateTo(1);
@@ -363,7 +377,7 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Refuser la commande ${cmd.id} de ${cmd.nomAcheteur} ?',
+              'Refuser la commande ${cmd.numeroCommande} de ${cmd.nomAcheteur} ?',
               style: const TextStyle(fontSize: 13, color: _textGris),
             ),
             const SizedBox(height: 12),
@@ -401,6 +415,7 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
               try {
                 await SupabaseService.client.from('livraisons').update({'statut': 'refusee', 'note_refus': raisonCtrl.text}).eq('id', cmd.id);
               } catch (e) {
+                if (!mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text('Erreur lors de la mise à jour du statut: $e'),
@@ -409,16 +424,17 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
                 );
                 return;
               }
+              if (!mounted) return;
               setState(() => cmd.statut = 'refusee');
-    // Switch to Refused tab
-    _tabController.animateTo(2);
+              // Onglet « Refusées » (index 3 ; l'index 2 est « Remises »)
+              _tabController.animateTo(3);
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Row(
                     children: [
                       const Icon(Icons.cancel, color: Colors.white, size: 18),
                       const SizedBox(width: 10),
-                      Text('Commande ${cmd.id} refusée.'),
+                      Text('Commande ${cmd.numeroCommande} refusée.'),
                     ],
                   ),
                   backgroundColor: Colors.red,
@@ -439,194 +455,18 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
     );
   }
 
-  // ─── Vérification du code de récupération (Remise au livreur) ──────────────
-  void _verifierRemise(CommandeVendeur cmd) {
-    final codeCtrl = TextEditingController();
-    bool codeVisible = false;
-    bool codeErreur = false;
-
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => StatefulBuilder(
-        builder: (ctx, setLocal) => Dialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Icône en-tête
-                Container(
-                  width: 64,
-                  height: 64,
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
-                    ),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: const Icon(Icons.delivery_dining_rounded, color: Colors.white, size: 32),
-                ),
-                const SizedBox(height: 16),
-
-                // Titre
-                const Text(
-                  'Le livreur est là !',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1A1A2E)),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Le livreur veut récupérer la commande ${cmd.numeroCommande}.\nEntrez le code de récupération pour valider la remise.',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 13, color: Color(0xFF6B7280), height: 1.5),
-                ),
-                const SizedBox(height: 20),
-
-                // Champ code
-                TextField(
-                  controller: codeCtrl,
-                  keyboardType: TextInputType.number,
-                  obscureText: !codeVisible,
-                  maxLength: 6,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 8,
-                    color: Color(0xFF1A1A2E),
-                  ),
-                  decoration: InputDecoration(
-                    counterText: '',
-                    hintText: '• • • • •',
-                    hintStyle: const TextStyle(letterSpacing: 8, color: Color(0xFFCBD5E1), fontSize: 22),
-                    filled: true,
-                    fillColor: codeErreur ? const Color(0xFFFEF2F2) : const Color(0xFFF8FAFF),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(
-                        color: codeErreur ? Colors.red : const Color(0xFFE2E8F0),
-                        width: codeErreur ? 2 : 1,
-                      ),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(
-                        color: codeErreur ? Colors.red : const Color(0xFFE2E8F0),
-                        width: codeErreur ? 2 : 1,
-                      ),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(
-                        color: codeErreur ? Colors.red : const Color(0xFF6366F1),
-                        width: 2,
-                      ),
-                    ),
-                    suffixIcon: IconButton(
-                      icon: Icon(
-                        codeVisible ? Icons.visibility_off : Icons.visibility,
-                        color: const Color(0xFF6B7280),
-                        size: 20,
-                      ),
-                      onPressed: () => setLocal(() => codeVisible = !codeVisible),
-                    ),
-                  ),
-                  onChanged: (_) {
-                    if (codeErreur) setLocal(() => codeErreur = false);
-                  },
-                ),
-
-                // Message d'erreur
-                if (codeErreur) ...
-                  [
-                    const SizedBox(height: 8),
-                    const Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.error_outline, color: Colors.red, size: 14),
-                        SizedBox(width: 4),
-                        Text('Code incorrect. Réessayez.',
-                            style: TextStyle(color: Colors.red, fontSize: 12, fontWeight: FontWeight.w600)),
-                      ],
-                    ),
-                  ],
-
-                const SizedBox(height: 24),
-
-                // Boutons
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () => Navigator.pop(ctx),
-                        style: OutlinedButton.styleFrom(
-                          side: const BorderSide(color: Color(0xFFE2E8F0)),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                          padding: const EdgeInsets.symmetric(vertical: 13),
-                        ),
-                        child: const Text('Annuler', style: TextStyle(color: Color(0xFF6B7280), fontWeight: FontWeight.bold)),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: ElevatedButton.icon(
-                        icon: const Icon(Icons.check_circle_rounded, size: 18, color: Colors.white),
-                        label: const Text('Confirmer', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF6366F1),
-                          elevation: 0,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                          padding: const EdgeInsets.symmetric(vertical: 13),
-                        ),
-                        onPressed: () async {
-                          final saisi = codeCtrl.text.trim();
-                          final attendu = cmd.codePin.trim();
-
-                          if (saisi != attendu) {
-                            setLocal(() => codeErreur = true);
-                            HapticFeedback.vibrate();
-                            return;
-                          }
-
-                          // Code correct → marquer comme récupéré par le livreur (en_cours d'acheminement)
-                          Navigator.pop(ctx);
-                          try {
-                            await SupabaseService.client
-                                .from('livraisons')
-                                .update({'statut': 'en_cours'})
-                                .eq('id', cmd.id);
-                            setState(() => cmd.statut = 'remis_au_livreur');
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: const Row(
-                                  children: [
-                                    Icon(Icons.check_circle, color: Colors.white, size: 18),
-                                    SizedBox(width: 10),
-                                    Text('Colis remis au livreur ! En cours d\'acheminement 🚴'),
-                                  ],
-                                ),
-                                backgroundColor: const Color(0xFF16A34A),
-                                behavior: SnackBarBehavior.floating,
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                              ),
-                            );
-                          } catch (e) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text('Erreur : $e'), backgroundColor: Colors.red),
-                            );
-                          }
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+  // ─── Contrôle du code (retrait client ou collecte livreur) ─────────────────
+  // Le code est vérifié par le serveur (verifier_code_boutique) : 5 essais,
+  // seul le propriétaire de la boutique peut valider. Le flux temps réel
+  // met ensuite la carte à jour toute seule.
+  Future<void> _verifierRemise(CommandeVendeur cmd) async {
+    final ok = await showControleCodeBoutique(
+      context,
+      livraisonId: cmd.id,
+      numeroCommande: cmd.numeroCommande,
+      retrait: cmd.estRetrait,
     );
+    if (ok && mounted) _tabController.animateTo(2);
   }
 
   @override
@@ -673,6 +513,8 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
         ],
         bottom: TabBar(
           controller: _tabController,
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
           indicatorColor: Colors.white,
           labelColor: Colors.white,
           unselectedLabelColor: Colors.white60,
@@ -706,7 +548,31 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
                 ],
               ),
             ),
-            const Tab(text: 'Acceptées'),
+            Tab(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('À remettre'),
+                  const SizedBox(width: 4),
+                  if (_acceptees.isNotEmpty)
+                    Container(
+                      padding: const EdgeInsets.all(3),
+                      decoration: const BoxDecoration(
+                        color: Color(0xFF6366F1),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Text(
+                        '${_acceptees.length}',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 9,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
             Tab(
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -865,7 +731,7 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
     final isEnAttenteRecup = cmd.statut == 'en_attente_recuperation' || cmd.statut == 'livreur_present';
     final isEnCours = cmd.statut == 'en_cours' || cmd.statut == 'remis_au_livreur';
     final isLivre = cmd.statut == 'livre' || cmd.statut == 'terminee' || cmd.statut == 'termine';
-    final isRefusee = cmd.statut == 'refusee' || cmd.statut == 'annule';
+    final isRefusee = const ['refusee', 'refuse', 'annule', 'annulee'].contains(cmd.statut);
 
     final Color couleurHeaderBg = isEnAttente
         ? const Color(0xFFFFFBEB) // Fond crème chaleureux
@@ -1166,61 +1032,83 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
                   ),
                 ],
 
-                // Section Remise — commande acceptée, livreur vient récupérer
+                // Section Remise : retrait client ou collecte par le livreur
                 if (afficherRemise) ...[
                   const SizedBox(height: 14),
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF0F9FF),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFF38BDF8).withValues(alpha: 0.4)),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Row(
-                          children: [
-                            Icon(Icons.delivery_dining_rounded, size: 16, color: Color(0xFF0284C7)),
-                            SizedBox(width: 6),
-                            Text(
-                              'Remise du produit au livreur',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFF0284C7),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        const Text(
-                          'Lorsque le livreur se présente pour récupérer le produit, appuyez sur le bouton ci-dessous et saisissez le code de récupération qu’il vous présente.',
-                          style: TextStyle(fontSize: 11, color: Color(0xFF64748B), height: 1.5),
-                        ),
-                        const SizedBox(height: 12),
-                        SizedBox(
-                          width: double.infinity,
-                          child: ElevatedButton.icon(
-                            onPressed: () => _verifierRemise(cmd),
-                            icon: const Icon(Icons.lock_open_rounded, size: 16, color: Colors.white),
-                            label: const Text(
-                              'Le livreur est là — Valider la remise',
-                              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
-                            ),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF6366F1),
-                              elevation: 0,
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                              padding: const EdgeInsets.symmetric(vertical: 12),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                  _buildSectionRemise(cmd),
                 ],
               ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSectionRemise(CommandeVendeur cmd) {
+    final retrait = cmd.estRetrait;
+    // Le bouton n'a de sens que si quelqu'un peut présenter un code :
+    // le client (retrait) ou le livreur qui a accepté la course (en_cours).
+    final actif = retrait || cmd.livreurAttendu;
+    final couleur = retrait ? _teal : const Color(0xFF6366F1);
+
+    final String titre = retrait ? 'Retrait en boutique par le client' : 'Remise du produit au livreur';
+    final String consigne = retrait
+        ? 'Le client vient chercher sa commande. Préparez-la, puis saisissez le code de retrait qu’il vous présente.'
+        : actif
+            ? 'Le livreur a accepté la course. Quand il se présente, saisissez le code de collecte qu’il vous montre.'
+            : 'Préparez la commande. Le bouton s’activera dès qu’un livreur aura accepté la course.';
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: retrait ? const Color(0xFFECFDF8) : const Color(0xFFF0F9FF),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: couleur.withValues(alpha: 0.4)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(retrait ? Icons.storefront_rounded : Icons.delivery_dining_rounded,
+                  size: 16, color: couleur),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  titre,
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: couleur),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            consigne,
+            style: const TextStyle(fontSize: 11, color: Color(0xFF64748B), height: 1.5),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: actif ? () => _verifierRemise(cmd) : null,
+              icon: Icon(actif ? Icons.lock_open_rounded : Icons.hourglass_top_rounded,
+                  size: 16, color: Colors.white),
+              label: Text(
+                retrait
+                    ? 'Le client est là — Contrôler le code'
+                    : actif
+                        ? 'Le livreur est là — Contrôler le code'
+                        : 'En attente d’un livreur',
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: couleur,
+                disabledBackgroundColor: Colors.grey.shade400,
+                elevation: 0,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+              ),
             ),
           ),
         ],

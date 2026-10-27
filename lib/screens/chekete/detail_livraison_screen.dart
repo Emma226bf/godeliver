@@ -5,7 +5,7 @@ import 'chat_screen.dart';
 import 'livraison_screen.dart';
 import 'accepter_livraison_screen.dart';
 import 'refuser_livraison_screen.dart';
-import '../page_livreur/confirmation_flow.dart';
+import '../page_livreur/suivi_livraison_screen.dart';
 
 class DetailLivraisonScreen extends StatefulWidget {
   final Livraison livraison;
@@ -32,6 +32,7 @@ class _DetailLivraisonScreenState extends State<DetailLivraisonScreen> {
       case 'en_cours':
         return const Color(0xFF2979FF);
       case 'termine':
+      case 'livre':
         return const Color(0xFF43A047);
       default:
         return Colors.red;
@@ -45,7 +46,10 @@ class _DetailLivraisonScreenState extends State<DetailLivraisonScreen> {
       case 'en_cours':
         return '🚴 En cours';
       case 'termine':
+      case 'livre':
         return '✅ Terminé';
+      case 'refuse':
+        return '❌ Refusé';
       default:
         return '❌ Annulé';
     }
@@ -98,7 +102,7 @@ class _DetailLivraisonScreenState extends State<DetailLivraisonScreen> {
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
-          'Livraison ${widget.livraison.id}',
+          'Livraison ${widget.livraison.numeroCommande.isNotEmpty ? widget.livraison.numeroCommande : widget.livraison.id}',
           style: const TextStyle(
             color: Colors.white,
             fontWeight: FontWeight.bold,
@@ -433,8 +437,18 @@ class _DetailLivraisonScreenState extends State<DetailLivraisonScreen> {
                           ),
                         );
                         if (result == true) {
-                          setState(() => _statut = 'annule');
-                          widget.livraison.statut = 'annule';
+                          try {
+                            await SupabaseService.refuserCommande(
+                                widget.livraison.id, message: 'Refusé par le livreur');
+                          } catch (e) {
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                              content: Text('Refus non enregistré : $e'),
+                              backgroundColor: Colors.red));
+                            return;
+                          }
+                          setState(() => _statut = 'refuse');
+                          widget.livraison.statut = 'refuse';
                         }
                       },
                       style: OutlinedButton.styleFrom(
@@ -464,6 +478,15 @@ class _DetailLivraisonScreenState extends State<DetailLivraisonScreen> {
                           ),
                         );
                         if (result == true) {
+                          try {
+                            await SupabaseService.accepterCommande(widget.livraison.id);
+                          } catch (e) {
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                              content: Text('Acceptation non enregistrée : $e'),
+                              backgroundColor: Colors.red));
+                            return;
+                          }
                           setState(() => _statut = 'en_cours');
                           widget.livraison.statut = 'en_cours';
                         }
@@ -488,29 +511,15 @@ class _DetailLivraisonScreenState extends State<DetailLivraisonScreen> {
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton.icon(
-                  onPressed: () {
-                    Navigator.push(
+                  // Validation par le code du client, vérifiée par le serveur
+                  onPressed: () async {
+                    await Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (context) => LivreurCodeScreen(
-                          codeAttendu:
-                              widget.livraison.codeConfirmation ?? '123456',
-                          onValidated: () async {
-                            setState(() {
-                              _statut = 'termine';
-                              widget.livraison.statut = 'termine';
-                            });
-                            // Mettre à jour la DB et créditer le livreur
-                            try {
-                              await SupabaseService.updateOrderStatus(widget.livraison.id, 'termine');
-                              await SupabaseService.crediterLivreur(widget.livraison.id);
-                            } catch (e) {
-                              debugPrint('Erreur maj statut/crédit livreur: $e');
-                            }
-                          },
-                        ),
+                        builder: (_) => SuiviLivraisonScreen(livraisonId: widget.livraison.id),
                       ),
                     );
+                    if (mounted) Navigator.pop(context);
                   },
                   icon: const Icon(
                     Icons.lock_open_outlined,
@@ -530,7 +539,7 @@ class _DetailLivraisonScreenState extends State<DetailLivraisonScreen> {
                   ),
                 ),
               ),
-            ] else if (_statut == 'termine') ...[
+            ] else if (_statut == 'termine' || _statut == 'livre') ...[
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(vertical: 16),

@@ -6,6 +6,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:http/http.dart' as http;
 import 'package:geolocator/geolocator.dart';
 import '../../models/demande_service.dart';
+import '../../services/supabase_service.dart';
 import 'suivi_demande_screen.dart';
 
 const _dark   = Color(0xFF0F172A);
@@ -52,6 +53,10 @@ class _NouvelleDemandeLivraisonScreenState extends State<NouvelleDemandeLivraiso
   final _natureAutreCtrl  = TextEditingController();
   final _nomDestCtrl      = TextEditingController();
   final _telDestCtrl      = TextEditingController();
+  // ── Champs expéditeur (point de collecte) — livraisonColis ────
+  final _nomExpCtrl       = TextEditingController();
+  final _telExpCtrl       = TextEditingController();
+  final _adresseCollecteCtrl = TextEditingController();
 
   bool _estReservation = false;
   DateTime? _dateRes;
@@ -60,13 +65,15 @@ class _NouvelleDemandeLivraisonScreenState extends State<NouvelleDemandeLivraiso
   bool _retraitEnPersonne = false;
 
   LatLng? _posDepart, _posDestination;
+  LatLng? _posCollecte; // coordonnées du point de collecte (B)
   LatLng _positionClient = const LatLng(12.3714, -1.5197);
   bool _chargementGPS = false;
+  bool _chargementGPSCollecte = false;
   double? _distanceKm;
 
-  List<_Suggestion> _suggestionsDepart = [], _suggestionsDestination = [];
-  Timer? _debounceDepart, _debounceDestination;
-  bool _showSuggestionsDepart = false, _showSuggestionsDestination = false;
+  List<_Suggestion> _suggestionsDepart = [], _suggestionsDestination = [], _suggestionsCollecte = [];
+  Timer? _debounceDepart, _debounceDestination, _debounceCollecte;
+  bool _showSuggestionsDepart = false, _showSuggestionsDestination = false, _showSuggestionsCollecte = false;
 
   bool? _assuranceAcceptee;
   int _valeurDeclaree = 0, _montantAssurance = 0;
@@ -74,18 +81,8 @@ class _NouvelleDemandeLivraisonScreenState extends State<NouvelleDemandeLivraiso
   _Acteur? _acteurChoisi;
   final _mapController = MapController();
 
-  final List<_Acteur> _acteurs = [
-    _Acteur(id:'1', nom:'Moussa K.', note:4.8, missions:142,
-        position:const LatLng(12.375,-1.516), disponible:true, typeCapacite:TypeService.livraisonColis),
-    _Acteur(id:'2', nom:'Fatima T.', note:4.6, missions:87,
-        position:const LatLng(12.368,-1.522), disponible:true, typeCapacite:TypeService.envoiColis),
-    _Acteur(id:'3', nom:'Ibrahim S.', note:4.9, missions:203,
-        position:const LatLng(12.374,-1.513), disponible:false, typeCapacite:TypeService.chauffeur),
-    _Acteur(id:'4', nom:'Aïcha B.', note:4.7, missions:55,
-        position:const LatLng(12.370,-1.525), disponible:true, typeCapacite:TypeService.coursierPied),
-    _Acteur(id:'5', nom:'Salif W.', note:4.5, missions:98,
-        position:const LatLng(12.366,-1.508), disponible:true, typeCapacite:TypeService.chauffeur),
-  ];
+  List<_Acteur> _acteurs = [];
+  bool _chargementActeurs = false;
 
   List<_Acteur> get _acteursFiltres =>
       _acteurs.where((a) => a.typeCapacite == widget.typeService).toList();
@@ -129,17 +126,68 @@ class _NouvelleDemandeLivraisonScreenState extends State<NouvelleDemandeLivraiso
   void initState() {
     super.initState();
     _obtenirPosition();
+    _chargerActeurs();
   }
 
   @override
   void dispose() {
     for (final c in [_departCtrl, _destinationCtrl, _descriptionCtrl,
-        _instructionsCtrl, _valeurCtrl, _natureAutreCtrl, _nomDestCtrl, _telDestCtrl]) {
+        _instructionsCtrl, _valeurCtrl, _natureAutreCtrl,
+        _nomDestCtrl, _telDestCtrl,
+        _nomExpCtrl, _telExpCtrl, _adresseCollecteCtrl]) {
       c.dispose();
     }
     _debounceDepart?.cancel();
     _debounceDestination?.cancel();
+    _debounceCollecte?.cancel();
     super.dispose();
+  }
+
+  Future<void> _chargerActeurs() async {
+    if (mounted) setState(() => _chargementActeurs = true);
+    try {
+      final list = await SupabaseService.fetchLivreursAvecCapacites();
+      final List<_Acteur> loaded = [];
+      for (int i = 0; i < list.length; i++) {
+        final profile = list[i];
+        final profileId = profile['id'] as String? ?? 'acteur_$i';
+        final first = profile['first_name'] as String? ?? '';
+        final last = profile['last_name'] as String? ?? '';
+        final fullName = '$first $last'.trim();
+        final nom = fullName.isNotEmpty ? fullName : 'Acteur ${i + 1}';
+        final disponible = profile['is_active'] as bool? ?? true;
+        final double latitude  = (profile['latitude']  as num?)?.toDouble() ?? 12.3714;
+        final double longitude = (profile['longitude'] as num?)?.toDouble() ?? -1.5197;
+        final double note      = (profile['note_moyenne'] as num?)?.toDouble() ?? 0.0;
+        final int missions     = (profile['total_missions'] as num?)?.toInt() ?? 0;
+        final cap = profile['capacites_acteurs'] as Map<String, dynamic>?;
+        final bool peutLivrerColis  = cap?['peut_livrer_colis']  as bool? ?? false;
+        final bool peutConduire     = cap?['peut_conduire']      as bool? ?? false;
+        final bool peutCoursierPied = cap?['peut_coursier_pied'] as bool? ?? false;
+
+        if (peutLivrerColis) {
+          loaded.add(_Acteur(id: profileId, nom: nom, note: note, missions: missions,
+              position: LatLng(latitude, longitude), disponible: disponible,
+              typeCapacite: TypeService.livraisonColis));
+          loaded.add(_Acteur(id: '${profileId}_envoi', nom: nom, note: note, missions: missions,
+              position: LatLng(latitude, longitude), disponible: disponible,
+              typeCapacite: TypeService.envoiColis));
+        }
+        if (peutConduire) {
+          loaded.add(_Acteur(id: '${profileId}_chauffeur', nom: nom, note: note, missions: missions,
+              position: LatLng(latitude, longitude), disponible: disponible,
+              typeCapacite: TypeService.chauffeur));
+        }
+        if (peutCoursierPied) {
+          loaded.add(_Acteur(id: '${profileId}_coursier', nom: nom, note: note, missions: missions,
+              position: LatLng(latitude, longitude), disponible: disponible,
+              typeCapacite: TypeService.coursierPied));
+        }
+      }
+      if (mounted) setState(() { _acteurs = loaded; _chargementActeurs = false; });
+    } catch (e) {
+      if (mounted) setState(() => _chargementActeurs = false);
+    }
   }
 
   Future<void> _obtenirPosition() async {
@@ -167,6 +215,24 @@ class _NouvelleDemandeLivraisonScreenState extends State<NouvelleDemandeLivraiso
       _calculerDistance();
     } catch (_) {
       if (mounted) setState(() => _chargementGPS = false);
+    }
+  }
+
+  Future<void> _utiliserMaPositionCollecte() async {
+    setState(() => _chargementGPSCollecte = true);
+    try {
+      final pos = await Geolocator.getCurrentPosition(desiredAccuracy: LocationAccuracy.high);
+      final adresse = await _reverseGeocode(pos.latitude, pos.longitude);
+      if (!mounted) return;
+      setState(() {
+        _posCollecte = LatLng(pos.latitude, pos.longitude);
+        _adresseCollecteCtrl.text = adresse;
+        _showSuggestionsCollecte = false;
+        _chargementGPSCollecte = false;
+      });
+      _calculerDistance();
+    } catch (_) {
+      if (mounted) setState(() => _chargementGPSCollecte = false);
     }
   }
 
@@ -213,6 +279,14 @@ class _NouvelleDemandeLivraisonScreenState extends State<NouvelleDemandeLivraiso
     });
   }
 
+  void _onCollecteChanged(String val) {
+    _debounceCollecte?.cancel();
+    _debounceCollecte = Timer(const Duration(milliseconds: 500), () async {
+      final s = await _rechercherAdresse(val);
+      if (mounted) setState(() { _suggestionsCollecte = s; _showSuggestionsCollecte = s.isNotEmpty; });
+    });
+  }
+
   void _selDepart(_Suggestion s) {
     setState(() {
       _departCtrl.text = s.displayName;
@@ -233,9 +307,25 @@ class _NouvelleDemandeLivraisonScreenState extends State<NouvelleDemandeLivraiso
     _calculerDistance();
   }
 
+  void _selCollecte(_Suggestion s) {
+    setState(() {
+      _adresseCollecteCtrl.text = s.displayName;
+      _posCollecte = LatLng(s.lat, s.lon);
+      _showSuggestionsCollecte = false;
+      _suggestionsCollecte = [];
+    });
+    _calculerDistance();
+  }
+
+  /// Point d'origine du trajet : pour livraisonColis, le départ est masqué,
+  /// le livreur part du point de collecte (B) vers l'adresse du client (A).
+  LatLng? get _posOrigine =>
+      widget.typeService == TypeService.livraisonColis ? _posCollecte : _posDepart;
+
   void _calculerDistance() {
-    if (_posDepart != null && _posDestination != null) {
-      final dist = const Distance().as(LengthUnit.Kilometer, _posDepart!, _posDestination!);
+    final origine = _posOrigine;
+    if (origine != null && _posDestination != null) {
+      final dist = const Distance().as(LengthUnit.Kilometer, origine, _posDestination!);
       setState(() => _distanceKm = dist);
     }
   }
@@ -251,6 +341,21 @@ class _NouvelleDemandeLivraisonScreenState extends State<NouvelleDemandeLivraiso
       setState(() {
         if (estDepart) { _posDepart = resultat; _departCtrl.text = adresse; }
         else { _posDestination = resultat; _destinationCtrl.text = adresse; }
+      });
+      _calculerDistance();
+    }
+  }
+
+  Future<void> _choisirSurCarteCollecte() async {
+    final centre = _posCollecte ?? _positionClient;
+    final resultat = await Navigator.push<LatLng>(context,
+        MaterialPageRoute(builder: (_) => _CarteSelectionScreen(
+            titre: 'Choisir le point de collecte', centre: centre, couleur: _couleurType)));
+    if (resultat != null && mounted) {
+      final adresse = await _reverseGeocode(resultat.latitude, resultat.longitude);
+      setState(() {
+        _posCollecte = resultat;
+        _adresseCollecteCtrl.text = adresse;
       });
       _calculerDistance();
     }
@@ -272,8 +377,28 @@ class _NouvelleDemandeLivraisonScreenState extends State<NouvelleDemandeLivraiso
       }
       setState(() => _etape = 2);
     } else if (_etape == 2) {
+      if (_acteurChoisi == null) {
+        final auto = _acteurLePlusProche();
+        if (auto == null) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+              content: Text('Aucun acteur disponible pour le moment')));
+          return;
+        }
+        setState(() => _acteurChoisi = auto);
+      }
       setState(() => _etape = 3);
     }
+  }
+
+  /// Acteur disponible le plus proche du point d'origine (ou du client).
+  _Acteur? _acteurLePlusProche() {
+    final dispo = _acteursFiltres.where((a) => a.disponible).toList();
+    if (dispo.isEmpty) return null;
+    final ref = _posOrigine ?? _positionClient;
+    const d = Distance();
+    dispo.sort((a, b) => d.as(LengthUnit.Meter, ref, a.position)
+        .compareTo(d.as(LengthUnit.Meter, ref, b.position)));
+    return dispo.first;
   }
 
   void _etapePrecedente() {
@@ -286,12 +411,64 @@ class _NouvelleDemandeLivraisonScreenState extends State<NouvelleDemandeLivraiso
           const SnackBar(content: Text('Veuillez choisir un acteur')));
       return;
     }
+
+    if (_retraitEnPersonne) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Retrait en boutique confirmé !'), backgroundColor: _green));
+      Navigator.pop(context);
+      return;
+    }
+
+    // Extraire l'ID réel du livreur (enlever le suffixe _envoi, _chauffeur, _coursier)
+    final livreurId = _acteurChoisi!.id.split('_').first;
+
+    String livraisonId = '';
+    // Prix : même formule que le récapitulatif
+    final int fraisLivraison = _distanceKm != null ? (_distanceKm! * 200).round() + 300 : 500;
+    final int montantTotal = fraisLivraison + (_assuranceAcceptee == true ? _montantAssurance : 0);
+
+    try {
+      final orderData = {
+        'livreur_id': livreurId,
+        'nature_colis': _descriptionCtrl.text.isNotEmpty ? _descriptionCtrl.text : 'Colis',
+        'adresse_depart': widget.typeService == TypeService.livraisonColis
+            ? _adresseCollecteCtrl.text
+            : _departCtrl.text,
+        'adresse_arrivee': _destinationCtrl.text,
+        'montant': montantTotal,
+        'frais_livraison': fraisLivraison,
+        'statut': 'en_attente',
+        // Le paiement intervient après acceptation de l'acteur (10 min max)
+        'paiement_statut': 'en_attente',
+        // Champs expéditeur (point B) — uniquement pour livraisonColis
+        if (widget.typeService == TypeService.livraisonColis && !_retraitEnPersonne) ...{
+          if (_nomExpCtrl.text.isNotEmpty)     'nom_expediteur':  _nomExpCtrl.text,
+          if (_telExpCtrl.text.isNotEmpty)     'tel_expediteur':  _telExpCtrl.text,
+          if (_adresseCollecteCtrl.text.isNotEmpty) 'adresse_collecte': _adresseCollecteCtrl.text,
+          if (_posCollecte != null)            'lat_collecte':    _posCollecte!.latitude,
+          if (_posCollecte != null)            'lng_collecte':    _posCollecte!.longitude,
+        },
+      };
+
+      final result = await SupabaseService.createOrder(orderData);
+      livraisonId = result['id'].toString();
+      // Les codes de sécurité ne sont PAS générés ici : ils le sont après
+      // le paiement (voir PaiementServiceScreen), conformément au flow.
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erreur envoi demande : $e'), backgroundColor: Colors.red));
+      return;
+    }
+
     final demande = DemandeService(
-      acheteurId: 'user_id',
+      acheteurId: SupabaseService.client.auth.currentUser?.id ?? '',
       typeService: widget.typeService,
-      lieuDepartAdresse: _departCtrl.text,
-      lieuDepartLat: _posDepart?.latitude,
-      lieuDepartLng: _posDepart?.longitude,
+      lieuDepartAdresse: widget.typeService == TypeService.livraisonColis
+          ? _adresseCollecteCtrl.text
+          : _departCtrl.text,
+      lieuDepartLat: _posOrigine?.latitude,
+      lieuDepartLng: _posOrigine?.longitude,
       lieuDestinationAdresse: _destinationCtrl.text,
       lieuDestinationLat: _posDestination?.latitude,
       lieuDestinationLng: _posDestination?.longitude,
@@ -305,22 +482,17 @@ class _NouvelleDemandeLivraisonScreenState extends State<NouvelleDemandeLivraiso
           ? DateTime(_dateRes!.year, _dateRes!.month, _dateRes!.day, _heureRes!.hour, _heureRes!.minute)
           : null,
       instructions: _instructionsCtrl.text.isNotEmpty ? _instructionsCtrl.text : null,
-      retraitEnPersonne: _retraitEnPersonne,
+      retraitEnPersonne: false,
     );
 
-    if (_retraitEnPersonne) {
-      ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Retrait en boutique confirmé !'), backgroundColor: _green));
-      Navigator.pop(context);
-      return;
-    }
-
+    if (!mounted) return;
     Navigator.pushReplacement(context, MaterialPageRoute(
-        builder: (_) => SuiviDemandeScreen(
-          demande: demande,
-          nomActeur: _acteurChoisi!.nom,
-          noteActeur: _acteurChoisi!.note,
-        )));
+      builder: (_) => SuiviDemandeScreen(
+        demande: demande,
+        nomActeur: _acteurChoisi!.nom,
+        noteActeur: _acteurChoisi!.note,
+        livraisonId: livraisonId,
+      )));
   }
 
   @override
@@ -361,11 +533,13 @@ class _NouvelleDemandeLivraisonScreenState extends State<NouvelleDemandeLivraiso
 
   // ── ÉTAPE 0 : Formulaire ──────────────────────────────────────
   Widget _buildFormulaire() {
+    final bool estLivraisonColis = widget.typeService == TypeService.livraisonColis;
+
     return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
       child: Form(key: _formKey, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
 
-        if (widget.typeService == TypeService.livraisonColis) ...[
+        if (estLivraisonColis) ...[
           _sectionTitre('Mode de réception'),
           Row(children: [
             Expanded(child: _modeBtn(label: 'Se faire livrer', icon: Icons.delivery_dining_rounded,
@@ -380,16 +554,26 @@ class _NouvelleDemandeLivraisonScreenState extends State<NouvelleDemandeLivraiso
         ],
 
         if (!_retraitEnPersonne) ...[
-          _sectionTitre('Lieu de départ'),
-          _champAdresse(controller: _departCtrl, hint: 'Ex: Secteur 15, Ouagadougou',
-              icon: Icons.radio_button_on, iconColor: _couleurType, estDepart: true,
-              suggestions: _suggestionsDepart, showSuggestions: _showSuggestionsDepart,
-              onChanged: _onDepartChanged, onSelectSuggestion: _selDepart,
-              validator: (v) => (v == null || v.isEmpty) ? 'Champ requis' : null),
-          const SizedBox(height: 16),
+          // ── Lieu de départ : masqué pour livraisonColis (redondant) ──
+          if (!estLivraisonColis) ...[
+            _sectionTitre('Lieu de départ'),
+            _champAdresse(controller: _departCtrl, hint: 'Ex: Secteur 15, Ouagadougou',
+                icon: Icons.radio_button_on, iconColor: _couleurType, estDepart: true,
+                suggestions: _suggestionsDepart, showSuggestions: _showSuggestionsDepart,
+                onChanged: _onDepartChanged, onSelectSuggestion: _selDepart,
+                validator: (v) => (v == null || v.isEmpty) ? 'Champ requis' : null),
+            const SizedBox(height: 16),
+          ],
 
-          _sectionTitre('Lieu de destination'),
-          _champAdresse(controller: _destinationCtrl, hint: 'Ex: Pissy, Ouagadougou',
+          // ── Lieu de destination ──────────────────────────────────────
+          _sectionTitre(estLivraisonColis
+              ? 'Votre adresse (où vous faire livrer)'
+              : 'Lieu de destination'),
+          _champAdresse(
+              controller: _destinationCtrl,
+              hint: estLivraisonColis
+                  ? 'Ex: Pissy, Ouagadougou'
+                  : 'Ex: Pissy, Ouagadougou',
               icon: Icons.location_on_rounded, iconColor: Colors.red, estDepart: false,
               suggestions: _suggestionsDestination, showSuggestions: _showSuggestionsDestination,
               onChanged: _onDestinationChanged, onSelectSuggestion: _selDestination,
@@ -411,6 +595,26 @@ class _NouvelleDemandeLivraisonScreenState extends State<NouvelleDemandeLivraiso
         if (_estColis && !_retraitEnPersonne) ...[
           _sectionTitre('Description du colis'),
           _champSimple(controller: _descriptionCtrl, hint: 'Nature, poids, fragilite...', icon: Icons.inventory_2_outlined, maxLines: 2),
+          const SizedBox(height: 20),
+        ],
+
+        // ── Point de collecte — uniquement pour livraisonColis (Se faire livrer) ──
+        if (estLivraisonColis && !_retraitEnPersonne) ...[
+          _sectionTitre('Où le livreur récupère le colis'),
+          _infoBox(Icons.info_outline_rounded, _couleurType,
+              'Indiquez où se trouve le colis : boutique, expéditeur, vendeur...'),
+          const SizedBox(height: 12),
+          _champSimple(
+              controller: _nomExpCtrl,
+              hint: 'Nom boutique ou expéditeur',
+              icon: Icons.store_outlined),
+          const SizedBox(height: 10),
+          _champSimple(
+              controller: _telExpCtrl,
+              hint: 'Téléphone de l\'expéditeur',
+              icon: Icons.phone_outlined),
+          const SizedBox(height: 10),
+          _champAdresseCollecte(),
           const SizedBox(height: 20),
         ],
 
@@ -461,6 +665,62 @@ class _NouvelleDemandeLivraisonScreenState extends State<NouvelleDemandeLivraiso
         const SizedBox(height: 20),
       ])),
     );
+  }
+
+  // ── Champ adresse collecte avec suggestions + boutons carte/GPS ──
+  Widget _champAdresseCollecte() {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Expanded(child: TextFormField(
+          controller: _adresseCollecteCtrl,
+          onChanged: _onCollecteChanged,
+          decoration: InputDecoration(
+            prefixIcon: const Icon(Icons.place_outlined, color: Color(0xFF7C3AED), size: 20),
+            hintText: 'Où le livreur récupère le colis',
+            hintStyle: const TextStyle(color: _grey, fontSize: 13),
+            filled: true, fillColor: _white,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: Colors.grey.shade300)),
+            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: Colors.grey.shade300)),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12)))),
+        const SizedBox(width: 8),
+        GestureDetector(onTap: _choisirSurCarteCollecte,
+          child: Container(width: 44, height: 44,
+            decoration: BoxDecoration(color: _couleurType.withOpacity(0.1), borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: _couleurType.withOpacity(0.3))),
+            child: Icon(Icons.map_rounded, color: _couleurType, size: 20))),
+        const SizedBox(width: 8),
+        GestureDetector(onTap: _chargementGPSCollecte ? null : _utiliserMaPositionCollecte,
+          child: Container(width: 44, height: 44,
+            decoration: BoxDecoration(color: _green.withOpacity(0.1), borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: _green.withOpacity(0.3))),
+            child: _chargementGPSCollecte
+                ? const Padding(padding: EdgeInsets.all(10), child: CircularProgressIndicator(strokeWidth: 2, color: _green))
+                : const Icon(Icons.my_location_rounded, color: _green, size: 20))),
+      ]),
+      if (_posCollecte != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Row(children: [
+            const Icon(Icons.check_circle_outline, color: _green, size: 14),
+            const SizedBox(width: 4),
+            Text('GPS : ${_posCollecte!.latitude.toStringAsFixed(4)}, ${_posCollecte!.longitude.toStringAsFixed(4)}',
+                style: const TextStyle(color: _green, fontSize: 11)),
+          ])),
+      if (_showSuggestionsCollecte && _suggestionsCollecte.isNotEmpty)
+        Container(margin: const EdgeInsets.only(top: 4),
+          decoration: BoxDecoration(color: _white, borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: Colors.grey.shade200),
+              boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 8)]),
+          child: Column(children: _suggestionsCollecte.map((s) => InkWell(
+            onTap: () => _selCollecte(s),
+            child: Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Row(children: [
+                const Icon(Icons.location_on_outlined, size: 16, color: Color(0xFF7C3AED)),
+                const SizedBox(width: 8),
+                Expanded(child: Text(s.displayName, style: const TextStyle(fontSize: 12),
+                    maxLines: 2, overflow: TextOverflow.ellipsis)),
+              ])))).toList())),
+    ]);
   }
 
   Widget _champAdresse({
@@ -662,6 +922,7 @@ class _NouvelleDemandeLivraisonScreenState extends State<NouvelleDemandeLivraiso
   // ── ÉTAPE 2 : Carte acteurs ───────────────────────────────────
   Widget _buildCarteActeurs() {
     final acteurs = _acteursFiltres;
+    if (_chargementActeurs) return const Center(child: CircularProgressIndicator());
     return Column(children: [
       Container(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         color: _couleurType.withOpacity(0.08),
@@ -679,9 +940,9 @@ class _NouvelleDemandeLivraisonScreenState extends State<NouvelleDemandeLivraiso
         children: [
           TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
               userAgentPackageName: 'com.example.godeliver_2026'),
-          if (_posDepart != null && _posDestination != null)
+          if (_posOrigine != null && _posDestination != null)
             PolylineLayer(polylines: [
-              Polyline(points: [_posDepart!, _posDestination!], color: _couleurType.withOpacity(0.6), strokeWidth: 3)]),
+              Polyline(points: [_posOrigine!, _posDestination!], color: _couleurType.withOpacity(0.6), strokeWidth: 3)]),
           MarkerLayer(markers: [
             Marker(point: _positionClient, width: 40, height: 40,
               child: Container(decoration: BoxDecoration(color: const Color(0xFF1A56DB), shape: BoxShape.circle,
@@ -698,6 +959,11 @@ class _NouvelleDemandeLivraisonScreenState extends State<NouvelleDemandeLivraiso
                 child: Container(decoration: BoxDecoration(color: Colors.red, shape: BoxShape.circle,
                     border: Border.all(color: Colors.white, width: 2)),
                   child: const Icon(Icons.location_on, color: Colors.white, size: 14))),
+            if (_posCollecte != null)
+              Marker(point: _posCollecte!, width: 30, height: 30,
+                child: Container(decoration: BoxDecoration(color: const Color(0xFF7C3AED), shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 2)),
+                  child: const Icon(Icons.store, color: Colors.white, size: 14))),
             ...acteurs.map((a) => Marker(
               point: a.position, width: 44, height: 44,
               child: GestureDetector(onTap: () => _ficheActeur(a),
@@ -709,9 +975,13 @@ class _NouvelleDemandeLivraisonScreenState extends State<NouvelleDemandeLivraiso
                   child: Icon(_iconeType, color: Colors.white, size: 20))))),
           ]),
         ])),
-      Expanded(flex: 2, child: ListView.builder(
-        padding: const EdgeInsets.all(12), itemCount: acteurs.length,
-        itemBuilder: (_, i) => _carteActeur(acteurs[i]))),
+      if (acteurs.isEmpty)
+        const Padding(padding: EdgeInsets.symmetric(vertical: 16),
+          child: Text('Aucun acteur disponible pour ce service.', style: TextStyle(color: _grey, fontSize: 13)))
+      else
+        Expanded(flex: 2, child: ListView.builder(
+          padding: const EdgeInsets.all(12), itemCount: acteurs.length,
+          itemBuilder: (_, i) => _carteActeur(acteurs[i]))),
     ]);
   }
 
@@ -786,6 +1056,7 @@ class _NouvelleDemandeLivraisonScreenState extends State<NouvelleDemandeLivraiso
 
   // ── ÉTAPE 3 : Récapitulatif ───────────────────────────────────
   Widget _buildRecap() {
+    final bool estLivraisonColis = widget.typeService == TypeService.livraisonColis;
     final prixBase = _distanceKm != null ? (_distanceKm! * 200).round() + 300 : 500;
     final total = prixBase + (_assuranceAcceptee == true ? _montantAssurance : 0);
     return SingleChildScrollView(
@@ -797,8 +1068,17 @@ class _NouvelleDemandeLivraisonScreenState extends State<NouvelleDemandeLivraiso
           child: Column(children: [
             _recapLigne('Type', _titreType, _iconeType),
             _div(),
-            if (_departCtrl.text.isNotEmpty) _recapLigne('Depart', _departCtrl.text, Icons.radio_button_on),
-            if (_destinationCtrl.text.isNotEmpty) _recapLigne('Destination', _destinationCtrl.text, Icons.location_on_rounded),
+            if (!estLivraisonColis && _departCtrl.text.isNotEmpty)
+              _recapLigne('Depart', _departCtrl.text, Icons.radio_button_on),
+            if (_destinationCtrl.text.isNotEmpty)
+              _recapLigne(
+                estLivraisonColis ? 'Votre adresse' : 'Destination',
+                _destinationCtrl.text,
+                Icons.location_on_rounded),
+            if (estLivraisonColis && !_retraitEnPersonne) ...[
+              if (_nomExpCtrl.text.isNotEmpty) ...[_div(), _recapLigne('Expéditeur', _nomExpCtrl.text, Icons.store_outlined)],
+              if (_adresseCollecteCtrl.text.isNotEmpty) ...[_div(), _recapLigne('Point de collecte', _adresseCollecteCtrl.text, Icons.place_outlined)],
+            ],
             if (widget.typeService == TypeService.envoiColis && _nomDestCtrl.text.isNotEmpty) ...[
               _div(),
               _recapLigne('Destinataire', _nomDestCtrl.text, Icons.person_outline_rounded),

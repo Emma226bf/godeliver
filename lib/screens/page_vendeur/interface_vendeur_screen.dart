@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../services/supabase_service.dart';
 import 'nouvelle_annonce_screen.dart';
+import 'controle_code_boutique.dart';
 import '../page_acheteur/detail_produit_screen.dart';
 
 
@@ -191,10 +192,12 @@ class InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
         final id = l['id']?.toString() ?? '';
         if (id.isEmpty) continue;
         
+        // 'en_cours' et 'retrait_boutique' gardent leur statut : les
+        // confondre avec 'acceptee' affichait « Prêt pour le livreur », qui
+        // repassait en attente une course déjà prise par le livreur.
         String st = l['statut']?.toString() ?? 'en_attente';
         if (st == 'en_attente') st = 'enAttente';
-        else if (st == 'en_cours') st = 'acceptee';
-        else if (st == 'livre') st = 'terminee';
+        else if (st == 'livre' || st == 'termine') st = 'terminee';
         else if (st == 'refuse' || st == 'annule') st = 'refusee';
 
         final String rawNum = l['numero_commande']?.toString() ?? '';
@@ -212,8 +215,9 @@ class InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
           'statut': st,
           'articles': l['articles'] ?? l['nature_colis'],
           'nature_colis': l['nature_colis'],
-          'code_pin': l['code_pin'] ?? l['code_confirmation'],
-          'code_confirmation': l['code_confirmation'] ?? l['code_pin'],
+          // Pas de codes ici : ils sont contrôlés par le serveur.
+          'collecte_verifiee': l['code_collecte_verifie'] == true,
+          'source': 'livraison',
           'created_at': l['created_at'],
         };
       }
@@ -444,25 +448,22 @@ class InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
       caStock += vendu * prix;
     }
 
-    // CA depuis livraisons (achats réels via checkout)
-    final int caLivraisons = _livraisons
-        .fold(0, (sum, l) => sum + ((l['montant'] as num?)?.toInt() ?? 0));
+    // _commandes contient DÉJÀ les livraisons (fusionnées dans loadData) :
+    // on ne compte plus _livraisons une 2e fois.
+    const statutsAnnules = ['refusee', 'annulee'];
+    final int caOrders = _commandes
+        .where((c) => !statutsAnnules.contains(c['statut']))
+        .fold(0, (sum, c) => sum + ((c['montant_total'] as num?)?.toInt() ?? 0));
 
-    // CA depuis orders (commandes avec articles JSON)
-    final int caOrders = _commandes.fold(0, (sum, c) => sum + ((c['montant_total'] as num?)?.toInt() ?? 0));
+    // Prendre le CA le plus élevé des deux méthodes
+    final int ca = caStock > caOrders ? caStock : caOrders;
 
-    // Prendre le CA le plus élevé (évite les doublons de comptage)
-    final int ca = [caStock, caLivraisons + caOrders].reduce((a, b) => a > b ? a : b);
-
-    final int nbTotal      = _commandes.length + _livraisons.length;
-    final int nbEnAttente  = _commandes.where((c) => c['statut'] == 'enAttente').length
-                           + _livraisons.where((l) => l['statut'] == 'en_attente').length;
-    final int nbAcceptees  = _commandes.where((c) => c['statut'] == 'acceptee').length
-                           + _livraisons.where((l) => l['statut'] == 'en_cours').length;
-    final int nbTerminees  = _commandes.where((c) => (c['statut'] == 'terminee' || c['statut'] == 'livre')).length
-                           + _livraisons.where((l) => l['statut'] == 'livre').length;
-    final int nbRefusees   = _commandes.where((c) => (c['statut'] == 'refusee' || c['statut'] == 'annulee')).length
-                           + _livraisons.where((l) => (l['statut'] == 'annule' || l['statut'] == 'refuse')).length;
+    const statutsEnCours = ['acceptee', 'en_cours', 'en_attente_recuperation', 'livreur_present', 'retrait_boutique'];
+    final int nbTotal      = _commandes.length;
+    final int nbEnAttente  = _commandes.where((c) => c['statut'] == 'enAttente').length;
+    final int nbAcceptees  = _commandes.where((c) => statutsEnCours.contains(c['statut'])).length;
+    final int nbTerminees  = _commandes.where((c) => (c['statut'] == 'terminee' || c['statut'] == 'livre')).length;
+    final int nbRefusees   = _commandes.where((c) => statutsAnnules.contains(c['statut'])).length;
     final double tauxAccept = nbTotal > 0 ? (nbAcceptees + nbTerminees) / nbTotal : 0.0;
 
 
@@ -1339,6 +1340,11 @@ class InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
     String acheteur = c['acheteur_nom'] ?? 'Inconnu';
     String statut = c['statut'] ?? 'enAttente';
     String prix = '${c['montant_total'] ?? 0} F';
+    // Contrôle du code : retrait par le client, ou collecte par le livreur
+    // qui a accepté la course (et pas encore validée).
+    final bool estRetrait = statut == 'retrait_boutique';
+    final bool livreurAttendu = statut == 'en_cours' && c['collecte_verifiee'] != true;
+    final bool controleCode = c['source'] == 'livraison' && (estRetrait || livreurAttendu);
 
     return Container(
       padding: const EdgeInsets.all(12),
@@ -1379,6 +1385,34 @@ class InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
               ),
             ],
           ),
+          if (controleCode) ...[
+            const SizedBox(height: 10),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: () async {
+                  final ok = await showControleCodeBoutique(
+                    context,
+                    livraisonId: orderId,
+                    numeroCommande: displayId,
+                    retrait: estRetrait,
+                  );
+                  if (ok) loadData(showLoading: false);
+                },
+                icon: Icon(estRetrait ? Icons.storefront_rounded : Icons.lock_open_rounded,
+                    size: 14, color: Colors.white),
+                label: Text(
+                  estRetrait ? 'Client présent — Contrôler le code' : 'Livreur présent — Contrôler le code',
+                  style: const TextStyle(fontSize: 11, color: Colors.white),
+                ),
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  backgroundColor: estRetrait ? _teal : const Color(0xFF6366F1),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                ),
+              ),
+            ),
+          ],
           // Actions rapides selon le statut de la commande
           if (statut == 'enAttente' || statut == 'acceptee') ...[
             const SizedBox(height: 10),
@@ -1474,6 +1508,7 @@ class InterfaceVendeurScreenState extends State<InterfaceVendeurScreen>
       case 'acceptee':  color = _blue; bg = _surface; label = 'Acceptée'; break;
       case 'en_attente_recuperation': color = const Color(0xFF6366F1); bg = const Color(0xFFEEF2FF); label = 'Attente livreur'; break;
       case 'livreur_present': color = const Color(0xFF6366F1); bg = const Color(0xFFEEF2FF); label = 'Livreur sur place'; break;
+      case 'retrait_boutique': color = _teal; bg = const Color(0xFFE0F7F3); label = 'À retirer en boutique'; break;
       case 'enCours':
       case 'en_cours':   color = _blue; bg = _surface; label = 'En cours'; break;
       case 'terminee':

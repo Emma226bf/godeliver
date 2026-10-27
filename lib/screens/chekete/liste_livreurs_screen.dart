@@ -5,7 +5,6 @@ import '../../services/supabase_service.dart';
 import '../../Backend/notification_triggers.dart';
 import 'chat_screen.dart';
 import 'profil_public_livreur_screen.dart';
-import '../../services/supabase_service.dart';
 
 class Livreur {
   final String id;
@@ -66,7 +65,8 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
 
   Future<void> _chargerLivreursReal() async {
     try {
-      final list = await SupabaseService.fetchLivreurs();
+      // fetchLivreursAvecCapacites() : jointure manuelle profiles + capacites_acteurs
+      final list = await SupabaseService.fetchLivreursAvecCapacites();
       final List<Livreur> loaded = [];
       for (int i = 0; i < list.length; i++) {
         final profile = list[i];
@@ -82,11 +82,11 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
         final disponible = profile['is_active'] as bool? ?? true;
         final quartier = profile['city'] as String? ?? 'Ouagadougou';
 
-        // Generer coordonnées reparties
-        final latOffset = ((i + 1) * 0.007) * (i % 2 == 0 ? 1 : -1);
-        final lngOffset = ((i + 1) * 0.009) * (i % 2 == 0 ? -1 : 1);
-        final double latitude = 12.355 + latOffset;
-        final double longitude = -1.527 + lngOffset;
+        // Coordonnées GPS réelles — fallback centre Ouagadougou si null
+        final double latitude =
+            (profile['latitude'] as num?)?.toDouble() ?? 12.3714;
+        final double longitude =
+            (profile['longitude'] as num?)?.toDouble() ?? -1.5197;
 
         loaded.add(
           Livreur(
@@ -95,11 +95,11 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
             email: profile['email'] as String? ?? 'livreur@godeliver.com',
             telephone: profile['phone'] as String? ?? 'Non renseigné',
             biographie: biographie,
-            noteClients: 4.5 + (i % 5) * 0.1,
-            noteApp: 4.2 + (i % 5) * 0.1,
-            tauxSatisfaction: 85.0 + (i % 10),
-            totalLivraisons: 10 + i * 5,
-            distanceTotale: 100.0 + i * 15,
+            noteClients: (profile['note_moyenne'] as num?)?.toDouble() ?? 0.0,
+            noteApp: (profile['note_moyenne'] as num?)?.toDouble() ?? 0.0,
+            tauxSatisfaction: 0.0,
+            totalLivraisons: (profile['nombre_missions'] as int?) ?? 0,
+            distanceTotale: 0.0,
             disponible: disponible,
             zone: quartier,
             latitude: latitude,
@@ -119,7 +119,7 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
         });
       }
     } catch (e) {
-      print('Erreur chargement livreurs reels: $e');
+      debugPrint('Erreur chargement livreurs reels: $e');
     }
   }
 

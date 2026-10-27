@@ -1,8 +1,8 @@
 import 'dart:math';
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:printing/printing.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:screenshot/screenshot.dart';
@@ -11,8 +11,13 @@ import 'package:share_plus/share_plus.dart';
 // ─── Modèle Reçu ─────────────────────────────────────────────────────────────
 class ReceiptData {
   final String numeroCommande;
+  /// Code de collecte (généré par le serveur) : présenté à la boutique
+  /// par le livreur, ou par l'acheteur en cas de retrait en boutique.
   final String codePIN;
+  /// Code de livraison (généré par le serveur) : l'acheteur le donne au
+  /// livreur à la remise. Vide en cas de retrait en boutique.
   final String codeReception;
+  final bool retraitEnBoutique;
   final DateTime heuresPaiement;
   final String acheteurNom;
   final String acheteurTel;
@@ -30,6 +35,7 @@ class ReceiptData {
     required this.numeroCommande,
     required this.codePIN,
     this.codeReception = '',
+    this.retraitEnBoutique = false,
     required this.heuresPaiement,
     required this.acheteurNom,
     required this.acheteurTel,
@@ -44,19 +50,22 @@ class ReceiptData {
     required this.total,
   });
 
-  // Générer un numéro de commande unique
+  // ⚠️ Les codes et numéros sont désormais générés par le SERVEUR
+  // (SupabaseService.codesCommande). Ces générateurs locaux ne doivent plus
+  // être utilisés : un code fabriqué dans l'app n'est pas sûr.
+  @Deprecated('Utiliser SupabaseService.codesCommande()')
   static String genererNumero() {
     final now = DateTime.now();
     final rand = Random().nextInt(9999).toString().padLeft(4, '0');
     return 'GD-${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}-$rand';
   }
 
-  // Générer un code PIN à 5 chiffres (Code récupération boutique)
+  @Deprecated('Utiliser SupabaseService.codesCommande()')
   static String genererPIN() {
     return (10000 + Random().nextInt(90000)).toString();
   }
 
-  // Générer un code de réception à 7 caractères alphanumériques (Code réception acheteur)
+  @Deprecated('Utiliser SupabaseService.codesCommande()')
   static String genererCodeReception() {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     final rand = Random();
@@ -158,9 +167,8 @@ class _ReceiptScreenState extends State<ReceiptScreen>
   }
 
   void _copierReception() {
-    final code = widget.data.codeReception.isNotEmpty
-        ? widget.data.codeReception
-        : widget.data.codePIN;
+    final code = widget.data.codeReception;
+    if (code.isEmpty) return;
     Clipboard.setData(ClipboardData(text: code));
     setState(() => _copiedReception = true);
     Future.delayed(const Duration(seconds: 2), () {
@@ -169,6 +177,7 @@ class _ReceiptScreenState extends State<ReceiptScreen>
   }
 
   void _copierPin() {
+    if (widget.data.codePIN.isEmpty) return;
     Clipboard.setData(ClipboardData(text: widget.data.codePIN));
     setState(() => _copiedPin = true);
     Future.delayed(const Duration(seconds: 2), () {
@@ -188,7 +197,7 @@ class _ReceiptScreenState extends State<ReceiptScreen>
           onPressed: () => Navigator.pop(context),
         ),
         title: const Text(
-          'Reçu de paiement',
+          'Reçu de commande',
           style: TextStyle(
             color: _dark,
             fontWeight: FontWeight.bold,
@@ -253,7 +262,7 @@ class _ReceiptScreenState extends State<ReceiptScreen>
                     ),
                     const SizedBox(height: 10),
                     const Text(
-                      'Paiement confirmé !',
+                      'Commande confirmée !',
                       style: TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.bold,
@@ -322,9 +331,18 @@ class _ReceiptScreenState extends State<ReceiptScreen>
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Présentez ce QR Code + code de récupération à la boutique',
+                    widget.data.retraitEnBoutique
+                        ? 'Présentez ce QR Code et votre code de retrait à la boutique'
+                        : 'Le QR Code identifie la commande. Vos codes restent privés.',
                     style: TextStyle(fontSize: 11, color: _grey),
                   ),
+                  if (forCapture) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      'Les codes de sécurité ne figurent pas sur l\'image partagée.',
+                      style: TextStyle(fontSize: 10, color: _grey, fontStyle: FontStyle.italic),
+                    ),
+                  ],
                   const SizedBox(height: 12),
 
                   // ── Numéro de commande ──
@@ -375,21 +393,27 @@ class _ReceiptScreenState extends State<ReceiptScreen>
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(color: Colors.grey.shade200),
                               ),
-                              child: CustomPaint(
-                                size: const Size(120, 120),
-                                painter: _QRPainter(
-                                  data:
-                                      '${widget.data.numeroCommande}|'
-                                      '${widget.data.codePIN}|'
-                                      '${widget.data.codeReception}|'
-                                      '${widget.data.acheteurNom}|'
-                                      '${widget.data.livreurNom}',
+                              // qr_flutter : QR conforme à la norme, lisible par
+                              // n'importe quel scanner. Ne contient que le n° de commande.
+                              child: QrImageView(
+                                data: widget.data.numeroCommande,
+                                version: QrVersions.auto,
+                                size: 120,
+                                padding: EdgeInsets.zero,
+                                backgroundColor: Colors.white,
+                                eyeStyle: const QrEyeStyle(
+                                  eyeShape: QrEyeShape.square,
+                                  color: _dark,
+                                ),
+                                dataModuleStyle: const QrDataModuleStyle(
+                                  dataModuleShape: QrDataModuleShape.square,
+                                  color: _dark,
                                 ),
                               ),
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              'Scanner par la boutique / livreur',
+                              'N° de commande',
                               textAlign: TextAlign.center,
                               style: TextStyle(fontSize: 10, color: _grey),
                             ),
@@ -416,8 +440,8 @@ class _ReceiptScreenState extends State<ReceiptScreen>
                               ),
                               child: Column(
                                 children: [
-                                  const Text(
-                                    'Code Récupération Colis',
+                                  Text(
+                                    widget.data.retraitEnBoutique ? 'Code de retrait' : 'Code de collecte',
                                     textAlign: TextAlign.center,
                                     style: TextStyle(
                                       fontSize: 10,
@@ -427,9 +451,11 @@ class _ReceiptScreenState extends State<ReceiptScreen>
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
-                                    _pinVisible
-                                        ? widget.data.codePIN
-                                        : '•••••',
+                                    widget.data.codePIN.isEmpty
+                                        ? '—'
+                                        : (_pinVisible && !forCapture
+                                            ? widget.data.codePIN
+                                            : '•••••••'),
                                     style: TextStyle(
                                       fontSize: 17,
                                       fontWeight: FontWeight.bold,
@@ -467,8 +493,10 @@ class _ReceiptScreenState extends State<ReceiptScreen>
                                     ],
                                   ),
                                   const SizedBox(height: 4),
-                                  const Text(
-                                    'À montrer à la vendeuse / boutique',
+                                  Text(
+                                    widget.data.retraitEnBoutique
+                                        ? 'À présenter à la caisse de la boutique'
+                                        : 'Le livreur le présente à la boutique',
                                     textAlign: TextAlign.center,
                                     style: TextStyle(fontSize: 8.5, color: Color(0xFF6366F1), fontWeight: FontWeight.w500),
                                   ),
@@ -476,9 +504,10 @@ class _ReceiptScreenState extends State<ReceiptScreen>
                               ),
                             ),
 
+                            if (!widget.data.retraitEnBoutique) ...[
                             const SizedBox(height: 10),
 
-                            // 2. Code Réception Acheteur (7 caractères)
+                            // 2. Code de livraison (7 chiffres, généré par le serveur)
                             Container(
                               padding: const EdgeInsets.all(10),
                               decoration: BoxDecoration(
@@ -491,7 +520,7 @@ class _ReceiptScreenState extends State<ReceiptScreen>
                               child: Column(
                                 children: [
                                   const Text(
-                                    'Code Réception Colis',
+                                    'Code de livraison',
                                     textAlign: TextAlign.center,
                                     style: TextStyle(
                                       fontSize: 10,
@@ -501,11 +530,11 @@ class _ReceiptScreenState extends State<ReceiptScreen>
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
-                                    _receptionVisible
-                                        ? (widget.data.codeReception.isNotEmpty
+                                    widget.data.codeReception.isEmpty
+                                        ? '—'
+                                        : (_receptionVisible && !forCapture
                                             ? widget.data.codeReception
-                                            : widget.data.codePIN)
-                                        : '•••••••',
+                                            : '•••••••'),
                                     style: TextStyle(
                                       fontSize: 16,
                                       fontWeight: FontWeight.bold,
@@ -544,13 +573,22 @@ class _ReceiptScreenState extends State<ReceiptScreen>
                                   ),
                                   const SizedBox(height: 4),
                                   const Text(
-                                    'À donner au livreur à la livraison',
+                                    'À donner au livreur, uniquement à la remise',
                                     textAlign: TextAlign.center,
                                     style: TextStyle(fontSize: 8.5, color: Color(0xFF047857), fontWeight: FontWeight.w500),
                                   ),
                                 ],
                               ),
                             ),
+                            ],
+                            if (widget.data.codePIN.isEmpty) ...[
+                              const SizedBox(height: 8),
+                              Text(
+                                'Codes en cours de préparation : retrouvez-les dans « Suivi des achats ».',
+                                style: TextStyle(fontSize: 9.5, color: _grey),
+                                textAlign: TextAlign.center,
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -714,8 +752,10 @@ class _ReceiptScreenState extends State<ReceiptScreen>
                         size: 16,
                       ),
                       const SizedBox(width: 6),
-                      const Text(
-                        'Comment récupérer votre commande ?',
+                      Text(
+                        widget.data.retraitEnBoutique
+                            ? 'Comment récupérer votre commande ?'
+                            : 'Comment se passe la livraison ?',
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 13,
@@ -725,28 +765,17 @@ class _ReceiptScreenState extends State<ReceiptScreen>
                     ],
                   ),
                   const SizedBox(height: 10),
-                  _etape(
-                    '1',
-                    'Le livreur se rend à la boutique '
-                        '${widget.data.boutique}',
-                  ),
-                  _etape(
-                    '2',
-                    'Le livreur présente son code de récupération à la boutique',
-                  ),
-                  _etape(
-                    '3',
-                    'La boutique vérifie et remet le colis au livreur',
-                  ),
-                  _etape(
-                    '4',
-                    'Le livreur se rend à : '
-                        '${widget.data.adresseLivraison}',
-                  ),
-                  _etape(
-                    '5',
-                    'Vous donnez votre code de réception à 7 caractères au livreur pour valider',
-                  ),
+                  if (widget.data.retraitEnBoutique) ...[
+                    _etape('1', 'Rendez-vous à la boutique ${widget.data.boutique}'),
+                    _etape('2', 'Présentez votre code de retrait (et le QR Code) à la caisse'),
+                    _etape('3', 'La boutique vérifie et vous remet votre commande'),
+                  ] else ...[
+                    _etape('1', 'Le livreur se rend à la boutique ${widget.data.boutique}'),
+                    _etape('2', 'Il présente le code de collecte à la boutique'),
+                    _etape('3', 'La boutique vérifie et lui remet le colis'),
+                    _etape('4', 'Le livreur se rend à : ${widget.data.adresseLivraison}'),
+                    _etape('5', 'Vous lui donnez votre code de livraison à 7 chiffres, uniquement à la remise du colis'),
+                  ],
                 ],
               ),
             ),
@@ -893,7 +922,7 @@ class _ReceiptScreenState extends State<ReceiptScreen>
             ),
             const SizedBox(height: 8),
             Text(
-              'Ce reçu est valable comme preuve de paiement.',
+              'Ce reçu récapitule votre commande et son mode de paiement.',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 10, color: _grey),
             ),
@@ -1001,18 +1030,107 @@ class _ReceiptScreenState extends State<ReceiptScreen>
     }
   }
 
+  /// Format monétaire compatible avec la police standard du PDF
+  /// (l'espace insécable fine de _fmt n'y existe pas).
+  String _fmtPdf(num n) {
+    final str = n.toInt().toString();
+    final b = StringBuffer();
+    final m = str.length % 3;
+    for (int i = 0; i < str.length; i++) {
+      if (i != 0 && (i - m) % 3 == 0) b.write(' ');
+      b.write(str[i]);
+    }
+    return '${b.toString()} FCFA';
+  }
+
   Future<Uint8List> _genererPDF() async {
     final pdf = pw.Document();
     final d = widget.data;
+    const bleu = PdfColor.fromInt(0xFF2196F3);
+    const gris = PdfColor.fromInt(0xFF6B7280);
+
+    pw.Widget ligne(String label, String valeur, {bool gras = false}) => pw.Padding(
+          padding: const pw.EdgeInsets.symmetric(vertical: 2),
+          child: pw.Row(
+            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+            children: [
+              pw.Text(label, style: pw.TextStyle(color: gras ? PdfColors.black : gris,
+                  fontWeight: gras ? pw.FontWeight.bold : pw.FontWeight.normal)),
+              pw.Text(valeur, style: pw.TextStyle(
+                  fontWeight: gras ? pw.FontWeight.bold : pw.FontWeight.normal,
+                  color: gras ? bleu : PdfColors.black)),
+            ],
+          ),
+        );
+
+    pw.Widget cellule(String t, {bool entete = false, pw.TextAlign align = pw.TextAlign.left}) =>
+        pw.Padding(
+          padding: const pw.EdgeInsets.all(5),
+          child: pw.Text(t, textAlign: align,
+              style: pw.TextStyle(fontWeight: entete ? pw.FontWeight.bold : pw.FontWeight.normal)),
+        );
 
     pdf.addPage(
       pw.Page(
         pageFormat: PdfPageFormat.a4,
-        build: (pw.Context context) {
-          return pw.Center(
-            child: pw.Text('Reçu de paiement ${d.numeroCommande}'),
-          );
-        },
+        margin: const pw.EdgeInsets.all(32),
+        build: (pw.Context context) => pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Text('GoDeliver', style: pw.TextStyle(fontSize: 24, fontWeight: pw.FontWeight.bold, color: bleu)),
+            pw.Text('Reçu de commande', style: const pw.TextStyle(fontSize: 14, color: gris)),
+            pw.SizedBox(height: 16),
+            ligne('N° de commande', d.numeroCommande, gras: true),
+            ligne('Date', _formatDate(d.heuresPaiement)),
+            ligne('Mode de réception', d.retraitEnBoutique ? 'Retrait en boutique' : 'Livraison'),
+            ligne('Mode de paiement', d.modePaiement),
+            pw.Divider(),
+            ligne('Acheteur', d.acheteurNom),
+            ligne('Téléphone', d.acheteurTel),
+            ligne('Boutique', d.boutique),
+            if (!d.retraitEnBoutique) ligne('Livreur', d.livreurNom),
+            ligne(d.retraitEnBoutique ? 'Adresse de la boutique' : 'Adresse de livraison', d.adresseLivraison),
+            pw.SizedBox(height: 16),
+            pw.Table(
+              border: pw.TableBorder.all(color: PdfColors.grey300),
+              columnWidths: const {
+                0: pw.FlexColumnWidth(4),
+                1: pw.FlexColumnWidth(1),
+                2: pw.FlexColumnWidth(2),
+                3: pw.FlexColumnWidth(2),
+              },
+              children: [
+                pw.TableRow(
+                  decoration: const pw.BoxDecoration(color: PdfColors.grey200),
+                  children: [
+                    cellule('Article', entete: true),
+                    cellule('Qté', entete: true, align: pw.TextAlign.center),
+                    cellule('Prix', entete: true, align: pw.TextAlign.right),
+                    cellule('Total', entete: true, align: pw.TextAlign.right),
+                  ],
+                ),
+                ...d.articles.map((a) => pw.TableRow(children: [
+                      cellule(a.detail.isNotEmpty ? '${a.nom}\n${a.detail}' : a.nom),
+                      cellule('${a.quantite}', align: pw.TextAlign.center),
+                      cellule(_fmtPdf(a.prix), align: pw.TextAlign.right),
+                      cellule(_fmtPdf(a.prix * a.quantite), align: pw.TextAlign.right),
+                    ])),
+              ],
+            ),
+            pw.SizedBox(height: 12),
+            ligne('Sous-total', _fmtPdf(d.sousTotal)),
+            if (d.remise > 0) ligne('Remise', '- ${_fmtPdf(d.remise)}'),
+            ligne('Frais de livraison', d.retraitEnBoutique ? '0 FCFA' : _fmtPdf(d.fraisLivraison)),
+            pw.Divider(),
+            ligne('Total', _fmtPdf(d.total), gras: true),
+            pw.Spacer(),
+            pw.Text(
+              'Pour votre sécurité, les codes de collecte et de livraison ne figurent pas '
+              'sur ce document. Consultez-les dans l\'application GoDeliver.',
+              style: const pw.TextStyle(fontSize: 9, color: gris),
+            ),
+          ],
+        ),
       ),
     );
 
@@ -1156,257 +1274,3 @@ class _ReceiptScreenState extends State<ReceiptScreen>
     ),
   );
 }
-
-// ─── VÉRITABLE GÉNÉRATEUR DE QR CODE SCANNABLE (ISO/IEC 18004 Compliant) ─────
-class _QRPainter extends CustomPainter {
-  final String data;
-  const _QRPainter({required this.data});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    // Canvas dimensions & scaling
-    final matrix = _generateQRMatrix(data);
-    final int dimension = matrix.length; // 29x29 pour Version 3
-    final double cell = size.width / dimension;
-
-    final darkPaint = Paint()..color = const Color(0xFF1A1A2E);
-    final lightPaint = Paint()..color = Colors.white;
-
-    // Fond blanc
-    canvas.drawRect(
-      Rect.fromLTWH(0, 0, size.width, size.height),
-      lightPaint,
-    );
-
-    // Dessin des modules du QR Code
-    for (int r = 0; r < dimension; r++) {
-      for (int c = 0; c < dimension; c++) {
-        if (matrix[r][c]) {
-          canvas.drawRect(
-            Rect.fromLTWH(c * cell, r * cell, cell + 0.3, cell + 0.3),
-            darkPaint,
-          );
-        }
-      }
-    }
-  }
-
-  // ── Moteur QR Code (Version 3: 29x29, 55 Data Bytes, 15 EC Bytes) ───────────
-  static List<List<bool>> _generateQRMatrix(String text) {
-    const int version = 3;
-    const int dim = 29; // 17 + 4*version = 29
-    const int numDataBytes = 55;
-    const int numECBytes = 15;
-    const int totalBytes = numDataBytes + numECBytes; // 70 bytes
-
-    // 1. Initialiser la matrice et la carte des modules réservés
-    final grid = List.generate(dim, (_) => List.filled(dim, false));
-    final reserved = List.generate(dim, (_) => List.filled(dim, false));
-
-    void markReserved(int r, int c, bool val) {
-      grid[r][c] = val;
-      reserved[r][c] = true;
-    }
-
-    // 2. Patterns de détection des coins (Finder Patterns 7x7)
-    void drawFinder(int top, int left) {
-      for (int r = 0; r < 7; r++) {
-        for (int c = 0; c < 7; c++) {
-          bool isDark = (r == 0 || r == 6 || c == 0 || c == 6) ||
-              (r >= 2 && r <= 4 && c >= 2 && c <= 4);
-          markReserved(top + r, left + c, isDark);
-        }
-      }
-      // Zone de séparation autour des finder patterns (1 module blanc)
-      for (int r = -1; r <= 7; r++) {
-        for (int c = -1; c <= 7; c++) {
-          final nr = top + r;
-          final nc = left + c;
-          if (nr >= 0 && nr < dim && nc >= 0 && nc < dim) {
-            reserved[nr][nc] = true;
-          }
-        }
-      }
-    }
-
-    drawFinder(0, 0);
-    drawFinder(0, dim - 7);
-    drawFinder(dim - 7, 0);
-
-    // 3. Pattern d'alignement (5x5 centré à (22, 22) pour Version 3)
-    void drawAlignment(int top, int left) {
-      for (int r = 0; r < 5; r++) {
-        for (int c = 0; c < 5; c++) {
-          bool isDark = (r == 0 || r == 4 || c == 0 || c == 4) || (r == 2 && c == 2);
-          markReserved(top + r, left + c, isDark);
-        }
-      }
-    }
-    drawAlignment(20, 20);
-
-    // 4. Lignes de synchronisation (Timing Patterns à la ligne 6 et colonne 6)
-    for (int i = 0; i < dim; i++) {
-      if (!reserved[6][i]) markReserved(6, i, i % 2 == 0);
-      if (!reserved[i][6]) markReserved(i, 6, i % 2 == 0);
-    }
-
-    // 5. Module sombre réservé (Dark Module)
-    markReserved(dim - 8, 8, true);
-
-    // 6. Zone d'information de format réservée (Format Info Area)
-    for (int i = 0; i < 9; i++) {
-      if (i < dim) {
-        reserved[8][i] = true;
-        reserved[i][8] = true;
-      }
-    }
-    for (int i = 0; i < 8; i++) {
-      reserved[8][dim - 1 - i] = true;
-      reserved[dim - 1 - i][8] = true;
-    }
-
-    // 7. Encodage du Bitstream de données (Mode Byte + Longueur + Chaine + Fin)
-    final dataBytes = List<int>.filled(numDataBytes, 0);
-    final textBytes = utf8.encode(text);
-    final textLen = textBytes.length.clamp(0, numDataBytes - 3);
-
-    // Header Byte Mode (0x4) + Longueur
-    final bitBuffer = <int>[];
-    void addBits(int val, int count) {
-      for (int i = count - 1; i >= 0; i--) {
-        bitBuffer.add((val >> i) & 1);
-      }
-    }
-
-    addBits(0x4, 4); // Mode Octet (Byte Mode)
-    addBits(textLen, 8); // Longueur sur 8 bits
-    for (int i = 0; i < textLen; i++) {
-      addBits(textBytes[i], 8);
-    }
-    addBits(0, 4); // Séparateur de fin
-
-    // Convertir les bits en octets et remplir les octets de rembourrage (0xEC, 0x11)
-    int byteIdx = 0;
-    for (int i = 0; i < bitBuffer.length && byteIdx < numDataBytes; i += 8) {
-      int val = 0;
-      for (int b = 0; b < 8 && (i + b) < bitBuffer.length; b++) {
-        val = (val << 1) | bitBuffer[i + b];
-      }
-      dataBytes[byteIdx++] = val;
-    }
-
-    final padBytes = [0xEC, 0x11];
-    int padToggle = 0;
-    while (byteIdx < numDataBytes) {
-      dataBytes[byteIdx++] = padBytes[padToggle];
-      padToggle = 1 - padToggle;
-    }
-
-    // 8. Calcul de la correction d'erreur Reed-Solomon GF(256)
-    final ecBytes = _calculateReedSolomon(dataBytes, numECBytes);
-    final allCodewords = [...dataBytes, ...ecBytes];
-
-    // 9. Placer les bits dans la matrice en zigzag (de droite à gauche)
-    final allBits = <bool>[];
-    for (final cb in allCodewords) {
-      for (int i = 7; i >= 0; i--) {
-        allBits.add(((cb >> i) & 1) == 1);
-      }
-    }
-
-    int bitPos = 0;
-    int col = dim - 1;
-    bool upward = true;
-
-    while (col > 0) {
-      if (col == 6) col--; // Sauter la ligne de synchronisation verticale
-
-      final c1 = col;
-      final c2 = col - 1;
-
-      final rows = upward
-          ? List.generate(dim, (i) => dim - 1 - i)
-          : List.generate(dim, (i) => i);
-
-      for (final r in rows) {
-        for (final c in [c1, c2]) {
-          if (!reserved[r][c]) {
-            bool val = bitPos < allBits.length ? allBits[bitPos++] : false;
-            // Appliquer le masque de format 0 : (r + c) % 2 == 0
-            if ((r + c) % 2 == 0) val = !val;
-            grid[r][c] = val;
-          }
-        }
-      }
-
-      upward = !upward;
-      col -= 2;
-    }
-
-    // 10. Ecrire l'Information de Format (Masque 0, Correction L = 0x77C4 XOR 0x5412 = 0x23D6)
-    const int formatInfo = 0x23D6;
-    for (int i = 0; i < 15; i++) {
-      final bool bit = ((formatInfo >> i) & 1) == 1;
-
-      // Vertical 1 (en haut à gauche)
-      int r = i < 6 ? i : (i < 8 ? i + 1 : i - 8 + dim - 7);
-      int c = 8;
-      if (r < dim) grid[r][c] = bit;
-
-      // Horizontal (en haut et en bas)
-      r = 8;
-      c = i < 8 ? dim - 1 - i : (i == 8 ? 7 : 14 - i);
-      if (c < dim) grid[r][c] = bit;
-    }
-
-    return grid;
-  }
-
-  // ── Arithmétique GF(256) pour Reed-Solomon QR Code ────────────────────────
-  static List<int> _calculateReedSolomon(List<int> data, int ecCount) {
-    final expTable = List<int>.filled(512, 0);
-    final logTable = List<int>.filled(256, 0);
-
-    int val = 1;
-    for (int i = 0; i < 255; i++) {
-      expTable[i] = val;
-      expTable[i + 255] = val;
-      logTable[val] = i;
-      val <<= 1;
-      if ((val & 0x100) != 0) val ^= 0x11D;
-    }
-
-    int gfMul(int x, int y) {
-      if (x == 0 || y == 0) return 0;
-      return expTable[logTable[x] + logTable[y]];
-    }
-
-    // Polynôme générateur pour 15 octets EC
-    List<int> gen = [1];
-    for (int i = 0; i < ecCount; i++) {
-      final nextGen = List<int>.filled(gen.length + 1, 0);
-      final factor = expTable[i];
-      for (int j = 0; j < gen.length; j++) {
-        nextGen[j] ^= gfMul(gen[j], factor);
-        nextGen[j + 1] ^= gen[j];
-      }
-      gen = nextGen;
-    }
-
-    // Division polynomiale
-    final result = List<int>.filled(ecCount, 0);
-    for (final b in data) {
-      final coef = b ^ result[0];
-      for (int i = 0; i < ecCount - 1; i++) {
-        result[i] = result[i + 1] ^ gfMul(gen[gen.length - 2 - i], coef);
-      }
-      result[ecCount - 1] = gfMul(gen[0], coef);
-    }
-
-    return result;
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter old) => false;
-}
-

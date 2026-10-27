@@ -364,6 +364,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             _buildGalerieArticlesView(isDesktop)
           else if (title == 'Documents')
             _buildDocumentsView(isDesktop)
+          else if (title == 'Permis Chauffeurs')
+            buildPermisTab()   // avant : menu présent mais écran jamais affiché
           else if (title == 'Boutiques')
             _buildBoutiquesView(isDesktop)
           else if (title == 'Annonces Promo')
@@ -411,6 +413,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   Future<List<Map<String, dynamic>>>? _permisFuture;
   String _galerieSearchQuery = '';
   String _documentsSearchQuery = '';
+  // Onglet Documents : 'en_attente' | 'refuse' | 'valide' | 'tous'
+  String _documentsFiltre = 'en_attente';
 
   String? _productImageUrl(Map<String, dynamic> product) {
     final url = product['image_url'] ?? product['photo_url'];
@@ -481,6 +485,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
     final role = user['role']?.toString() ?? '';
     if (role == 'livreur') {
+      add('Pièce d\'identité', user['document_type']);
       for (final v in _userVehicles(user)) {
         add('Type véhicule', v['type']);
         add('Immatriculation', v['license_plate']);
