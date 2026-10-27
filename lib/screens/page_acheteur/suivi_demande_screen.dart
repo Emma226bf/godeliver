@@ -59,6 +59,10 @@ class _SuiviDemandeScreenState extends State<SuiviDemandeScreen> {
   bool _collecteCopie   = false;
   bool _codeVisible = false;
   bool _codeCopie   = false;
+  Timer? _timerPaiement;
+  DateTime? _deadlinePaiement;
+  int _secondesRestantes = 0;
+  bool _annulationEnCours = false;
 
   IconData get _iconeType {
     switch (widget.demande.typeService) {
