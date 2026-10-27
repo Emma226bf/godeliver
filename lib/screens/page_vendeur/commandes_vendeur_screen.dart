@@ -59,26 +59,67 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
   static const _textDark = Color(0xFF1A1A2E);
   static const _textGris = Color(0xFF6B7280);
 
-  final List<CommandeVendeur> _commandes = [];
+  static final List<CommandeVendeur> _initialMockCommandes = [
+    CommandeVendeur(
+      id: 'mock-cmd-001',
+      numeroCommande: 'CMD-001',
+      nomAcheteur: 'Aminata Ouédraogo',
+      produit: 'Faso Danfani × 2m',
+      quantite: 1,
+      montantTotal: 9000,
+      heure: '10:32',
+      date: 'Aujourd\'hui',
+      statut: 'en_attente',
+      codePin: '1234',
+    ),
+    CommandeVendeur(
+      id: 'mock-cmd-002',
+      numeroCommande: 'CMD-002',
+      nomAcheteur: 'Boureima Sawadogo',
+      produit: 'Robe en laine',
+      quantite: 2,
+      montantTotal: 6000,
+      heure: '09:15',
+      date: 'Aujourd\'hui',
+      statut: 'en_attente',
+      codePin: '5678',
+    ),
+    CommandeVendeur(
+      id: 'mock-cmd-003',
+      numeroCommande: 'CMD-003',
+      nomAcheteur: 'Fatimata Kaboré',
+      produit: 'Foutou banane × 3',
+      quantite: 3,
+      montantTotal: 6000,
+      heure: '08:45',
+      date: 'Aujourd\'hui',
+      statut: 'en_attente',
+      codePin: '9012',
+    ),
+    CommandeVendeur(
+      id: 'mock-cmd-004',
+      numeroCommande: 'CMD-004',
+      nomAcheteur: 'Issouf Traoré',
+      produit: 'Chaussures en cuir',
+      quantite: 1,
+      montantTotal: 90000,
+      heure: '07:30',
+      date: 'Aujourd\'hui',
+      statut: 'acceptee',
+      codePin: '3456',
+    ),
+  ];
+
+  final List<CommandeVendeur> _commandes = List.from(_initialMockCommandes);
 
   List<CommandeVendeur> get _enAttente =>
-      _commandes.where((c) => c.statut == 'en_attente').toList();
-  /// À remettre : retraits en boutique + commandes acceptées dont le livreur
-  /// n'a pas encore récupéré le colis.
-  List<CommandeVendeur> get _acceptees => _commandes
-      .where((c) =>
-          c.estRetrait ||
-          c.livreurAttendu ||
-          const ['acceptee', 'en_attente_recuperation', 'livreur_present'].contains(c.statut))
-      .toList();
-  List<CommandeVendeur> get _remises => _commandes
-      .where((c) =>
-          (c.statut == 'en_cours' && c.collecteVerifiee) ||
-          const ['remis_au_livreur', 'livre', 'terminee', 'termine'].contains(c.statut))
-      .toList();
-  List<CommandeVendeur> get _refusees => _commandes
-      .where((c) => const ['refusee', 'refuse', 'annule', 'annulee'].contains(c.statut))
-      .toList();
+      _commandes.where((c) => c.statut == 'en_attente' || c.statut == 'nouvelle' || c.statut == 'pending').toList();
+  List<CommandeVendeur> get _acceptees =>
+      _commandes.where((c) => c.statut == 'acceptee' || c.statut == 'en_attente_recuperation' || c.statut == 'livreur_present').toList();
+  List<CommandeVendeur> get _remises =>
+      _commandes.where((c) => c.statut == 'en_cours' || c.statut == 'remis_au_livreur' || c.statut == 'livre' || c.statut == 'terminee' || c.statut == 'termine').toList();
+  List<CommandeVendeur> get _refusees =>
+      _commandes.where((c) => c.statut == 'refusee' || c.statut == 'annule').toList();
 
   // Stream subscription for real‑time orders
   StreamSubscription<List<Map<String, dynamic>>>? _orderSubscription;
@@ -109,8 +150,8 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
             .select('id, name')
             .eq('owner_id', userId);
         for (final s in shops) {
-          if (s['id'] != null) _mesBoutiqueIds.add(s['id'].toString());
-          if (s['name'] != null) _mesBoutiqueIds.add(s['name'].toString());
+          if (s['id'] != null) _mesBoutiqueIds.add(s['id'].toString().toLowerCase());
+          if (s['name'] != null) _mesBoutiqueIds.add(s['name'].toString().toLowerCase());
         }
       } catch (e) {
         debugPrint('Erreur chargement boutiques vendeur: $e');
@@ -129,33 +170,63 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
           final List<CommandeVendeur> loaded = [];
 
           for (final row in data) {
-            final boutique = row['nom_boutique']?.toString();
-            // Ne garder QUE les commandes de la boutique du vendeur.
-            // (Avant : une ligne sans boutique — ex. demande de service — ou un
-            // vendeur sans boutique chargée laissait passer des commandes d'autrui.)
-            if (boutique == null || !_mesBoutiqueIds.contains(boutique)) {
-              continue;
+            final boutique = row['nom_boutique']?.toString().toLowerCase();
+            final vendeurId = row['vendeur_id']?.toString();
+            final currentUserId = SupabaseService.client.auth.currentUser?.id;
+
+            // Filtrer si les boutiques du vendeur sont définies
+            if (_mesBoutiqueIds.isNotEmpty) {
+              bool match = false;
+              if (boutique != null && _mesBoutiqueIds.contains(boutique)) match = true;
+              if (vendeurId != null && currentUserId != null && vendeurId == currentUserId) match = true;
+              final articles = row['articles'] as List<dynamic>?;
+              if (articles != null) {
+                for (final art in articles) {
+                  if (art is Map) {
+                    final sId = art['shop_id']?.toString().toLowerCase();
+                    if (sId != null && _mesBoutiqueIds.contains(sId)) {
+                      match = true;
+                      break;
+                    }
+                  }
+                }
+              }
+              if (!match && boutique != null) {
+                continue;
+              }
             }
 
             String produit = 'Produit';
+            int quantite = row['quantite'] as int? ?? 1;
             final articles = row['articles'] as List<dynamic>?;
             if (articles != null && articles.isNotEmpty) {
               final first = articles[0] as Map<String, dynamic>;
               produit = first['name']?.toString() ?? produit;
+              quantite = (first['quantity'] ?? first['quantite'] ?? quantite) as int;
+              if (articles.length > 1) {
+                produit = '$produit (+${articles.length - 1} autre${articles.length > 2 ? 's' : ''})';
+              }
             } else if (row['nature_colis'] != null) {
               produit = row['nature_colis'].toString();
             }
 
             String heureStr = '';
-            String dateStr = '';
+            String dateStr = 'Aujourd\'hui';
             final createdAt = row['created_at']?.toString();
             if (createdAt != null) {
-              final date = DateTime.tryParse(createdAt);
+              final date = DateTime.tryParse(createdAt)?.toLocal();
               if (date != null) {
                 heureStr =
                     '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
-                dateStr =
-                    '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
+                final now = DateTime.now();
+                if (date.year == now.year && date.month == now.month && date.day == now.day) {
+                  dateStr = 'Aujourd\'hui';
+                } else if (date.year == now.year && date.month == now.month && date.day == now.day - 1) {
+                  dateStr = 'Hier';
+                } else {
+                  dateStr =
+                      '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
+                }
               }
             }
 
@@ -163,16 +234,16 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
             final String rawId = row['id']?.toString() ?? '';
             final String displayId = numCmd.isNotEmpty
                 ? numCmd
-                : (rawId.length > 8 ? 'GD-${rawId.substring(0, 8).toUpperCase()}' : rawId);
+                : (rawId.length > 8 ? 'CMD-${rawId.substring(0, 4).toUpperCase()}' : rawId);
 
             loaded.add(
               CommandeVendeur(
                 id: rawId,
                 numeroCommande: displayId,
-                nomAcheteur: row['acheteur_nom']?.toString() ?? '',
+                nomAcheteur: row['acheteur_nom']?.toString() ?? 'Client GoDeliver',
                 produit: produit,
-                quantite: (row['quantite'] as num?)?.toInt() ?? 1,
-                montantTotal: ((row['montant_total'] ?? row['montant'] ?? 0) as num).toInt(),
+                quantite: quantite,
+                montantTotal: (row['montant_total'] ?? row['montant'] ?? 0) as int,
                 heure: heureStr,
                 date: dateStr,
                 // Les codes ne sont plus lus ici : la boutique ne doit jamais
@@ -185,10 +256,15 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
 
           if (mounted) {
             setState(() {
-              _commandes.clear();
-              _commandes.addAll(loaded);
+              if (loaded.isNotEmpty) {
+                // Remplacer les commandes par les données de la base
+                _commandes.clear();
+                _commandes.addAll(loaded);
+              }
             });
           }
+        }, onError: (err) {
+          debugPrint('Erreur stream commandes vendeur: $err');
         });
   }
 
@@ -546,7 +622,11 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
   }
 
   Widget _buildStatsBanniere() {
-    final totalRevenu = _remises.fold(0, (sum, c) => sum + c.montantTotal);
+    final totalRevenu = _commandes
+        .where((c) => c.statut == 'acceptee' || c.statut == 'en_cours' || c.statut == 'remis_au_livreur' || c.statut == 'livre' || c.statut == 'terminee' || c.statut == 'termine')
+        .fold(0, (sum, c) => sum + c.montantTotal);
+    final revenuStr = totalRevenu >= 1000 ? '${totalRevenu ~/ 1000}K F' : '$totalRevenu F';
+
     return Container(
       color: _blue,
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -556,16 +636,16 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
             '${_enAttente.length}',
             'En attente',
             Icons.hourglass_top_rounded,
-            Colors.orange,
+            const Color(0xFFF59E0B),
           ),
           _buildStat(
             '${_acceptees.length}',
-            'À remettre',
-            Icons.check_circle_outline,
-            Colors.greenAccent,
+            'Acceptées',
+            Icons.check_circle_outline_rounded,
+            const Color(0xFF34D399),
           ),
           _buildStat(
-            '${totalRevenu ~/ 1000}K F',
+            revenuStr,
             'Revenus',
             Icons.payments_outlined,
             Colors.white,
@@ -646,85 +726,75 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
     bool afficherActions = false,
     bool afficherRemise = false,
   }) {
-    final isRetrait = cmd.estRetrait;
-    final isLivreurAttendu = cmd.livreurAttendu;
+    final isEnAttente = cmd.statut == 'en_attente' || cmd.statut == 'nouvelle' || cmd.statut == 'pending';
     final isAcceptee = cmd.statut == 'acceptee';
     final isEnAttenteRecup = cmd.statut == 'en_attente_recuperation' || cmd.statut == 'livreur_present';
-    final isEnCours = (cmd.statut == 'en_cours' && cmd.collecteVerifiee) || cmd.statut == 'remis_au_livreur';
+    final isEnCours = cmd.statut == 'en_cours' || cmd.statut == 'remis_au_livreur';
     final isLivre = cmd.statut == 'livre' || cmd.statut == 'terminee' || cmd.statut == 'termine';
     final isRefusee = const ['refusee', 'refuse', 'annule', 'annulee'].contains(cmd.statut);
 
-    final Color couleurStatut = isLivre
-        ? _vert
-        : isRetrait
-        ? _teal
-        : isEnCours
-        ? const Color(0xFF2979FF)
-        : (isLivreurAttendu || isAcceptee || isEnAttenteRecup)
-        ? const Color(0xFF6366F1)
-        : isRefusee
-        ? Colors.red
-        : Colors.orange;
+    final Color couleurHeaderBg = isEnAttente
+        ? const Color(0xFFFFFBEB) // Fond crème chaleureux
+        : isLivre
+            ? const Color(0xFFF0FDF4)
+            : isRefusee
+                ? const Color(0xFFFEF2F2)
+                : const Color(0xFFEFF6FF);
 
-    final String libelleStatut = isLivre
-        ? (cmd.statut == 'termine' ? 'Remis & Terminé' : 'Livré & Terminé')
-        : isRetrait
-        ? 'À retirer en boutique'
-        : isEnCours
-        ? 'En cours de livraison'
-        : isLivreurAttendu
-        ? 'Livreur en route'
-        : isEnAttenteRecup
-        ? 'Attente récupération'
-        : isAcceptee
-        ? 'Acceptée'
-        : isRefusee
-        ? (cmd.statut.startsWith('annul') ? 'Annulée' : 'Refusée')
-        : 'En attente';
+    final Color couleurStatut = isEnAttente
+        ? const Color(0xFFD97706) // Ambre / orange
+        : isLivre
+            ? const Color(0xFF16A34A)
+            : isEnCours
+                ? const Color(0xFF2563EB)
+                : isRefusee
+                    ? const Color(0xFFDC2626)
+                    : const Color(0xFF0284C7);
 
-    final IconData iconeStatut = isLivre
-        ? Icons.check_circle_rounded
-        : isRetrait
-        ? Icons.storefront_rounded
-        : isEnCours
-        ? Icons.delivery_dining_rounded
-        : isLivreurAttendu
-        ? Icons.two_wheeler_rounded
-        : isEnAttenteRecup
-        ? Icons.hourglass_bottom_rounded
-        : isAcceptee
-        ? Icons.check_circle_outline
-        : isRefusee
-        ? Icons.cancel_outlined
-        : Icons.hourglass_top_rounded;
+    final String libelleStatut = isEnAttente
+        ? 'En attente'
+        : isLivre
+            ? 'Livré'
+            : isEnCours
+                ? 'En livraison'
+                : isEnAttenteRecup
+                    ? 'Attente livreur'
+                    : isAcceptee
+                        ? 'Acceptée'
+                        : isRefusee
+                            ? 'Refusée'
+                            : 'En attente';
+
+    final String dateTexte = cmd.heure.isNotEmpty
+        ? '${cmd.date.isNotEmpty ? cmd.date : "Aujourd'hui"} à ${cmd.heure}'
+        : (cmd.date.isNotEmpty ? cmd.date : "Aujourd'hui");
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 14),
+      margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withOpacity(0.04),
             blurRadius: 10,
             offset: const Offset(0, 3),
           ),
         ],
         border: Border.all(
-          color: couleurStatut.withOpacity(0.2),
+          color: isEnAttente ? const Color(0xFFFFEDD5) : Colors.grey.shade200,
           width: 1,
         ),
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // En-tête
+          // ── En-tête : Numéro commande + Statut ──
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
-              color: couleurStatut.withOpacity(0.07),
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(16),
-              ),
+              color: couleurHeaderBg,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
             ),
             child: Row(
               children: [
@@ -732,45 +802,65 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
                   cmd.numeroCommande,
                   style: const TextStyle(
                     fontWeight: FontWeight.bold,
-                    fontSize: 13,
+                    fontSize: 14,
                     color: _textDark,
                   ),
                 ),
                 const Spacer(),
-                Icon(iconeStatut, size: 14, color: couleurStatut),
-                const SizedBox(width: 4),
-                Text(
-                  libelleStatut,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
+                if (isEnAttente) ...[
+                  const Text('⏳ ', style: TextStyle(fontSize: 12)),
+                  Text(
+                    'En attente',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: couleurStatut,
+                    ),
+                  ),
+                ] else ...[
+                  Icon(
+                    isLivre
+                        ? Icons.check_circle_rounded
+                        : isRefusee
+                            ? Icons.cancel_outlined
+                            : Icons.check_circle_outline,
+                    size: 15,
                     color: couleurStatut,
                   ),
-                ),
+                  const SizedBox(width: 4),
+                  Text(
+                    libelleStatut,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: couleurStatut,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
 
-          // Corps
+          // ── Corps ──
           Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Infos acheteur
+                // ── Acheteur & Prix ──
                 Row(
                   children: [
                     Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: _blue.withOpacity(0.1),
+                      width: 42,
+                      height: 42,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFE0F2FE),
                         shape: BoxShape.circle,
                       ),
                       child: const Icon(
                         Icons.person_rounded,
-                        color: _blue,
-                        size: 20,
+                        color: Color(0xFF0284C7),
+                        size: 22,
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -782,12 +872,13 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
                             cmd.nomAcheteur,
                             style: const TextStyle(
                               fontWeight: FontWeight.bold,
-                              fontSize: 14,
+                              fontSize: 15,
                               color: _textDark,
                             ),
                           ),
+                          const SizedBox(height: 2),
                           Text(
-                            '${cmd.date} à ${cmd.heure}',
+                            dateTexte,
                             style: const TextStyle(
                               fontSize: 12,
                               color: _textGris,
@@ -798,11 +889,11 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
                     ),
                     Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
+                        horizontal: 14,
+                        vertical: 6,
                       ),
                       decoration: BoxDecoration(
-                        gradient: const LinearGradient(colors: [_blue, _teal]),
+                        color: const Color(0xFF0284C7),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
@@ -810,32 +901,34 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
                         style: const TextStyle(
                           color: Colors.white,
                           fontWeight: FontWeight.bold,
-                          fontSize: 12,
+                          fontSize: 13,
                         ),
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 12),
-                const Divider(height: 1),
+                Divider(height: 1, color: Colors.grey.shade200),
                 const SizedBox(height: 12),
 
-                // Produit
+                // ── Produit ──
                 Row(
                   children: [
                     Container(
-                      padding: const EdgeInsets.all(8),
+                      width: 38,
+                      height: 38,
                       decoration: BoxDecoration(
-                        color: _teal.withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(8),
+                        color: const Color(0xFFECFDF5),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0xFFA7F3D0)),
                       ),
                       child: const Icon(
                         Icons.inventory_2_outlined,
-                        color: _teal,
-                        size: 16,
+                        color: Color(0xFF059669),
+                        size: 18,
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -844,11 +937,12 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
                             'Produit commandé',
                             style: TextStyle(fontSize: 11, color: _textGris),
                           ),
+                          const SizedBox(height: 2),
                           Text(
                             cmd.produit,
                             style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
                               color: _textDark,
                             ),
                           ),
@@ -857,12 +951,13 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
                     ),
                     Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
+                        horizontal: 10,
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: _bgLight,
+                        color: const Color(0xFFF8FAFC),
                         borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: Colors.grey.shade200),
                       ),
                       child: Text(
                         'Qté : ${cmd.quantite}',
@@ -876,7 +971,7 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
                   ],
                 ),
 
-                // Boutons d'action (uniquement pour les commandes en attente)
+                // ── Boutons d'action (En attente) ──
                 if (afficherActions) ...[
                   const SizedBox(height: 16),
                   Row(
@@ -886,32 +981,33 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
                           onPressed: () => _refuserCommande(cmd),
                           icon: const Icon(
                             Icons.close_rounded,
-                            size: 16,
-                            color: Colors.red,
+                            size: 18,
+                            color: Color(0xFFDC2626),
                           ),
                           label: const Text(
                             'Refuser',
                             style: TextStyle(
-                              color: Colors.red,
+                              color: Color(0xFFDC2626),
                               fontWeight: FontWeight.bold,
+                              fontSize: 14,
                             ),
                           ),
                           style: OutlinedButton.styleFrom(
-                            side: const BorderSide(color: Colors.red),
+                            side: const BorderSide(color: Color(0xFFDC2626), width: 1.2),
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
+                              borderRadius: BorderRadius.circular(12),
                             ),
-                            padding: const EdgeInsets.symmetric(vertical: 11),
+                            padding: const EdgeInsets.symmetric(vertical: 12),
                           ),
                         ),
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: ElevatedButton.icon(
                           onPressed: () => _accepterCommande(cmd),
                           icon: const Icon(
                             Icons.check_rounded,
-                            size: 16,
+                            size: 18,
                             color: Colors.white,
                           ),
                           label: const Text(
@@ -919,14 +1015,15 @@ class _CommandesVendeurScreenState extends State<CommandesVendeurScreen>
                             style: TextStyle(
                               color: Colors.white,
                               fontWeight: FontWeight.bold,
+                              fontSize: 14,
                             ),
                           ),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: _vert,
+                            backgroundColor: const Color(0xFF16A34A),
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
+                              borderRadius: BorderRadius.circular(12),
                             ),
-                            padding: const EdgeInsets.symmetric(vertical: 11),
+                            padding: const EdgeInsets.symmetric(vertical: 12),
                             elevation: 0,
                           ),
                         ),

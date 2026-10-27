@@ -129,7 +129,7 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
       case TypeService.livraisonColis: return Icons.shopping_bag_rounded;
       case TypeService.envoiColis:     return Icons.send_rounded;
       case TypeService.chauffeur:      return Icons.drive_eta_rounded;
-      case TypeService.coursierPied:   return Icons.directions_walk_rounded;
+      case TypeService.coursierPied:   return Icons.directions_bus_rounded;
       case null:                       return Icons.delivery_dining_rounded;
     }
   }
@@ -200,26 +200,7 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
             ]),
           ]),
 
-        // Indicateur de chargement
-        if (_loading)
-          const Center(child: CircularProgressIndicator()),
-
-        // Message d'erreur
-        if (_erreur != null && !_loading)
-          Positioned(bottom: 100, left: 16, right: 16,
-            child: Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(color: Colors.red.shade50, borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.red.shade200)),
-              child: Row(children: [
-                Icon(Icons.error_outline, color: Colors.red.shade700, size: 16),
-                const SizedBox(width: 8),
-                Expanded(child: Text('Erreur de chargement', style: TextStyle(color: Colors.red.shade700, fontSize: 12))),
-                GestureDetector(onTap: _chargerLivreurs,
-                  child: Text('Réessayer', style: TextStyle(color: Colors.red.shade700, fontWeight: FontWeight.bold, fontSize: 12))),
-              ]))),
-
-        // AppBar flottante
+        // ── AppBar flottante avec filtres ─────────────────────
         Positioned(top: 0, left: 0, right: 0,
           child: SafeArea(
             child: Padding(
@@ -231,32 +212,29 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
                     decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle,
                         boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 8)]),
                     child: const Icon(Icons.arrow_back_ios_new_rounded, size: 18))),
-                const SizedBox(width: 12),
+                const SizedBox(width: 10),
                 Expanded(child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12),
-                      boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 8)]),
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(24),
+                    boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 8)]),
                   child: Row(children: [
-                    Icon(Icons.location_searching_rounded, color: couleur, size: 16),
-                    const SizedBox(width: 8),
-                    _loading
-                      ? Text('Chargement...', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: couleur))
-                      : Text('${_acteursDisponibles.length} acteur(s) disponible(s)',
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: couleur)),
-                    const Spacer(),
-                    GestureDetector(
-                      onTap: _chargerLivreurs,
-                      child: Icon(Icons.refresh_rounded, size: 16, color: couleur)),
+                    Expanded(child: _filtreChip(null, 'Tous', Icons.apps_rounded)),
+                    const SizedBox(width: 4),
+                    Expanded(child: _filtreChip(TypeService.livraisonColis, 'Livraison', Icons.delivery_dining_rounded)),
+                    const SizedBox(width: 4),
+                    Expanded(child: _filtreChip(TypeService.chauffeur, 'Chauffeur', Icons.drive_eta_rounded)),
                   ]))),
               ]))),
         ),
 
         if (_acteurSelectionne != null)
-          Positioned(top: 80, left: 16, right: 16,
+          Positioned(top: 70, left: 16, right: 16,
             child: _buildFicheActeur(_acteurSelectionne!)),
 
-        // Légende
-        Positioned(right: 16, top: 100,
+        // ── Légende ───────────────────────────────────────────
+        Positioned(right: 16, top: 70,
           child: Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12),
@@ -268,28 +246,12 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
               const SizedBox(height: 6),
               _legendeItem(const Color(0xFF00897B), 'Chauffeur'),
               const SizedBox(height: 6),
-              _legendeItem(_orange, 'Coursier pied'),
+              _legendeItem(_orange, 'Expédition gare'),
               const SizedBox(height: 6),
               _legendeItem(Colors.grey, 'Occupé'),
             ]))),
 
-        // Filtres
-        Positioned(top: 70, left: 16, right: 16,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.88),
-              borderRadius: BorderRadius.circular(14),
-              boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 10)]),
-            child: Row(children: [
-              Expanded(child: _filtreChip(null, 'Tous', Icons.apps_rounded)),
-              const SizedBox(width: 8),
-              Expanded(child: _filtreChip(TypeService.livraisonColis, 'Livraison', Icons.delivery_dining_rounded)),
-              const SizedBox(width: 8),
-              Expanded(child: _filtreChip(TypeService.chauffeur, 'Chauffeur', Icons.drive_eta_rounded)),
-            ]))),
-
-        // Bouton bas
+        // ── Bouton bas flottant ───────────────────────────────
         Positioned(bottom: 24, left: 16, right: 16,
           child: ElevatedButton.icon(
             onPressed: _typeFiltre == null
@@ -316,17 +278,30 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
       onTap: () => setState(() { _typeFiltre = type; _acteurSelectionne = null; }),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
         decoration: BoxDecoration(
           color: selected ? couleur.withOpacity(0.12) : Colors.grey.shade100,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(color: selected ? couleur : Colors.grey.shade300, width: selected ? 2 : 1)),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(icon, size: 16, color: selected ? couleur : Colors.grey),
-          const SizedBox(width: 6),
-          Text(label, style: TextStyle(fontSize: 12, fontWeight: selected ? FontWeight.bold : FontWeight.normal,
-              color: selected ? couleur : Colors.grey.shade600)),
-        ])));
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 16, color: selected ? couleur : Colors.grey),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                label,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+                  color: selected ? couleur : Colors.grey.shade600,
+                ),
+              ),
+            ),
+          ],
+        )));
   }
 
   Widget _buildFicheActeur(_ActeurCarte a) {
@@ -427,7 +402,7 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
           const SizedBox(height: 10),
           _sousTypeItem(ctx, TypeService.envoiColis, 'Envoyer un colis', Icons.send_rounded, const Color(0xFF7C3AED)),
           const SizedBox(height: 10),
-          _sousTypeItem(ctx, TypeService.coursierPied, 'Coursier a pied', Icons.directions_walk_rounded, _orange),
+          _sousTypeItem(ctx, TypeService.coursierPied, 'Expédition à la gare', Icons.directions_bus_rounded, _orange),
           const SizedBox(height: 16),
         ])));
   }
@@ -452,7 +427,7 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
       case TypeService.livraisonColis: return 'Livraison colis';
       case TypeService.envoiColis:     return 'Envoi de colis';
       case TypeService.chauffeur:      return 'Chauffeur';
-      case TypeService.coursierPied:   return 'Coursier a pied';
+      case TypeService.coursierPied:   return 'Expédition à la gare';
     }
   }
 }

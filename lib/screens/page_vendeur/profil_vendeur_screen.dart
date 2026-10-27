@@ -960,13 +960,17 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
             padding: const EdgeInsets.only(left: 4, bottom: 12),
             child: Text(title, style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: _textP)),
           ),
-          Container(
-            decoration: BoxDecoration(
-              color: _card,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: _border),
+          Material(
+            color: _card,
+            borderRadius: BorderRadius.circular(16),
+            clipBehavior: Clip.antiAlias,
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: _border),
+              ),
+              child: Column(children: items),
             ),
-            child: Column(children: items),
           ),
         ],
       ),

@@ -60,11 +60,14 @@ class _SuiviDemandeScreenState extends State<SuiviDemandeScreen> {
   bool _codeVisible = false;
   bool _codeCopie   = false;
 
-  // ── Délai de paiement ─────────────────────────────────────────
-  Timer? _timerPaiement;
-  DateTime? _deadlinePaiement;
-  int _secondesRestantes = 0;
-  bool _annulationEnCours = false;
+  IconData get _iconeType {
+    switch (widget.demande.typeService) {
+      case TypeService.livraisonColis: return Icons.shopping_bag_rounded;
+      case TypeService.envoiColis:     return Icons.send_rounded;
+      case TypeService.chauffeur:      return Icons.drive_eta_rounded;
+      case TypeService.coursierPied:   return Icons.directions_bus_rounded;
+    }
+  }
 
   @override
   void initState() {

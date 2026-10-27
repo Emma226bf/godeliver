@@ -228,6 +228,53 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen> {
           'license_plate': _immatriculationCtrl.text.trim(),
           if (plaquePath != null) 'photo_url': plaquePath,
         });
+
+        String? cnibUrl, permisUrl, vehiculeUrl;
+
+        // Upload Photo CNIB
+        if (_photoCNIB != null) {
+          cnibUrl = await SupabaseService.uploadImage(
+            _photoCNIB!,
+            'documents',
+            'cnib_${DateTime.now().millisecondsSinceEpoch}.jpg',
+            subfolder: 'cnib',
+          );
+        }
+        // Upload Photo Permis
+        if (_photoPermis != null) {
+          permisUrl = await SupabaseService.uploadImage(
+            _photoPermis!,
+            'documents',
+            'permis_${DateTime.now().millisecondsSinceEpoch}.jpg',
+            subfolder: 'permis',
+          );
+        }
+        // Upload Photo Véhicule
+        if (_photoVehicule != null) {
+          vehiculeUrl = await SupabaseService.uploadImage(
+            _photoVehicule!,
+            'documents',
+            'vehicule_${DateTime.now().millisecondsSinceEpoch}.jpg',
+            subfolder: 'vehicules',
+          );
+        }
+
+        // Mettre à jour le profil avec les URLs et solde initial
+        await SupabaseService.updateProfile({
+          'country': 'Burkina Faso',
+          'city': _adresseCtrl.text.trim(),
+          'wallet_balance': 0.0,
+          if (cnibUrl != null) 'document_url': cnibUrl,
+          if (permisUrl != null) 'permis_url': permisUrl,
+          if (vehiculeUrl != null) 'vehicle_photo_url': vehiculeUrl,
+        });
+
+        // Sauvegarder localement
+        await goDeliverState.saveProfileToPrefs(
+          name: '${_prenomCtrl.text.trim()} ${_nomCtrl.text.trim()}',
+          email: widget.email,
+          phone: _telephoneCtrl.text.trim(),
+        );
       }
 
       // 5. Capacités
@@ -518,13 +565,13 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen> {
         ),
         const SizedBox(height: 14),
 
-        // ── Coursier à pied ──
+        // ── Expédition à la gare ──
         _carteCapacite(
-          icon: Icons.directions_walk_rounded,
+          icon: Icons.directions_bus_rounded,
           couleur: const Color(0xFFF59E0B),
-          titre: 'Coursier à pied',
-          description: 'Effectuez des courses, commissions et livraisons courtes distances '
-              'sans véhicule. Idéal pour les zones denses de Ouagadougou.',
+          titre: 'Expédition à la gare',
+          description: 'Effectuez des dépôts, réceptions et expéditions de colis en gare '
+              'routière ou ferroviaire. Idéal pour les liaisons interurbaines.',
           badge: 'Disponible immédiatement',
           badgeColor: _green,
           checked: _peutCoursierPied,
@@ -556,7 +603,7 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen> {
               const SizedBox(height: 8),
               if (_peutLivrerColis)  _recapCapacite('Livreur de colis', Icons.delivery_dining_rounded, _blue),
               if (_peutConduire)     _recapCapacite('Chauffeur (en attente de validation)', Icons.drive_eta_rounded, Colors.orange),
-              if (_peutCoursierPied) _recapCapacite('Coursier à pied', Icons.directions_walk_rounded, const Color(0xFFF59E0B)),
+              if (_peutCoursierPied) _recapCapacite('Expédition à la gare', Icons.directions_bus_rounded, const Color(0xFFF59E0B)),
             ])),
         ],
         const SizedBox(height: 20),
@@ -685,7 +732,7 @@ class _InscriptionLivreurScreenState extends State<InscriptionLivreurScreen> {
             _capaciteRecapLigne('Chauffeur', Icons.drive_eta_rounded, const Color(0xFF00897B), _peutConduire,
                 note: _peutConduire ? '(en attente validation permis)' : null),
             const SizedBox(height: 8),
-            _capaciteRecapLigne('Coursier à pied', Icons.directions_walk_rounded, const Color(0xFFF59E0B), _peutCoursierPied),
+            _capaciteRecapLigne('Expédition à la gare', Icons.directions_bus_rounded, const Color(0xFFF59E0B), _peutCoursierPied),
           ])),
 
         if (_erreur != null) ...[
