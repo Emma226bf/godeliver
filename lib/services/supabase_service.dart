@@ -1405,14 +1405,16 @@ class SupabaseService {
       final response = await client
           .from('profiles')
           .select('*, vehicles(*)')
-          .eq('role', 'livreur');
+          .eq('role', 'livreur')
+          .eq('statut_validation', 'valide'); // validés par l'administration uniquement
       return response;
     } catch (e) {
       print('Erreur fetchLivreurs avec relations: $e');
       final response = await client
           .from('profiles')
           .select('*')
-          .eq('role', 'livreur');
+          .eq('role', 'livreur')
+          .eq('statut_validation', 'valide'); // validés par l'administration uniquement
       return response;
     }
   }
@@ -1424,6 +1426,7 @@ static Future<List<Map<String, dynamic>>> fetchLivreursAvecCapacites() async {
         .from('profiles')
         .select('*, vehicles(*)')
         .eq('role', 'livreur')
+        .eq('statut_validation', 'valide') // validés par l'administration uniquement
         .eq('is_active', true);
 
     debugPrint('fetchLivreursAvecCapacites: ${profiles.length} profils trouvés');
@@ -1464,6 +1467,7 @@ static Future<List<Map<String, dynamic>>> fetchLivreursAvecCapacites() async {
         .from('profiles')
         .select('*, vehicles(*)')
         .eq('role', 'livreur')
+        .eq('statut_validation', 'valide') // validés par l'administration uniquement
         .eq('is_active', true);
     return List<Map<String, dynamic>>.from(response);
   }
