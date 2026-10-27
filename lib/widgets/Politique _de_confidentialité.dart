@@ -78,53 +78,167 @@ void showPrivacyPolicyModal(BuildContext context, {VoidCallback? onAccept}) {
             // Contenu de la Politique de Confidentialité
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
                 physics: const BouncingScrollPhysics(),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // Badge version & date
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      margin: const EdgeInsets.only(bottom: 14),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF00BFA5).withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.verified_user_outlined, size: 14, color: Color(0xFF00BFA5)),
+                          SizedBox(width: 6),
+                          Text(
+                            'Version 1.0 — Conforme RGPD, Google Play & App Store',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF00BFA5),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    _buildSectionCard(
+                      icon: Icons.account_balance_outlined,
+                      iconColor: const Color(0xFF1E88E5),
+                      title: '1. Responsable du traitement & Champ d\'application',
+                      content:
+                          'La présente Politique de Confidentialité s\'applique à l\'application mobile GoDeliver et ses services associés. Elle régit la collecte, le traitement et la protection des données personnelles des Acheteurs, Vendeurs et Livreurs partenaires.\n\n'
+                          '• Responsable : GoDeliver Services\n'
+                          '• Contact DPO : support@godeliver.app\n'
+                          '• Engagement : Nous appliquons le principe de minimisation des données et respectons strictement les réglementations sur la vie privée.',
+                    ),
+                    const SizedBox(height: 14),
+
                     _buildSectionCard(
                       icon: Icons.assignment_ind_outlined,
                       iconColor: const Color(0xFF2196F3),
-                      title: '1. Collecte des données personnelles',
+                      title: '2. Données personnelles collectées',
                       content:
-                          'Nous collectons uniquement les données strictly nécessaires au bon fonctionnement de notre plateforme, selon votre profil :\n\n'
-                          '• Pour tous : Nom, prénom, numéro de téléphone, adresse email.\n'
-                          '• Acheteurs : Adresses de livraison, historique des commandes, données de paiement (gérées par un prestataire sécurisé, GoDeliver ne stocke pas vos numéros de carte).\n'
-                          '• Vendeurs : Nom de la boutique, adresse physique, documents légaux d\'entreprise, coordonnées bancaires (IBAN) pour les reversements.\n'
-                          '• Livreurs : Pièce d\'identité, permis de conduire, informations du véhicule, relevé d\'identité bancaire.',
+                          'Nous collectons uniquement les informations indispensables à la fourniture de nos services de commande et livraison :\n\n'
+                          '• Données communes : Nom, prénom, numéro de téléphone, adresse e-mail, mot de passe haché et sécurisé, photo de profil (facultative).\n\n'
+                          '• Acheteurs : Adresses de livraison, points de repère GPS, historique détaillé des commandes, notes et avis attribués. Données de paiement gérées de bout en bout par un prestataire bancaire certifié (GoDeliver ne stocke aucun numéro de carte).\n\n'
+                          '• Vendeurs : Raison sociale, numéro d\'identification fiscale (IFU/RCS), adresse du commerce, catalogue d\'articles et photos, coordonnées bancaires ou Mobile Money pour le versement des ventes.\n\n'
+                          '• Livreurs : Documents de vérification d\'identité (CNI/Passeport), permis de conduire, certificat d\'immatriculation du véhicule, coordonnées de versement des gains, historique des courses et évaluations.',
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
+
                     _buildSectionCard(
                       icon: Icons.my_location_rounded,
                       iconColor: const Color(0xFF00BFA5),
-                      title: '2. Utilisation de la géolocalisation',
+                      title: '3. Géolocalisation (Avant-plan & Arrière-plan)',
                       content:
-                          'La géolocalisation est le cœur de GoDeliver. Elle nous permet de :\n\n'
-                          '• Permettre aux Acheteurs de suivre l\'avancée de leur commande en temps réel.\n'
-                          '• Proposer aux Livreurs les missions de livraison les plus proches d\'eux.\n\n'
-                          '📍 Spécificité Livreurs : L\'application collecte les données de localisation en arrière-plan (lorsque l\'application est fermée ou non utilisée) uniquement lorsque le Livreur est marqué "En ligne" pour recevoir des courses.',
+                          'La géolocalisation est au cœur du fonctionnement de GoDeliver :\n\n'
+                          '• Acheteurs (Avant-plan uniquement) : Votre localisation précise est sollicitée lorsque l\'application est active pour afficher les commerces proches et renseigner avec exactitude l\'adresse de livraison.\n\n'
+                          '📍 Spécificité Livreurs partenaires (Arrière-plan) : Lorsque le livreur active son statut "En ligne" pour recevoir des courses, GoDeliver collecte les données de géolocalisation en continu, y compris lorsque l\'application est fermée ou en arrière-plan. Cela permet d\'attribuer les courses les plus proches, d\'assurer le suivi en direct pour l\'acheteur et de garantir la sécurité du coursier. Cette collecte cesse immédiatement dès que le livreur passe "Hors ligne".',
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
+
+                    _buildSectionCard(
+                      icon: Icons.camera_alt_outlined,
+                      iconColor: const Color(0xFF8E24AA),
+                      title: '4. Accès caméra, photos & stockage',
+                      content:
+                          'Sous réserve de votre autorisation explicite :\n\n'
+                          '• Caméra & Galerie : Utilisées pour ajouter une photo de profil, importer les photos de produits pour les vendeurs, scanner les documents KYC (pièce d\'identité, permis) et immortaliser une preuve de livraison pour les livreurs.\n\n'
+                          '• Stockage local & Fichiers : Utilisé pour la génération et le téléchargement des factures et bons de livraison en format PDF.',
+                    ),
+                    const SizedBox(height: 14),
+
+                    _buildSectionCard(
+                      icon: Icons.fact_check_outlined,
+                      iconColor: const Color(0xFF3949AB),
+                      title: '5. Finalités et bases légales',
+                      content:
+                          'Vos informations sont traitées sur les bases légales suivantes :\n\n'
+                          '• Exécution du contrat : Traitement des commandes, calcul des trajets, mise en relation acheteur-vendeur-livreur, encaissement et reversement des fonds.\n'
+                          '• Consentement : Géolocalisation fine, accès appareil photo et envoi des notifications push (Firebase Cloud Messaging).\n'
+                          '• Obligation légale : Conservation des documents comptables, factures et prévention des fraudes.\n'
+                          '• Intérêt légitime : Sécurisation de l\'infrastructure, amélioration de la qualité de service et résolution des litiges.',
+                    ),
+                    const SizedBox(height: 14),
+
                     _buildSectionCard(
                       icon: Icons.lock_outline_rounded,
                       iconColor: const Color(0xFF7C4DFF),
-                      title: '3. Partage et protection des données',
+                      title: '6. Partage et protection (Aucune revente)',
                       content:
-                          '• Aucune revente : Vos données personnelles ne seront jamais vendues, louées ou cédées à des tiers à des fins commerciales.\n\n'
-                          '• Partage technique : Vos données sont partagées uniquement entre les acteurs de la transaction (ex: le livreur a accès au numéro de l\'acheteur pour l\'appeler en cas de besoin ; le vendeur connaît le nom du livreur).\n\n'
-                          '• Sécurité : Nous utilisons des protocoles de chiffrement (SSL/HTTPS) et des serveurs sécurisés pour protéger vos informations contre tout accès non autorisé.',
+                          '• Aucune revente : Vos données ne sont et ne seront JAMAIS vendues, louées ou commercialisées à des tiers publicitaires.\n\n'
+                          '• Partage opérationnel nécessaire : L\'acheteur et le livreur ont accès à leurs coordonnées de contact pour assurer la remise du colis. Le vendeur reçoit les éléments de commande nécessaires à la préparation.\n\n'
+                          '• Sous-traitants techniques certifiés : Base de données hébergée de manière sécurisée (Supabase), notifications push (Google Firebase FCM), services de cartographie (OpenStreetMap). Tous soumis à des obligations strictes de confidentialité.',
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
+
                     _buildSectionCard(
-                      icon: Icons.account_box_outlined,
-                      iconColor: const Color(0xFFFF9800),
-                      title: '4. Durée de conservation et Droits des utilisateurs',
+                      icon: Icons.security_rounded,
+                      iconColor: const Color(0xFF00897B),
+                      title: '7. Sécurité et chiffrement des données',
                       content:
-                          '• Vos droits : Vous disposez d\'un droit d\'accès, de modification et de suppression de vos données personnelles.\n\n'
-                          '• Suppression du compte : Vous pouvez demander la suppression définitive de votre compte et de toutes les données associées à tout moment, directement depuis les paramètres de l\'application ou en écrivant à support@godeliver.com. Vos données seront supprimées sous 30 jours, sauf obligations légales de conservation (facturation, données fiscales).',
+                          'Nous déployons les meilleures pratiques de sécurité de l\'industrie :\n\n'
+                          '• Chiffrement SSL/TLS systématique pour tous les échanges entre l\'application et nos serveurs.\n'
+                          '• Hachage fort des mots de passe.\n'
+                          '• Contrôle d\'accès granulaire Row Level Security (RLS) sur Supabase garantissant l\'étanchéité des données entre utilisateurs.',
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 14),
+
+                    _buildSectionCard(
+                      icon: Icons.history_toggle_off_rounded,
+                      iconColor: const Color(0xFFD81B60),
+                      title: '8. Durée de conservation des données',
+                      content:
+                          '• Données de compte : Conservées tant que votre compte est actif.\n'
+                          '• Données de géolocalisation directe : Purgées après clôture de la livraison, seuls les récapitulatifs kilométriques de facturation sont archivés.\n'
+                          '• Factures et transactions financières : Archivées 5 à 10 ans conformément aux exigences comptables et fiscales applicables.\n'
+                          '• Comptes inactifs : Supprimés ou anonymisés après 24 mois sans activité après notification préalable.',
+                    ),
+                    const SizedBox(height: 14),
+
+                    _buildSectionCard(
+                      icon: Icons.manage_accounts_outlined,
+                      iconColor: const Color(0xFFFF9800),
+                      title: '9. Vos droits sur vos données personnelles',
+                      content:
+                          'Conformément aux lois applicables, vous bénéficiez des droits suivants :\n\n'
+                          '• Droit d\'accès et de rectification de vos données.\n'
+                          '• Droit à l\'effacement ("Droit à l\'oubli").\n'
+                          '• Droit à la limitation du traitement et droit d\'opposition.\n'
+                          '• Droit à la portabilité des données.\n'
+                          '• Droit de révoquer vos consentements (géolocalisation, notifications) à tout instant dans les paramètres de votre téléphone.',
+                    ),
+                    const SizedBox(height: 14),
+
+                    _buildSectionCard(
+                      icon: Icons.delete_forever_outlined,
+                      iconColor: const Color(0xFFE53935),
+                      title: '10. Suppression du compte et des données',
+                      content:
+                          'Conformément aux directives de Google Play et d\'Apple :\n\n'
+                          '• Vous pouvez demander la suppression immédiate et définitive de votre compte depuis l\'application (Paramètres > Sécurité > Supprimer mon compte) ou par e-mail à support@godeliver.app.\n\n'
+                          '• Vos données personnelles seront définitivement purgées sous 30 jours, à l\'exception exclusive des pièces comptables requises par la loi.',
+                    ),
+                    const SizedBox(height: 14),
+
+                    _buildSectionCard(
+                      icon: Icons.mark_email_read_outlined,
+                      iconColor: const Color(0xFF43A047),
+                      title: '11. Contact, DPO et Réclamations',
+                      content:
+                          'Pour toute question relative à vos données personnelles ou pour exercer vos droits :\n\n'
+                          '• E-mail officiel : support@godeliver.app\n'
+                          '• Objet : "Protection des Données Personnelles"\n'
+                          '• Délai de réponse garanti : Sous 30 jours ouvrés.',
+                    ),
+                    const SizedBox(height: 12),
                   ],
                 ),
               ),

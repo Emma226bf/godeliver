@@ -424,6 +424,22 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         debugPrint('⚠️ Notification vendeur: $e');
       }
     }
+
+    // ─── Notification de confirmation à l'acheteur ────────────────────────
+    try {
+      final numCmd = codes?['numero_commande'] ?? 'GD-${orderId.substring(0, 8.clamp(0, orderId.length)).toUpperCase()}';
+      await NotificationRepository.envoyer(
+        userId: userId,
+        titre: 'Commande enregistrée avec succès 🎉',
+        corps: widget.retraitEnBoutique
+            ? 'Votre commande $numCmd ($montantTxt) est transmise à la boutique pour préparation.'
+            : 'Votre commande $numCmd ($montantTxt) a été transmise. En attente d\'un livreur.',
+        type: NotifType.nouvelleCommande,
+        referenceId: orderId,
+      );
+    } catch (e) {
+      debugPrint('⚠️ Notification confirmation acheteur: $e');
+    }
     if (!widget.retraitEnBoutique) {
       try {
         if (livreurCible != null) {
