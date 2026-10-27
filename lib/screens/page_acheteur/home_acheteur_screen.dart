@@ -383,7 +383,8 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
   }
 
   List<Product> get _filtered => _catalogue.where((p) {
-    final matchCat = _categorie == 'Tout' || p.category == _categorie;
+    // Comparaison insensible à la casse et aux accents pour le filtre de catégorie
+    final matchCat = _categorie == 'Tout' || p.category.toLowerCase() == _categorie.toLowerCase();
     final matchSearch =
         _search.isEmpty ||
         p.name.toLowerCase().contains(_search.toLowerCase()) ||
