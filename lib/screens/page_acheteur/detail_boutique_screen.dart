@@ -27,6 +27,25 @@ class _DetailBoutiqueScreenState extends State<DetailBoutiqueScreen> {
   String? _coverUrl;
   String? _avatarUrl;
   String? _slogan;
+  String _selectedCategory = 'Tout';
+
+  static String _normalize(String input) {
+    var s = input.trim().toLowerCase();
+    const withAccents = 'àáâãäåçèéêëìíîïñòóôõöùúûüýÿ';
+    const withoutAccents = 'aaaaaaceeeeiiiinooooouuuuyy';
+    for (int i = 0; i < withAccents.length; i++) {
+      s = s.replaceAll(withAccents[i], withoutAccents[i]);
+    }
+    return s.replaceAll(RegExp(r'[^a-z0-9]'), '');
+  }
+
+  bool _matchCategory(String productCat, String filterCat) {
+    if (filterCat == 'Tout') return true;
+    final normFilter = _normalize(filterCat);
+    final normProd = _normalize(productCat);
+    if (normProd == normFilter) return true;
+    return normProd.startsWith(normFilter) || normFilter.startsWith(normProd);
+  }
   bool _isLoadingProfile = true;
 
   static const _blue = Color(0xFF2196F3);
@@ -572,21 +591,101 @@ class _DetailBoutiqueScreenState extends State<DetailBoutiqueScreen> {
                   );
                 }
 
-                return Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                  child: GridView.builder(
-                    physics: const NeverScrollableScrollPhysics(),
-                    shrinkWrap: true,
-                    itemCount: products.length,
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          crossAxisSpacing: 12,
-                          mainAxisSpacing: 12,
-                          childAspectRatio: 0.8,
+                final rawCategories = products
+                    .map((p) => p['category']?.toString().trim() ?? '')
+                    .where((c) => c.isNotEmpty)
+                    .toList();
+                final uniqueCategories = <String>['Tout'];
+                final seen = <String>{_normalize('Tout')};
+                for (final c in rawCategories) {
+                  if (!seen.contains(_normalize(c))) {
+                    seen.add(_normalize(c));
+                    uniqueCategories.add(c);
+                  }
+                }
+
+                final filteredProducts = _selectedCategory == 'Tout'
+                    ? products
+                    : products
+                        .where((p) => _matchCategory(
+                            p['category']?.toString() ?? '', _selectedCategory))
+                        .toList();
+
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (uniqueCategories.length > 2) ...[
+                      SizedBox(
+                        height: 38,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          itemCount: uniqueCategories.length,
+                          separatorBuilder: (_, __) => const SizedBox(width: 8),
+                          itemBuilder: (context, catIdx) {
+                            final cat = uniqueCategories[catIdx];
+                            final isSel = _selectedCategory == 'Tout' ? cat == 'Tout' : (cat != 'Tout' && _normalize(cat) == _normalize(_selectedCategory));
+                            return GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () => setState(() {
+                                if (isSel && cat != 'Tout') {
+                                  _selectedCategory = 'Tout';
+                                } else {
+                                  _selectedCategory = cat;
+                                }
+                              }),
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 200),
+                                padding: const EdgeInsets.symmetric(horizontal: 14),
+                                decoration: BoxDecoration(
+                                  color: isSel ? _blue : Colors.white,
+                                  borderRadius: BorderRadius.circular(19),
+                                  border: Border.all(
+                                    color: isSel ? _blue : const Color(0xFFE2E8F0),
+                                  ),
+                                ),
+                                alignment: Alignment.center,
+                                child: Text(
+                                  cat,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: isSel ? FontWeight.bold : FontWeight.w500,
+                                    color: isSel ? Colors.white : _textGrey,
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
                         ),
-                    itemBuilder: (context, index) {
-                      final product = products[index];
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    if (filteredProducts.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.all(40.0),
+                        child: Center(
+                          child: Text(
+                            'Aucun produit dans cette catégorie',
+                            style: TextStyle(color: _textGrey, fontSize: 14),
+                          ),
+                        ),
+                      )
+                    else
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                        child: GridView.builder(
+                          physics: const NeverScrollableScrollPhysics(),
+                          shrinkWrap: true,
+                          itemCount: filteredProducts.length,
+                          gridDelegate:
+                              const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 2,
+                            crossAxisSpacing: 12,
+                            mainAxisSpacing: 12,
+                            childAspectRatio: 0.8,
+                          ),
+                          itemBuilder: (context, index) {
+                            final product = filteredProducts[index];
                       final name = product['name'] ?? 'Produit sans nom';
                       final price = product['price'] ?? '0';
                       String image = (product['image_url'] != null)
@@ -767,9 +866,11 @@ class _DetailBoutiqueScreenState extends State<DetailBoutiqueScreen> {
                       );
                     },
                   ),
-                );
-              },
-            ),
+                ),
+              ],
+            );
+          },
+        ),
             const SizedBox(height: 30),
           ],
         ),
