@@ -51,6 +51,9 @@ class _SuiviCommandeScreenState extends State<SuiviCommandeScreen> {
   Map<String, dynamic>? _c;
   bool _chargement = true;
 
+  bool _aDejaNote = false;  // true si l'acheteur a déjà noté cette commande
+  bool _noteEnvoyee = false; // true après envoi réussi dans la session
+
   Map<String, dynamic>? _boutique;
   Map<String, String>? _codes;
   bool _chargementCodes = false;
@@ -79,9 +82,25 @@ class _SuiviCommandeScreenState extends State<SuiviCommandeScreen> {
       _gererTimer();
       _chargerCodes();
       _chargerBoutique();
+      _verifierSiDejaNote();
     }, onError: (_) {
       if (mounted) setState(() => _chargement = false);
     });
+  }
+
+  Future<void> _verifierSiDejaNote() async {
+    if (_aDejaNote || _noteEnvoyee) return;
+    final userId = SupabaseService.client.auth.currentUser?.id;
+    if (userId == null) return;
+    try {
+      final row = await SupabaseService.client
+          .from('avis_livreurs')
+          .select('id')
+          .eq('commande_id', widget.livraisonId)
+          .eq('acheteur_id', userId)
+          .maybeSingle();
+      if (mounted && row != null) setState(() => _aDejaNote = true);
+    } catch (_) {}
   }
 
   @override
@@ -325,6 +344,24 @@ class _SuiviCommandeScreenState extends State<SuiviCommandeScreen> {
     if (erreur != null) _snack('Annulation impossible : $erreur');
   }
 
+  // ── Notation livreur ────────────────────────────────────────────
+  Future<void> _noterLivreur() async {
+    final c = _c;
+    if (c == null) return;
+    final livreurId = c['livreur_id']?.toString();
+    if (livreurId == null || livreurId.isEmpty) {
+      _snack('Livreur introuvable.', couleur: _orange);
+      return;
+    }
+    final result = await showDialog<double>(
+      context: context,
+      builder: (ctx) => _DialogNotation(nomLivreur: _nomLivreur, commandeId: widget.livraisonId, livreurId: livreurId),
+    );
+    if (result != null) {
+      setState(() => _noteEnvoyee = true);
+    }
+  }
+
   void _ouvrirRecu() {
     final c = _c;
     if (c == null) return;
@@ -417,6 +454,38 @@ class _SuiviCommandeScreenState extends State<SuiviCommandeScreen> {
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                         ),
                       ),
+                    if (_estTermine && !_aDejaNote && !_noteEnvoyee) ...[
+                      const SizedBox(height: 8),
+                      ElevatedButton.icon(
+                        onPressed: _noterLivreur,
+                        icon: const Icon(Icons.star_rounded, color: Colors.white),
+                        label: const Text('Noter le livreur'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFFF59E0B),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          elevation: 2,
+                        ),
+                      ),
+                    ],
+                    if (_estTermine && (_aDejaNote || _noteEnvoyee)) ...[
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFEF3C7),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.4)),
+                        ),
+                        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: const [
+                          Icon(Icons.star_rounded, color: Color(0xFFF59E0B), size: 18),
+                          SizedBox(width: 6),
+                          Text('Merci pour votre évaluation !',
+                              style: TextStyle(color: Color(0xFF92400E), fontWeight: FontWeight.w600, fontSize: 13)),
+                        ]),
+                      ),
+                    ],
                     if (_attenteLivreur) ...[
                       const SizedBox(height: 8),
                       OutlinedButton.icon(
@@ -992,6 +1061,176 @@ class _ChoixLivreurSheetState extends State<_ChoixLivreurSheet> {
                         },
                       ),
           ),
+        ]),
+      ),
+    );
+  }
+}
+
+// ── Dialog de notation ──────────────────────────────────────────────────────
+
+class _DialogNotation extends StatefulWidget {
+  final String nomLivreur;
+  final String commandeId;
+  final String livreurId;
+  const _DialogNotation({
+    required this.nomLivreur,
+    required this.commandeId,
+    required this.livreurId,
+  });
+  @override
+  State<_DialogNotation> createState() => _DialogNotationState();
+}
+
+class _DialogNotationState extends State<_DialogNotation> {
+  int _etoiles = 0;
+  final _commentaireCtrl = TextEditingController();
+  bool _envoi = false;
+  String? _erreur;
+
+  @override
+  void dispose() {
+    _commentaireCtrl.dispose();
+    super.dispose();
+  }
+
+  String get _labelEtoiles {
+    switch (_etoiles) {
+      case 1: return 'Très mauvais 😞';
+      case 2: return 'Mauvais 😕';
+      case 3: return 'Correct 😐';
+      case 4: return 'Bien 😊';
+      case 5: return 'Excellent ! 🌟';
+      default: return 'Appuyez sur une étoile';
+    }
+  }
+
+  Future<void> _envoyer() async {
+    if (_etoiles == 0) {
+      setState(() => _erreur = 'Sélectionnez au moins une étoile.');
+      return;
+    }
+    setState(() { _envoi = true; _erreur = null; });
+    final err = await SupabaseService.noterLivreur(
+      commandeId: widget.commandeId,
+      livreurId: widget.livreurId,
+      note: _etoiles.toDouble(),
+      commentaire: _commentaireCtrl.text.trim(),
+    );
+    if (!mounted) return;
+    if (err != null) {
+      setState(() { _envoi = false; _erreur = err; });
+    } else {
+      Navigator.of(context).pop(_etoiles.toDouble());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          // Icône
+          Container(
+            width: 64, height: 64,
+            decoration: const BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(
+                colors: [Color(0xFFF59E0B), Color(0xFFEF4444)],
+                begin: Alignment.topLeft, end: Alignment.bottomRight,
+              ),
+            ),
+            child: const Icon(Icons.star_rounded, color: Colors.white, size: 36),
+          ),
+          const SizedBox(height: 16),
+          const Text('Évaluer le livreur',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1A1A2E))),
+          const SizedBox(height: 4),
+          Text(widget.nomLivreur,
+              style: const TextStyle(fontSize: 14, color: Color(0xFF6B7280))),
+          const SizedBox(height: 20),
+          // Étoiles
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: List.generate(5, (i) {
+            final filled = i < _etoiles;
+            return GestureDetector(
+              onTap: () => setState(() => _etoiles = i + 1),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 150),
+                padding: const EdgeInsets.all(4),
+                child: Icon(
+                  filled ? Icons.star_rounded : Icons.star_border_rounded,
+                  size: 40,
+                  color: filled ? const Color(0xFFF59E0B) : const Color(0xFFD1D5DB),
+                ),
+              ),
+            );
+          })),
+          const SizedBox(height: 6),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 200),
+            child: Text(_labelEtoiles,
+                key: ValueKey(_etoiles),
+                style: TextStyle(
+                  fontSize: 13,
+                  color: _etoiles > 0 ? const Color(0xFFF59E0B) : const Color(0xFF9CA3AF),
+                  fontWeight: _etoiles > 0 ? FontWeight.w600 : FontWeight.normal,
+                )),
+          ),
+          const SizedBox(height: 16),
+          // Commentaire (optionnel)
+          TextField(
+            controller: _commentaireCtrl,
+            maxLines: 3,
+            maxLength: 200,
+            style: const TextStyle(fontSize: 13),
+            decoration: InputDecoration(
+              hintText: 'Commentaire (optionnel)…',
+              hintStyle: const TextStyle(color: Color(0xFF9CA3AF)),
+              filled: true,
+              fillColor: const Color(0xFFF0F4FF),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide.none,
+              ),
+              contentPadding: const EdgeInsets.all(12),
+            ),
+          ),
+          if (_erreur != null) ...[
+            const SizedBox(height: 4),
+            Text(_erreur!, style: const TextStyle(color: Color(0xFFDC2626), fontSize: 12)),
+          ],
+          const SizedBox(height: 12),
+          // Boutons
+          Row(children: [
+            Expanded(
+              child: OutlinedButton(
+                onPressed: _envoi ? null : () => Navigator.pop(context),
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                child: const Text('Annuler'),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: ElevatedButton(
+                onPressed: _envoi ? null : _envoyer,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFF59E0B),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                child: _envoi
+                    ? const SizedBox(width: 18, height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    : const Text('Envoyer', style: TextStyle(fontWeight: FontWeight.bold)),
+              ),
+            ),
+          ]),
         ]),
       ),
     );
