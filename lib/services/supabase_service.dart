@@ -2868,9 +2868,12 @@ static Future<List<Map<String, dynamic>>> fetchLivreursAvecCapacites() async {
 
   // ── Notation d'un livreur ─────────────────────────────────────────────
 
-  /// Enregistre une note (1-5 étoiles) pour un livreur après livraison.
-  /// - Insère dans la table `avis_livreurs` (clé unique : commande_id).
-  /// - Recalcule et met à jour `profiles.note_moyenne`.
+  /// Enregistre une note (1-5 étoiles) pour le livreur d'une commande livrée.
+  /// Tout est vérifié par le SERVEUR (fonction noter_livreur) : commande de
+  /// l'acheteur connecté, terminée, livreur de la commande, un seul avis.
+  /// La note moyenne du livreur est recalculée par le serveur.
+  /// [livreurId] est gardé pour compatibilité : le serveur prend le livreur
+  /// de la commande, jamais celui envoyé par l'application.
   /// Retourne null si OK, ou un message d'erreur.
   static Future<String?> noterLivreur({
     required String commandeId,
@@ -2879,38 +2882,16 @@ static Future<List<Map<String, dynamic>>> fetchLivreursAvecCapacites() async {
     String? commentaire,
   }) async {
     try {
-      final userId = client.auth.currentUser?.id;
-      if (userId == null) return 'Non connecté.';
-
-      // 1. Insérer / mettre à jour l'avis
-      await client.from('avis_livreurs').upsert({
-        'commande_id': commandeId,
-        'livreur_id': livreurId,
-        'acheteur_id': userId,
-        'note': note,
-        'commentaire': commentaire ?? '',
-        'created_at': DateTime.now().toUtc().toIso8601String(),
-      }, onConflict: 'commande_id');
-
-      // 2. Recalculer la note moyenne du livreur
-      final avis = await client
-          .from('avis_livreurs')
-          .select('note')
-          .eq('livreur_id', livreurId);
-      if (avis is List && avis.isNotEmpty) {
-        final moyenne = avis
-                .map<double>((a) => (a['note'] as num).toDouble())
-                .reduce((a, b) => a + b) /
-            avis.length;
-        await client
-            .from('profiles')
-            .update({'note_moyenne': double.parse(moyenne.toStringAsFixed(2))})
-            .eq('id', livreurId);
-      }
-      return null; // succès
+      final res = _resultatRpc(await client.rpc('noter_livreur', params: {
+        'p_commande_id': commandeId,
+        'p_note': note.round(),
+        'p_commentaire': commentaire ?? '',
+      }));
+      if (res['ok'] == true) return null; // succès
+      return res['message']?.toString() ?? "Erreur lors de l'envoi de la note.";
     } catch (e) {
       debugPrint('noterLivreur error: $e');
       return "Erreur lors de l'envoi de la note.";
     }
   }
-}
+}
