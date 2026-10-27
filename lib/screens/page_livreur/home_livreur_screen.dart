@@ -47,6 +47,31 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
 
   int get _solde => (_livreurProfile?['wallet_balance'] as num?)?.toInt() ?? 0;
 
+  int _livraisonsAujourdhui = 0;
+  int _livraisonsEnCours = 0;
+  int _gainsAujourdhui = 0;
+
+  double get _note {
+    final raw = _livreurProfile?['note_moyenne'] ?? _livreurProfile?['rating'];
+    if (raw is num && raw > 0) return raw.toDouble();
+    return 5.0;
+  }
+
+  Future<void> _fetchStats() async {
+    try {
+      final stats = await SupabaseService.fetchStatsLivreur();
+      if (mounted) {
+        setState(() {
+          _livraisonsAujourdhui = stats['livraisons_aujourdhui'] ?? 0;
+          _livraisonsEnCours = stats['en_cours'] ?? 0;
+          _gainsAujourdhui = stats['gains_aujourdhui'] ?? 0;
+        });
+      }
+    } catch (e) {
+      debugPrint('Erreur fetchStats: $e');
+    }
+  }
+
   Future<void> _fetchProfile() async {
     try {
       final profile = await SupabaseService.getProfile();
@@ -61,6 +86,9 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
           _livreurProfile!['wallet_balance'] = bestBalance;
           _isLoadingProfile = false;
         });
+        if (profile != null && profile['is_active'] != null) {
+          goDeliverState.setAvailableLocal(profile['is_active'] == true);
+        }
       }
     } catch (e) {
       print('Erreur fetchProfile: $e');
@@ -99,6 +127,7 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
     super.initState();
     _fetchProfile();
     _fetchHistorique();
+    _fetchStats();
     // ── Réinitialiser le stream Supabase Realtime filtré sur ce livreur ──
     // Doit être appelé ici (après authentification) et non dans le constructeur
     // du singleton, pour garantir que le userId est bien disponible.
@@ -188,7 +217,8 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
   Future<void> _handleAvailabilityChange(bool val) async {
     if (!val) {
       // Passer hors ligne ne nécessite pas de vérification
-      goDeliverState.setAvailable(false);
+      await goDeliverState.setAvailable(false);
+      if (mounted) setState(() {});
       return;
     }
 
@@ -267,7 +297,8 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Vérification réussie ! Vous êtes en ligne.'), backgroundColor: Colors.green),
           );
-          goDeliverState.setAvailable(true);
+          await goDeliverState.setAvailable(true);
+          if (mounted) setState(() {});
         } else {
           // Échec
           final msg = jsonResponse['message'] ?? jsonResponse['detail'] ?? 'Erreur inconnue';
@@ -283,7 +314,8 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
       }
     } else {
       // Pas de vérification requise
-      goDeliverState.setAvailable(val);
+      await goDeliverState.setAvailable(val);
+      if (mounted) setState(() {});
     }
   }
 
@@ -1085,142 +1117,162 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
   }
 
   void _ouvrirTableauDeBord() {
+    _fetchStats();
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) => Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade300,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF2196F3), Color(0xFF00BFA5)],
-                    ),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(
-                    Icons.dashboard_rounded,
-                    color: Colors.white,
-                    size: 20,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                const Text(
-                  'Tableau de bord',
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF1A1A2E),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-            Row(
-              children: [
-                _statCard(
-                  '$_solde',
-                  'FCFA',
-                  'Solde',
-                  Icons.account_balance_wallet_rounded,
-                  const Color(0xFF2196F3),
-                ),
-                const SizedBox(width: 12),
-                _statCard(
-                  '3',
-                  'livraisons',
-                  'Aujourd\'hui',
-                  Icons.delivery_dining_rounded,
-                  const Color(0xFF00BFA5),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                _statCard(
-                  '1',
-                  'en cours',
-                  'Active',
-                  Icons.sync_rounded,
-                  const Color(0xFF7C4DFF),
-                ),
-                const SizedBox(width: 12),
-                _statCard(
-                  '4.8',
-                  '/ 5',
-                  'Note',
-                  Icons.star_rounded,
-                  const Color(0xFFFFB300),
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-            Column(
+      builder: (_) {
+        // Nombre réel de livraisons actives en cours
+        final int activesState = goDeliverState.demandes
+            .where((d) => d.statut == StatutDemande.enCours || d.statut == StatutDemande.acceptee)
+            .length;
+        final int activesReelles = _livraisonsEnCours > activesState ? _livraisonsEnCours : activesState;
+
+        // Progression vers l'objectif journalier (15 000 FCFA)
+        const int objectifJournalier = 15000;
+        final int realise = _gainsAujourdhui > 0 ? _gainsAujourdhui : _solde;
+        final double progression = (realise / objectifJournalier).clamp(0.0, 1.0);
+        final int pourcentage = (progression * 100).toInt();
+
+        return SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade300,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
-                      'Objectif journalier',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 13,
-                        color: Color(0xFF1A1A2E),
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF2196F3), Color(0xFF00BFA5)],
+                        ),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(
+                        Icons.dashboard_rounded,
+                        color: Colors.white,
+                        size: 20,
                       ),
                     ),
-                    Text(
-                      '$_solde / 15 000 FCFA',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: Color(0xFF6B7280),
+                    const SizedBox(width: 12),
+                    const Text(
+                      'Tableau de bord',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF1A1A2E),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(6),
-                  child: const LinearProgressIndicator(
-                    value: 0.5,
-                    minHeight: 10,
-                    backgroundColor: Color(0xFFE0E0E0),
-                    valueColor: AlwaysStoppedAnimation<Color>(
-                      Color(0xFF2196F3),
+                const SizedBox(height: 18),
+                Row(
+                  children: [
+                    _statCard(
+                      '$_solde',
+                      'FCFA',
+                      'Solde',
+                      Icons.account_balance_wallet_rounded,
+                      const Color(0xFF2196F3),
                     ),
-                  ),
+                    const SizedBox(width: 12),
+                    _statCard(
+                      '$_livraisonsAujourdhui',
+                      _livraisonsAujourdhui > 1 ? 'livraisons' : 'livraison',
+                      'Aujourd\'hui',
+                      Icons.delivery_dining_rounded,
+                      const Color(0xFF00BFA5),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 4),
-                const Text(
-                  '50% de l\'objectif atteint 🎯',
-                  style: TextStyle(fontSize: 11, color: Color(0xFF6B7280)),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    _statCard(
+                      '$activesReelles',
+                      'en cours',
+                      'Active',
+                      Icons.sync_rounded,
+                      const Color(0xFF7C4DFF),
+                    ),
+                    const SizedBox(width: 12),
+                    _statCard(
+                      _note.toStringAsFixed(1),
+                      '/ 5',
+                      'Note',
+                      Icons.star_rounded,
+                      const Color(0xFFFFB300),
+                    ),
+                  ],
                 ),
+                const SizedBox(height: 18),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Objectif journalier',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            fontSize: 13,
+                            color: Color(0xFF1A1A2E),
+                          ),
+                        ),
+                        Text(
+                          '$realise / 15 000 FCFA',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFF6B7280),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(6),
+                      child: LinearProgressIndicator(
+                        value: progression,
+                        minHeight: 10,
+                        backgroundColor: const Color(0xFFE0E0E0),
+                        valueColor: const AlwaysStoppedAnimation<Color>(
+                          Color(0xFF2196F3),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '$pourcentage% de l\'objectif atteint 🎯',
+                      style: const TextStyle(fontSize: 11, color: Color(0xFF6B7280)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
               ],
             ),
-            const SizedBox(height: 8),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 
@@ -1875,7 +1927,7 @@ class _HomeLivreurScreenState extends State<HomeLivreurScreen>
 
                             const SizedBox(height: 16),
                             // ── Badge nouvelles demandes → DemandesLivraisonScreen ──
-                            if (_nouvellesDemandes > 0)
+                            if (_isAvailable && _nouvellesDemandes > 0)
                               GestureDetector(
                                 onTap: () => Navigator.push(
                                   context,

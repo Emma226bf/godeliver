@@ -1337,6 +1337,74 @@ class SupabaseService {
     }
   }
 
+  /// Récupère les statistiques réelles du livreur connecté :
+  /// - Nombre de livraisons terminées aujourd'hui
+  /// - Nombre de livraisons actives en cours
+  /// - Gains réels de la journée
+  static Future<Map<String, int>> fetchStatsLivreur() async {
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) {
+      return {
+        'livraisons_aujourdhui': 0,
+        'en_cours': 0,
+        'gains_aujourdhui': 0,
+      };
+    }
+    try {
+      final now = DateTime.now();
+
+      final res = await client
+          .from('livraisons')
+          .select('statut, frais_livraison, montant, created_at')
+          .eq('livreur_id', userId);
+
+      int livraisonsAujourdhui = 0;
+      int enCours = 0;
+      int gainsAujourdhui = 0;
+
+      for (final row in res) {
+        final statut = row['statut']?.toString() ?? '';
+        final createdAtStr = row['created_at']?.toString();
+        final createdAt = createdAtStr != null ? DateTime.tryParse(createdAtStr) : null;
+        final isToday = createdAt != null &&
+            createdAt.year == now.year &&
+            createdAt.month == now.month &&
+            createdAt.day == now.day;
+
+        // Livraisons actives en cours
+        if (statut == 'en_cours' ||
+            statut == 'acceptee' ||
+            statut == 'en_attente_recuperation') {
+          enCours++;
+        }
+
+        // Livraisons terminées aujourd'hui
+        if (statut == 'termine' || statut == 'livre') {
+          if (isToday) {
+            livraisonsAujourdhui++;
+            final frais = (row['frais_livraison'] as num?)?.toInt() ??
+                (row['montant'] as num?)?.toInt() ??
+                0;
+            gainsAujourdhui += frais;
+          }
+        }
+      }
+
+      return {
+        'livraisons_aujourdhui': livraisonsAujourdhui,
+        'en_cours': enCours,
+        'gains_aujourdhui': gainsAujourdhui,
+      };
+    } catch (e) {
+      debugPrint('fetchStatsLivreur error: $e');
+      return {
+        'livraisons_aujourdhui': 0,
+        'en_cours': 0,
+        'gains_aujourdhui': 0,
+      };
+    }
+  }
+
   /// Stream Supabase Realtime sur la table `livraisons`.
   /// Si [livreurId] est fourni, filtre côté Flutter pour ne retourner que :
   ///   - les livraisons assignées à ce livreur (livreur_id = userId)
@@ -1370,6 +1438,25 @@ class SupabaseService {
   ) async {
     final userId = client.auth.currentUser?.id;
     if (userId == null) throw Exception('Non authentifié');
+
+    // Vérifier la disponibilité du livreur s'il est ciblé
+    final livreurId = data['livreur_id'];
+    if (livreurId != null && livreurId.toString().isNotEmpty) {
+      try {
+        final livreur = await client
+            .from('profiles')
+            .select('is_active')
+            .eq('id', livreurId)
+            .maybeSingle();
+        if (livreur != null && livreur['is_active'] == false) {
+          throw Exception("Ce livreur n'est pas disponible pour le moment.");
+        }
+      } catch (e) {
+        if (e.toString().contains("n'est pas disponible")) rethrow;
+        // En cas d'erreur de réseau mineure, continuer
+      }
+    }
+
     final result = await client
         .from('livraisons')
         .insert({...data, 'acheteur_id': userId})

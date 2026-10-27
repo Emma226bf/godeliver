@@ -40,6 +40,9 @@ Future<void> main() async {
   await Supabase.initialize(
     url: 'https://heggnetpnzlwsujxijnj.supabase.co',
     anonKey: 'sb_publishable_94sc-gcVJYctrhp_JRqL1A_RFmoQSv2',
+    authOptions: FlutterAuthClientOptions(
+      pkceAsyncStorage: SharedPreferencesGotrueAsyncStorage(),
+    ),
   );
 
   // 4. Charger le profil local
