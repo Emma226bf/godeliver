@@ -54,15 +54,17 @@ class _SuiviDemandeScreenState extends State<SuiviDemandeScreen> {
   Map<String, dynamic>? _livraison;
   bool _chargement = true;
 
+  // ── Timer de paiement ─────────────────────────────────────────
+  Timer? _timerPaiement;
+  DateTime? _deadlinePaiement;
+  int _secondesRestantes = 600; // 10 min par défaut
+  bool _annulationEnCours = false;
+
   bool _commandeCopiee = false;
   bool _collecteVisible = false;
   bool _collecteCopie   = false;
   bool _codeVisible = false;
   bool _codeCopie   = false;
-  Timer? _timerPaiement;
-  DateTime? _deadlinePaiement;
-  int _secondesRestantes = 0;
-  bool _annulationEnCours = false;
 
   IconData get _iconeType {
     switch (widget.demande.typeService) {

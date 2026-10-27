@@ -1,3 +1,42 @@
+/*
+* +==== BEGIN AsperHeader =================+
+* LOGO:
+* ...........+++....................
+* ..........+++++...................
+* ..........++..++..................
+* .........++...+++.................
+* ........+++....++.................
+* .......+++......++................
+* .......++........++++++++++.......
+* ......++......+++++++....+++++++..
+* .....+++....+++...+++.........+++.
+* ....+++...+++......++......+++....
+* ....++...+++........++++++........
+* ...++...+++.......+++++...........
+* ..++....++....++++...+++..........
+* .+++...+++++++........++..........
+* +++...++++.............++.........
+* +++++..+++.............+++........
+* ........++................++++++++
+* ........+++.....................++
+* .........++.....................++
+* ..........++....................++
+* ...........+++..................++
+* .............+++++..........+++++.
+* .................++++++++++++.....
+* /STOP
+* PROJECT: AsperHeader
+* FILE: home_acheteur_screen.dart
+* CREATION DATE: 27-10-2026
+* LAST MODIFIED: 12:28:54 27-10-2026
+* DESCRIPTION:
+* 
+* /STOP
+* COPYRIGHT: (c) Asperguide
+* PURPOSE:  
+* // AR
+* +==== END AsperHeader =================+
+*/
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../services/app_settings.dart';
@@ -18,7 +57,9 @@ import 'mes_commandes_screen.dart';
 import 'commandes_acheteur_screen.dart';
 
 import 'liste_boutiques_screen.dart';
+import 'categories_acheteur_screen.dart';
 import '../../widgets/institutional_banner_carousel.dart';
+import '../../utils/responsive_utils.dart';
 
 // ─── Catalogue ───────────────────────────────────────────────────────────────
 List<Product> buildCatalogueAcheteurDemo() {
@@ -166,7 +207,8 @@ List<Product> buildCatalogueAcheteurDemo() {
 
 // ─── ÉCRAN PRINCIPAL ─────────────────────────────────────────────────────────
 class HomeAcheteurScreen extends StatefulWidget {
-  const HomeAcheteurScreen({super.key});
+  final String? initialCategory;
+  const HomeAcheteurScreen({super.key, this.initialCategory});
   @override
   State<HomeAcheteurScreen> createState() => _HomeAcheteurScreenState();
 }
@@ -212,34 +254,91 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
       gradient: [Color(0xFFF59E0B), Color(0xFFEF4444)],
     ),
   ];
-  String _categorie = 'Tout';
+  late String _categorie;
   String _search = '';
   final _searchCtrl = TextEditingController();
   final _scrollCtrl = ScrollController();
   bool _scrolled = false;
 
-  final _categories = [
+  static const List<String> _baseCategories = [
+    'Tout',
+    'Vêtements',
+    'Électro-ménager',
+    'Textile',
+    'Aliments',
+    'Habitation',
+    'Autre',
+  ];
+
+  List<String> get _categories {
+    final list = List<String>.from(_baseCategories);
+    final seen = _baseCategories.map(_normalize).toSet();
+    for (final p in _catalogue) {
+      final cat = p.category.trim();
+      if (cat.isNotEmpty && !seen.contains(_normalize(cat))) {
+        seen.add(_normalize(cat));
+        list.add(cat);
+      }
+    }
+    return list;
+  }
+
+  /// Normalise une chaîne (minuscules, sans accents, sans espaces superflus)
+  static String _normalize(String input) {
+    var s = input.trim().toLowerCase();
+    const withAccents = 'àáâãäåçèéêëìíîïñòóôõöùúûüýÿ';
+    const withoutAccents = 'aaaaaaceeeeiiiinooooouuuuyy';
+    for (int i = 0; i < withAccents.length; i++) {
+      s = s.replaceAll(withAccents[i], withoutAccents[i]);
+    }
+    return s.replaceAll(RegExp(r'[^a-z0-9]'), '');
+  }
+
+  /// Compare deux catégories sans distinction d'accents ou de casse
+  bool _matchCategory(String productCat, String filterCat) {
+    if (filterCat == 'Tout') return true;
+    final normFilter = _normalize(filterCat);
+    final normProd = _normalize(productCat);
+    if (normProd == normFilter) return true;
+    return normProd.startsWith(normFilter) || normFilter.startsWith(normProd);
+  }
+
+  /// Vérifie si la puce de catégorie correspond exactement à la catégorie actuellement sélectionnée
+  bool _isCategorySelected(String cat, String selectedCat) {
+    if (selectedCat == 'Tout') return cat == 'Tout';
+    if (cat == 'Tout') return false;
+    return _normalize(cat) == _normalize(selectedCat);
+  }
+
+  /*
     'Tout',
     'Vêtements',
     'Électro-ménager',
     'Textile',
     'Aliments',
   ];
+  */
   List<Product> _catalogue = [];
 
   // ── Profil utilisateur (pour la salutation et l'avatar) ──
-  // Chargé une seule fois au démarrage, en parallèle du catalogue.
-  // N'affecte pas le reste de l'écran si l'appel échoue (les widgets
-  // de salutation/avatar gèrent eux-mêmes l'absence de données).
   String? _prenomUtilisateur;
   String? _nomUtilisateur;
   String? _avatarUrlUtilisateur;
+
+  // ── Compteurs dynamiques des commandes (temps réel) ──────────
+  // _commandesActives : commandes en cours ou chez le vendeur (badge "Achats")
+  // _commandesSuivies : commandes en livraison active (badge "Suivies")
+  int _commandesActives = 0;
+  int _commandesSuivies = 0;
+  StreamSubscription<List<Map<String, dynamic>>>? _commandesSub;
 
   @override
   void initState() {
     super.initState();
     _loadCatalogue();
+    _categorie = widget.initialCategory ?? 'Tout';
     _loadProfilePrenom();
+    _abonnerCommandesStream();
     // Carousel
     _bannerCtrl = PageController(viewportFraction: 0.92);
     _bannerTimer = Timer.periodic(const Duration(seconds: 4), (_) {
@@ -278,6 +377,17 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
   }
 
   @override
+  void didUpdateWidget(HomeAcheteurScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialCategory != null &&
+        widget.initialCategory != oldWidget.initialCategory) {
+      setState(() {
+        _categorie = widget.initialCategory!;
+      });
+    }
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final route = ModalRoute.of(context);
@@ -302,16 +412,24 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
       if (mounted) {
         final catalogue = products.map((p) {
           final currentStock = (p['stock'] as num?)?.toInt() ?? 0;
-          
+
           String mainImg = (p['image_url'] != null)
-              ? p['image_url'].toString().replaceAll(RegExp(r'[\{\}\[\]"\s]'), '').trim()
+              ? p['image_url']
+                    .toString()
+                    .replaceAll(RegExp(r'[\{\}\[\]"\s]'), '')
+                    .trim()
               : '';
 
           String? suppImgStr;
           if (p['images_supplementaires'] != null) {
             if (p['images_supplementaires'] is List) {
               suppImgStr = (p['images_supplementaires'] as List)
-                  .map((e) => e.toString().replaceAll(RegExp(r'[\{\}\[\]"\s]'), '').trim())
+                  .map(
+                    (e) => e
+                        .toString()
+                        .replaceAll(RegExp(r'[\{\}\[\]"\s]'), '')
+                        .trim(),
+                  )
                   .where((e) => e.isNotEmpty)
                   .join(',');
             } else {
@@ -373,6 +491,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
   @override
   void dispose() {
     routeObserver.unsubscribe(this);
+    _commandesSub?.cancel();
     _searchCtrl.dispose();
     _scrollCtrl.dispose();
     _bannerCtrl.dispose();
@@ -381,7 +500,20 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
   }
 
   List<Product> get _filtered => _catalogue.where((p) {
-    final matchCat = _categorie == 'Tout' || p.category == _categorie;
+    final matchCat = _matchCategory(p.category, _categorie);
+    if (_search.isEmpty) return matchCat;
+    final normSearch = _normalize(_search);
+    final normName = _normalize(p.name);
+    final normCat = _normalize(p.category);
+    final matchSearch =
+        normName.contains(normSearch) || normCat.contains(normSearch);
+    return matchCat && matchSearch;
+  }).toList();
+
+  /*
+  List<Product> get _filteredOld => _catalogue.where((p) {
+    // Comparaison insensible à la casse et aux accents pour le filtre de catégorie
+    final matchCat = _categorie == 'Tout' || p.category.toLowerCase() == _categorie.toLowerCase();
     final matchSearch =
         _search.isEmpty ||
         p.name.toLowerCase().contains(_search.toLowerCase()) ||
@@ -389,7 +521,42 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
     return matchCat && matchSearch;
   }).toList();
 
+  */
   int get _cartCount => globalCartItems.fold(0, (s, i) => s + i.quantity);
+
+  // ── Stream temps réel des commandes ──────────────────────────
+  void _abonnerCommandesStream() {
+    _commandesSub?.cancel();
+    _commandesSub = SupabaseService.streamMesCommandesAcheteur().listen(
+      (rows) {
+        if (!mounted) return;
+        int actives = 0; // chez vendeur ou en_attente
+        int suivies = 0; // en livraison active
+        for (final r in rows) {
+          final statut = r['statut']?.toString() ?? '';
+          switch (statut) {
+            case 'en_attente':
+            case 'nouvelle':
+            case 'pending':
+            case 'acceptee':
+            case 'retrait_boutique':
+              actives++;
+              break;
+            case 'en_cours':
+            case 'en_attente_recuperation':
+            case 'livreur_present':
+              suivies++;
+              break;
+          }
+        }
+        setState(() {
+          _commandesActives = actives;
+          _commandesSuivies = suivies;
+        });
+      },
+      onError: (_) {}, // silencieux si pas de connexion
+    );
+  }
 
   // ── Responsive ──────────────────────────────────────────────
   int _colonnes(double width) {
@@ -463,7 +630,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                         shaderCallback: (bounds) => const LinearGradient(
                           colors: [Color(0xFF2196F3), Color(0xFF00BFA5)],
                         ).createShader(bounds),
-                        child: const Text(
+                        child: Text(
                           'GoDeliver',
                           style: TextStyle(
                             fontSize: 24,
@@ -700,7 +867,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
   );
 
   // ── Catégories ───────────────────────────────────────────────
-  SliverToBoxAdapter _buildCategories() => SliverToBoxAdapter(
+  /* (Doublon inutilisé) SliverToBoxAdapter _buildCategories() => SliverToBoxAdapter(
     child: Container(
       color: _white,
       height: 44,
@@ -710,9 +877,16 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
         itemCount: _categories.length,
         itemBuilder: (_, i) {
           final cat = _categories[i];
-          final sel = cat == _categorie;
+          final sel = _isCategorySelected(cat, _categorie);
           return GestureDetector(
-            onTap: () => setState(() => _categorie = cat),
+          behavior: HitTestBehavior.opaque,
+            onTap: () => setState(() {
+            if (sel && cat != 'Tout') {
+              _categorie = 'Tout';
+            } else {
+              _categorie = cat;
+            }
+          }),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 200),
               margin: const EdgeInsets.only(right: 8, bottom: 8, top: 4),
@@ -742,6 +916,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
   );
 
   // ── Corps principal ──────────────────────────────────────────
+  */
   Widget _buildHome(int cols, double w) {
     final maxW = w > 1200 ? 1200.0 : w;
     return CustomScrollView(
@@ -782,9 +957,24 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                     ),
                     if (_search.isEmpty)
                       GestureDetector(
-                        onTap: () {},
-                        child: const Text(
-                          'Voir tout',
+                        onTap: () async {
+                          if (_categorie != 'Tout') {
+                            setState(() => _categorie = 'Tout');
+                          } else {
+                            final chosen = await Navigator.push<String>(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) =>
+                                    const CategoriesAcheteurScreen(),
+                              ),
+                            );
+                            if (chosen != null && mounted) {
+                              setState(() => _categorie = chosen);
+                            }
+                          }
+                        },
+                        child: Text(
+                          _categorie != 'Tout' ? 'Tout afficher' : 'Voir tout',
                           style: TextStyle(
                             fontSize: 12,
                             color: _blue,
@@ -870,7 +1060,9 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
               ),
               SizedBox(width: 6),
               Text(
-                appSettings.isFrench ? 'Demande de services' : 'Service request',
+                appSettings.isFrench
+                    ? 'Demande de services'
+                    : 'Service request',
                 style: TextStyle(
                   color: Colors.white,
                   fontWeight: FontWeight.w800,
@@ -894,9 +1086,16 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
       itemCount: _categories.length,
       itemBuilder: (_, i) {
         final cat = _categories[i];
-        final sel = cat == _categorie;
+        final sel = _isCategorySelected(cat, _categorie);
         return GestureDetector(
-          onTap: () => setState(() => _categorie = cat),
+          behavior: HitTestBehavior.opaque,
+          onTap: () => setState(() {
+            if (sel && cat != 'Tout') {
+              _categorie = 'Tout';
+            } else {
+              _categorie = cat;
+            }
+          }),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 200),
             margin: const EdgeInsets.only(right: 8),
@@ -928,7 +1127,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
     return Column(
       children: [
         SizedBox(
-          height: 148,
+          height: R.imgH(context, 0.175, min: 120, max: 200),
           child: PageView.builder(
             controller: _bannerCtrl,
             itemCount: _banners.length,
@@ -1083,16 +1282,18 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
         'icon': Icons.shopping_bag_outlined,
         'bg': const Color(0xFFEFF6FF),
         'color': const Color(0xFF1A56DB),
+        'badge': _commandesActives,
         'action': () => Navigator.push(
           context,
           MaterialPageRoute(builder: (_) => const CommandesAcheteurScreen()),
-        ),
+        ).then((_) => setState(() {})),
       },
       {
         'label': 'Boutiques',
         'icon': Icons.store,
         'bg': const Color(0xFFEAF3DE),
         'color': const Color(0xFF16A34A),
+        'badge': 0,
         'action': () => Navigator.push(
           context,
           MaterialPageRoute(builder: (_) => ListeBoutiquesScreen()),
@@ -1103,16 +1304,18 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
         'icon': Icons.shopping_cart_checkout_outlined,
         'bg': const Color(0xFFFFF7ED),
         'color': const Color(0xFFF59E0B),
+        'badge': _commandesSuivies,
         'action': () => Navigator.push(
           context,
           MaterialPageRoute(builder: (_) => const MesCommandesScreen()),
-        ),
+        ).then((_) => setState(() {})),
       },
       {
         'label': 'Favories',
         'icon': Icons.favorite_border_outlined,
         'bg': const Color(0xFFFDF2F8),
         'color': const Color(0xFFEC4899),
+        'badge': 0,
         'action': () => Navigator.push(
           context,
           MaterialPageRoute(builder: (_) => const FavorisScreen()),
@@ -1134,27 +1337,74 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                       onTap: s['action'] as VoidCallback,
                       child: Column(
                         children: [
-                          Container(
-                            width: 50,
-                            height: 50,
-                            decoration: BoxDecoration(
-                              color: s['bg'] as Color,
-                              borderRadius: BorderRadius.circular(14),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: (s['color'] as Color).withValues(
-                                    alpha: 0.12,
-                                  ),
-                                  blurRadius: 8,
-                                  offset: const Offset(0, 3),
+                          Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              Container(
+                                width: 50,
+                                height: 50,
+                                decoration: BoxDecoration(
+                                  color: s['bg'] as Color,
+                                  borderRadius: BorderRadius.circular(14),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: (s['color'] as Color).withValues(
+                                        alpha: 0.12,
+                                      ),
+                                      blurRadius: 8,
+                                      offset: const Offset(0, 3),
+                                    ),
+                                  ],
                                 ),
-                              ],
-                            ),
-                            child: Icon(
-                              s['icon'] as IconData,
-                              color: s['color'] as Color,
-                              size: 22,
-                            ),
+                                child: Icon(
+                                  s['icon'] as IconData,
+                                  color: s['color'] as Color,
+                                  size: 22,
+                                ),
+                              ),
+                              // Badge dynamique
+                              if ((s['badge'] as int) > 0)
+                                Positioned(
+                                  top: -5,
+                                  right: -5,
+                                  child: TweenAnimationBuilder<double>(
+                                    tween: Tween(begin: 0.5, end: 1.0),
+                                    duration: const Duration(milliseconds: 300),
+                                    curve: Curves.elasticOut,
+                                    builder: (_, scale, child) =>
+                                        Transform.scale(scale: scale, child: child),
+                                    child: Container(
+                                      constraints: const BoxConstraints(
+                                        minWidth: 18, minHeight: 18),
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 4, vertical: 1),
+                                      decoration: BoxDecoration(
+                                        color: Colors.red,
+                                        borderRadius: BorderRadius.circular(9),
+                                        border: Border.all(
+                                            color: Colors.white, width: 1.5),
+                                        boxShadow: [
+                                          BoxShadow(
+                                              color: Colors.red.withValues(
+                                                  alpha: 0.4),
+                                              blurRadius: 6,
+                                              offset: const Offset(0, 2)),
+                                        ],
+                                      ),
+                                      child: Text(
+                                        '${s['badge'] as int}',
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 9,
+                                          fontWeight: FontWeight.bold,
+                                          height: 1.2,
+                                        ),
+                                        textAlign: TextAlign.center,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
                           ),
                           const SizedBox(height: 5),
                           Text(

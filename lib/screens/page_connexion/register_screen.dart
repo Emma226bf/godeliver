@@ -3,6 +3,8 @@ import 'login_screen.dart';
 import 'inscription_livreur_screen.dart';
 import 'inscription_vendeur_screen.dart';
 import '../email_confirmation_screen.dart';
+import '../../widgets/Politique _de_confidentialité.dart';
+import '../../utils/responsive_utils.dart';
 
 enum UserRole { acheteur, clientVendeur, livreur }
 
@@ -23,6 +25,7 @@ class _RegisterScreenState extends State<RegisterScreen>
   final _passwordController = TextEditingController();
 
   bool _obscurePassword = true;
+  bool _acceptTerms = false;
   UserRole _selectedRole = UserRole.acheteur;
 
   late AnimationController _animController;
@@ -56,6 +59,30 @@ class _RegisterScreenState extends State<RegisterScreen>
   }
 
   void _handleRegister() {
+    if (!_acceptTerms) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Row(
+            children: [
+              Icon(Icons.privacy_tip_outlined, color: Colors.white, size: 20),
+              SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Veuillez accepter la politique de confidentialité pour continuer.',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+          backgroundColor: Colors.redAccent,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          margin: const EdgeInsets.all(16),
+        ),
+      );
+      return;
+    }
+
     if (_formKey.currentState!.validate()) {
       // ──────────────────────────────────────────────────────────────
       // IMPORTANT : on NE crée PAS encore le compte dans Supabase ici.
@@ -251,7 +278,10 @@ class _RegisterScreenState extends State<RegisterScreen>
           ),
         ],
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 36),
+      padding: EdgeInsets.symmetric(
+        horizontal: R.px(context, 32, min: 16, max: 40),
+        vertical: R.py(context, 36, min: 20, max: 44),
+      ),
       child: Form(
         key: _formKey,
         child: Column(
@@ -369,7 +399,14 @@ class _RegisterScreenState extends State<RegisterScreen>
                 return null;
               },
             ),
-            const SizedBox(height: 28),
+            const SizedBox(height: 18),
+
+            // Carte d'acceptation de la Politique de Confidentialité
+            TermsAndPrivacyTile(
+              accepted: _acceptTerms,
+              onChanged: (v) => setState(() => _acceptTerms = v),
+            ),
+            const SizedBox(height: 22),
 
             // Bouton S'inscrire
             SizedBox(
