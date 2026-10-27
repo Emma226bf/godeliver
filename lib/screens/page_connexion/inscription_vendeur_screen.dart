@@ -539,7 +539,7 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
                 child: _champTexte(
                   controller: _prenomCtrl,
                   label: 'Prénom',
-                  hint: 'Emmanuel',
+                  hint: 'Ibrahim',
                   icon: Icons.person_outline,
                   validator: (v) => v!.isEmpty ? 'Champ requis' : null,
                 ),
@@ -549,7 +549,7 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
                 child: _champTexte(
                   controller: _nomCtrl,
                   label: 'Nom',
-                  hint: 'Sawadogo',
+                  hint: 'KOURAOGO',
                   icon: Icons.person_outline,
                   validator: (v) => v!.isEmpty ? 'Champ requis' : null,
                 ),

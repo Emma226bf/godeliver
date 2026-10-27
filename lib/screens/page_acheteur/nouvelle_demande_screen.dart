@@ -615,7 +615,7 @@ class _NouvelleDemandeLivraisonScreenState extends State<NouvelleDemandeLivraiso
           const SizedBox(height: 10),
           _champSimple(
               controller: _telExpCtrl,
-              hint: 'Téléphone de l\'expéditeur',
+              hint: '+226 67 56 71 84',
               icon: Icons.phone_outlined),
           const SizedBox(height: 10),
           _champAdresseCollecte(),
@@ -624,9 +624,9 @@ class _NouvelleDemandeLivraisonScreenState extends State<NouvelleDemandeLivraiso
 
         if (widget.typeService == TypeService.envoiColis) ...[
           _sectionTitre('Informations du destinataire'),
-          _champSimple(controller: _nomDestCtrl, hint: 'Nom complet du destinataire', icon: Icons.person_outline_rounded),
+          _champSimple(controller: _nomDestCtrl, hint: 'Ex: Ibrahim KOURAOGO', icon: Icons.person_outline_rounded),
           const SizedBox(height: 10),
-          _champSimple(controller: _telDestCtrl, hint: '+226 XX XX XX XX', icon: Icons.phone_outlined),
+          _champSimple(controller: _telDestCtrl, hint: '+226 67 56 71 84', icon: Icons.phone_outlined),
           const SizedBox(height: 20),
         ],
 
