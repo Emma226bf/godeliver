@@ -1,11 +1,18 @@
 import 'package:flutter/material.dart';
-import '../../services/supabase_service.dart';
-import '../../services/godeliver_state.dart';
-import 'page_connexion/login_screen.dart';
+import '../services/supabase_service.dart';
+import '../services/godeliver_state.dart';
+import 'page_acheteur/home_acheteur_screen.dart';
+import 'page_connexion/verification_email_screen.dart';
 
-/// Ecran affiche apres que l'acheteur a complete l'etape 1.
-/// C'est ici que le compte est REELLEMENT cree dans Supabase,
-/// une fois que toutes les donnees ont ete collectees.
+/// Création du compte ACHETEUR (après le formulaire d'inscription).
+///
+/// 1. Crée le compte dans Supabase.
+/// 2. Si la confirmation d'e-mail est activée, demande le code reçu par
+///    e-mail (VerificationEmailScreen). Sinon, la session est déjà ouverte.
+/// 3. Ouvre directement l'accueil acheteur.
+///
+/// Avant : affichait « cliquez sur le lien dans l'e-mail », mais le lien
+/// n'ouvrait rien dans l'app et l'utilisateur devait se reconnecter.
 class EmailConfirmationScreen extends StatefulWidget {
   final String email;
   final String password;
@@ -40,8 +47,12 @@ class _EmailConfirmationScreenState extends State<EmailConfirmationScreen> {
   }
 
   Future<void> _createAccount() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
     try {
-      await SupabaseService.signUp(
+      final reponse = await SupabaseService.signUp(
         email:     widget.email,
         password:  widget.password,
         firstName: widget.firstName,
@@ -50,18 +61,26 @@ class _EmailConfirmationScreenState extends State<EmailConfirmationScreen> {
         role:      widget.role,
       );
 
+      if (!mounted) return;
+      await confirmerEmailSiNecessaire(context, reponse, widget.email);
+
       await goDeliverState.saveProfileToPrefs(
         name:  '${widget.firstName} ${widget.lastName}',
         email: widget.email,
         phone: widget.phone,
       );
 
-      if (mounted) setState(() => _isLoading = false);
+      if (!mounted) return;
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (_) => const HomeAcheteurScreen()),
+        (route) => false,
+      );
     } catch (e) {
       if (mounted) {
         setState(() {
           _isLoading = false;
-          _errorMessage = e.toString();
+          _errorMessage = messageErreurInscription(e);
         });
       }
     }
@@ -79,69 +98,10 @@ class _EmailConfirmationScreenState extends State<EmailConfirmationScreen> {
               CircularProgressIndicator(color: Color(0xFF2196F3)),
               SizedBox(height: 20),
               Text(
-                'Creation de votre compte...',
+                'Création de votre compte...',
                 style: TextStyle(fontSize: 16, color: Color(0xFF6B7280)),
               ),
             ],
-          ),
-        ),
-      );
-    }
-
-    if (_errorMessage != null) {
-      return Scaffold(
-        backgroundColor: const Color(0xFFF0F4FF),
-        body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 40.0),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  width: 100,
-                  height: 100,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.red.withValues(alpha: 0.2),
-                        blurRadius: 20,
-                        offset: const Offset(0, 10),
-                      ),
-                    ],
-                  ),
-                  child: const Icon(Icons.error_outline_rounded, size: 50, color: Colors.red),
-                ),
-                const SizedBox(height: 32),
-                const Text(
-                  "Erreur lors de l'inscription",
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Color(0xFF1A1A2E)),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  _errorMessage!,
-                  style: const TextStyle(fontSize: 13, color: Color(0xFF6B7280), height: 1.5),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 48),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: () => Navigator.pop(context),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2196F3),
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                      elevation: 4,
-                    ),
-                    child: const Text('Retour', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                  ),
-                ),
-              ],
-            ),
           ),
         ),
       );
@@ -154,7 +114,6 @@ class _EmailConfirmationScreenState extends State<EmailConfirmationScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 40.0),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Container(
                 width: 100,
@@ -164,42 +123,31 @@ class _EmailConfirmationScreenState extends State<EmailConfirmationScreen> {
                   shape: BoxShape.circle,
                   boxShadow: [
                     BoxShadow(
-                      color: const Color(0xFF2196F3).withValues(alpha: 0.2),
+                      color: Colors.red.withValues(alpha: 0.2),
                       blurRadius: 20,
                       offset: const Offset(0, 10),
                     ),
                   ],
                 ),
-                child: const Icon(Icons.mark_email_unread_rounded, size: 50, color: Color(0xFF2196F3)),
+                child: const Icon(Icons.error_outline_rounded, size: 50, color: Colors.red),
               ),
               const SizedBox(height: 32),
               const Text(
-                'Verifiez votre boite mail',
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Color(0xFF1A1A2E)),
+                "Inscription non terminée",
+                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Color(0xFF1A1A2E)),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 16),
               Text(
-                "Nous avons envoye un lien de confirmation a l'adresse :\n\n${widget.email}",
-                style: const TextStyle(fontSize: 15, color: Color(0xFF6B7280), height: 1.5),
+                _errorMessage ?? 'Une erreur est survenue.',
+                style: const TextStyle(fontSize: 13, color: Color(0xFF6B7280), height: 1.5),
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 32),
-              const Text(
-                "Veuillez cliquer sur le lien dans l'email pour activer votre compte. Si vous ne le trouvez pas, verifiez vos spams.",
-                style: TextStyle(fontSize: 13, color: Color(0xFF6B7280), fontStyle: FontStyle.italic),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 48),
+              const SizedBox(height: 40),
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  onPressed: () {
-                    Navigator.pushReplacement(
-                      context,
-                      MaterialPageRoute(builder: (_) => const LoginScreen()),
-                    );
-                  },
+                  onPressed: _createAccount,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF2196F3),
                     foregroundColor: Colors.white,
@@ -207,7 +155,19 @@ class _EmailConfirmationScreenState extends State<EmailConfirmationScreen> {
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     elevation: 4,
                   ),
-                  child: const Text('Aller a la connexion', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  child: const Text('Réessayer', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                ),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton(
+                  onPressed: () => Navigator.pop(context),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                  child: const Text('Retour', style: TextStyle(fontSize: 16)),
                 ),
               ),
             ],

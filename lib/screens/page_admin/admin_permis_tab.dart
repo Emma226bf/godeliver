@@ -90,8 +90,9 @@ extension _AdminPermisTab on _AdminDashboardScreenState {
   }
 
   Widget buildPermisTab() {
+    _permisFuture ??= _fetchDemandesPermis();
     return FutureBuilder<List<Map<String, dynamic>>>(
-      future: _permisFuture ?? _fetchDemandesPermis(),
+      future: _permisFuture,
       builder: (context, snap) {
         if (snap.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
@@ -103,7 +104,8 @@ extension _AdminPermisTab on _AdminDashboardScreenState {
         return RefreshIndicator(
           onRefresh: () async => _refreshPermis(),
           child: SingleChildScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
+            // Déjà dans le défilement principal du tableau de bord
+            physics: const NeverScrollableScrollPhysics(),
             padding: const EdgeInsets.all(20),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
 
@@ -234,21 +236,19 @@ extension _AdminPermisTab on _AdminDashboardScreenState {
           ])),
         const SizedBox(height: 12),
 
-        // ── Photo permis ──
+        // ── Photo permis (bucket privé → lien signé) ──
         if (permisUrl != null) ...[
           Padding(padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: GestureDetector(
-              onTap: () => _voirPermis(permisUrl),
-              child: Container(
-                height: 120, width: double.infinity,
-                decoration: BoxDecoration(color: Colors.grey.shade100, borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: Colors.grey.shade300)),
-                child: ClipRRect(borderRadius: BorderRadius.circular(10),
-                  child: permisUrl.startsWith('http')
-                      ? Image.network(permisUrl, fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => const Icon(Icons.image_not_supported_rounded, color: Colors.grey, size: 48))
-                      : const Center(child: Icon(Icons.picture_as_pdf_rounded, color: _bleu, size: 48)))),
-            )),
+            child: Container(
+              height: 120, width: double.infinity,
+              decoration: BoxDecoration(color: Colors.grey.shade100, borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: Colors.grey.shade300)),
+              child: ClipRRect(borderRadius: BorderRadius.circular(10),
+                child: _ImagePiece(
+                  source: permisUrl,
+                  placeholder: const Center(child: Icon(Icons.image_not_supported_rounded, color: Colors.grey, size: 48)),
+                  onTap: (url) => _showImageDialog(context, url),
+                )))),
           const SizedBox(height: 4),
           Padding(padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Text('Appuyez sur la photo pour l\'agrandir',
@@ -318,15 +318,6 @@ extension _AdminPermisTab on _AdminDashboardScreenState {
         const SizedBox(width: 4),
         Text(label, style: TextStyle(fontSize: 11, color: couleur, fontWeight: FontWeight.w600)),
       ]));
-  }
-
-  void _voirPermis(String url) {
-    showDialog(context: context,
-      builder: (_) => Dialog(child: ClipRRect(borderRadius: BorderRadius.circular(12),
-        child: url.startsWith('http')
-            ? Image.network(url, fit: BoxFit.contain)
-            : const Padding(padding: EdgeInsets.all(40),
-                child: Icon(Icons.picture_as_pdf_rounded, size: 80, color: _bleu)))));
   }
 
   String _formatDate(String iso) {
