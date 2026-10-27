@@ -90,7 +90,7 @@ class _MotDePasseOublieScreenState extends State<MotDePasseOublieScreen> {
     if (m.contains('same') && m.contains('password')) {
       return 'Le nouveau mot de passe doit être différent de l\'ancien.';
     }
-    if (m.contains('password') && (m.contains('short') || m.contains('at least') || m.contains('weak'))) {
+    if (m.contains('password') && (m.contains('short') || m.contains('at least') || m.contains('weak') || m.contains('should contain'))) {
       return 'Mot de passe trop faible : au moins 8 caractères, avec lettres et chiffres.';
     }
     if (m.contains('network') || m.contains('socket') || m.contains('failed host lookup')) {
@@ -135,22 +135,45 @@ class _MotDePasseOublieScreenState extends State<MotDePasseOublieScreen> {
       _chargement = true;
       _erreur = null;
     });
+    // Chaque étape a un délai maximum : avant, une requête bloquée laissait
+    // le bouton tourner indéfiniment sans aucun message.
+    const delai = Duration(seconds: 20);
+    var etape = 'verification du code';
     try {
       // Le code ouvre une session temporaire de récupération…
-      await SupabaseService.client.auth.verifyOTP(
-        email: email,
-        token: _codeCtrl.text.trim(),
-        type: OtpType.recovery,
-      );
+      await SupabaseService.client.auth
+          .verifyOTP(
+            email: email,
+            token: _codeCtrl.text.trim(),
+            type: OtpType.recovery,
+          )
+          .timeout(delai);
       // …qui permet de définir le nouveau mot de passe
-      await SupabaseService.client.auth.updateUser(
-        UserAttributes(password: _mdpCtrl.text),
-      );
-      // On referme cette session : l'utilisateur se reconnecte normalement
-      await SupabaseService.client.auth.signOut();
+      etape = 'changement du mot de passe';
+      await SupabaseService.client.auth
+          .updateUser(UserAttributes(password: _mdpCtrl.text))
+          .timeout(delai);
+      // Mot de passe changé : on referme la session (sans bloquer si le
+      // serveur tarde à répondre, le changement est déjà enregistré).
+      etape = 'deconnexion';
+      try {
+        await SupabaseService.client.auth.signOut().timeout(const Duration(seconds: 8));
+      } catch (e) {
+        debugPrint('signOut après réinitialisation : $e');
+      }
       if (!mounted) return;
       Navigator.pop(context, email);
+    } on TimeoutException {
+      debugPrint('Réinitialisation bloquée à l\'étape : $etape');
+      if (!mounted) return;
+      setState(() {
+        _chargement = false;
+        _erreur = etape == 'verification du code'
+            ? 'Le serveur ne répond pas pour vérifier le code. Vérifiez votre connexion puis réessayez.'
+            : 'Le serveur ne répond pas pour enregistrer le mot de passe. Réessayez dans un instant.';
+      });
     } catch (e) {
+      debugPrint('Réinitialisation, étape « $etape » : $e');
       if (!mounted) return;
       setState(() {
         _chargement = false;
