@@ -2865,4 +2865,52 @@ static Future<List<Map<String, dynamic>>> fetchLivreursAvecCapacites() async {
       rethrow;
     }
   }
-}
+
+  // ── Notation d'un livreur ─────────────────────────────────────────────
+
+  /// Enregistre une note (1-5 étoiles) pour un livreur après livraison.
+  /// - Insère dans la table `avis_livreurs` (clé unique : commande_id).
+  /// - Recalcule et met à jour `profiles.note_moyenne`.
+  /// Retourne null si OK, ou un message d'erreur.
+  static Future<String?> noterLivreur({
+    required String commandeId,
+    required String livreurId,
+    required double note,
+    String? commentaire,
+  }) async {
+    try {
+      final userId = client.auth.currentUser?.id;
+      if (userId == null) return 'Non connecté.';
+
+      // 1. Insérer / mettre à jour l'avis
+      await client.from('avis_livreurs').upsert({
+        'commande_id': commandeId,
+        'livreur_id': livreurId,
+        'acheteur_id': userId,
+        'note': note,
+        'commentaire': commentaire ?? '',
+        'created_at': DateTime.now().toUtc().toIso8601String(),
+      }, onConflict: 'commande_id');
+
+      // 2. Recalculer la note moyenne du livreur
+      final avis = await client
+          .from('avis_livreurs')
+          .select('note')
+          .eq('livreur_id', livreurId);
+      if (avis is List && avis.isNotEmpty) {
+        final moyenne = avis
+                .map<double>((a) => (a['note'] as num).toDouble())
+                .reduce((a, b) => a + b) /
+            avis.length;
+        await client
+            .from('profiles')
+            .update({'note_moyenne': double.parse(moyenne.toStringAsFixed(2))})
+            .eq('id', livreurId);
+      }
+      return null; // succès
+    } catch (e) {
+      debugPrint('noterLivreur error: $e');
+      return "Erreur lors de l'envoi de la note.";
+    }
+  }
+}
