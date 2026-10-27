@@ -1,3 +1,42 @@
+/*
+* +==== BEGIN AsperHeader =================+
+* LOGO:
+* ...........+++....................
+* ..........+++++...................
+* ..........++..++..................
+* .........++...+++.................
+* ........+++....++.................
+* .......+++......++................
+* .......++........++++++++++.......
+* ......++......+++++++....+++++++..
+* .....+++....+++...+++.........+++.
+* ....+++...+++......++......+++....
+* ....++...+++........++++++........
+* ...++...+++.......+++++...........
+* ..++....++....++++...+++..........
+* .+++...+++++++........++..........
+* +++...++++.............++.........
+* +++++..+++.............+++........
+* ........++................++++++++
+* ........+++.....................++
+* .........++.....................++
+* ..........++....................++
+* ...........+++..................++
+* .............+++++..........+++++.
+* .................++++++++++++.....
+* /STOP
+* PROJECT: AsperHeader
+* FILE: home_acheteur_screen.dart
+* CREATION DATE: 27-10-2026
+* LAST MODIFIED: 12:28:54 27-10-2026
+* DESCRIPTION:
+* 
+* /STOP
+* COPYRIGHT: (c) Asperguide
+* PURPOSE:  
+* // AR
+* +==== END AsperHeader =================+
+*/
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../services/app_settings.dart';
@@ -20,6 +59,7 @@ import 'nouvelle_demande_screen.dart';
 import 'commandes_acheteur_screen.dart';
 import '../page_livreur/nouvelle_livraison_screen.dart';
 import 'liste_boutiques_screen.dart';
+import 'categories_acheteur_screen.dart';
 import '../../widgets/institutional_banner_carousel.dart';
 
 // ─── Catalogue ───────────────────────────────────────────────────────────────
@@ -168,7 +208,8 @@ List<Product> buildCatalogueAcheteurDemo() {
 
 // ─── ÉCRAN PRINCIPAL ─────────────────────────────────────────────────────────
 class HomeAcheteurScreen extends StatefulWidget {
-  const HomeAcheteurScreen({super.key});
+  final String? initialCategory;
+  const HomeAcheteurScreen({super.key, this.initialCategory});
   @override
   State<HomeAcheteurScreen> createState() => _HomeAcheteurScreenState();
 }
@@ -214,19 +255,70 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
       gradient: [Color(0xFFF59E0B), Color(0xFFEF4444)],
     ),
   ];
-  String _categorie = 'Tout';
+  late String _categorie;
   String _search = '';
   final _searchCtrl = TextEditingController();
   final _scrollCtrl = ScrollController();
   bool _scrolled = false;
 
-  final _categories = [
+  static const List<String> _baseCategories = [
+    'Tout',
+    'Vêtements',
+    'Électro-ménager',
+    'Textile',
+    'Aliments',
+    'Habitation',
+    'Autre',
+  ];
+
+  List<String> get _categories {
+    final list = List<String>.from(_baseCategories);
+    final seen = _baseCategories.map(_normalize).toSet();
+    for (final p in _catalogue) {
+      final cat = p.category.trim();
+      if (cat.isNotEmpty && !seen.contains(_normalize(cat))) {
+        seen.add(_normalize(cat));
+        list.add(cat);
+      }
+    }
+    return list;
+  }
+
+  /// Normalise une chaîne (minuscules, sans accents, sans espaces superflus)
+  static String _normalize(String input) {
+    var s = input.trim().toLowerCase();
+    const withAccents = 'àáâãäåçèéêëìíîïñòóôõöùúûüýÿ';
+    const withoutAccents = 'aaaaaaceeeeiiiinooooouuuuyy';
+    for (int i = 0; i < withAccents.length; i++) {
+      s = s.replaceAll(withAccents[i], withoutAccents[i]);
+    }
+    return s.replaceAll(RegExp(r'[^a-z0-9]'), '');
+  }
+
+  /// Compare deux catégories sans distinction d'accents ou de casse
+  bool _matchCategory(String productCat, String filterCat) {
+    if (filterCat == 'Tout') return true;
+    final normFilter = _normalize(filterCat);
+    final normProd = _normalize(productCat);
+    if (normProd == normFilter) return true;
+    return normProd.startsWith(normFilter) || normFilter.startsWith(normProd);
+  }
+
+  /// Vérifie si la puce de catégorie correspond exactement à la catégorie actuellement sélectionnée
+  bool _isCategorySelected(String cat, String selectedCat) {
+    if (selectedCat == 'Tout') return cat == 'Tout';
+    if (cat == 'Tout') return false;
+    return _normalize(cat) == _normalize(selectedCat);
+  }
+
+  /*
     'Tout',
     'Vêtements',
     'Électro-ménager',
     'Textile',
     'Aliments',
   ];
+  */
   List<Product> _catalogue = [];
 
   // ── Profil utilisateur (pour la salutation et l'avatar) ──
@@ -241,6 +333,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
   void initState() {
     super.initState();
     _loadCatalogue();
+    _categorie = widget.initialCategory ?? 'Tout';
     _loadProfilePrenom();
     // Carousel
     _bannerCtrl = PageController(viewportFraction: 0.92);
@@ -280,6 +373,17 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
   }
 
   @override
+  void didUpdateWidget(HomeAcheteurScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialCategory != null &&
+        widget.initialCategory != oldWidget.initialCategory) {
+      setState(() {
+        _categorie = widget.initialCategory!;
+      });
+    }
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final route = ModalRoute.of(context);
@@ -304,16 +408,24 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
       if (mounted) {
         final catalogue = products.map((p) {
           final currentStock = (p['stock'] as num?)?.toInt() ?? 0;
-          
+
           String mainImg = (p['image_url'] != null)
-              ? p['image_url'].toString().replaceAll(RegExp(r'[\{\}\[\]"\s]'), '').trim()
+              ? p['image_url']
+                    .toString()
+                    .replaceAll(RegExp(r'[\{\}\[\]"\s]'), '')
+                    .trim()
               : '';
 
           String? suppImgStr;
           if (p['images_supplementaires'] != null) {
             if (p['images_supplementaires'] is List) {
               suppImgStr = (p['images_supplementaires'] as List)
-                  .map((e) => e.toString().replaceAll(RegExp(r'[\{\}\[\]"\s]'), '').trim())
+                  .map(
+                    (e) => e
+                        .toString()
+                        .replaceAll(RegExp(r'[\{\}\[\]"\s]'), '')
+                        .trim(),
+                  )
                   .where((e) => e.isNotEmpty)
                   .join(',');
             } else {
@@ -383,6 +495,18 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
   }
 
   List<Product> get _filtered => _catalogue.where((p) {
+    final matchCat = _matchCategory(p.category, _categorie);
+    if (_search.isEmpty) return matchCat;
+    final normSearch = _normalize(_search);
+    final normName = _normalize(p.name);
+    final normCat = _normalize(p.category);
+    final matchSearch =
+        normName.contains(normSearch) || normCat.contains(normSearch);
+    return matchCat && matchSearch;
+  }).toList();
+
+  /*
+  List<Product> get _filteredOld => _catalogue.where((p) {
     // Comparaison insensible à la casse et aux accents pour le filtre de catégorie
     final matchCat = _categorie == 'Tout' || p.category.toLowerCase() == _categorie.toLowerCase();
     final matchSearch =
@@ -392,6 +516,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
     return matchCat && matchSearch;
   }).toList();
 
+  */
   int get _cartCount => globalCartItems.fold(0, (s, i) => s + i.quantity);
 
   // ── Responsive ──────────────────────────────────────────────
@@ -466,7 +591,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                         shaderCallback: (bounds) => const LinearGradient(
                           colors: [Color(0xFF2196F3), Color(0xFF00BFA5)],
                         ).createShader(bounds),
-                        child: const Text(
+                        child: Text(
                           'GoDeliver',
                           style: TextStyle(
                             fontSize: 24,
@@ -703,7 +828,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
   );
 
   // ── Catégories ───────────────────────────────────────────────
-  SliverToBoxAdapter _buildCategories() => SliverToBoxAdapter(
+  /* (Doublon inutilisé) SliverToBoxAdapter _buildCategories() => SliverToBoxAdapter(
     child: Container(
       color: _white,
       height: 44,
@@ -713,9 +838,16 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
         itemCount: _categories.length,
         itemBuilder: (_, i) {
           final cat = _categories[i];
-          final sel = cat == _categorie;
+          final sel = _isCategorySelected(cat, _categorie);
           return GestureDetector(
-            onTap: () => setState(() => _categorie = cat),
+          behavior: HitTestBehavior.opaque,
+            onTap: () => setState(() {
+            if (sel && cat != 'Tout') {
+              _categorie = 'Tout';
+            } else {
+              _categorie = cat;
+            }
+          }),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 200),
               margin: const EdgeInsets.only(right: 8, bottom: 8, top: 4),
@@ -745,6 +877,7 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
   );
 
   // ── Corps principal ──────────────────────────────────────────
+  */
   Widget _buildHome(int cols, double w) {
     final maxW = w > 1200 ? 1200.0 : w;
     return CustomScrollView(
@@ -785,9 +918,24 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                     ),
                     if (_search.isEmpty)
                       GestureDetector(
-                        onTap: () {},
-                        child: const Text(
-                          'Voir tout',
+                        onTap: () async {
+                          if (_categorie != 'Tout') {
+                            setState(() => _categorie = 'Tout');
+                          } else {
+                            final chosen = await Navigator.push<String>(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) =>
+                                    const CategoriesAcheteurScreen(),
+                              ),
+                            );
+                            if (chosen != null && mounted) {
+                              setState(() => _categorie = chosen);
+                            }
+                          }
+                        },
+                        child: Text(
+                          _categorie != 'Tout' ? 'Tout afficher' : 'Voir tout',
                           style: TextStyle(
                             fontSize: 12,
                             color: _blue,
@@ -873,7 +1021,9 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
               ),
               SizedBox(width: 6),
               Text(
-                appSettings.isFrench ? 'Demande de services' : 'Service request',
+                appSettings.isFrench
+                    ? 'Demande de services'
+                    : 'Service request',
                 style: TextStyle(
                   color: Colors.white,
                   fontWeight: FontWeight.w800,
@@ -897,9 +1047,16 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
       itemCount: _categories.length,
       itemBuilder: (_, i) {
         final cat = _categories[i];
-        final sel = cat == _categorie;
+        final sel = _isCategorySelected(cat, _categorie);
         return GestureDetector(
-          onTap: () => setState(() => _categorie = cat),
+          behavior: HitTestBehavior.opaque,
+          onTap: () => setState(() {
+            if (sel && cat != 'Tout') {
+              _categorie = 'Tout';
+            } else {
+              _categorie = cat;
+            }
+          }),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 200),
             margin: const EdgeInsets.only(right: 8),
