@@ -226,132 +226,50 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
 
   bool _isUploadingCover = false;
 
-  Future<void> _pickAndUploadAvatar() async {
-    final picker = ImagePicker();
-    final pickedFile = await picker.pickImage(
+  /// Photo de profil / de couverture : envoyée dans le stockage (dossier du
+  /// compte). Avant, en cas d'échec, l'image était enregistrée en TEXTE dans
+  /// la base, ce qui l'alourdissait et cassait l'affichage ailleurs.
+  Future<void> _changerPhoto(String colonne) async {
+    final estCouverture = colonne == 'cover_url';
+    final pickedFile = await ImagePicker().pickImage(
       source: ImageSource.gallery,
-      maxWidth: 800,
-      maxHeight: 800,
+      maxWidth: estCouverture ? 1600 : 800,
+      maxHeight: estCouverture ? 1000 : 800,
       imageQuality: 85,
     );
-
-    if (pickedFile != null) {
-      setState(() => _isUploadingAvatar = true);
-      try {
-        final bytes = await pickedFile.readAsBytes();
-        final base64String = base64Encode(bytes);
-        final dataUri = 'data:image/jpeg;base64,$base64String';
-
-        String avatarUrl = dataUri;
-
-        try {
-          final uploadedUrl = await SupabaseService.uploadImage(
-            pickedFile,
-            'avatars',
-            'profile_${DateTime.now().millisecondsSinceEpoch}.jpg',
-          );
-          if (uploadedUrl.isNotEmpty) {
-            avatarUrl = uploadedUrl;
-          }
-        } catch (_) {
-          // Utiliser dataUri (base64) si le bucket n'existe pas ou échoue
-        }
-
-        await SupabaseService.updateProfile({'avatar_url': avatarUrl});
-        await goDeliverState.saveProfileToPrefs(avatarBase64: base64String);
-
-        setState(() {
-          _profileData ??= {};
-          _profileData!['avatar_url'] = avatarUrl;
-        });
-
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('✓ Photo de profil mise à jour !'),
-              backgroundColor: Color(0xFF00BFA5),
-            ),
-          );
-        }
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Erreur lors du changement de photo: $e'),
-              backgroundColor: Colors.red,
-            ),
-          );
-        }
-      } finally {
-        if (mounted) {
-          setState(() => _isUploadingAvatar = false);
-        }
+    if (pickedFile == null) return;
+    setState(() => estCouverture ? _isUploadingCover = true : _isUploadingAvatar = true);
+    try {
+      final url = await SupabaseService.changerPhotoProfil(pickedFile, colonne);
+      if (!estCouverture) {
+        await goDeliverState.saveProfileToPrefs(
+            avatarBase64: base64Encode(await pickedFile.readAsBytes()));
+      }
+      if (!mounted) return;
+      setState(() {
+        _profileData ??= {};
+        _profileData![colonne] = url;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(estCouverture ? '✓ Photo de couverture mise à jour !' : '✓ Photo de profil mise à jour !'),
+        backgroundColor: const Color(0xFF00BFA5),
+      ));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('La photo n\'a pas pu être envoyée : $e'),
+          backgroundColor: Colors.red,
+        ));
+      }
+    } finally {
+      if (mounted) {
+        setState(() => estCouverture ? _isUploadingCover = false : _isUploadingAvatar = false);
       }
     }
   }
 
-  Future<void> _pickAndUploadCover() async {
-    final picker = ImagePicker();
-    final pickedFile = await picker.pickImage(
-      source: ImageSource.gallery,
-      maxWidth: 1200,
-      maxHeight: 800,
-      imageQuality: 85,
-    );
-
-    if (pickedFile != null) {
-      setState(() => _isUploadingCover = true);
-      try {
-        final bytes = await pickedFile.readAsBytes();
-        final base64String = base64Encode(bytes);
-        final dataUri = 'data:image/jpeg;base64,$base64String';
-
-        String coverUrl = dataUri;
-
-        try {
-          final uploadedUrl = await SupabaseService.uploadImage(
-            pickedFile,
-            'avatars',
-            'cover_${DateTime.now().millisecondsSinceEpoch}.jpg',
-          );
-          if (uploadedUrl.isNotEmpty) {
-            coverUrl = uploadedUrl;
-          }
-        } catch (_) {
-          // Utiliser dataUri (base64) si le bucket ou upload réseau échoue
-        }
-
-        await SupabaseService.updateProfile({'cover_url': coverUrl});
-
-        setState(() {
-          _profileData ??= {};
-          _profileData!['cover_url'] = coverUrl;
-        });
-
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('✓ Photo de couverture mise à jour !'),
-              backgroundColor: Color(0xFF00BFA5),
-            ),
-          );
-        }
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Erreur lors du changement de couverture: $e'),
-              backgroundColor: Colors.red,
-            ),
-          );
-        }
-      } finally {
-        if (mounted) {
-          setState(() => _isUploadingCover = false);
-        }
-      }
-    }
-  }
+  Future<void> _pickAndUploadAvatar() => _changerPhoto('avatar_url');
+  Future<void> _pickAndUploadCover() => _changerPhoto('cover_url');
 
   Widget _buildTextField({
     required String label,
@@ -958,6 +876,10 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
     final name =
         '${_profileData?['first_name'] ?? ''} ${_profileData?['last_name'] ?? ''}'
             .trim();
+    // Adresse internet OU ancienne image en texte : les deux s'affichent
+    final coverProvider = SupabaseService.safeImageProvider(_profileData?['cover_url']?.toString());
+    final avatarProvider = SupabaseService.safeImageProvider(
+        _profileData?['avatar_url']?.toString() ?? goDeliverState.currentUserAvatarBase64);
 
     return Column(
       children: [
@@ -975,7 +897,7 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
                   height: 220,
                   width: double.infinity,
                   decoration: BoxDecoration(
-                    gradient: _profileData?['cover_url'] == null
+                    gradient: coverProvider == null
                         ? const LinearGradient(
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
@@ -987,22 +909,19 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
                             stops: [0.0, 0.55, 1.0],
                           )
                         : null,
-                    image: _profileData?['cover_url'] != null
-                        ? DecorationImage(
-                            image: NetworkImage(_profileData!['cover_url']),
-                            fit: BoxFit.cover,
-                          )
+                    image: coverProvider != null
+                        ? DecorationImage(image: coverProvider, fit: BoxFit.cover)
                         : null,
                   ),
                   child: Stack(
                     children: [
                       // Overlay sombre si image de couverture
-                      if (_profileData?['cover_url'] != null)
+                      if (coverProvider != null)
                         Container(
                           color: Colors.black.withValues(alpha: 0.3),
                         ),
                       // Cercles décoratifs subtils si pas de couverture
-                      if (_profileData?['cover_url'] == null) ...[
+                      if (coverProvider == null) ...[
                         Positioned(
                           top: -30,
                           right: -30,
@@ -1173,10 +1092,8 @@ class _ProfilAcheteurScreenState extends State<ProfilAcheteurScreen> {
                       ),
                       child: CircleAvatar(
                         backgroundColor: const Color(0xFFBBDEFB),
-                        backgroundImage: _profileData?['avatar_url'] != null
-                            ? NetworkImage(_profileData!['avatar_url'])
-                            : null,
-                        child: _profileData?['avatar_url'] == null
+                        backgroundImage: avatarProvider,
+                        child: avatarProvider == null
                             ? const Icon(
                                 Icons.person_rounded,
                                 size: 55,

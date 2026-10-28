@@ -71,19 +71,7 @@ class SupabaseService {
       return;
     }
 
-    // Si avatar_url existe, générer une URL signée (bucket privé).
-    if (profile['avatar_url'] != null &&
-        profile['avatar_url'].toString().isNotEmpty) {
-      try {
-        final signed = await client.storage
-            .from('avatars')
-            .createSignedUrl(profile['avatar_url'], 3600);
-        profile['avatar_url'] = signed;
-      } catch (e) {
-        // En cas d'erreur, conserver le chemin brut.
-        print('Erreur création URL signée avatar: $e');
-      }
-    }
+    // Les photos sont déjà prêtes à afficher (voir getProfile).
     currentUser = Map<String, dynamic>.from(profile);
   }
 
@@ -192,19 +180,66 @@ class SupabaseService {
         .maybeSingle();
     if (result == null) return null;
 
-    // Générer une URL signée si besoin.
-    if (result['avatar_url'] != null &&
-        result['avatar_url'].toString().isNotEmpty) {
-      try {
-        final signed = await client.storage
-            .from('avatars')
-            .createSignedUrl(result['avatar_url'], 3600);
-        result['avatar_url'] = signed;
-      } catch (e) {
-        print('Erreur création URL signée avatar dans getProfile: $e');
+    // Anciennes photos enregistrées en TEXTE (base64) dans la base : on les
+    // envoie une fois dans le stockage et on les remplace par leur adresse.
+    for (final colonne in const ['avatar_url', 'cover_url']) {
+      final valeur = result[colonne]?.toString();
+      if (_estPhotoTexte(valeur)) {
+        final url = await _migrerPhotoTexte(valeur!, colonne);
+        if (url != null) result[colonne] = url;
       }
     }
     return result;
+  }
+
+  // ─── PHOTOS DE PROFIL ET DE COUVERTURE ──────────────────────────────────
+  // Bucket public « avatars ». Les règles de sécurité du stockage
+  // n'autorisent l'envoi QUE dans le dossier portant l'identifiant du compte
+  // (« <uid>/… »). Avant, les photos partaient dans « prenom_nom/… » : l'envoi
+  // était refusé (photo de boutique jamais enregistrée) ou remplacé par une
+  // image en texte dans la base.
+
+  /// Envoie une photo de profil ([type] = 'avatar') ou de couverture
+  /// ([type] = 'cover') et retourne son adresse publique.
+  static Future<String> uploadPhotoProfil(XFile fichier, String type) async {
+    return _envoyerPhotoProfil(await fichier.readAsBytes(), type);
+  }
+
+  static Future<String> _envoyerPhotoProfil(Uint8List octets, String type) async {
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) throw Exception('Non authentifié');
+    final chemin = '$userId/${type}_${DateTime.now().millisecondsSinceEpoch}.jpg';
+    await client.storage.from('avatars').uploadBinary(
+          chemin,
+          octets,
+          fileOptions: const FileOptions(upsert: true, contentType: 'image/jpeg'),
+        );
+    return client.storage.from('avatars').getPublicUrl(chemin);
+  }
+
+  /// Envoie la photo, l'enregistre dans le profil et retourne son adresse.
+  /// [colonne] : 'avatar_url' ou 'cover_url'.
+  static Future<String> changerPhotoProfil(XFile fichier, String colonne) async {
+    final url = await uploadPhotoProfil(fichier, colonne == 'cover_url' ? 'cover' : 'avatar');
+    await updateProfile({colonne: url});
+    return url;
+  }
+
+  /// true si la valeur est une image enregistrée en texte (et non une adresse).
+  static bool _estPhotoTexte(String? v) =>
+      v != null && v.trim().length > 200 && !v.trim().startsWith('http');
+
+  static Future<String?> _migrerPhotoTexte(String valeur, String colonne) async {
+    try {
+      final octets = safeBase64Bytes(valeur);
+      if (octets == null || octets.isEmpty) return null;
+      final url = await _envoyerPhotoProfil(octets, colonne == 'cover_url' ? 'cover' : 'avatar');
+      await updateProfile({colonne: url});
+      return url;
+    } catch (e) {
+      debugPrint('Migration photo ($colonne) : $e');
+      return null;
+    }
   }
 
   // --- DÉTECTION MULTI-COMPTES (acheteur / vendeur / livreur) ---
