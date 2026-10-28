@@ -73,116 +73,241 @@ class _MesCommandesScreenState extends State<MesCommandesScreen> {
   Future<void> _chargerCommandesReelles() async {
     try {
       final rows = await SupabaseService.fetchMesCommandesAcheteur();
-      {
-        final List<Commande> list = [];
-        for (final r in rows) {
-          final id = r['id']?.toString() ?? 'CMD';
-          final shortId = id.length > 8 ? id.substring(0, 8) : id;
-          final statutStr = r['statut']?.toString() ?? 'en_attente';
-          final StatutCommande statut;
-          switch (statutStr) {
-            case 'en_cours':
-            case 'acceptee':
-            case 'accepte':
-              statut = StatutCommande.enChemin;
-              break;
-            case 'termine':
-            case 'livre':
-              statut = StatutCommande.livree;
-              break;
-            case 'annule':
-            case 'refuse':
-              statut = StatutCommande.annulee;
-              break;
-            default:
-              statut = StatutCommande.chezVendeuse;
-          }
-          final numero = r['numero_commande']?.toString();
 
-          // Nouveau parcours : achat boutique livré, payé après acceptation
-          final paiement = r['paiement_statut']?.toString();
-          final nouveauParcours = r['nom_boutique'] != null &&
-              paiement != null &&
-              statutStr != 'retrait_boutique';
-          String? etiquette;
-          if (nouveauParcours && paiement != 'paye') {
-            final note = r['note_refus']?.toString();
-            if (statutStr == 'en_cours' || statutStr == 'accepte') {
-              etiquette = 'À payer';
-            } else if (statutStr == 'refuse' ||
-                (statutStr == 'annule' && note == 'Délai de paiement dépassé')) {
-              etiquette = 'Choisir un livreur';
-            } else if (statutStr == 'en_attente') {
-              etiquette = 'Attente livreur';
+      // Collecter les shop UUIDs et informations d'articles pour résolution
+      final Set<String> shopUuids = {};
+      final Set<String> productIds = {};
+      final uuidRegex = RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
+
+      for (final r in rows) {
+        final bName = r['nom_boutique']?.toString() ?? '';
+        if (uuidRegex.hasMatch(bName)) {
+          shopUuids.add(bName);
+        }
+        final rawArticlesData = r['articles'];
+        List<dynamic>? parsedArticles;
+        if (rawArticlesData is List) {
+          parsedArticles = rawArticlesData;
+        } else if (rawArticlesData is String && rawArticlesData.trim().startsWith('[')) {
+          try {
+            final decoded = jsonDecode(rawArticlesData.trim());
+            if (decoded is List) parsedArticles = decoded;
+          } catch (_) {}
+        }
+        if (parsedArticles != null) {
+          for (final a in parsedArticles) {
+            if (a is Map) {
+              final pid = a['product_id']?.toString() ?? a['productId']?.toString();
+              if (pid != null && pid.isNotEmpty) productIds.add(pid);
+            }
+          }
+        }
+      }
+
+      // Résolution des noms réels de boutiques
+      final Map<String, String> resolvedShopNames = {};
+      if (shopUuids.isNotEmpty) {
+        try {
+          final sRows = await SupabaseService.client
+              .from('shops')
+              .select('id, name')
+              .inFilter('id', shopUuids.toList());
+          for (final s in sRows) {
+            final sid = s['id']?.toString();
+            final sname = s['name']?.toString();
+            if (sid != null && sname != null && sname.isNotEmpty) {
+              resolvedShopNames[sid] = sname;
+            }
+          }
+        } catch (e) {
+          debugPrint('Erreur résolution shops: $e');
+        }
+      }
+
+      // Résolution des images de produits réels depuis la base Supabase
+      final Map<String, String> resolvedImagesByPid = {};
+      final Map<String, String> resolvedImagesByName = {};
+      try {
+        final pRows = await SupabaseService.client
+            .from('products')
+            .select('id, name, image_url, photo_url, images');
+        for (final p in pRows) {
+          final pid = p['id']?.toString();
+          final pname = p['name']?.toString()?.trim().toLowerCase();
+          String? bestImg;
+          final imgUrl = p['image_url']?.toString();
+          final photoUrl = p['photo_url']?.toString();
+          if (imgUrl != null && imgUrl.isNotEmpty) {
+            bestImg = imgUrl;
+          } else if (photoUrl != null && photoUrl.isNotEmpty) {
+            bestImg = photoUrl;
+          } else {
+            final imgs = p['images'];
+            if (imgs is List && imgs.isNotEmpty) {
+              bestImg = imgs.first?.toString();
+            } else if (imgs is String && imgs.trim().isNotEmpty) {
+              bestImg = imgs.split(',').first.trim();
             }
           }
 
-          // Date formatée
-          String dateFormatted = '';
-          final rawDate = r['created_at']?.toString();
-          if (rawDate != null) {
-            final dt = DateTime.tryParse(rawDate);
-            if (dt != null) {
-              dateFormatted = '${dt.day.toString().padLeft(2, '0')}/${dt.month.toString().padLeft(2, '0')}/${dt.year}';
-            }
+          if (bestImg != null && bestImg.isNotEmpty) {
+            if (pid != null) resolvedImagesByPid[pid] = bestImg;
+            if (pname != null) resolvedImagesByName[pname] = bestImg;
           }
+        }
+      } catch (e) {
+        debugPrint('Erreur résolution images produits: $e');
+      }
 
-          // Articles
-          List<String> productNames = [];
-          final rawArticlesData = r['articles'];
-          List<dynamic>? rawArticles;
-          if (rawArticlesData is List) {
-            rawArticles = rawArticlesData;
-          } else if (rawArticlesData is String && rawArticlesData.trim().startsWith('[')) {
-            try {
-              final decoded = jsonDecode(rawArticlesData.trim());
-              if (decoded is List) rawArticles = decoded;
-            } catch (_) {}
+      final List<Commande> list = [];
+      for (final r in rows) {
+        final id = r['id']?.toString() ?? 'CMD';
+        final shortId = id.length > 8 ? id.substring(0, 8) : id;
+        final statutStr = r['statut']?.toString() ?? 'en_attente';
+        final StatutCommande statut;
+        switch (statutStr) {
+          case 'en_cours':
+          case 'acceptee':
+          case 'accepte':
+            statut = StatutCommande.enChemin;
+            break;
+          case 'termine':
+          case 'livre':
+            statut = StatutCommande.livree;
+            break;
+          case 'annule':
+          case 'refuse':
+            statut = StatutCommande.annulee;
+            break;
+          default:
+            statut = StatutCommande.chezVendeuse;
+        }
+        final numero = r['numero_commande']?.toString();
+
+        // Nouveau parcours : achat boutique livré, payé après acceptation
+        final paiement = r['paiement_statut']?.toString();
+        final nouveauParcours = r['nom_boutique'] != null &&
+            paiement != null &&
+            statutStr != 'retrait_boutique';
+        String? etiquette;
+        if (nouveauParcours && paiement != 'paye') {
+          final note = r['note_refus']?.toString();
+          if (statutStr == 'en_cours' || statutStr == 'accepte') {
+            etiquette = 'À payer';
+          } else if (statutStr == 'refuse' ||
+              (statutStr == 'annule' && note == 'Délai de paiement dépassé')) {
+            etiquette = 'Choisir un livreur';
+          } else if (statutStr == 'en_attente') {
+            etiquette = 'Attente livreur';
           }
+        }
 
-          if (rawArticles != null && rawArticles.isNotEmpty) {
-            for (final a in rawArticles) {
-              if (a is Map) {
-                final nom = a['name']?.toString() ?? a['nom']?.toString() ?? 'Article';
-                productNames.add(nom);
-              } else if (a is String) {
-                productNames.add(a);
+        // Date formatée
+        String dateFormatted = '';
+        final rawDate = r['created_at']?.toString();
+        if (rawDate != null) {
+          final dt = DateTime.tryParse(rawDate);
+          if (dt != null) {
+            dateFormatted = '${dt.day.toString().padLeft(2, '0')}/${dt.month.toString().padLeft(2, '0')}/${dt.year}';
+          }
+        }
+
+        // Articles
+        List<String> productNames = [];
+        String resolvedImageUrl = '';
+        final rawArticlesData = r['articles'];
+        List<dynamic>? rawArticles;
+        if (rawArticlesData is List) {
+          rawArticles = rawArticlesData;
+        } else if (rawArticlesData is String && rawArticlesData.trim().startsWith('[')) {
+          try {
+            final decoded = jsonDecode(rawArticlesData.trim());
+            if (decoded is List) rawArticles = decoded;
+          } catch (_) {}
+        }
+
+        if (rawArticles != null && rawArticles.isNotEmpty) {
+          for (final a in rawArticles) {
+            if (a is Map) {
+              final nom = a['name']?.toString() ?? a['nom']?.toString() ?? 'Article';
+              productNames.add(nom);
+
+              if (resolvedImageUrl.isEmpty) {
+                final img = a['image_url'] ?? a['imageUrl'] ?? a['image'] ?? a['photo_url'];
+                if (img != null && img.toString().isNotEmpty) {
+                  resolvedImageUrl = img.toString();
+                } else {
+                  final pid = a['product_id']?.toString() ?? a['productId']?.toString();
+                  if (pid != null && resolvedImagesByPid.containsKey(pid)) {
+                    resolvedImageUrl = resolvedImagesByPid[pid]!;
+                  } else if (resolvedImagesByName.containsKey(nom.trim().toLowerCase())) {
+                    resolvedImageUrl = resolvedImagesByName[nom.trim().toLowerCase()]!;
+                  }
+                }
               }
+            } else if (a is String) {
+              productNames.add(a);
             }
           }
-          if (productNames.isEmpty && r['nature_colis'] != null && r['nature_colis'].toString().trim().isNotEmpty) {
-            productNames = r['nature_colis'].toString().split(',').map((s) => s.trim()).toList();
-          } else if (productNames.isEmpty && rawArticlesData is String && rawArticlesData.trim().isNotEmpty) {
-            productNames = rawArticlesData.toString().split(',').map((s) => s.trim()).toList();
-          }
-          if (productNames.isEmpty) productNames = ['Commande GoDeliver'];
+        }
+        if (productNames.isEmpty && r['nature_colis'] != null && r['nature_colis'].toString().trim().isNotEmpty) {
+          productNames = r['nature_colis'].toString().split(',').map((s) => s.trim()).toList();
+        } else if (productNames.isEmpty && rawArticlesData is String && rawArticlesData.trim().isNotEmpty) {
+          productNames = rawArticlesData.toString().split(',').map((s) => s.trim()).toList();
+        }
+        if (productNames.isEmpty) productNames = ['Commande GoDeliver'];
 
-          list.add(
-            Commande(
-              id: (numero != null && numero.isNotEmpty)
-                  ? numero
-                  : 'GD-${shortId.toUpperCase()}',
-              livraisonId: id,
-              date: dateFormatted.isNotEmpty ? dateFormatted : 'Récemment',
-              statut: statut,
-              boutiqueName: r['nom_boutique'] ?? 'Boutique GoDeliver',
-              totalAmount: (r['montant_total'] ?? r['montant'] ?? 0).toDouble(),
-              productNames: productNames,
-              imageUrl: 'https://picsum.photos/seed/$id/200/200',
-              itemCount: productNames.length,
-              estimatedDelivery: statut == StatutCommande.enChemin ? 'En livraison' : 'En préparation',
-              paiementApresAcceptation: nouveauParcours,
-              etiquette: etiquette,
-            ),
-          );
+        // Fallbacks pour l'image
+        if (resolvedImageUrl.isEmpty) {
+          final colImg = r['photo_url'] ?? r['image_url'];
+          if (colImg != null && colImg.toString().isNotEmpty) {
+            resolvedImageUrl = colImg.toString();
+          }
         }
-        if (mounted) {
-          setState(() {
-            _commandes = list;
-            _erreur = null;
-            _isLoading = false;
-          });
+        if (resolvedImageUrl.isEmpty) {
+          for (final pName in productNames) {
+            final clean = pName.replaceAll(RegExp(r'^\d+x\s*'), '').trim().toLowerCase();
+            if (resolvedImagesByName.containsKey(clean)) {
+              resolvedImageUrl = resolvedImagesByName[clean]!;
+              break;
+            }
+          }
         }
+
+        // Nom de la boutique
+        final rawBName = r['nom_boutique']?.toString() ?? '';
+        String boutiqueAffichee = 'Boutique GoDeliver';
+        if (resolvedShopNames.containsKey(rawBName)) {
+          boutiqueAffichee = resolvedShopNames[rawBName]!;
+        } else if (rawBName.isNotEmpty && !uuidRegex.hasMatch(rawBName)) {
+          boutiqueAffichee = rawBName;
+        }
+
+        list.add(
+          Commande(
+            id: (numero != null && numero.isNotEmpty)
+                ? numero
+                : 'GD-${shortId.toUpperCase()}',
+            livraisonId: id,
+            date: dateFormatted.isNotEmpty ? dateFormatted : 'Récemment',
+            statut: statut,
+            boutiqueName: boutiqueAffichee,
+            totalAmount: (r['montant_total'] ?? r['montant'] ?? 0).toDouble(),
+            productNames: productNames,
+            imageUrl: resolvedImageUrl,
+            itemCount: productNames.length,
+            estimatedDelivery: statut == StatutCommande.enChemin ? 'En livraison' : 'En préparation',
+            paiementApresAcceptation: nouveauParcours,
+            etiquette: etiquette,
+          ),
+        );
+      }
+      if (mounted) {
+        setState(() {
+          _commandes = list;
+          _erreur = null;
+          _isLoading = false;
+        });
       }
     } catch (e) {
       // Plus de commandes de démo en cas d'erreur : on le dit à l'acheteur.
@@ -483,15 +608,15 @@ class _MesCommandesScreenState extends State<MesCommandesScreen> {
                         ),
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(12),
-                          child: Image.network(
-                            cmd.imageUrl,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => const Icon(
-                              Icons.image_outlined,
-                              color: _blue,
-                              size: 24,
-                            ),
-                          ),
+                          child: (cmd.imageUrl.isNotEmpty &&
+                                  (cmd.imageUrl.startsWith('http://') ||
+                                      cmd.imageUrl.startsWith('https://')))
+                              ? Image.network(
+                                  cmd.imageUrl,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => _buildArticlePlaceholder(),
+                                )
+                              : _buildArticlePlaceholder(),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -679,6 +804,19 @@ class _MesCommandesScreenState extends State<MesCommandesScreen> {
           'color': Colors.red,
         };
     }
+  }
+
+  Widget _buildArticlePlaceholder() {
+    return Container(
+      color: const Color(0xFFEFF6FF),
+      child: const Center(
+        child: Icon(
+          Icons.shopping_bag_outlined,
+          color: _blue,
+          size: 24,
+        ),
+      ),
+    );
   }
 
   Widget _buildEmptyState(String msg) => Center(

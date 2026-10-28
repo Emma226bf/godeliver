@@ -48,6 +48,7 @@ class _DetailBoutiqueScreenState extends State<DetailBoutiqueScreen> {
     if (normProd == normFilter) return true;
     return normProd.startsWith(normFilter) || normFilter.startsWith(normProd);
   }
+
   bool _isLoadingProfile = true;
 
   static const _blue = Color(0xFF2196F3);
@@ -110,7 +111,9 @@ class _DetailBoutiqueScreenState extends State<DetailBoutiqueScreen> {
     final user = SupabaseService.client.auth.currentUser;
     if (user == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Veuillez vous connecter pour noter cette boutique.')),
+        const SnackBar(
+          content: Text('Veuillez vous connecter pour noter cette boutique.'),
+        ),
       );
       return;
     }
@@ -156,7 +159,9 @@ class _DetailBoutiqueScreenState extends State<DetailBoutiqueScreen> {
                     children: List.generate(5, (index) {
                       return IconButton(
                         icon: Icon(
-                          index < selectedRating ? Icons.star_rounded : Icons.star_outline_rounded,
+                          index < selectedRating
+                              ? Icons.star_rounded
+                              : Icons.star_outline_rounded,
                           color: Colors.amber,
                           size: 40,
                         ),
@@ -199,7 +204,9 @@ class _DetailBoutiqueScreenState extends State<DetailBoutiqueScreen> {
                                 );
                                 nav.pop();
                                 messenger.showSnackBar(
-                                  const SnackBar(content: Text('Merci pour votre note !')),
+                                  const SnackBar(
+                                    content: Text('Merci pour votre note !'),
+                                  ),
                                 );
                               } catch (e) {
                                 messenger.showSnackBar(
@@ -279,14 +286,40 @@ class _DetailBoutiqueScreenState extends State<DetailBoutiqueScreen> {
                         width: double.infinity,
                         decoration: BoxDecoration(
                           color: Colors.grey.shade900,
-                          image: DecorationImage(
-                            image: SupabaseService.safeImageProvider(_coverUrl) ??
-                                const NetworkImage(
-                                  'https://images.unsplash.com/photo-1542038784456-1ea8e935640e?q=80&w=1000&auto=format&fit=crop',
-                                ),
-                            fit: BoxFit.cover,
-                          ),
+                          // N'affiche une image que si une vraie photo existe
+                          image: SupabaseService.safeImageProvider(_coverUrl) != null
+                              ? DecorationImage(
+                                  image: SupabaseService.safeImageProvider(_coverUrl)!,
+                                  fit: BoxFit.cover,
+                                )
+                              : null,
+                          // Fond gradient quand pas de photo réelle
+                          gradient: SupabaseService.safeImageProvider(_coverUrl) == null
+                              ? const LinearGradient(
+                                  colors: [Color(0xFF1565C0), Color(0xFF00897B)],
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                )
+                              : null,
                         ),
+                        // Initiale de la boutique en overlay si pas de photo
+                        child: SupabaseService.safeImageProvider(_coverUrl) == null
+                            ? Center(
+                                child: Opacity(
+                                  opacity: 0.15,
+                                  child: Text(
+                                    widget.boutiqueName.isNotEmpty
+                                        ? widget.boutiqueName[0].toUpperCase()
+                                        : '?',
+                                    style: const TextStyle(
+                                      fontSize: 96,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                              )
+                            : null,
                       ),
                       Positioned(
                         bottom: -45,
@@ -303,9 +336,17 @@ class _DetailBoutiqueScreenState extends State<DetailBoutiqueScreen> {
                                   width: 4,
                                 ),
                                 image: DecorationImage(
-                                  image: SupabaseService.safeImageProvider(_avatarUrl) ??
-                                      SupabaseService.safeImageProvider(widget.logoUrl) ??
-                                      const AssetImage('assets/logo_scooter.png') as ImageProvider,
+                                  image:
+                                      SupabaseService.safeImageProvider(
+                                        _avatarUrl,
+                                      ) ??
+                                      SupabaseService.safeImageProvider(
+                                        widget.logoUrl,
+                                      ) ??
+                                      const AssetImage(
+                                            'assets/logo_scooter.png',
+                                          )
+                                          as ImageProvider,
                                   fit: BoxFit.cover,
                                 ),
                               ),
@@ -618,9 +659,13 @@ class _DetailBoutiqueScreenState extends State<DetailBoutiqueScreen> {
                 final filteredProducts = _selectedCategory == 'Tout'
                     ? products
                     : products
-                        .where((p) => _matchCategory(
-                            p['category']?.toString() ?? '', _selectedCategory))
-                        .toList();
+                          .where(
+                            (p) => _matchCategory(
+                              p['category']?.toString() ?? '',
+                              _selectedCategory,
+                            ),
+                          )
+                          .toList();
 
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -635,7 +680,11 @@ class _DetailBoutiqueScreenState extends State<DetailBoutiqueScreen> {
                           separatorBuilder: (_, __) => const SizedBox(width: 8),
                           itemBuilder: (context, catIdx) {
                             final cat = uniqueCategories[catIdx];
-                            final isSel = _selectedCategory == 'Tout' ? cat == 'Tout' : (cat != 'Tout' && _normalize(cat) == _normalize(_selectedCategory));
+                            final isSel = _selectedCategory == 'Tout'
+                                ? cat == 'Tout'
+                                : (cat != 'Tout' &&
+                                      _normalize(cat) ==
+                                          _normalize(_selectedCategory));
                             return GestureDetector(
                               behavior: HitTestBehavior.opaque,
                               onTap: () => setState(() {
@@ -647,12 +696,16 @@ class _DetailBoutiqueScreenState extends State<DetailBoutiqueScreen> {
                               }),
                               child: AnimatedContainer(
                                 duration: const Duration(milliseconds: 200),
-                                padding: const EdgeInsets.symmetric(horizontal: 14),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                ),
                                 decoration: BoxDecoration(
                                   color: isSel ? _blue : Colors.white,
                                   borderRadius: BorderRadius.circular(19),
                                   border: Border.all(
-                                    color: isSel ? _blue : const Color(0xFFE2E8F0),
+                                    color: isSel
+                                        ? _blue
+                                        : const Color(0xFFE2E8F0),
                                   ),
                                 ),
                                 alignment: Alignment.center,
@@ -660,7 +713,9 @@ class _DetailBoutiqueScreenState extends State<DetailBoutiqueScreen> {
                                   cat,
                                   style: TextStyle(
                                     fontSize: 12,
-                                    fontWeight: isSel ? FontWeight.bold : FontWeight.w500,
+                                    fontWeight: isSel
+                                        ? FontWeight.bold
+                                        : FontWeight.w500,
                                     color: isSel ? Colors.white : _textGrey,
                                   ),
                                 ),
@@ -690,198 +745,253 @@ class _DetailBoutiqueScreenState extends State<DetailBoutiqueScreen> {
                           itemCount: filteredProducts.length,
                           gridDelegate:
                               const SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 2,
-                            crossAxisSpacing: 12,
-                            mainAxisSpacing: 12,
-                            childAspectRatio: 0.8,
-                          ),
+                                crossAxisCount: 2,
+                                crossAxisSpacing: 12,
+                                mainAxisSpacing: 12,
+                                childAspectRatio: 0.8,
+                              ),
                           itemBuilder: (context, index) {
                             final product = filteredProducts[index];
-                      final name = product['name'] ?? 'Produit sans nom';
-                      final price = product['price'] ?? '0';
-                      String image = (product['image_url'] != null)
-                          ? product['image_url'].toString().replaceAll(RegExp(r'[\{\}\[\]"\s]'), '').trim()
-                          : '';
+                            final name = product['name'] ?? 'Produit sans nom';
+                            final price = product['price'] ?? '0';
+                            String image = (product['image_url'] != null)
+                                ? product['image_url']
+                                      .toString()
+                                      .replaceAll(RegExp(r'[\{\}\[\]"\s]'), '')
+                                      .trim()
+                                : '';
 
-                      String? imagesSupplementaires;
-                      if (product['images_supplementaires'] != null) {
-                        if (product['images_supplementaires'] is List) {
-                          imagesSupplementaires = (product['images_supplementaires'] as List)
-                              .map((e) => e.toString().replaceAll(RegExp(r'[\{\}\[\]"\s]'), '').trim())
-                              .where((e) => e.isNotEmpty)
-                              .join(',');
-                        } else {
-                          imagesSupplementaires = product['images_supplementaires']
-                              .toString()
-                              .replaceAll(RegExp(r'[\{\}\[\]"\s]'), '')
-                              .trim();
-                        }
-                      }
+                            String? imagesSupplementaires;
+                            if (product['images_supplementaires'] != null) {
+                              if (product['images_supplementaires'] is List) {
+                                imagesSupplementaires =
+                                    (product['images_supplementaires'] as List)
+                                        .map(
+                                          (e) => e
+                                              .toString()
+                                              .replaceAll(
+                                                RegExp(r'[\{\}\[\]"\s]'),
+                                                '',
+                                              )
+                                              .trim(),
+                                        )
+                                        .where((e) => e.isNotEmpty)
+                                        .join(',');
+                              } else {
+                                imagesSupplementaires =
+                                    product['images_supplementaires']
+                                        .toString()
+                                        .replaceAll(
+                                          RegExp(r'[\{\}\[\]"\s]'),
+                                          '',
+                                        )
+                                        .trim();
+                              }
+                            }
 
-                      if (image.isEmpty && imagesSupplementaires != null && imagesSupplementaires.isNotEmpty) {
-                        image = imagesSupplementaires.split(',').first;
-                      }
+                            if (image.isEmpty &&
+                                imagesSupplementaires != null &&
+                                imagesSupplementaires.isNotEmpty) {
+                              image = imagesSupplementaires.split(',').first;
+                            }
 
-                      if (image.isEmpty) {
-                        image = 'https://picsum.photos/seed/${widget.boutiqueId}$index/200/200';
-                      }
+                            if (image.isEmpty) {
+                              image =
+                                  'https://picsum.photos/seed/${widget.boutiqueId}$index/200/200';
+                            }
 
-                      return GestureDetector(
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => DetailProduitScreen(
-                                productName: name,
-                                productPrice: '$price FCFA',
-                                category: product['category'] ?? 'Divers',
-                                icon: Icons.shopping_bag_outlined,
-                                imageUrl: image,
-                                imagesSupplementaires: imagesSupplementaires,
-                                shopId:
-                                    product['shop_id']?.toString() ??
-                                    widget.boutiqueId,
-                                productId: product['id']?.toString(),
-                                discountPercent: product['discount_percent'] != null
-                                    ? int.tryParse(product['discount_percent'].toString())
-                                    : null,
-                              ),
-                            ),
-                          );
-                        },
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: Colors.grey.shade200),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                child: Stack(
-                                  children: [
-                                    Container(
-                                      width: double.infinity,
-                                      decoration: BoxDecoration(
-                                        borderRadius: const BorderRadius.vertical(
-                                          top: Radius.circular(12),
-                                        ),
-                                        image: DecorationImage(
-                                          image: NetworkImage(image),
-                                          fit: BoxFit.cover,
-                                          onError: (_, __) {},
-                                        ),
-                                        color: Colors.grey.shade200,
-                                      ),
+                            return GestureDetector(
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => DetailProduitScreen(
+                                      productName: name,
+                                      productPrice: '$price FCFA',
+                                      category: product['category'] ?? 'Divers',
+                                      icon: Icons.shopping_bag_outlined,
+                                      imageUrl: image,
+                                      imagesSupplementaires:
+                                          imagesSupplementaires,
+                                      shopId:
+                                          product['shop_id']?.toString() ??
+                                          widget.boutiqueId,
+                                      productId: product['id']?.toString(),
+                                      discountPercent:
+                                          product['discount_percent'] != null
+                                          ? int.tryParse(
+                                              product['discount_percent']
+                                                  .toString(),
+                                            )
+                                          : null,
                                     ),
-                                    // Badge promo
-                                    if (product['discount_percent'] != null &&
-                                        (product['discount_percent'] as num) > 0)
-                                      Positioned(
-                                        top: 6,
-                                        left: 6,
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 6,
-                                            vertical: 3,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            gradient: const LinearGradient(
-                                              colors: [Color(0xFFDC2626), Color(0xFFEA580C)],
-                                            ),
-                                            borderRadius: BorderRadius.circular(6),
-                                          ),
-                                          child: Text(
-                                            '🔥 -${product['discount_percent']}%',
-                                            style: const TextStyle(
-                                              fontSize: 9,
-                                              color: Colors.white,
-                                              fontWeight: FontWeight.w800,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                  ],
+                                  ),
+                                );
+                              },
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: Colors.grey.shade200,
+                                  ),
                                 ),
-                              ),
-                              Padding(
-                                padding: const EdgeInsets.all(8.0),
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(
-                                      name,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 13,
+                                    Expanded(
+                                      child: Stack(
+                                        children: [
+                                          Container(
+                                            width: double.infinity,
+                                            decoration: BoxDecoration(
+                                              borderRadius:
+                                                  const BorderRadius.vertical(
+                                                    top: Radius.circular(12),
+                                                  ),
+                                              image: DecorationImage(
+                                                image: NetworkImage(image),
+                                                fit: BoxFit.cover,
+                                                onError: (_, __) {},
+                                              ),
+                                              color: Colors.grey.shade200,
+                                            ),
+                                          ),
+                                          // Badge promo
+                                          if (product['discount_percent'] !=
+                                                  null &&
+                                              (product['discount_percent']
+                                                      as num) >
+                                                  0)
+                                            Positioned(
+                                              top: 6,
+                                              left: 6,
+                                              child: Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 6,
+                                                      vertical: 3,
+                                                    ),
+                                                decoration: BoxDecoration(
+                                                  gradient:
+                                                      const LinearGradient(
+                                                        colors: [
+                                                          Color(0xFFDC2626),
+                                                          Color(0xFFEA580C),
+                                                        ],
+                                                      ),
+                                                  borderRadius:
+                                                      BorderRadius.circular(6),
+                                                ),
+                                                child: Text(
+                                                  '🔥 -${product['discount_percent']}%',
+                                                  style: const TextStyle(
+                                                    fontSize: 9,
+                                                    color: Colors.white,
+                                                    fontWeight: FontWeight.w800,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                        ],
                                       ),
                                     ),
-                                    const SizedBox(height: 4),
-                                    // Prix avec promo si applicable
-                                    Builder(
-                                      builder: (_) {
-                                        final rawP = int.tryParse(price.toString().replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
-                                        final discPct = product['discount_percent'] != null
-                                            ? (product['discount_percent'] as num).toInt()
-                                            : 0;
-                                        final hasDiscount = discPct > 0;
-                                        final discounted = hasDiscount
-                                            ? (rawP * (1 - discPct / 100)).round()
-                                            : rawP;
-
-                                        if (!hasDiscount) {
-                                          return Text(
-                                            '$price FCFA',
+                                    Padding(
+                                      padding: const EdgeInsets.all(8.0),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            name,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
                                             style: const TextStyle(
-                                              color: _blue,
                                               fontWeight: FontWeight.bold,
-                                              fontSize: 12,
+                                              fontSize: 13,
                                             ),
-                                          );
-                                        }
-                                        return Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              '$price FCFA',
-                                              style: const TextStyle(
-                                                color: Color(0xFF9CA3AF),
-                                                fontWeight: FontWeight.w500,
-                                                fontSize: 10,
-                                                decoration: TextDecoration.lineThrough,
-                                                decorationColor: Color(0xFFDC2626),
-                                                decorationThickness: 1.6,
-                                              ),
-                                            ),
-                                            Text(
-                                              '$discounted FCFA',
-                                              style: const TextStyle(
-                                                color: Color(0xFFDC2626),
-                                                fontWeight: FontWeight.bold,
-                                                fontSize: 12,
-                                              ),
-                                            ),
-                                          ],
-                                        );
-                                      },
+                                          ),
+                                          const SizedBox(height: 4),
+                                          // Prix avec promo si applicable
+                                          Builder(
+                                            builder: (_) {
+                                              final rawP =
+                                                  int.tryParse(
+                                                    price.toString().replaceAll(
+                                                      RegExp(r'[^0-9]'),
+                                                      '',
+                                                    ),
+                                                  ) ??
+                                                  0;
+                                              final discPct =
+                                                  product['discount_percent'] !=
+                                                      null
+                                                  ? (product['discount_percent']
+                                                            as num)
+                                                        .toInt()
+                                                  : 0;
+                                              final hasDiscount = discPct > 0;
+                                              final discounted = hasDiscount
+                                                  ? (rawP * (1 - discPct / 100))
+                                                        .round()
+                                                  : rawP;
+
+                                              if (!hasDiscount) {
+                                                return Text(
+                                                  '$price FCFA',
+                                                  style: const TextStyle(
+                                                    color: _blue,
+                                                    fontWeight: FontWeight.bold,
+                                                    fontSize: 12,
+                                                  ),
+                                                );
+                                              }
+                                              return Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    '$price FCFA',
+                                                    style: const TextStyle(
+                                                      color: Color(0xFF9CA3AF),
+                                                      fontWeight:
+                                                          FontWeight.w500,
+                                                      fontSize: 10,
+                                                      decoration: TextDecoration
+                                                          .lineThrough,
+                                                      decorationColor: Color(
+                                                        0xFFDC2626,
+                                                      ),
+                                                      decorationThickness: 1.6,
+                                                    ),
+                                                  ),
+                                                  Text(
+                                                    '$discounted FCFA',
+                                                    style: const TextStyle(
+                                                      color: Color(0xFFDC2626),
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                      fontSize: 12,
+                                                    ),
+                                                  ),
+                                                ],
+                                              );
+                                            },
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ],
                                 ),
                               ),
-                            ],
-                          ),
+                            );
+                          },
                         ),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            );
-          },
-        ),
+                      ),
+                  ],
+                );
+              },
+            ),
             const SizedBox(height: 30),
           ],
         ),

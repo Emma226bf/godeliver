@@ -366,6 +366,7 @@ class _PanierScreenState extends State<PanierScreen> {
                     price: i.price,
                     quantity: i.quantity,
                     icon: i.icon,
+                    imageUrl: i.imageUrl,
                     productId: i.productId,
                     shopId: i.shopId,
                   ))
@@ -423,6 +424,7 @@ class _PanierScreenState extends State<PanierScreen> {
                   price: i.price,
                   quantity: i.quantity,
                   icon: i.icon,
+                  imageUrl: i.imageUrl,
                   productId: i.productId,
                   shopId: i.shopId,
                 ),

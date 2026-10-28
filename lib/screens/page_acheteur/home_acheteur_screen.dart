@@ -1424,23 +1424,34 @@ class _HomeAcheteurScreenState extends State<HomeAcheteurScreen>
                                     duration: const Duration(milliseconds: 300),
                                     curve: Curves.elasticOut,
                                     builder: (_, scale, child) =>
-                                        Transform.scale(scale: scale, child: child),
+                                        Transform.scale(
+                                          scale: scale,
+                                          child: child,
+                                        ),
                                     child: Container(
                                       constraints: const BoxConstraints(
-                                        minWidth: 18, minHeight: 18),
+                                        minWidth: 18,
+                                        minHeight: 18,
+                                      ),
                                       padding: const EdgeInsets.symmetric(
-                                          horizontal: 4, vertical: 1),
+                                        horizontal: 4,
+                                        vertical: 1,
+                                      ),
                                       decoration: BoxDecoration(
                                         color: Colors.red,
                                         borderRadius: BorderRadius.circular(9),
                                         border: Border.all(
-                                            color: Colors.white, width: 1.5),
+                                          color: Colors.white,
+                                          width: 1.5,
+                                        ),
                                         boxShadow: [
                                           BoxShadow(
-                                              color: Colors.red.withValues(
-                                                  alpha: 0.4),
-                                              blurRadius: 6,
-                                              offset: const Offset(0, 2)),
+                                            color: Colors.red.withValues(
+                                              alpha: 0.4,
+                                            ),
+                                            blurRadius: 6,
+                                            offset: const Offset(0, 2),
+                                          ),
                                         ],
                                       ),
                                       child: Text(
