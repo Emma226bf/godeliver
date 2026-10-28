@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -7,8 +9,7 @@ import '../services/carte_config.dart';
 import '../services/supabase_service.dart';
 
 /// Carte « Localisation » d'une boutique, côté acheteur :
-/// mini-carte + adresse + distance + bouton « Y aller » (itinéraire dans
-/// Google Maps ou l'application de cartes du téléphone, sans clé API).
+/// mini-carte + adresse réelle (reverse geocoding GPS) + distance + bouton « Y aller ».
 ///
 /// Utilisation : `LocalisationBoutique(boutiqueId: id)`
 class LocalisationBoutique extends StatefulWidget {
@@ -27,7 +28,7 @@ class _LocalisationBoutiqueState extends State<LocalisationBoutique> {
 
   bool _chargement = true;
   LatLng? _position;
-  String? _adresse;
+  String? _adresse;   // adresse affichée (quartier GPS > adresse BDD > ville)
   String? _nom;
   double? _distanceKm;
 
@@ -37,6 +38,11 @@ class _LocalisationBoutiqueState extends State<LocalisationBoutique> {
     _charger();
   }
 
+  /// Vérifie si une chaîne est une valeur purement numérique
+  /// (ex: "15.597" stocké par erreur dans le champ address).
+  bool _estNumerique(String s) =>
+      double.tryParse(s.trim().replaceAll(',', '.')) != null;
+
   Future<void> _charger() async {
     try {
       final row = await SupabaseService.client
@@ -45,17 +51,61 @@ class _LocalisationBoutiqueState extends State<LocalisationBoutique> {
           .eq('id', widget.boutiqueId)
           .maybeSingle();
       if (!mounted) return;
+
       final lat = (row?['latitude'] as num?)?.toDouble();
       final lng = (row?['longitude'] as num?)?.toDouble();
-      final adresse = [row?['address'], row?['city']]
-          .where((e) => e != null && e.toString().trim().isNotEmpty)
-          .join(', ');
+      final rawAddress = row?['address']?.toString().trim() ?? '';
+      final rawCity    = row?['city']?.toString().trim() ?? '';
+
+      // Construction adresse initiale (filtre les valeurs numériques)
+      final parts = [
+        if (rawAddress.isNotEmpty && !_estNumerique(rawAddress)) rawAddress,
+        if (rawCity.isNotEmpty) rawCity,
+      ];
+      final adresseInitiale = parts.isNotEmpty ? parts.join(', ') : null;
+
       setState(() {
         _position = (lat != null && lng != null) ? LatLng(lat, lng) : null;
-        _adresse = adresse.isEmpty ? null : adresse;
-        _nom = row?['name']?.toString() ?? widget.nomBoutique;
+        _adresse  = adresseInitiale;
+        _nom      = row?['name']?.toString() ?? widget.nomBoutique;
         _chargement = false;
       });
+
+      // ── Reverse geocoding : vrai nom du quartier depuis les coords GPS ──
+      if (lat != null && lng != null) {
+        try {
+          final resp = await http.get(
+            Uri.parse(
+              'https://nominatim.openstreetmap.org/reverse?format=json'
+              '&lat=$lat&lon=$lng&accept-language=fr&zoom=16',
+            ),
+            headers: {'User-Agent': 'GoDeliver/1.0'},
+          );
+          if (resp.statusCode == 200 && mounted) {
+            final data = json.decode(resp.body);
+            final addr = data['address'] as Map<String, dynamic>?;
+            // Priorité : suburb > neighbourhood > quarter > village > city_district
+            final quartier = addr?['suburb']
+                ?? addr?['neighbourhood']
+                ?? addr?['quarter']
+                ?? addr?['village']
+                ?? addr?['city_district']
+                ?? addr?['county'];
+            final ville = addr?['city'] ?? addr?['town'] ?? addr?['state'] ?? rawCity;
+            if (quartier != null && mounted) {
+              setState(() {
+                _adresse = ville.toString().isNotEmpty
+                    ? '$quartier, $ville'
+                    : quartier.toString();
+              });
+            } else if (ville.toString().isNotEmpty && mounted) {
+              setState(() => _adresse = ville.toString());
+            }
+          }
+        } catch (_) { /* reverse geocoding non bloquant */ }
+      }
+
+      // ── Distance depuis la position actuelle ──
       if (_position != null) {
         final moi = await Localisation.positionActuelle();
         if (moi != null && mounted) {

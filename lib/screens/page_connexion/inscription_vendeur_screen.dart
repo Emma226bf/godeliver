@@ -43,32 +43,32 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
     with TickerProviderStateMixin {
   // ─── Couleurs ──────────────────────────────────────────────────
   static const Color _primary = Color(0xFF2196F3);
-  static const Color _teal    = Color(0xFF00BFA5);
+  static const Color _teal = Color(0xFF00BFA5);
   static const Color _surface = Color(0xFFF4F7FB);
-  static const Color _dark    = Color(0xFF1A1A2E);
-  static const Color _grey    = Color(0xFF6B7280);
+  static const Color _dark = Color(0xFF1A1A2E);
+  static const Color _grey = Color(0xFF6B7280);
 
   // ─── Étape actuelle ────────────────────────────────────────────
   int _etapeActuelle = 0;
   final int _totalEtapes = 4;
 
   // ─── Contrôleurs Étape 1 — Infos personnelles ──────────────────
-  final _nomCtrl        = TextEditingController();
-  final _prenomCtrl     = TextEditingController();
-  final _dateNaissCtrl  = TextEditingController();
+  final _nomCtrl = TextEditingController();
+  final _prenomCtrl = TextEditingController();
+  final _dateNaissCtrl = TextEditingController();
   final _professionCtrl = TextEditingController();
   String _pays = 'Burkina Faso';
-  final _villeCtrl      = TextEditingController();
-  final _formKey1       = GlobalKey<FormState>();
+  final _villeCtrl = TextEditingController();
+  final _formKey1 = GlobalKey<FormState>();
 
   // ─── Contrôleurs Étape 2 — Infos boutique ──────────────────────
-  final _nomBoutiqueCtrl  = TextEditingController();
-  final _descCtrl         = TextEditingController();
+  final _nomBoutiqueCtrl = TextEditingController();
+  final _descCtrl = TextEditingController();
   String _categorieBoutique = 'Alimentation';
   // Type de produits vendus par la boutique
   String _typeProduitBoutique = 'Alimentation';
-  final _adresseCtrl      = TextEditingController();
-  final _formKey2         = GlobalKey<FormState>();
+  final _adresseCtrl = TextEditingController();
+  final _formKey2 = GlobalKey<FormState>();
 
   // ── Position de la boutique (OBLIGATOIRE) ─────────────────────
   // GPS sur place, ou point touché sur la carte. Enregistrée dans les
@@ -78,8 +78,8 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
   bool _positionManquante = false;
 
   // ─── Contrôleurs Étape 3 — Documents ───────────────────────────
-  String _typeDocument    = 'CNIB';
-  final _numDocCtrl       = TextEditingController();
+  String _typeDocument = 'CNIB';
+  final _numDocCtrl = TextEditingController();
   // CNIB : recto + verso contrôlés ; Passeport : page photo contrôlée ;
   // Carte de résident : recto + verso, contrôlés par l'admin uniquement.
   PieceCapturee? _rectoVerifie;
@@ -90,12 +90,15 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
 
   bool get _estResident => _typeDocument == 'Carte de résident';
   bool get _documentsComplets => switch (_typeDocument) {
-        'CNIB' => _rectoVerifie != null && _versoVerifie != null,
-        'Passeport' => _rectoVerifie != null,
-        _ => _rectoResident != null && _versoResident != null,
-      };
+    'CNIB' => _rectoVerifie != null && _versoVerifie != null,
+    'Passeport' => _rectoVerifie != null,
+    _ => _rectoResident != null && _versoResident != null,
+  };
 
-  Future<void> _capturer(TypePiece type, void Function(PieceCapturee) onOk) async {
+  Future<void> _capturer(
+    TypePiece type,
+    void Function(PieceCapturee) onOk,
+  ) async {
     final res = await capturerPiece(
       context,
       type,
@@ -104,20 +107,41 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
     );
     if (res != null && mounted) setState(() => onOk(res));
   }
-  final _formKey3         = GlobalKey<FormState>();
+
+  final _formKey3 = GlobalKey<FormState>();
 
   // ─── Listes ────────────────────────────────────────────────────
   final List<String> _paysList = [
-    'Burkina Faso', 'Côte d\'Ivoire', 'Mali', 'Sénégal',
-    'Niger', 'Ghana', 'Bénin', 'Togo', 'Guinée', 'Autre'
+    'Burkina Faso',
+    'Côte d\'Ivoire',
+    'Mali',
+    'Sénégal',
+    'Niger',
+    'Ghana',
+    'Bénin',
+    'Togo',
+    'Guinée',
+    'Autre',
   ];
   final List<String> _categories = [
-    'Alimentation', 'Vêtements', 'Textile', 'Électronique',
-    'Beauté & Cosmétiques', 'Mobilier', 'Agriculture', 'Autre'
+    'Alimentation',
+    'Vêtements',
+    'Textile',
+    'Électronique',
+    'Beauté & Cosmétiques',
+    'Mobilier',
+    'Agriculture',
+    'Autre',
   ];
   // Types de produits vendus (could be same as categories or refined)
   final List<String> _productTypes = [
-    'Alimentation', 'Vêtements', 'Électronique', 'Cosmétiques', 'Mobilier', 'Agriculture', 'Autre'
+    'Alimentation',
+    'Vêtements',
+    'Électronique',
+    'Cosmétiques',
+    'Mobilier',
+    'Agriculture',
+    'Autre',
   ];
   final List<String> _documents = ['CNIB', 'Passeport', 'Carte de résident'];
 
@@ -131,13 +155,12 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
       vsync: this,
       duration: const Duration(milliseconds: 400),
     );
-    _fadeAnim = CurvedAnimation(
-        parent: _animController, curve: Curves.easeOut);
+    _fadeAnim = CurvedAnimation(parent: _animController, curve: Curves.easeOut);
     _animController.forward();
 
     // Pré-remplir prénom et nom depuis l'écran d'inscription
     if (widget.firstName.isNotEmpty) _prenomCtrl.text = widget.firstName;
-    if (widget.lastName.isNotEmpty)  _nomCtrl.text    = widget.lastName;
+    if (widget.lastName.isNotEmpty) _nomCtrl.text = widget.lastName;
   }
 
   @override
@@ -159,31 +182,43 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
   void _etapeSuivante() {
     bool valide = false;
     switch (_etapeActuelle) {
-      case 0: valide = _formKey1.currentState?.validate() ?? false; break;
+      case 0:
+        valide = _formKey1.currentState?.validate() ?? false;
+        break;
       case 1:
         valide = _formKey2.currentState?.validate() ?? false;
         if (_positionBoutique == null) {
           valide = false;
           setState(() => _positionManquante = true);
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Indiquez la position de votre boutique sur la carte.'),
-            backgroundColor: Colors.orange,
-          ));
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Indiquez la position de votre boutique sur la carte.',
+              ),
+              backgroundColor: Colors.orange,
+            ),
+          );
         }
         break;
       case 2:
         valide = _formKey3.currentState?.validate() ?? false;
         if (valide && !_documentsComplets) {
           valide = false;
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(_typeDocument == 'Passeport'
-                ? 'Photographiez la page photo de votre passeport.'
-                : 'Photographiez le recto ET le verso de votre $_typeDocument.'),
-            backgroundColor: Colors.orange,
-          ));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                _typeDocument == 'Passeport'
+                    ? 'Photographiez la page photo de votre passeport.'
+                    : 'Photographiez le recto ET le verso de votre $_typeDocument.',
+              ),
+              backgroundColor: Colors.orange,
+            ),
+          );
         }
         break;
-      case 3: valide = true; break;
+      case 3:
+        valide = true;
+        break;
     }
     if (!valide) return;
 
@@ -216,22 +251,23 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
       // Le compte n'a PAS encore été créé dans Supabase. On le fait
       // ici, une fois que TOUTES les étapes sont terminées.
       final reponse = await SupabaseService.signUp(
-        email:     widget.email,
-        password:  widget.password,
+        email: widget.email,
+        password: widget.password,
         firstName: _prenomCtrl.text.trim().isNotEmpty
             ? _prenomCtrl.text.trim()
             : widget.firstName,
-        lastName:  _nomCtrl.text.trim().isNotEmpty
+        lastName: _nomCtrl.text.trim().isNotEmpty
             ? _nomCtrl.text.trim()
             : widget.lastName,
-        phone:     widget.phone,
-        role:      widget.role,
+        phone: widget.phone,
+        role: widget.role,
       );
 
       // Code de confirmation par e-mail, si activé dans Supabase.
       // On ferme d'abord le chargement pour afficher l'écran du code.
       if (!mounted) return;
-      if (reponse.session == null && SupabaseService.client.auth.currentSession == null) {
+      if (reponse.session == null &&
+          SupabaseService.client.auth.currentSession == null) {
         Navigator.pop(context);
         chargementOuvert = false;
         await confirmerEmailSiNecessaire(context, reponse, widget.email);
@@ -246,7 +282,7 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
 
       // ── ÉTAPE 2 : Sauvegarder localement ──────────────────────
       await goDeliverState.saveProfileToPrefs(
-        name:  '${widget.firstName} ${widget.lastName}',
+        name: '${widget.firstName} ${widget.lastName}',
         email: widget.email,
         phone: widget.phone,
       );
@@ -255,8 +291,10 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
       final userId = SupabaseService.client.auth.currentUser?.id;
 
       if (userId == null) {
-        throw Exception('Compte créé : confirmez votre adresse e-mail, puis connectez-vous '
-            'pour terminer la création de votre boutique.');
+        throw Exception(
+          'Compte créé : confirmez votre adresse e-mail, puis connectez-vous '
+          'pour terminer la création de votre boutique.',
+        );
       }
       {
         String? photoBoutiqueUrl;
@@ -266,13 +304,21 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
         final estCnib = _typeDocument == 'CNIB';
         final rectoPath = await SupabaseService.uploadPieceIdentite(
           _estResident ? _rectoResident! : _rectoVerifie!.fichier,
-          estCnib ? 'cnib_recto' : (_estResident ? 'resident_recto' : 'passeport'),
+          estCnib
+              ? 'cnib_recto'
+              : (_estResident ? 'resident_recto' : 'passeport'),
         );
         String? versoPath;
         if (estCnib) {
-          versoPath = await SupabaseService.uploadPieceIdentite(_versoVerifie!.fichier, 'cnib_verso');
+          versoPath = await SupabaseService.uploadPieceIdentite(
+            _versoVerifie!.fichier,
+            'cnib_verso',
+          );
         } else if (_estResident) {
-          versoPath = await SupabaseService.uploadPieceIdentite(_versoResident!, 'resident_verso');
+          versoPath = await SupabaseService.uploadPieceIdentite(
+            _versoResident!,
+            'resident_verso',
+          );
         }
         final verifAuto = <String, dynamic>{
           if (estCnib) 'cnib_recto': _rectoVerifie!.details,
@@ -281,7 +327,12 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
         };
 
         if (_photoBoutiqueFile != null) {
-          photoBoutiqueUrl = await SupabaseService.uploadImage(_photoBoutiqueFile!, 'documents', 'boutique_${DateTime.now().millisecondsSinceEpoch}.jpg', subfolder: 'boutiques');
+          photoBoutiqueUrl = await SupabaseService.uploadImage(
+            _photoBoutiqueFile!,
+            'documents',
+            'boutique_${DateTime.now().millisecondsSinceEpoch}.jpg',
+            subfolder: 'boutiques',
+          );
         }
 
         // 1. Mettre à jour le profil avec les infos personnelles
@@ -298,15 +349,15 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
 
         // 2. Créer la boutique (avec sa position, obligatoire)
         await SupabaseService.createShop({
-              'name': _nomBoutiqueCtrl.text,
-              'description': _descCtrl.text,
-              'category': _categorieBoutique,
-              'product_type': _typeProduitBoutique,
-              'address': _adresseCtrl.text,
-              if (photoBoutiqueUrl != null) 'photo_url': photoBoutiqueUrl,
-              'latitude': _positionBoutique!.latitude,
-              'longitude': _positionBoutique!.longitude,
-            });
+          'name': _nomBoutiqueCtrl.text,
+          'description': _descCtrl.text,
+          'category': _categorieBoutique,
+          'product_type': _typeProduitBoutique,
+          'address': _adresseCtrl.text,
+          if (photoBoutiqueUrl != null) 'photo_url': photoBoutiqueUrl,
+          'latitude': _positionBoutique!.latitude,
+          'longitude': _positionBoutique!.longitude,
+        });
       }
 
       if (!mounted) return;
@@ -333,8 +384,9 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
         context: context,
         barrierDismissible: false,
         builder: (_) => AlertDialog(
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -345,19 +397,22 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
                   color: const Color(0xFFE8F5E9),
                   borderRadius: BorderRadius.circular(32),
                 ),
-                child: const Icon(Icons.check_circle_outline,
-                    color: Color(0xFF2E7D32), size: 36),
+                child: const Icon(
+                  Icons.check_circle_outline,
+                  color: Color(0xFF2E7D32),
+                  size: 36,
+                ),
               ),
               const SizedBox(height: 16),
-              const Text('Inscription terminée !',
-                  style: TextStyle(
-                      fontSize: 18, fontWeight: FontWeight.bold)),
+              const Text(
+                'Inscription terminée !',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
               const SizedBox(height: 10),
               Text(
                 'Votre boutique "${_nomBoutiqueCtrl.text}" a été créée avec succès.',
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                    fontSize: 13, color: Color(0xFF6B7280)),
+                style: const TextStyle(fontSize: 13, color: Color(0xFF6B7280)),
               ),
               const SizedBox(height: 20),
               SizedBox(
@@ -368,16 +423,20 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
                     Navigator.pushReplacement(
                       context,
                       MaterialPageRoute(
-                          builder: (_) => const HomeVendeurScreen()),
+                        builder: (_) => const HomeVendeurScreen(),
+                      ),
                     );
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: _primary,
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10)),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
-                  child: const Text('Commencer',
-                      style: TextStyle(color: Colors.white)),
+                  child: const Text(
+                    'Commencer',
+                    style: TextStyle(color: Colors.white),
+                  ),
                 ),
               ),
             ],
@@ -385,8 +444,9 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
         ),
       );
     } catch (e) {
-      if (mounted && chargementOuvert) Navigator.pop(context); // fermer le loading
-      
+      if (mounted && chargementOuvert)
+        Navigator.pop(context); // fermer le loading
+
       if (!mounted) return;
       // Afficher l'erreur réelle pour debug
       ScaffoldMessenger.of(context).showSnackBar(
@@ -416,7 +476,10 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
         title: const Text(
           'Inscription Vendeur',
           style: TextStyle(
-              color: _dark, fontWeight: FontWeight.bold, fontSize: 16),
+            color: _dark,
+            fontWeight: FontWeight.bold,
+            fontSize: 16,
+          ),
         ),
         centerTitle: true,
       ),
@@ -448,7 +511,7 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
         children: List.generate(_totalEtapes, (i) {
-          final fait     = i < _etapeActuelle;
+          final fait = i < _etapeActuelle;
           final actuelle = i == _etapeActuelle;
           return Expanded(
             child: Row(
@@ -461,17 +524,18 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
                         backgroundColor: fait
                             ? _teal
                             : actuelle
-                                ? _primary
-                                : Colors.grey.shade200,
+                            ? _primary
+                            : Colors.grey.shade200,
                         child: fait
-                            ? const Icon(Icons.check,
-                                color: Colors.white, size: 14)
+                            ? const Icon(
+                                Icons.check,
+                                color: Colors.white,
+                                size: 14,
+                              )
                             : Text(
                                 '${i + 1}',
                                 style: TextStyle(
-                                  color: actuelle
-                                      ? Colors.white
-                                      : Colors.grey,
+                                  color: actuelle ? Colors.white : Colors.grey,
                                   fontSize: 12,
                                   fontWeight: FontWeight.bold,
                                 ),
@@ -497,9 +561,7 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
                     child: Container(
                       height: 2,
                       margin: const EdgeInsets.only(bottom: 16),
-                      color: i < _etapeActuelle
-                          ? _teal
-                          : Colors.grey.shade200,
+                      color: i < _etapeActuelle ? _teal : Colors.grey.shade200,
                     ),
                   ),
               ],
@@ -513,11 +575,16 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
   // ─── ÉTAPE ACTUELLE ────────────────────────────────────────────
   Widget _buildEtapeActuelle() {
     switch (_etapeActuelle) {
-      case 0: return _buildEtape1();
-      case 1: return _buildEtape2();
-      case 2: return _buildEtape3();
-      case 3: return _buildEtape4();
-      default: return _buildEtape1();
+      case 0:
+        return _buildEtape1();
+      case 1:
+        return _buildEtape2();
+      case 2:
+        return _buildEtape3();
+      case 3:
+        return _buildEtape4();
+      default:
+        return _buildEtape1();
     }
   }
 
@@ -530,8 +597,10 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _titreEtape('Informations personnelles',
-              'Renseignez vos informations de base'),
+          _titreEtape(
+            'Informations personnelles',
+            'Renseignez vos informations de base',
+          ),
           const SizedBox(height: 20),
           Row(
             children: [
@@ -619,8 +688,10 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _titreEtape('Informations boutique',
-              'Décrivez votre activité commerciale'),
+          _titreEtape(
+            'Informations boutique',
+            'Décrivez votre activité commerciale',
+          ),
           const SizedBox(height: 20),
 
           // Nom boutique
@@ -644,29 +715,30 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
             decoration: InputDecoration(
               hintText: 'Décrivez votre boutique et vos produits...',
               hintStyle: const TextStyle(
-                  color: Color(0xFFD1D5DB), fontSize: 13),
+                color: Color(0xFFD1D5DB),
+                fontSize: 13,
+              ),
               contentPadding: const EdgeInsets.all(14),
               filled: true,
               fillColor: Colors.white,
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(8),
-                borderSide:
-                    const BorderSide(color: Color(0xFFD1D5DB)),
+                borderSide: const BorderSide(color: Color(0xFFD1D5DB)),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(8),
-                borderSide:
-                    const BorderSide(color: _primary, width: 1.6),
+                borderSide: const BorderSide(color: _primary, width: 1.6),
               ),
               errorBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(8),
-                borderSide:
-                    const BorderSide(color: Color(0xFFEF4444)),
+                borderSide: const BorderSide(color: Color(0xFFEF4444)),
               ),
               focusedErrorBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(8),
                 borderSide: const BorderSide(
-                    color: Color(0xFFEF4444), width: 1.6),
+                  color: Color(0xFFEF4444),
+                  width: 1.6,
+                ),
               ),
             ),
           ),
@@ -676,29 +748,25 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
           _buildLabel('Catégorie principale'),
           const SizedBox(height: 6),
           DropdownButtonFormField<String>(
-              value: _categorieBoutique,
-              decoration:
-                  _inputDeco('Catégorie', Icons.category_outlined),
-              items: _categories
-                  .map((c) => DropdownMenuItem(value: c, child: Text(c)))
-                  .toList(),
-              onChanged: (val) =>
-                  setState(() => _categorieBoutique = val!),
-            ),
-            const SizedBox(height: 16),
-            // Type de produits vendus
-            _buildLabel('Type de produits vendus'),
-            const SizedBox(height: 6),
-            DropdownButtonFormField<String>(
-              value: _typeProduitBoutique,
-              decoration:
-                  _inputDeco('Type de produit', Icons.category_outlined),
-              items: _productTypes
-                  .map((c) => DropdownMenuItem(value: c, child: Text(c)))
-                  .toList(),
-              onChanged: (val) =>
-                  setState(() => _typeProduitBoutique = val!),
-            ),
+            value: _categorieBoutique,
+            decoration: _inputDeco('Catégorie', Icons.category_outlined),
+            items: _categories
+                .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                .toList(),
+            onChanged: (val) => setState(() => _categorieBoutique = val!),
+          ),
+          const SizedBox(height: 16),
+          // Type de produits vendus
+          _buildLabel('Type de produits vendus'),
+          const SizedBox(height: 6),
+          DropdownButtonFormField<String>(
+            value: _typeProduitBoutique,
+            decoration: _inputDeco('Type de produit', Icons.category_outlined),
+            items: _productTypes
+                .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                .toList(),
+            onChanged: (val) => setState(() => _typeProduitBoutique = val!),
+          ),
           const SizedBox(height: 16),
 
           // Adresse boutique
@@ -731,7 +799,8 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
             label: 'Prendre photo de la boutique',
             icone: Icons.camera_alt_outlined,
             file: _photoBoutiqueFile,
-            onTap: () => _prendrePhoto((f) => setState(() => _photoBoutiqueFile = f)),
+            onTap: () =>
+                _prendrePhoto((f) => setState(() => _photoBoutiqueFile = f)),
           ),
         ],
       ),
@@ -747,8 +816,10 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _titreEtape('Documents d\'identité',
-              'Fournissez vos pièces justificatives'),
+          _titreEtape(
+            'Documents d\'identité',
+            'Fournissez vos pièces justificatives',
+          ),
           const SizedBox(height: 20),
 
           // Type de document
@@ -756,8 +827,7 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
           const SizedBox(height: 6),
           DropdownButtonFormField<String>(
             value: _typeDocument,
-            decoration:
-                _inputDeco('Type de document', Icons.badge_outlined),
+            decoration: _inputDeco('Type de document', Icons.badge_outlined),
             items: _documents
                 .map((d) => DropdownMenuItem(value: d, child: Text(d)))
                 .toList(),
@@ -783,14 +853,23 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
 
           // Photos de la pièce
           if (_typeDocument == 'CNIB') ...[
-            _zonePiece('Recto de la CNIB (face avec photo)', _rectoVerifie,
-                () => _capturer(TypePiece.cnibRecto, (p) => _rectoVerifie = p)),
+            _zonePiece(
+              'Recto de la CNIB (face avec photo)',
+              _rectoVerifie,
+              () => _capturer(TypePiece.cnibRecto, (p) => _rectoVerifie = p),
+            ),
             const SizedBox(height: 14),
-            _zonePiece('Verso de la CNIB', _versoVerifie,
-                () => _capturer(TypePiece.cnibVerso, (p) => _versoVerifie = p)),
+            _zonePiece(
+              'Verso de la CNIB',
+              _versoVerifie,
+              () => _capturer(TypePiece.cnibVerso, (p) => _versoVerifie = p),
+            ),
           ] else if (_typeDocument == 'Passeport')
-            _zonePiece('Page photo du passeport', _rectoVerifie,
-                () => _capturer(TypePiece.passeport, (p) => _rectoVerifie = p))
+            _zonePiece(
+              'Page photo du passeport',
+              _rectoVerifie,
+              () => _capturer(TypePiece.passeport, (p) => _rectoVerifie = p),
+            )
           else ...[
             _buildLabel('Recto de la carte de résident'),
             const SizedBox(height: 8),
@@ -798,7 +877,8 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
               label: 'Prendre le recto',
               icone: Icons.camera_alt_outlined,
               file: _rectoResident,
-              onTap: () => _prendrePhoto((f) => setState(() => _rectoResident = f)),
+              onTap: () =>
+                  _prendrePhoto((f) => setState(() => _rectoResident = f)),
             ),
             const SizedBox(height: 14),
             _buildLabel('Verso de la carte de résident'),
@@ -807,7 +887,8 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
               label: 'Prendre le verso',
               icone: Icons.camera_alt_outlined,
               file: _versoResident,
-              onTap: () => _prendrePhoto((f) => setState(() => _versoResident = f)),
+              onTap: () =>
+                  _prendrePhoto((f) => setState(() => _versoResident = f)),
             ),
           ],
           const SizedBox(height: 12),
@@ -822,15 +903,13 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
             ),
             child: const Row(
               children: [
-                Icon(Icons.lock_outline,
-                    size: 16, color: Color(0xFF856404)),
+                Icon(Icons.lock_outline, size: 16, color: Color(0xFF856404)),
                 SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     'Vos documents sont stockés dans un espace privé : seuls vous et '
                     'l\'administration GoDeliver y avez accès.',
-                    style: TextStyle(
-                        fontSize: 11, color: Color(0xFF856404)),
+                    style: TextStyle(fontSize: 11, color: Color(0xFF856404)),
                   ),
                 ),
               ],
@@ -848,8 +927,10 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _titreEtape('Confirmation',
-            'Vérifiez vos informations avant de soumettre'),
+        _titreEtape(
+          'Confirmation',
+          'Vérifiez vos informations avant de soumettre',
+        ),
         const SizedBox(height: 20),
 
         _carteRecap('Informations personnelles', [
@@ -866,17 +947,26 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
           _ligneRecap('Nom', _nomBoutiqueCtrl.text),
           _ligneRecap('Catégorie', _categorieBoutique),
           _ligneRecap('Adresse', _adresseCtrl.text),
-          _ligneRecap('Position',
-              _positionBoutique != null ? '✅ Indiquée sur la carte' : '❌ Manquante'),
-          _ligneRecap('Photo', _photoBoutiqueFile != null ? '✅ Ajoutée' : 'Non ajoutée'),
+          _ligneRecap(
+            'Position',
+            _positionBoutique != null
+                ? '✅ Indiquée sur la carte'
+                : '❌ Manquante',
+          ),
+          _ligneRecap(
+            'Photo',
+            _photoBoutiqueFile != null ? '✅ Ajoutée' : 'Non ajoutée',
+          ),
         ]),
         const SizedBox(height: 12),
 
         _carteRecap('Documents', [
           _ligneRecap('Type', _typeDocument),
           _ligneRecap('Numéro', _numDocCtrl.text),
-          _ligneRecap('Photos',
-              _documentsComplets ? '✅ Ajoutées' : '❌ Manquantes'),
+          _ligneRecap(
+            'Photos',
+            _documentsComplets ? '✅ Ajoutées' : '❌ Manquantes',
+          ),
         ]),
         const SizedBox(height: 16),
 
@@ -896,14 +986,16 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Validation sous 24-48h',
-                        style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF2E7D32))),
+                    Text(
+                      'Validation sous 24-48h',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF2E7D32),
+                      ),
+                    ),
                     Text(
                       'L\'administrateur Ibrahim KOURAOGO examinera votre dossier.',
-                      style: TextStyle(
-                          fontSize: 11, color: Color(0xFF388E3C)),
+                      style: TextStyle(fontSize: 11, color: Color(0xFF388E3C)),
                     ),
                   ],
                 ),
@@ -932,10 +1024,10 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   side: const BorderSide(color: _primary),
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10)),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                 ),
-                child: const Text('Retour',
-                    style: TextStyle(color: _primary)),
+                child: const Text('Retour', style: TextStyle(color: _primary)),
               ),
             ),
           if (_etapeActuelle > 0) const SizedBox(width: 12),
@@ -955,15 +1047,17 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
                   shadowColor: Colors.transparent,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10)),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                 ),
                 child: Text(
                   _etapeActuelle == _totalEtapes - 1
                       ? 'Soumettre le dossier'
                       : 'Continuer',
                   style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold),
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
             ),
@@ -980,14 +1074,16 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(titre,
-            style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: _dark)),
+        Text(
+          titre,
+          style: const TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+            color: _dark,
+          ),
+        ),
         const SizedBox(height: 4),
-        Text(sous,
-            style: const TextStyle(fontSize: 13, color: _grey)),
+        Text(sous, style: const TextStyle(fontSize: 13, color: _grey)),
       ],
     );
   }
@@ -1003,48 +1099,65 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
   /// Zone photo d'une pièce contrôlée automatiquement.
   Widget _zonePiece(String label, PieceCapturee? piece, VoidCallback onTap) {
     final v = piece?.verification;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      _buildLabel(label),
-      const SizedBox(height: 8),
-      _uploadZone(
-        label: 'Prendre la photo',
-        icone: Icons.camera_alt_outlined,
-        file: piece?.fichier,
-        onTap: onTap,
-      ),
-      if (piece != null) ...[
-        const SizedBox(height: 6),
-        Row(children: [
-          Icon(
-            piece.forcee
-                ? Icons.report_gmailerrorred_rounded
-                : v!.verifie ? Icons.verified_rounded : Icons.hourglass_top_rounded,
-            size: 16,
-            color: piece.forcee
-                ? Colors.red
-                : v!.verifie ? const Color(0xFF2E7D32) : Colors.orange,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildLabel(label),
+        const SizedBox(height: 8),
+        _uploadZone(
+          label: 'Prendre la photo',
+          icone: Icons.camera_alt_outlined,
+          file: piece?.fichier,
+          onTap: onTap,
+        ),
+        if (piece != null) ...[
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Icon(
+                piece.forcee
+                    ? Icons.report_gmailerrorred_rounded
+                    : v!.verifie
+                    ? Icons.verified_rounded
+                    : Icons.hourglass_top_rounded,
+                size: 16,
+                color: piece.forcee
+                    ? Colors.red
+                    : v!.verifie
+                    ? const Color(0xFF2E7D32)
+                    : Colors.orange,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  piece.forcee
+                      ? 'Non reconnue — vérification manuelle'
+                      : v!.verifie
+                      ? v.message
+                      : 'Sera vérifiée par notre équipe',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              TextButton(onPressed: onTap, child: const Text('Reprendre')),
+            ],
           ),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(
-              piece.forcee
-                  ? 'Non reconnue — vérification manuelle'
-                  : v!.verifie ? v.message : 'Sera vérifiée par notre équipe',
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-            ),
-          ),
-          TextButton(onPressed: onTap, child: const Text('Reprendre')),
-        ]),
+        ],
       ],
-    ]);
+    );
   }
 
   Widget _buildLabel(String text) {
-    return Text(text,
-        style: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w500,
-            color: _dark));
+    return Text(
+      text,
+      style: const TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w500,
+        color: _dark,
+      ),
+    );
   }
 
   Widget _champTexte({
@@ -1077,11 +1190,9 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
   InputDecoration _inputDeco(String hint, IconData icon) {
     return InputDecoration(
       hintText: hint,
-      hintStyle:
-          const TextStyle(color: Color(0xFFD1D5DB), fontSize: 13),
+      hintStyle: const TextStyle(color: Color(0xFFD1D5DB), fontSize: 13),
       prefixIcon: Icon(icon, size: 18, color: Colors.grey),
-      contentPadding:
-          const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       filled: true,
       fillColor: Colors.white,
       enabledBorder: OutlineInputBorder(
@@ -1098,8 +1209,7 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
       ),
       focusedErrorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
-        borderSide:
-            const BorderSide(color: Color(0xFFEF4444), width: 1.6),
+        borderSide: const BorderSide(color: Color(0xFFEF4444), width: 1.6),
       ),
     );
   }
@@ -1116,16 +1226,14 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 300),
         width: double.infinity,
-        padding: uploaded ? EdgeInsets.zero : const EdgeInsets.symmetric(vertical: 20),
+        padding: uploaded
+            ? EdgeInsets.zero
+            : const EdgeInsets.symmetric(vertical: 20),
         decoration: BoxDecoration(
-          color: uploaded
-              ? const Color(0xFFE8F5E9)
-              : Colors.white,
+          color: uploaded ? const Color(0xFFE8F5E9) : Colors.white,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
-            color: uploaded
-                ? const Color(0xFF81C784)
-                : Colors.grey.shade300,
+            color: uploaded ? const Color(0xFF81C784) : Colors.grey.shade300,
             width: uploaded ? 2 : 1,
           ),
         ),
@@ -1148,11 +1256,7 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
               )
             : Column(
                 children: [
-                  Icon(
-                    icone,
-                    color: Colors.grey,
-                    size: 32,
-                  ),
+                  Icon(icone, color: Colors.grey, size: 32),
                   const SizedBox(height: 8),
                   Text(
                     label,
@@ -1184,11 +1288,14 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(titre,
-              style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.bold,
-                  color: _primary)),
+          Text(
+            titre,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.bold,
+              color: _primary,
+            ),
+          ),
           const Divider(height: 16),
           ...lignes,
         ],
@@ -1204,16 +1311,19 @@ class _InscriptionVendeurScreenState extends State<InscriptionVendeurScreen>
         children: [
           SizedBox(
             width: 110,
-            child: Text(label,
-                style: const TextStyle(fontSize: 12, color: _grey)),
+            child: Text(
+              label,
+              style: const TextStyle(fontSize: 12, color: _grey),
+            ),
           ),
           Expanded(
             child: Text(
               valeur.isEmpty ? '—' : valeur,
               style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: _dark),
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: _dark,
+              ),
             ),
           ),
         ],

@@ -112,7 +112,8 @@ class HistoriqueAchatsScreen extends StatelessWidget {
               physics: const BouncingScrollPhysics(),
               itemCount: historique.length,
               separatorBuilder: (_, __) => const SizedBox(height: 12),
-              itemBuilder: (context, i) => _buildCommandeCard(context, historique[i]),
+              itemBuilder: (context, i) =>
+                  _buildCommandeCard(context, historique[i]),
             ),
     );
   }
@@ -293,11 +294,26 @@ class HistoriqueAchatsScreen extends StatelessWidget {
             ),
             child: Row(
               children: [
-                _buildActionBtn(context, Icons.info_outline_rounded, 'Détails', _blue),
+                _buildActionBtn(
+                  context,
+                  Icons.info_outline_rounded,
+                  'Détails',
+                  _blue,
+                ),
                 const SizedBox(width: 8),
-                _buildActionBtn(context, Icons.replay_rounded, 'Recommander', _teal),
+                _buildActionBtn(
+                  context,
+                  Icons.replay_rounded,
+                  'Recommander',
+                  _teal,
+                ),
                 const SizedBox(width: 8),
-                _buildActionBtn(context, Icons.receipt_long_outlined, 'Facture', _grey),
+                _buildActionBtn(
+                  context,
+                  Icons.receipt_long_outlined,
+                  'Facture',
+                  _grey,
+                ),
               ],
             ),
           ),
@@ -306,17 +322,27 @@ class HistoriqueAchatsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildActionBtn(BuildContext context, IconData icon, String label, Color color, {VoidCallback? onTap}) {
+  Widget _buildActionBtn(
+    BuildContext context,
+    IconData icon,
+    String label,
+    Color color, {
+    VoidCallback? onTap,
+  }) {
     return Expanded(
       child: GestureDetector(
-        onTap: onTap ?? () {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('$label: Cette fonctionnalité sera bientôt disponible'),
-              duration: const Duration(seconds: 2),
-            ),
-          );
-        },
+        onTap:
+            onTap ??
+            () {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    '$label: Cette fonctionnalité sera bientôt disponible',
+                  ),
+                  duration: const Duration(seconds: 2),
+                ),
+              );
+            },
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 7),
           decoration: BoxDecoration(

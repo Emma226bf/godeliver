@@ -129,7 +129,7 @@ extension _AdminBoutiquesTab on _AdminDashboardScreenState {
                 final owner = s['profiles'];
                 final ownerName = owner != null
                     ? '${owner['first_name'] ?? ''} ${owner['last_name'] ?? ''}'
-                        .toLowerCase()
+                          .toLowerCase()
                     : '';
                 return name.contains(_boutiquesSearchQuery) ||
                     city.contains(_boutiquesSearchQuery) ||
@@ -211,7 +211,11 @@ extension _AdminBoutiquesTab on _AdminDashboardScreenState {
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.search_rounded, color: _greyText, size: 20),
+                      const Icon(
+                        Icons.search_rounded,
+                        color: _greyText,
+                        size: 20,
+                      ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: TextField(
@@ -223,7 +227,10 @@ extension _AdminBoutiquesTab on _AdminDashboardScreenState {
                                 'Rechercher une boutique, ville, vendeur...',
                             border: InputBorder.none,
                             isDense: true,
-                            hintStyle: TextStyle(fontSize: 13, color: _greyText),
+                            hintStyle: TextStyle(
+                              fontSize: 13,
+                              color: _greyText,
+                            ),
                           ),
                         ),
                       ),
@@ -356,6 +363,10 @@ extension _AdminBoutiquesTab on _AdminDashboardScreenState {
       0,
       (sum, p) => sum + ((p['stock'] as num?)?.toInt() ?? 0),
     );
+    // Position GPS de la boutique
+    final lat = (shop['latitude'] as num?)?.toDouble();
+    final lng = (shop['longitude'] as num?)?.toDouble();
+    final hasPosition = lat != null && lng != null;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
@@ -577,10 +588,7 @@ extension _AdminBoutiquesTab on _AdminDashboardScreenState {
                     spacing: 10,
                     runSpacing: 8,
                     children: [
-                      _boutiqueInfoChip(
-                        Icons.phone_outlined,
-                        ownerPhone,
-                      ),
+                      _boutiqueInfoChip(Icons.phone_outlined, ownerPhone),
                       _boutiqueInfoChip(
                         Icons.calendar_today_outlined,
                         'Créée le $createdAt',
@@ -599,6 +607,81 @@ extension _AdminBoutiquesTab on _AdminDashboardScreenState {
                           'ID: ${shop['id'].toString().substring(0, shop['id'].toString().length > 8 ? 8 : shop['id'].toString().length)}',
                         ),
                     ],
+                  ),
+                  const SizedBox(height: 10),
+                  // ── Position GPS ──────────────────────────────────
+                  GestureDetector(
+                    onTap: hasPosition
+                        ? () async {
+                            final uri = Uri.parse(
+                              'https://www.google.com/maps/search/?api=1&query=$lat,$lng',
+                            );
+                            try {
+                              await launchUrl(
+                                uri,
+                                mode: LaunchMode.externalApplication,
+                              );
+                            } catch (_) {
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'Impossible d\'ouvrir la carte.',
+                                    ),
+                                  ),
+                                );
+                              }
+                            }
+                          }
+                        : null,
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: hasPosition
+                            ? const Color(0xFFEDF6FB)
+                            : const Color(0xFFFFF7ED),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: hasPosition
+                              ? _bleu.withValues(alpha: 0.25)
+                              : _orange.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            hasPosition
+                                ? Icons.location_on_rounded
+                                : Icons.location_off_rounded,
+                            size: 16,
+                            color: hasPosition ? _bleu : _orange,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              hasPosition
+                                  ? 'GPS: ${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)} — Toucher pour voir sur la carte'
+                                  : 'Position non renseignée — Le vendeur doit indiquer la localisation de sa boutique',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: hasPosition ? _bleu : _orange,
+                              ),
+                            ),
+                          ),
+                          if (hasPosition)
+                            const Icon(
+                              Icons.open_in_new_rounded,
+                              size: 14,
+                              color: _bleu,
+                            ),
+                        ],
+                      ),
+                    ),
                   ),
                   if (products.isNotEmpty) ...[
                     const SizedBox(height: 14),
@@ -633,7 +716,10 @@ extension _AdminBoutiquesTab on _AdminDashboardScreenState {
                         ),
                         subtitle: Text(
                           '${products.length} produit(s) dans cette boutique',
-                          style: const TextStyle(fontSize: 12, color: _greyText),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: _greyText,
+                          ),
                         ),
                         children: products
                             .map((p) => _buildBoutiqueProductRow(p))
@@ -688,10 +774,7 @@ extension _AdminBoutiquesTab on _AdminDashboardScreenState {
         children: [
           Icon(icon, size: 14, color: _greyText),
           const SizedBox(width: 6),
-          Text(
-            label,
-            style: const TextStyle(fontSize: 11, color: _darkText),
-          ),
+          Text(label, style: const TextStyle(fontSize: 11, color: _darkText)),
         ],
       ),
     );
@@ -834,10 +917,7 @@ extension _AdminBoutiquesTab on _AdminDashboardScreenState {
                   ),
                   child: Text(
                     p['category'],
-                    style: TextStyle(
-                      fontSize: 10,
-                      color: Colors.blue.shade700,
-                    ),
+                    style: TextStyle(fontSize: 10, color: Colors.blue.shade700),
                   ),
                 ),
               ],
