@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import '../../services/supabase_service.dart';
 import 'detail_boutique_screen.dart';
-import '../../utils/responsive_utils.dart';
 
 class Boutique {
   final String id;
   final String name;
   final String category;
+  /// Image transmise à la fiche boutique (photo du vendeur ou avatar généré).
   final String logoUrl;
+  /// Photo de profil du vendeur (profiles.avatar_url), null si aucune.
+  final String? avatarUrl;
+  /// Photo de la boutique (shops.photo_url), affichée en couverture.
   final String? coverUrl;
   final double rating;
   final String deliveryTime;
@@ -18,6 +21,7 @@ class Boutique {
     required this.name,
     required this.category,
     required this.logoUrl,
+    this.avatarUrl,
     this.coverUrl,
     required this.rating,
     required this.deliveryTime,
@@ -34,6 +38,8 @@ class ListeBoutiquesScreen extends StatefulWidget {
 
 class _ListeBoutiquesScreenState extends State<ListeBoutiquesScreen> {
   static const _blue = Color(0xFF2196F3);
+  static const _bleuFonce = Color(0xFF1A56DB);
+  static const _vert = Color(0xFF00C48C);
   static const _bgLight = Color(0xFFF4F7FB);
   static const _textDark = Color(0xFF1A1A2E);
   static const _textGrey = Color(0xFF6B7280);
@@ -76,95 +82,109 @@ class _ListeBoutiquesScreenState extends State<ListeBoutiquesScreen> {
     });
   }
 
+  /// Boutiques + photo de profil de leur vendeur + 3 aperçus produits.
+  /// Avant : une requête produits PAR boutique, et une colonne « logo_url »
+  /// qui n'existe pas (d'où les initiales au lieu de la photo du vendeur).
   Future<void> _loadBoutiques() async {
     try {
-      // Requête de base (sans jointure) - marche avec n'importe quelle version du schéma
       final data = await SupabaseService.fetchData('shops');
-      print('DEBUG ListeBoutiques: ${data.length} boutiques récupérées');
-
       if (!mounted) return;
 
-      final List<Boutique> boutiques = [];
-      for (final item in data) {
-        final shopId = item['id']?.toString() ?? '';
-        final shopName = item['name'] ?? 'Boutique Sans Nom';
+      final shopIds = data.map((s) => s['id']?.toString() ?? '').where((id) => id.isNotEmpty).toList();
+      final ownerIds = data.map((s) => s['owner_id']?.toString() ?? '').where((id) => id.isNotEmpty).toSet().toList();
 
-        // Tenter de charger les vraies images produits
-        List<String> productImages = [];
+      // Photos de profil des vendeurs (une seule requête)
+      final avatars = <String, String>{};
+      if (ownerIds.isNotEmpty) {
+        try {
+          final rows = await SupabaseService.client
+              .from('profiles')
+              .select('id, avatar_url')
+              .inFilter('id', ownerIds);
+          for (final r in rows) {
+            final url = r['avatar_url']?.toString() ?? '';
+            if (url.isNotEmpty) avatars[r['id'].toString()] = url;
+          }
+        } catch (e) {
+          debugPrint('Photos des vendeurs : $e');
+        }
+      }
+
+      // Aperçus produits (une seule requête, 3 par boutique)
+      final apercus = <String, List<String>>{};
+      if (shopIds.isNotEmpty) {
         try {
           final prods = await SupabaseService.client
               .from('products')
-              .select('image_url')
-              .eq('shop_id', shopId)
+              .select('shop_id, image_url')
+              .inFilter('shop_id', shopIds)
               .not('image_url', 'is', null)
-              .limit(3);
-          productImages = (prods as List)
-              .map((p) => p['image_url'] as String?)
-              .whereType<String>()
-              .where((url) => url.isNotEmpty)
-              .toList();
-        } catch (_) {}
-
-        // Lire la note (peut ne pas exister dans l'ancienne version du schéma)
-        double rating = 0.0;
-        try {
-          final r = item['rating'];
-          if (r != null) rating = (r as num).toDouble();
-        } catch (_) {}
-
-        // Logo URL
-        String logoUrl;
-        final rawLogo = item['logo_url'];
-        if (rawLogo != null && (rawLogo as String).isNotEmpty) {
-          logoUrl = rawLogo;
-        } else {
-          logoUrl = 'https://ui-avatars.com/api/?name=${Uri.encodeComponent(shopName)}&background=1A56DB&color=fff';
-        }
-
-        // Photo de couverture
-        String? coverUrl;
-        try {
-          final rawCover = item['photo_url'];
-          if (rawCover != null && (rawCover as String).isNotEmpty) {
-            coverUrl = rawCover;
+              .limit(300);
+          for (final p in prods) {
+            final sid = p['shop_id']?.toString() ?? '';
+            final url = p['image_url']?.toString() ?? '';
+            if (sid.isEmpty || url.isEmpty) continue;
+            final liste = apercus.putIfAbsent(sid, () => []);
+            if (liste.length < 3) liste.add(url);
           }
-        } catch (_) {}
+        } catch (e) {
+          debugPrint('Aperçus produits : $e');
+        }
+      }
+
+      final boutiques = <Boutique>[];
+      for (final item in data) {
+        final shopId = item['id']?.toString() ?? '';
+        final shopName = (item['name'] ?? 'Boutique sans nom').toString();
+        final avatar = avatars[item['owner_id']?.toString() ?? ''];
+        final cover = item['photo_url']?.toString();
+        final rating = (item['rating'] as num?)?.toDouble() ?? 0.0;
 
         boutiques.add(Boutique(
           id: shopId,
           name: shopName,
-          category: item['category'] ?? 'Divers',
-          logoUrl: logoUrl,
-          coverUrl: coverUrl,
+          category: (item['category'] ?? 'Divers').toString(),
+          avatarUrl: avatar,
+          coverUrl: (cover != null && cover.isNotEmpty) ? cover : null,
+          logoUrl: avatar ??
+              'https://ui-avatars.com/api/?name=${Uri.encodeComponent(shopName)}&background=1A56DB&color=fff',
           rating: rating,
           deliveryTime: '20-30 min',
-          productPreviews: productImages,
+          productPreviews: apercus[shopId] ?? const [],
         ));
       }
 
       if (!mounted) return;
       setState(() {
         _boutiques = boutiques;
-        _categories = ['Tout'];
-        _categories.addAll(_boutiques.map((b) => b.category).toSet().toList());
+        _categories = ['Tout', ..._boutiques.map((b) => b.category).toSet()];
         _isLoading = false;
       });
     } catch (e) {
-      print('ERROR ListeBoutiques: $e');
+      debugPrint('ERROR ListeBoutiques: $e');
       if (mounted) setState(() => _isLoading = false);
     }
   }
 
-
   List<Boutique> get _filteredBoutiques {
     return _boutiques.where((b) {
-      final matchesCategory =
-          _selectedCategory == 'Tout' || b.category == _selectedCategory;
-      final matchesSearch = b.name.toLowerCase().contains(
-        _searchQuery.toLowerCase(),
-      );
+      final matchesCategory = _selectedCategory == 'Tout' || b.category == _selectedCategory;
+      final matchesSearch = b.name.toLowerCase().contains(_searchQuery.toLowerCase());
       return matchesCategory && matchesSearch;
     }).toList();
+  }
+
+  void _ouvrir(Boutique b) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => DetailBoutiqueScreen(
+          boutiqueId: b.id,
+          boutiqueName: b.name,
+          logoUrl: b.logoUrl,
+        ),
+      ),
+    );
   }
 
   @override
@@ -192,7 +212,8 @@ class _ListeBoutiquesScreenState extends State<ListeBoutiquesScreen> {
                   isDense: true,
                 ),
               )
-            : null,
+            : const Text('Boutiques',
+                style: TextStyle(color: _textDark, fontWeight: FontWeight.w800, fontSize: 18)),
         actions: [
           IconButton(
             onPressed: _toggleSearch,
@@ -211,21 +232,32 @@ class _ListeBoutiquesScreenState extends State<ListeBoutiquesScreen> {
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
                 : filteredBoutiques.isEmpty
-                ? const Center(
-                    child: Text(
-                      'Aucune boutique trouvée',
-                      style: TextStyle(color: _textGrey, fontSize: 16),
-                    ),
-                  )
-                : ListView.separated(
-                    padding: const EdgeInsets.all(16),
-                    physics: const BouncingScrollPhysics(),
-                    itemCount: filteredBoutiques.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 20),
-                    itemBuilder: (context, index) {
-                      return _buildBoutiqueCard(filteredBoutiques[index]);
-                    },
-                  ),
+                    ? const Center(
+                        child: Text('Aucune boutique trouvée',
+                            style: TextStyle(color: _textGrey, fontSize: 16)),
+                      )
+                    : RefreshIndicator(
+                        onRefresh: _loadBoutiques,
+                        child: LayoutBuilder(
+                          builder: (context, c) {
+                            // 1 colonne sur téléphone, 2 ou 3 sur grand écran
+                            const espace = 16.0;
+                            final colonnes = c.maxWidth >= 1100 ? 3 : (c.maxWidth >= 680 ? 2 : 1);
+                            final largeur = (c.maxWidth - espace * (colonnes + 1)) / colonnes;
+                            return SingleChildScrollView(
+                              physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+                              padding: const EdgeInsets.all(espace),
+                              child: Wrap(
+                                spacing: espace,
+                                runSpacing: espace,
+                                children: filteredBoutiques
+                                    .map((b) => SizedBox(width: largeur, child: _buildBoutiqueCard(b)))
+                                    .toList(),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
           ),
         ],
       ),
@@ -235,7 +267,7 @@ class _ListeBoutiquesScreenState extends State<ListeBoutiquesScreen> {
   Widget _buildSearchAndFilter() {
     return Container(
       color: Colors.white,
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
       child: SizedBox(
         height: 36,
         child: ListView.separated(
@@ -253,11 +285,10 @@ class _ListeBoutiquesScreenState extends State<ListeBoutiquesScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: isSelected ? _blue : Colors.white,
+                  gradient: isSelected ? const LinearGradient(colors: [_blue, _vert]) : null,
+                  color: isSelected ? null : Colors.white,
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: isSelected ? _blue : Colors.grey.shade300,
-                  ),
+                  border: Border.all(color: isSelected ? Colors.transparent : Colors.grey.shade300),
                 ),
                 child: Text(
                   cat,
@@ -275,243 +306,184 @@ class _ListeBoutiquesScreenState extends State<ListeBoutiquesScreen> {
     );
   }
 
-  Widget _buildBoutiqueCard(Boutique boutique) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
+  // ── Carte boutique : couverture courte + photo de profil qui chevauche ──
+  Widget _buildBoutiqueCard(Boutique b) {
+    const hauteurCouverture = 110.0;
+    const tailleAvatar = 64.0;
+
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(18),
+      elevation: 0,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => _ouvrir(b),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: const Color(0xFFE5EAF2)),
           ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Photo de couverture (si disponible)
-          if (boutique.coverUrl != null)
-            ClipRRect(
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-              child: SizedBox(
-                height: R.imgH(context, 0.14, min: 80, max: 150),
-                width: double.infinity,
-                child: Image.network(
-                  boutique.coverUrl!,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => Container(
-                    color: Colors.grey.shade100,
-                    height: R.imgH(context, 0.14, min: 80, max: 150),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            // Couverture + avatar
+            SizedBox(
+              height: hauteurCouverture + tailleAvatar / 2,
+              child: Stack(clipBehavior: Clip.none, children: [
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  height: hauteurCouverture,
+                  child: _couverture(b),
+                ),
+                Positioned(
+                  left: 14,
+                  top: hauteurCouverture - tailleAvatar / 2,
+                  child: Container(
+                    width: tailleAvatar,
+                    height: tailleAvatar,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 3),
+                      boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 8)],
+                    ),
+                    child: ClipOval(child: _avatar(b)),
                   ),
                 ),
-              ),
+                // Note
+                Positioned(
+                  right: 10,
+                  top: 10,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.95),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(Icons.star_rounded,
+                          size: 14, color: b.rating > 0 ? Colors.amber : Colors.grey.shade400),
+                      const SizedBox(width: 3),
+                      Text(b.rating > 0 ? b.rating.toStringAsFixed(1) : 'Nouveau',
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: _textDark)),
+                    ]),
+                  ),
+                ),
+              ]),
             ),
-          // En-tête de la boutique
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              children: [
-                // Avatar logo
+            // Nom, catégorie, délai
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(b.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: _textDark)),
+                const SizedBox(height: 6),
+                Wrap(spacing: 8, runSpacing: 6, children: [
+                  _pastille(Icons.category_outlined, b.category),
+                  _pastille(Icons.access_time_rounded, b.deliveryTime),
+                ]),
+              ]),
+            ),
+            // Aperçu des produits
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+              child: Row(children: [
+                ...b.productPreviews.map((url) => Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: SizedBox(
+                          width: 54,
+                          height: 54,
+                          child: _image(
+                              url,
+                              Container(
+                                color: Colors.grey.shade100,
+                                child: const Icon(Icons.image_not_supported_rounded,
+                                    color: Colors.grey, size: 18),
+                              )),
+                        ),
+                      ),
+                    )),
+                if (b.productPreviews.isEmpty)
+                  const Expanded(
+                    child: Text('Découvrez ses produits',
+                        style: TextStyle(fontSize: 12, color: _textGrey)),
+                  )
+                else
+                  const Spacer(),
                 Container(
-                  width: 50,
-                  height: 50,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.grey.shade200, width: 2),
-                    color: Colors.white,
+                    gradient: const LinearGradient(colors: [_blue, _vert]),
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  child: ClipOval(
-                    child: Image.network(
-                      boutique.logoUrl,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => Container(
-                        color: const Color(0xFF1A56DB),
-                        child: Center(
-                          child: Text(
-                            boutique.name.isNotEmpty ? boutique.name[0].toUpperCase() : 'B',
-                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 20),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
+                  child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                    Text('Voir',
+                        style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+                    SizedBox(width: 4),
+                    Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 15),
+                  ]),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        boutique.name,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: _textDark,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        boutique.category,
-                        style: const TextStyle(fontSize: 12, color: _textGrey),
-                      ),
-                    ],
-                  ),
-                ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.star_rounded,
-                          color: boutique.rating > 0 ? Colors.amber : Colors.grey.shade400,
-                          size: 16,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          boutique.rating > 0
-                              ? boutique.rating.toStringAsFixed(1)
-                              : 'Nouveau',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: _textDark,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.access_time_rounded,
-                          color: _textGrey,
-                          size: 14,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          boutique.deliveryTime,
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: _textGrey,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ],
+              ]),
             ),
-          ),
-
-          // Aperçu des produits
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 12),
-            child: Text(
-              'Aperçu des produits',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: _textDark,
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          SizedBox(
-            height: 100,
-            child: ListView.separated(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              scrollDirection: Axis.horizontal,
-              physics: const BouncingScrollPhysics(),
-              itemCount:
-                  boutique.productPreviews.length +
-                  1, // +1 pour le bouton "Voir plus"
-              separatorBuilder: (_, __) => const SizedBox(width: 10),
-              itemBuilder: (context, index) {
-                if (index == boutique.productPreviews.length) {
-                  // Bouton "Voir plus"
-                  return GestureDetector(
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => DetailBoutiqueScreen(
-                            boutiqueId: boutique.id,
-                            boutiqueName: boutique.name,
-                            logoUrl: boutique.logoUrl,
-                          ),
-                        ),
-                      );
-                    },
-                    child: Container(
-                      width: 100,
-                      decoration: BoxDecoration(
-                        color: _bgLight,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.grey.shade200),
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              shape: BoxShape.circle,
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.05),
-                                  blurRadius: 5,
-                                ),
-                              ],
-                            ),
-                            child: const Icon(
-                              Icons.arrow_forward_rounded,
-                              color: _blue,
-                              size: 20,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          const Text(
-                            'Voir\nla boutique',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: _blue,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                }
-
-                // Image produit
-                final imageUrl = boutique.productPreviews[index];
-                return ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: SizedBox(
-                    width: 100,
-                    height: 100,
-                    child: Image.network(
-                      imageUrl,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) => Container(
-                        color: Colors.grey.shade100,
-                        child: const Icon(Icons.image_not_supported_rounded, color: Colors.grey),
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-          const SizedBox(height: 16),
-        ],
+          ]),
+        ),
       ),
+    );
+  }
+
+  Widget _couverture(Boutique b) {
+    final degrade = Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [_blue, _bleuFonce],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      child: const Center(child: Icon(Icons.storefront_rounded, color: Colors.white24, size: 48)),
+    );
+    return _image(b.coverUrl, degrade);
+  }
+
+  /// Affiche une image (URL, data: ou base64) ; sinon le widget de secours.
+  Widget _image(String? source, Widget secours) {
+    final image = SupabaseService.safeImageProvider(source);
+    if (image == null) return secours;
+    return Image(image: image, fit: BoxFit.cover, errorBuilder: (_, __, ___) => secours);
+  }
+
+  /// Photo du vendeur ; sinon initiales sur fond dégradé (sans service externe).
+  Widget _avatar(Boutique b) {
+    final initiales = Container(
+      decoration: const BoxDecoration(gradient: LinearGradient(colors: [_blue, _vert])),
+      alignment: Alignment.center,
+      child: Text(
+        _initiales(b.name),
+        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 20),
+      ),
+    );
+    return _image(b.avatarUrl, initiales);
+  }
+
+  static String _initiales(String nom) {
+    final mots = nom.trim().split(RegExp(r'\s+')).where((m) => m.isNotEmpty).toList();
+    if (mots.isEmpty) return 'B';
+    if (mots.length == 1) return mots.first[0].toUpperCase();
+    return (mots[0][0] + mots[1][0]).toUpperCase();
+  }
+
+  Widget _pastille(IconData icone, String texte) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(color: _bgLight, borderRadius: BorderRadius.circular(8)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icone, size: 13, color: _textGrey),
+        const SizedBox(width: 4),
+        Text(texte, style: const TextStyle(fontSize: 11.5, color: _textGrey, fontWeight: FontWeight.w600)),
+      ]),
     );
   }
 }
