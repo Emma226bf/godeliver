@@ -18,6 +18,7 @@ class CheckoutItem {
   final int price;
   final int quantity;
   final IconData icon;
+  final String? imageUrl;
   final String? productId; // ID Supabase pour décrémenter le stock
   final String? shopId; // ID Supabase de la boutique
 
@@ -27,6 +28,7 @@ class CheckoutItem {
     required this.price,
     required this.quantity,
     required this.icon,
+    this.imageUrl,
     this.productId,
     this.shopId,
   });
@@ -353,6 +355,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   'name': i.name,
                   'quantity': i.quantity,
                   'price': i.price,
+                  if (i.imageUrl != null && i.imageUrl!.isNotEmpty)
+                    'image_url': i.imageUrl,
+                  if (i.imageUrl != null && i.imageUrl!.isNotEmpty)
+                    'imageUrl': i.imageUrl,
                   if (i.productId != null) 'product_id': i.productId,
                   if (i.productId != null) 'productId': i.productId,
                   if (i.shopId != null || resolvedShopId != null)

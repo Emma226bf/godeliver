@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:share_plus/share_plus.dart';
 import '../../services/supabase_service.dart';
 import 'panier_screen.dart';
 import '../../models/product.dart';
@@ -53,6 +54,7 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
   int _interets = 0;
   int _commentairesCount = 0;
   String _description = 'Chargement...';
+  List<String> _fetchedImages = [];
 
   // Commentaires
   List<Map<String, dynamic>> _comments = [];
@@ -137,11 +139,31 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
             }
           }
 
+          // Extraction des images réelles du produit
+          final List<String> loadedImgs = [];
+          final rawImg = productData['image_url'] ?? productData['photo_url'];
+          if (rawImg != null && rawImg.toString().trim().isNotEmpty) {
+            loadedImgs.add(rawImg.toString().trim());
+          }
+          final rawImgs = productData['images'];
+          if (rawImgs is List) {
+            for (final im in rawImgs) {
+              if (im != null && im.toString().trim().isNotEmpty) {
+                loadedImgs.add(im.toString().trim());
+              }
+            }
+          } else if (rawImgs is String && rawImgs.trim().isNotEmpty) {
+            loadedImgs.addAll(rawImgs.split(',').map((s) => s.trim()).where((s) => s.isNotEmpty));
+          }
+
           setState(() {
             _description =
                 productData['description'] ?? 'Aucune description fournie.';
             _vues = currentViews;
             _interets = productData['likes_count'] ?? 0;
+            if (loadedImgs.isNotEmpty) {
+              _fetchedImages = loadedImgs;
+            }
           });
 
           // 2. Fetch comments and count
@@ -216,21 +238,46 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
   // Images du produit
   List<String> get _images {
     List<String> list = [];
+    if (_fetchedImages.isNotEmpty) {
+      list.addAll(_fetchedImages);
+    }
     if (widget.imageUrl != null && widget.imageUrl!.isNotEmpty) {
       list.add(widget.imageUrl!);
     }
     if (widget.imagesSupplementaires != null &&
         widget.imagesSupplementaires!.isNotEmpty) {
-      list.addAll(widget.imagesSupplementaires!.split(','));
+      list.addAll(widget.imagesSupplementaires!.split(',').where((s) => s.trim().isNotEmpty));
     }
-    if (list.isEmpty) {
-      list = [
-        'https://picsum.photos/seed/${widget.productName}/800/600',
-        'https://picsum.photos/seed/${widget.productName}2/800/600',
-        'https://picsum.photos/seed/${widget.productName}3/800/600',
-      ];
+    return list.map((s) => s.trim()).where((s) => s.isNotEmpty).toSet().toList();
+  }
+
+  String _formatInt(int val) {
+    return val.toString().replaceAllMapped(
+          RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
+          (m) => '${m[1]} ',
+        ) +
+        ' FCFA';
+  }
+
+  Future<void> _partagerProduit() async {
+    try {
+      final int rawPrice = int.tryParse(widget.productPrice.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+      final int discountedPrice = (widget.discountPercent != null && widget.discountPercent! > 0)
+          ? (rawPrice * (100 - widget.discountPercent!) ~/ 100)
+          : rawPrice;
+      final priceStr = _formatInt(discountedPrice);
+      final boutique = (_shopName.isNotEmpty && _shopName != 'Chargement...') ? ' chez $_shopName' : '';
+      
+      final message = 'Découvrez "${widget.productName}"$boutique pour $priceStr sur GoDeliver !\n'
+          'Commandez et faites-vous livrer en toute sécurité.';
+      
+      await Share.share(
+        message,
+        subject: widget.productName,
+      );
+    } catch (e) {
+      debugPrint('Erreur lors du partage : $e');
     }
-    return list;
   }
 
   int _imageIndex = 0;
@@ -287,7 +334,7 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
                       ),
                       Row(
                         children: [
-                          _circleBtn(Icons.share_outlined, () {}),
+                          _circleBtn(Icons.share_outlined, _partagerProduit),
                           const SizedBox(width: 8),
                           _circleBtn(
                             _isFavori
@@ -443,16 +490,85 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
   }
 
   Widget _buildImageCarousel() {
+    final images = _images;
+    if (images.isEmpty) {
+      return SizedBox(
+        height: R.imgH(context, 0.35, min: 200, max: 380),
+        width: double.infinity,
+        child: Stack(
+          children: [
+            Container(
+              width: double.infinity,
+              height: double.infinity,
+              color: _bgLight,
+              child: Center(
+                child: Icon(
+                  widget.icon,
+                  size: 80,
+                  color: _blue.withValues(alpha: 0.35),
+                ),
+              ),
+            ),
+            // Badge type (Vente)
+            Positioned(
+              top: 56,
+              left: 16,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF16A34A),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  widget.category,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ),
+            // Badge vues
+            Positioned(
+              top: 56,
+              right: 16,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.6),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.remove_red_eye_outlined,
+                      color: Colors.white,
+                      size: 14,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      '$_vues ${_vues <= 1 ? "vue" : "vues"}',
+                      style: const TextStyle(color: Colors.white, fontSize: 11),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     return SizedBox(
       height: R.imgH(context, 0.35, min: 200, max: 380),
       width: double.infinity,
       child: Stack(
         children: [
           PageView.builder(
-            itemCount: _images.length,
+            itemCount: images.length,
             onPageChanged: (i) => setState(() => _imageIndex = i),
             itemBuilder: (_, i) => Image.network(
-              _images[i],
+              images[i],
               fit: BoxFit.cover,
               errorBuilder: (_, __, ___) => Container(
                 color: _bgLight,
@@ -604,7 +720,7 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
                     ),
                   ),
                   GestureDetector(
-                    onTap: () {},
+                    onTap: _partagerProduit,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 12,
