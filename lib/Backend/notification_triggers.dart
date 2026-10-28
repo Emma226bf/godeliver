@@ -202,44 +202,9 @@ class NotificationTriggers {
     }
   }
 
-  // ── Helpers ──────────────────────────────────────────────────────
-
-  /// Récupère l'e-mail et le prénom d'un utilisateur.
-  static Future<Map<String, String?>> _getUserEmailPrenom(String userId) async {
-    try {
-      final row = await _db
-          .from('profiles')
-          .select('first_name, last_name')
-          .eq('id', userId)
-          .maybeSingle()
-          .timeout(const Duration(seconds: 4));
-      final email = _db.auth.currentUser?.email;
-      final prenom = row?['first_name']?.toString();
-      return {'email': email, 'prenom': prenom};
-    } catch (_) {
-      return {'email': _db.auth.currentUser?.email, 'prenom': null};
-    }
-  }
-
-  /// Envoie un e-mail via l'Edge Function `send-email`.
-  /// Échoue silencieusement si la fonction n'est pas déployée.
-  static Future<void> _envoyerEmail({
-    required String email,
-    required String type,
-    String? prenom,
-  }) async {
-    try {
-      await _db.functions.invoke('send-email', body: {
-        'to': email,
-        'type': type,
-        'prenom': prenom ?? '',
-      }).timeout(const Duration(seconds: 6));
-    } catch (e) {
-      // Non bloquant : si l'Edge Function n'est pas déployée,
-      // la notification in-app reste envoyée.
-      debugPrint('⚠️ Edge Function send-email : $e');
-    }
-  }
+  // Les e-mails (bienvenue, mot de passe modifié) sont envoyés par Supabase
+  // (déclencheurs SQL + Brevo) : l'application n'envoie plus d'e-mail elle-même,
+  // sinon chaque utilisateur les recevrait en double.
 
   // ════════════════════════════════════════════════════════════════
   // BIENVENUE APRÈS CRÉATION DE COMPTE
@@ -275,25 +240,13 @@ class NotificationTriggers {
     } catch (e) {
       debugPrint('⚠️ Notif in-app bienvenue : $e');
     }
-    // 2. E-mail de bienvenue
-    final destEmail = (email != null && email.isNotEmpty)
-        ? email
-        : _db.auth.currentUser?.email;
-    if (destEmail != null && destEmail.isNotEmpty) {
-      await _envoyerEmail(email: destEmail, type: 'bienvenue', prenom: prenom);
-    }
+    // L'e-mail de bienvenue est envoyé par Supabase (gd_mail_bienvenue).
   }
 
   // ════════════════════════════════════════════════════════════════
   // MOT DE PASSE MODIFIÉ
   // ════════════════════════════════════════════════════════════════
   static Future<void> motDePasseModifie(String userId, {String? email}) async {
-    // Récupérer email et prénom avant la déconnexion
-    final info = await _getUserEmailPrenom(userId);
-    final destEmail = (email != null && email.isNotEmpty)
-        ? email
-        : (info['email'] ?? _db.auth.currentUser?.email);
-    final prenom = info['prenom'];
     // 1. Notification in-app
     try {
       await NotificationRepository.envoyer(
@@ -306,10 +259,7 @@ class NotificationTriggers {
     } catch (e) {
       debugPrint('⚠️ Notif in-app motDePasseModifie : $e');
     }
-    // 2. E-mail de confirmation
-    if (destEmail != null && destEmail.isNotEmpty) {
-      await _envoyerEmail(email: destEmail, type: 'mot_de_passe_modifie', prenom: prenom);
-    }
+    // L'e-mail d'alerte est envoyé par Supabase (gd_mail_mot_de_passe_modifie).
   }
 
   // ════════════════════════════════════════════════════════════════

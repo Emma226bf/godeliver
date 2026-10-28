@@ -333,7 +333,7 @@ class SupabaseService {
       final response = await client
           .from('profiles')
           .select(
-            '*, vehicles(*), shops!owner_id(id, name, photo_url, logo_url, category, city, address, description)',
+            '*, vehicles(*), shops!owner_id(id, name, photo_url, category, city, address, description)',
           )
           .order('created_at', ascending: false);
       print(
@@ -371,7 +371,7 @@ class SupabaseService {
             final shops = await client
                 .from('shops')
                 .select(
-                  'id, name, photo_url, logo_url, category, city, address, description, owner_id',
+                  'id, name, photo_url, category, city, address, description, owner_id',
                 )
                 .inFilter('owner_id', userIds);
             for (final s in shops) {
@@ -403,7 +403,7 @@ class SupabaseService {
       final response = await client
           .from('profiles')
           .select(
-            '*, vehicles(*), shops!owner_id(id, name, photo_url, logo_url, category, city, address)',
+            '*, vehicles(*), shops!owner_id(id, name, photo_url, category, city, address)',
           )
           .or(
             'document_url.not.is.null,cnib_verso_url.not.is.null,selfie_url.not.is.null,permis_url.not.is.null,role.eq.livreur,role.eq.client_vendeur',
@@ -444,7 +444,7 @@ class SupabaseService {
             final shops = await client
                 .from('shops')
                 .select(
-                  'id, name, photo_url, logo_url, category, city, address, owner_id',
+                  'id, name, photo_url, category, city, address, owner_id',
                 )
                 .inFilter('owner_id', ownerIds);
             for (final s in shops) {
@@ -514,7 +514,7 @@ class SupabaseService {
   /// Récupère tous les produits avec les infos de la boutique associée
   static Future<List<Map<String, dynamic>>> fetchProducts() async {
     const shopSelect =
-        'id, name, city, address, description, logo_url, photo_url, category, owner_id, created_at, rating, total_sales, profiles!owner_id(city, first_name, last_name, phone, email, is_active)';
+        'id, name, city, address, description, photo_url, category, owner_id, created_at, rating, total_sales, profiles!owner_id(city, first_name, last_name, phone, email, is_active)';
     try {
       return await client
           .from('products')
@@ -526,7 +526,7 @@ class SupabaseService {
         return await client
             .from('products')
             .select(
-              '*, shops(name, city, photo_url, logo_url, address, category, rating, total_sales)',
+              '*, shops(name, city, photo_url, address, category, rating, total_sales)',
             )
             .order('created_at', ascending: false);
       } catch (e2) {
