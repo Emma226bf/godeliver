@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -106,6 +107,13 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
   Timer? _rafraichissement;
   Timer? _rechargementProfils;
 
+  // Cadrage automatique (comme dans le panier) : la carte englobe le client
+  // et les livreurs en ligne, tant que le client ne l'a pas déplacée.
+  bool _carteprete = false;
+  bool _cadrageManuel = false;
+  String _cleCadrage = '';
+  double _zoom = 13;
+
   @override
   void initState() {
     super.initState();
@@ -115,7 +123,9 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
     // Une position qui n'est plus mise à jour (livreur parti, réseau coupé)
     // doit disparaître de la carte : on réévalue régulièrement.
     _rafraichissement = Timer.periodic(const Duration(seconds: 15), (_) {
-      if (mounted) setState(() {});
+      if (!mounted) return;
+      setState(() {});
+      _cadrerSiNouveaux();
     });
   }
 
@@ -142,6 +152,7 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
           }));
         _loading = false;
       });
+      _cadrerSiNouveaux();
     } catch (e) {
       if (mounted) setState(() { _erreur = e.toString(); _loading = false; });
     }
@@ -160,6 +171,7 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
               ..clear()
               ..addEntries(rows.map((r) => MapEntry(r['livreur_id'].toString(), r)));
           });
+          _cadrerSiNouveaux();
           // Un livreur en ligne absent de la liste (validé depuis) : on recharge
           final inconnus = rows.any((r) => !_profils.containsKey(r['livreur_id'].toString()));
           if (inconnus && !_loading) {
@@ -176,7 +188,60 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
       _positionClient = p;
       _clientLocalise = true;
     });
-    _mapController.move(p, 14);
+    _cleCadrage = ''; // nouveau point à montrer
+    _cadrerSiNouveaux();
+  }
+
+  /// Recadre quand un livreur se connecte / se déconnecte ou que le filtre
+  /// change (pas à chaque déplacement : les marqueurs bougent seuls).
+  void _cadrerSiNouveaux() {
+    if (!_carteprete || _cadrageManuel) return;
+    final ids = (_acteursFiltres.map((a) => a.id).toList()..sort()).join(',');
+    final cle = '$ids|$_clientLocalise|$_typeFiltre';
+    if (cle == _cleCadrage) return;
+    _cleCadrage = cle;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _cadrer();
+    });
+  }
+
+  void _cadrer() {
+    final points = <LatLng>[
+      if (_clientLocalise) _positionClient,
+      ..._acteursFiltres.map((a) => a.position),
+    ];
+    if (points.isEmpty) return;
+    if (points.length == 1) {
+      _mapController.move(points.first, 14);
+      return;
+    }
+    _mapController.fitCamera(CameraFit.coordinates(
+      coordinates: points,
+      padding: const EdgeInsets.fromLTRB(60, 140, 60, 160),
+      maxZoom: 16,
+    ));
+  }
+
+  /// Livreurs au même endroit (ex. deux comptes sur le même téléphone) :
+  /// on les écarte un peu à l'écran pour qu'ils restent tous visibles.
+  Map<String, LatLng> _positionsAffichees(List<_ActeurCarte> acteurs) {
+    final groupes = <String, List<_ActeurCarte>>{};
+    for (final a in acteurs) {
+      final cle = '${a.position.latitude.toStringAsFixed(4)},'
+          '${a.position.longitude.toStringAsFixed(4)}';
+      groupes.putIfAbsent(cle, () => []).add(a);
+    }
+    // ~46 px à l'écran, quel que soit le zoom
+    final degresParPixel = 360 / (256 * math.pow(2, _zoom));
+    final resultat = <String, LatLng>{};
+    for (final groupe in groupes.values) {
+      for (var i = 0; i < groupe.length; i++) {
+        final decalage = (i - (groupe.length - 1) / 2) * 46 * degresParPixel;
+        final p = groupe[i].position;
+        resultat[groupe[i].id] = LatLng(p.latitude, p.longitude + decalage);
+      }
+    }
+    return resultat;
   }
 
   bool _positionFraiche(Map<String, dynamic> pos) {
@@ -260,47 +325,49 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
             initialCenter: _positionClient,
             initialZoom: 13,
             onTap: (_, __) => setState(() => _acteurSelectionneId = null),
+            onMapReady: () {
+              _carteprete = true;
+              _cadrerSiNouveaux();
+            },
+            onPositionChanged: (position, aGeste) {
+              // Le client déplace la carte : on arrête de recadrer
+              if (aGeste) _cadrageManuel = true;
+              final z = position.zoom;
+              if (z != null && (z - _zoom).abs() > 0.25) setState(() => _zoom = z);
+            },
           ),
           children: [
             TileLayer(
               urlTemplate: CarteConfig.urlTuiles,
               userAgentPackageName: CarteConfig.userAgent),
             MarkerLayer(markers: [
-              Marker(point: _positionClient, width: 44, height: 44,
-                child: Container(
-                  decoration: BoxDecoration(color: _blue, shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white, width: 3),
-                      boxShadow: [BoxShadow(color: _blue.withOpacity(0.4), blurRadius: 10)]),
-                  child: const Icon(Icons.person, color: Colors.white, size: 22))),
-
-              ...acteursFiltres.map((a) {
-                final couleurA = _couleurActeur(a);
-                final isSelected = _acteurSelectionneId == a.id;
-                return Marker(
-                  key: ValueKey('livreur_${a.id}'),
-                  point: a.position, width: 50, height: 50,
-                  child: GestureDetector(
-                    onTap: () => setState(() =>
-                        _acteurSelectionneId = isSelected ? null : a.id),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      decoration: BoxDecoration(
-                        color: couleurA, shape: BoxShape.circle,
-                        border: Border.all(
-                            color: isSelected ? Colors.yellow : Colors.white,
-                            width: isSelected ? 3 : 2),
-                        boxShadow: [BoxShadow(
-                            color: couleurA.withOpacity(isSelected ? 0.6 : 0.3),
-                            blurRadius: isSelected ? 16 : 8)]),
-                      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        Icon(_iconeType(a.capacites.isNotEmpty ? a.capacites.first : null),
-                            color: Colors.white, size: 18),
-                        if (!a.disponible)
-                          Container(width: 6, height: 6,
-                              decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle)),
-                      ])),
-                  ));
-              }),
+              // Livreurs en ligne, à leur vraie position (suivent leurs déplacements)
+              ...() {
+                final affichees = _positionsAffichees(acteursFiltres);
+                return acteursFiltres.map((a) {
+                  final couleurA = _couleurActeur(a);
+                  final isSelected = _acteurSelectionneId == a.id;
+                  return Marker(
+                    key: ValueKey('livreur_${a.id}'),
+                    point: affichees[a.id] ?? a.position,
+                    width: 80,
+                    height: 70,
+                    child: GestureDetector(
+                      onTap: () => setState(() =>
+                          _acteurSelectionneId = isSelected ? null : a.id),
+                      child: _marqueurLivreur(a, couleurA, isSelected),
+                    ),
+                  );
+                });
+              }(),
+              // « Vous » en dernier : toujours visible au-dessus des livreurs
+              if (_clientLocalise)
+                Marker(point: _positionClient, width: 46, height: 46,
+                  child: Container(
+                    decoration: BoxDecoration(color: const Color(0xFF2196F3), shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 3),
+                        boxShadow: [BoxShadow(color: const Color(0xFF2196F3).withValues(alpha: 0.45), blurRadius: 10)]),
+                    child: const Icon(Icons.person, color: Colors.white, size: 22))),
             ]),
             const RichAttributionWidget(
               attributions: [TextSourceAttribution(CarteConfig.attribution)],
@@ -315,11 +382,9 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
             heroTag: 'recentrer_livreurs',
             backgroundColor: Colors.white,
             onPressed: () {
-              if (_clientLocalise) {
-                _mapController.move(_positionClient, 14);
-              } else {
-                _localiserClient();
-              }
+              _cadrageManuel = false;
+              if (!_clientLocalise) _localiserClient();
+              _cadrer();
             },
             child: Icon(_clientLocalise ? Icons.my_location_rounded : Icons.location_searching_rounded,
                 color: _blue))),
@@ -395,11 +460,57 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
     );
   }
 
+  /// Même marqueur que dans le panier : rond + prénom en dessous.
+  Widget _marqueurLivreur(_ActeurCarte a, Color couleur, bool selectionne) {
+    final taille = selectionne ? 44.0 : 38.0;
+    final icone = _typeFiltre == TypeService.chauffeur
+        ? Icons.drive_eta_rounded
+        : Icons.delivery_dining_rounded;
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      AnimatedContainer(
+        duration: const Duration(milliseconds: 250),
+        width: taille,
+        height: taille,
+        decoration: BoxDecoration(
+          color: selectionne ? couleur : Colors.white,
+          shape: BoxShape.circle,
+          border: Border.all(color: selectionne ? Colors.white : couleur, width: 2.5),
+          boxShadow: [BoxShadow(color: couleur.withValues(alpha: 0.4), blurRadius: selectionne ? 14 : 8)],
+        ),
+        child: Icon(icone, size: selectionne ? 22 : 19, color: selectionne ? Colors.white : couleur),
+      ),
+      const SizedBox(height: 2),
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        decoration: BoxDecoration(
+          color: selectionne ? couleur : Colors.white,
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: selectionne ? couleur : Colors.grey.shade300),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 4)],
+        ),
+        child: Text(
+          a.nom.split(' ').first,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 9,
+            fontWeight: FontWeight.w700,
+            color: selectionne ? Colors.white : const Color(0xFF0F172A),
+          ),
+        ),
+      ),
+    ]);
+  }
+
   Widget _filtreChip(TypeService? type, String label, IconData icon) {
     final selected = _typeFiltre == type;
     final couleur = _couleurType(type);
     return GestureDetector(
-      onTap: () => setState(() { _typeFiltre = type; _acteurSelectionneId = null; }),
+      onTap: () {
+        setState(() { _typeFiltre = type; _acteurSelectionneId = null; });
+        _cadrageManuel = false;
+        _cadrerSiNouveaux();
+      },
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
