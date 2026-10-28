@@ -196,7 +196,7 @@ class _PanierScreenState extends State<PanierScreen> {
           zone: l['city']?.toString() ?? 'Ouagadougou',
           note: (l['note_moyenne'] as num?)?.toDouble() ?? 0,
           distanceKm: double.parse(km.toStringAsFixed(1)),
-          livraisons: (l['total_missions'] as num?)?.toInt() ?? 0,
+          livraisons: (l['total_missions'] ?? l['total_livraisons'] ?? l['livraisons'] as num?)?.toInt() ?? 0,
           tempsMin: 5 + (km * 3).round(), // ~20 km/h en ville + 5 min de prise en charge
           prixLivraison: _tarifLivraison,
           disponible: l['is_active'] == true,

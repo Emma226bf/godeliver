@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../services/supabase_service.dart';
@@ -88,7 +89,14 @@ class AchatCommande {
 
 // ─── Écran Mes Achats ────────────────────────────────────────────────────────
 class CommandesAcheteurScreen extends StatefulWidget {
-  const CommandesAcheteurScreen({super.key});
+  final String? titre;
+  final String? initialFiltre;
+
+  const CommandesAcheteurScreen({
+    super.key,
+    this.titre,
+    this.initialFiltre,
+  });
 
   @override
   State<CommandesAcheteurScreen> createState() => _CommandesAcheteurScreenState();
@@ -118,6 +126,9 @@ class _CommandesAcheteurScreenState extends State<CommandesAcheteurScreen> {
   @override
   void initState() {
     super.initState();
+    if (widget.initialFiltre != null) {
+      _filtreActif = widget.initialFiltre!;
+    }
     _chargerAchats();
     _ecouterRealtime();
   }
@@ -160,8 +171,13 @@ class _CommandesAcheteurScreenState extends State<CommandesAcheteurScreen> {
     final List<String> idsPourCodes = [];
 
     for (final r in rows) {
-      // 1. FILTRE STRICT : On ne garde QUE les commandes d'articles achetés
-      final rawArticles = r['articles'];
+      dynamic rawArticles = r['articles'];
+      if (rawArticles is String && rawArticles.trim().isNotEmpty) {
+        try {
+          rawArticles = jsonDecode(rawArticles);
+        } catch (_) {}
+      }
+
       List<ArticleAchete> articles = [];
 
       if (rawArticles is List && rawArticles.isNotEmpty) {
@@ -172,11 +188,10 @@ class _CommandesAcheteurScreenState extends State<CommandesAcheteurScreen> {
         }
       }
 
-      // Si le champ 'articles' est vide mais qu'il y a 'nature_colis' avec boutique
-      if (articles.isEmpty && r['nom_boutique'] != null) {
+      // Si le champ 'articles' est vide mais qu'il y a 'nature_colis'
+      if (articles.isEmpty) {
         final nature = r['nature_colis']?.toString();
         if (nature != null && nature.trim().isNotEmpty) {
-          // On génère au moins l'article décrit
           final pieces = nature.split(',');
           for (final p in pieces) {
             final str = p.trim();
@@ -191,15 +206,22 @@ class _CommandesAcheteurScreenState extends State<CommandesAcheteurScreen> {
         }
       }
 
-      // Si après vérification ce n'est PAS un achat d'articles de boutique, on ignore
-      if (articles.isEmpty) continue;
-
       final id = r['id']?.toString() ?? '';
       final numero = r['numero_commande']?.toString();
       final shortId = id.length > 8 ? id.substring(0, 8) : id;
       final numAffiche = (numero != null && numero.isNotEmpty)
           ? numero
           : 'GD-${shortId.toUpperCase()}';
+
+      // Fallback si toujours aucun article : nom descriptif de la livraison
+      if (articles.isEmpty) {
+        final nomColis = (r['nature_colis'] ?? r['type_colis'] ?? 'Commande $numAffiche').toString();
+        articles.add(ArticleAchete(
+          nom: nomColis,
+          quantite: 1,
+          prix: ((r['montant_total'] ?? r['montant'] ?? 0) as num).toInt(),
+        ));
+      }
 
       // Date formatée
       String dateFormatted = '';
@@ -369,9 +391,9 @@ class _CommandesAcheteurScreenState extends State<CommandesAcheteurScreen> {
         ),
         title: Column(
           children: [
-            const Text(
-              'Mes Achats',
-              style: TextStyle(
+            Text(
+              widget.titre ?? 'Mes Achats',
+              style: const TextStyle(
                 color: _dark,
                 fontSize: 18,
                 fontWeight: FontWeight.bold,

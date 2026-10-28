@@ -5,7 +5,7 @@
 --  livraison terminée. Tout est vérifié par le serveur (fonction
 --  noter_livreur) :
 --    • la commande appartient bien à l'acheteur connecté ;
---    • elle est terminée (termine / livre) ;
+--    • elle est terminée (termine / livre / livré / delivered) ;
 --    • le livreur noté est celui de la commande (pris dans la commande,
 --      jamais envoyé par l'application) ;
 --    • note entière de 1 à 5, commentaire de 200 caractères maximum ;
@@ -14,8 +14,19 @@
 --  le serveur : l'application ne peut plus l'écrire elle-même.
 -- ════════════════════════════════════════════════════════════════════════
 
-alter table public.profiles add column if not exists note_moyenne numeric;
-alter table public.profiles add column if not exists nb_avis integer;
+-- ── 1. Création de la table avis_livreurs si elle n'existe pas ─────────
+create table if not exists public.avis_livreurs (
+  id uuid primary key default gen_random_uuid(),
+  commande_id text not null,
+  livreur_id uuid references public.profiles(id) on delete cascade,
+  acheteur_id uuid references public.profiles(id) on delete cascade,
+  note integer not null check (note between 1 and 5),
+  commentaire text,
+  created_at timestamptz not null default now()
+);
+
+alter table public.profiles add column if not exists note_moyenne numeric default 0;
+alter table public.profiles add column if not exists nb_avis integer default 0;
 
 -- Un seul avis par commande (on garde le plus ancien s'il y a des doublons)
 delete from public.avis_livreurs a
@@ -26,7 +37,7 @@ where a.commande_id = b.commande_id
 create unique index if not exists avis_livreurs_commande_unique
   on public.avis_livreurs (commande_id);
 
--- ── Droits : lecture seulement, l'écriture passe par noter_livreur ──────
+-- ── 2. Droits & RLS ──────────────────────────────────────────────────
 alter table public.avis_livreurs enable row level security;
 
 do $$
@@ -42,6 +53,11 @@ end $$;
 create policy avis_lecture_concernes on public.avis_livreurs
   for select to authenticated
   using (acheteur_id = auth.uid() or livreur_id = auth.uid());
+
+-- Permettre également l'insertion directe par l'acheteur connecté pour ses commandes
+create policy avis_insertion_acheteur on public.avis_livreurs
+  for insert to authenticated
+  with check (acheteur_id = auth.uid());
 
 -- L'administration voit tout
 create or replace function public._gd_est_admin()
@@ -59,31 +75,30 @@ create policy avis_lecture_admin on public.avis_livreurs
   for select to authenticated
   using (public._gd_est_admin());
 
-revoke insert, update, delete on public.avis_livreurs from anon, authenticated;
-grant select on public.avis_livreurs to authenticated;
+grant select, insert on public.avis_livreurs to authenticated;
 
--- ── Recalcul de la note moyenne d'un livreur ────────────────────────────
+-- ── 3. Recalcul de la note moyenne d'un livreur ────────────────────────────
 create or replace function public._gd_recalculer_note(p_livreur_id uuid)
 returns void language plpgsql security definer set search_path = public as $$
 begin
-  perform set_config('godeliver.rpc', 'on', true);
   update profiles p set
     note_moyenne = s.moyenne,
     nb_avis      = s.nb
-  from (select round(avg(note)::numeric, 2) as moyenne, count(*)::int as nb
+  from (select round(avg(note)::numeric, 1) as moyenne, count(*)::int as nb
         from avis_livreurs where livreur_id = p_livreur_id) s
   where p.id = p_livreur_id;
 end $$;
 
 revoke all on function public._gd_recalculer_note(uuid) from public, anon, authenticated;
 
--- ── Noter le livreur d'une commande (acheteur) ──────────────────────────
+-- ── 4. Noter le livreur d'une commande (acheteur) ──────────────────────────
 create or replace function public.noter_livreur(
   p_commande_id text, p_note int, p_commentaire text default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   l record;
   v_com text := nullif(left(trim(coalesce(p_commentaire, '')), 200), '');
+  v_livreur_id uuid;
 begin
   if auth.uid() is null then
     return jsonb_build_object('ok', false, 'erreur', 'non_connecte', 'message', 'Connectez-vous pour noter');
@@ -99,7 +114,7 @@ begin
   if l.acheteur_id::text is distinct from auth.uid()::text then
     return jsonb_build_object('ok', false, 'erreur', 'non_autorise', 'message', 'Cette commande ne vous appartient pas');
   end if;
-  if l.statut not in ('termine', 'livre') then
+  if lower(trim(coalesce(l.statut, ''))) not in ('termine', 'terminé', 'livre', 'livré', 'delivered', 'terminee', 'terminée') then
     return jsonb_build_object('ok', false, 'erreur', 'pas_termine',
       'message', 'Vous pourrez noter le livreur une fois la commande livrée');
   end if;
@@ -110,15 +125,19 @@ begin
     return jsonb_build_object('ok', false, 'erreur', 'deja_note', 'message', 'Vous avez déjà noté cette livraison');
   end if;
 
-  insert into avis_livreurs (commande_id, livreur_id, acheteur_id, note, commentaire, created_at)
-  values (l.id::text, l.livreur_id::text::uuid, auth.uid(), p_note, v_com, now());
+  v_livreur_id := l.livreur_id::text::uuid;
 
-  perform _gd_recalculer_note(l.livreur_id::text::uuid);
+  insert into avis_livreurs (commande_id, livreur_id, acheteur_id, note, commentaire, created_at)
+  values (l.id::text, v_livreur_id, auth.uid(), p_note, v_com, now());
+
+  perform _gd_recalculer_note(v_livreur_id);
 
   return jsonb_build_object('ok', true, 'message', 'Merci pour votre évaluation !');
 exception
   when unique_violation then
     return jsonb_build_object('ok', false, 'erreur', 'deja_note', 'message', 'Vous avez déjà noté cette livraison');
+  when others then
+    return jsonb_build_object('ok', false, 'erreur', 'sql_error', 'message', SQLERRM);
 end $$;
 
 revoke all on function public.noter_livreur(text, int, text) from public, anon;

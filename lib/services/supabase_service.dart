@@ -1486,79 +1486,144 @@ class SupabaseService {
     }
   }
 
+  /// Récupère le nombre de livraisons effectuées par livreur (clé: livreur_id)
+  static Future<Map<String, int>> fetchStatsLivraisonsLivreurs() async {
+    final Map<String, int> counts = {};
+    try {
+      final rows = await client
+          .from('livraisons')
+          .select('livreur_id, statut')
+          .not('livreur_id', 'is', null);
+
+      for (final r in (rows as List)) {
+        final id = r['livreur_id']?.toString();
+        if (id == null || id.isEmpty) continue;
+        final st = (r['statut']?.toString() ?? '').toLowerCase().trim();
+        final estEffectuee = st == 'livre' ||
+            st == 'livré' ||
+            st == 'livree' ||
+            st == 'livrée' ||
+            st == 'termine' ||
+            st == 'terminé' ||
+            st == 'terminee' ||
+            st == 'terminée' ||
+            st == 'delivered' ||
+            st == 'recu' ||
+            st == 'recue';
+        if (estEffectuee) {
+          counts[id] = (counts[id] ?? 0) + 1;
+        }
+      }
+    } catch (e) {
+      debugPrint('Erreur fetchStatsLivraisonsLivreurs livraisons: $e');
+    }
+
+    try {
+      final rowsOrders = await client
+          .from('orders')
+          .select('livreur_id, status')
+          .not('livreur_id', 'is', null);
+      for (final r in (rowsOrders as List)) {
+        final id = r['livreur_id']?.toString();
+        if (id == null || id.isEmpty) continue;
+        final st = (r['status']?.toString() ?? '').toLowerCase().trim();
+        if (st == 'completed' || st == 'delivered' || st == 'livre' || st == 'termine') {
+          counts[id] = (counts[id] ?? 0) + 1;
+        }
+      }
+    } catch (_) {}
+
+    return counts;
+  }
+
   /// Récupère tous les profils d'utilisateurs ayant le rôle 'livreur'
   static Future<List<Map<String, dynamic>>> fetchLivreurs() async {
+    List<Map<String, dynamic>> profiles;
     try {
       final response = await client
           .from('profiles')
           .select('*, vehicles(*)')
           .eq('role', 'livreur')
           .eq('statut_validation', 'valide'); // validés par l'administration uniquement
-      return response;
+      profiles = List<Map<String, dynamic>>.from(response);
     } catch (e) {
-      print('Erreur fetchLivreurs avec relations: $e');
+      debugPrint('Erreur fetchLivreurs avec relations: $e');
       final response = await client
           .from('profiles')
           .select('*')
           .eq('role', 'livreur')
-          .eq('statut_validation', 'valide'); // validés par l'administration uniquement
-      return response;
-    }
-  }
-  /// Retourne les livreurs avec leurs capacités depuis capacites_acteurs
-static Future<List<Map<String, dynamic>>> fetchLivreursAvecCapacites() async {
-  try {
-    // Étape 1 : récupérer les livreurs actifs
-    final profiles = await client
-        .from('profiles')
-        .select('*, vehicles(*)')
-        .eq('role', 'livreur')
-        .eq('statut_validation', 'valide') // validés par l'administration uniquement
-        .eq('is_active', true);
-
-    debugPrint('fetchLivreursAvecCapacites: ${profiles.length} profils trouvés');
-    for (final p in profiles) {
-      debugPrint('  → profil id=${p['id']} name=${p['first_name']}');
+          .eq('statut_validation', 'valide');
+      profiles = List<Map<String, dynamic>>.from(response);
     }
 
-    if (profiles.isEmpty) return [];
-
-    // Étape 2 : récupérer leurs capacités via acteur_id
-    final ids = profiles.map((p) => p['id'].toString()).toList();
-    final caps = await client
-        .from('capacites_acteurs')
-        .select('*')
-        .inFilter('acteur_id', ids);
-
-    debugPrint('fetchLivreursAvecCapacites: ${caps.length} capacités trouvées');
-    for (final c in caps) {
-      debugPrint('  → cap acteur_id=${c['acteur_id']} peut_livrer=${c['peut_livrer_colis']}');
-    }
-
-    // Étape 3 : joindre manuellement
-    final capsMap = {
-      for (final c in caps) c['acteur_id'].toString(): c
-    };
+    // Récupérer le nombre réel de livraisons effectuées par chaque livreur
+    final counts = await fetchStatsLivraisonsLivreurs();
 
     return profiles.map((p) {
-      final cap = capsMap[p['id'].toString()];
-      debugPrint('  → JOIN ${p['first_name']} (${p['id']}) → cap=${cap != null ? 'OK' : 'NULL'}');
+      final id = p['id']?.toString() ?? '';
+      final count = counts[id] ?? (p['total_missions'] as num?)?.toInt() ?? 0;
       return {
         ...p,
-        'capacites_acteurs': cap,
+        'total_missions': count,
+        'total_livraisons': count,
+        'livraisons': count,
       };
     }).toList();
-  } catch (e) {
-    debugPrint('Erreur fetchLivreursAvecCapacites: $e');
-    final response = await client
-        .from('profiles')
-        .select('*, vehicles(*)')
-        .eq('role', 'livreur')
-        .eq('statut_validation', 'valide') // validés par l'administration uniquement
-        .eq('is_active', true);
-    return List<Map<String, dynamic>>.from(response);
   }
-}
+
+  /// Retourne les livreurs avec leurs capacités depuis capacites_acteurs
+  static Future<List<Map<String, dynamic>>> fetchLivreursAvecCapacites() async {
+    try {
+      // Étape 1 : récupérer les livreurs actifs
+      final profiles = await client
+          .from('profiles')
+          .select('*, vehicles(*)')
+          .eq('role', 'livreur')
+          .eq('statut_validation', 'valide') // validés par l'administration uniquement
+          .eq('is_active', true);
+
+      debugPrint('fetchLivreursAvecCapacites: ${profiles.length} profils trouvés');
+
+      if (profiles.isEmpty) return [];
+
+      // Étape 2 : récupérer leurs capacités via acteur_id
+      final ids = profiles.map((p) => p['id'].toString()).toList();
+      final caps = await client
+          .from('capacites_acteurs')
+          .select('*')
+          .inFilter('acteur_id', ids);
+
+      // Étape 3 : récupérer les statistiques de livraisons effectuées
+      final counts = await fetchStatsLivraisonsLivreurs();
+
+      // Étape 4 : joindre manuellement
+      final capsMap = {
+        for (final c in caps) c['acteur_id'].toString(): c
+      };
+
+      return profiles.map((p) {
+        final id = p['id'].toString();
+        final cap = capsMap[id];
+        final count = counts[id] ?? (p['total_missions'] as num?)?.toInt() ?? 0;
+        return {
+          ...p,
+          'capacites_acteurs': cap,
+          'total_missions': count,
+          'total_livraisons': count,
+          'livraisons': count,
+        };
+      }).toList();
+    } catch (e) {
+      debugPrint('Erreur fetchLivreursAvecCapacites: $e');
+      final response = await client
+          .from('profiles')
+          .select('*, vehicles(*)')
+          .eq('role', 'livreur')
+          .eq('statut_validation', 'valide')
+          .eq('is_active', true);
+      return List<Map<String, dynamic>>.from(response);
+    }
+  }
 
   /// Livreur accepte une demande
   static Future<void> accepterCommande(String orderId) async {
@@ -2740,7 +2805,8 @@ static Future<List<Map<String, dynamic>>> fetchLivreursAvecCapacites() async {
 
   /// Récupère l'historique et les commandes en cours pour l'acheteur connecté
   static Future<List<Map<String, dynamic>>> fetchMesCommandesAcheteur() async {
-    final userId = client.auth.currentUser?.id;
+    final user = client.auth.currentUser;
+    final userId = user?.id;
     if (userId == null) return [];
     try {
       final res = await client
@@ -2748,7 +2814,32 @@ static Future<List<Map<String, dynamic>>> fetchLivreursAvecCapacites() async {
           .select('*')
           .eq('acheteur_id', userId)
           .order('created_at', ascending: false);
-      return List<Map<String, dynamic>>.from(res);
+      if (res.isNotEmpty) return List<Map<String, dynamic>>.from(res);
+
+      // Fallback 1: par numéro de téléphone
+      final phone = user?.phone;
+      if (phone != null && phone.isNotEmpty) {
+        try {
+          final resPhone = await client
+              .from('livraisons')
+              .select('*')
+              .eq('acheteur_tel', phone)
+              .order('created_at', ascending: false);
+          if (resPhone.isNotEmpty) return List<Map<String, dynamic>>.from(resPhone);
+        } catch (_) {}
+      }
+
+      // Fallback 2: table 'orders'
+      try {
+        final resOrders = await client
+            .from('orders')
+            .select('*')
+            .or('user_id.eq.$userId,buyer_id.eq.$userId,acheteur_id.eq.$userId')
+            .order('created_at', ascending: false);
+        if (resOrders.isNotEmpty) return List<Map<String, dynamic>>.from(resOrders);
+      } catch (_) {}
+
+      return [];
     } catch (e) {
       debugPrint('fetchMesCommandesAcheteur error: $e');
       return [];
@@ -2890,8 +2981,22 @@ static Future<List<Map<String, dynamic>>> fetchLivreursAvecCapacites() async {
       if (res['ok'] == true) return null; // succès
       return res['message']?.toString() ?? "Erreur lors de l'envoi de la note.";
     } catch (e) {
-      debugPrint('noterLivreur error: $e');
-      return "Erreur lors de l'envoi de la note.";
+      debugPrint('noterLivreur rpc error: $e — tentative insertion directe');
+      try {
+        final userId = client.auth.currentUser?.id;
+        if (userId == null) return "Veuillez vous connecter pour noter.";
+        await client.from('avis_livreurs').insert({
+          'commande_id': commandeId,
+          'livreur_id': livreurId,
+          'acheteur_id': userId,
+          'note': note.round(),
+          'commentaire': commentaire ?? '',
+        });
+        return null;
+      } catch (e2) {
+        debugPrint('noterLivreur direct error: $e2');
+        return "Erreur lors de l'envoi de la note : $e";
+      }
     }
   }
 }
