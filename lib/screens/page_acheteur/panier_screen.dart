@@ -2097,7 +2097,7 @@ class _InfosLivraisonSheetState extends State<_InfosLivraisonSheet> {
                   _champForm(
                     ctrl: _acheteurNomCtrl,
                     label: 'Votre nom',
-                    hint: 'Ex: Ibrahim Konaté',
+                    hint: 'Ex: Ibrahim KOURAOGO',
                     icon: Icons.person_outline_rounded,
                     validator: (v) => v!.isEmpty ? 'Requis' : null,
                   ),
@@ -2105,7 +2105,7 @@ class _InfosLivraisonSheetState extends State<_InfosLivraisonSheet> {
                   _champForm(
                     ctrl: _acheteurTelCtrl,
                     label: 'Votre téléphone',
-                    hint: '+226 70 00 00 00',
+                    hint: '+226 67 56 71 84',
                     icon: Icons.phone_outlined,
                     type: TextInputType.phone,
                     validator: (v) => v!.isEmpty ? 'Requis' : null,
@@ -2146,7 +2146,7 @@ class _InfosLivraisonSheetState extends State<_InfosLivraisonSheet> {
                     _champForm(
                       ctrl: _nomCtrl,
                       label: 'Nom du récepteur',
-                      hint: 'Ex: Adama Sawadogo',
+                      hint: 'Ex: Ibrahim KOURAOGO',
                       icon: Icons.person_outline_rounded,
                       validator: (v) => v!.isEmpty ? 'Requis' : null,
                     ),
@@ -2154,7 +2154,7 @@ class _InfosLivraisonSheetState extends State<_InfosLivraisonSheet> {
                     _champForm(
                       ctrl: _telCtrl,
                       label: 'Téléphone du récepteur',
-                      hint: '+226 70 00 00 00',
+                      hint: '+226 67 56 71 84',
                       icon: Icons.phone_outlined,
                       type: TextInputType.phone,
                       validator: (v) => v!.isEmpty ? 'Requis' : null,

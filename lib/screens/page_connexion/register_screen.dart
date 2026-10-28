@@ -311,7 +311,7 @@ class _RegisterScreenState extends State<RegisterScreen>
                       const SizedBox(height: 6),
                       _buildTextField(
                         controller: _firstNameController,
-                        hint: 'Emmanuel',
+                        hint: 'Ibrahim',
                         validator: (v) =>
                             v == null || v.isEmpty ? 'Requis' : null,
                       ),
@@ -327,7 +327,7 @@ class _RegisterScreenState extends State<RegisterScreen>
                       const SizedBox(height: 6),
                       _buildTextField(
                         controller: _lastNameController,
-                        hint: 'Idogo',
+                        hint: 'KOURAOGO',
                         validator: (v) =>
                             v == null || v.isEmpty ? 'Requis' : null,
                       ),
@@ -343,7 +343,7 @@ class _RegisterScreenState extends State<RegisterScreen>
             const SizedBox(height: 6),
             _buildTextField(
               controller: _phoneController,
-              hint: '+226 56907045',
+              hint: '+226 67 56 71 84',
               keyboardType: TextInputType.phone,
               validator: (v) => v == null || v.isEmpty ? 'Requis' : null,
             ),
@@ -360,7 +360,7 @@ class _RegisterScreenState extends State<RegisterScreen>
             const SizedBox(height: 6),
             _buildTextField(
               controller: _emailController,
-              hint: 'emmaidogo6@gmail.com',
+              hint: 'chekete10@gmail.com',
               keyboardType: TextInputType.emailAddress,
               validator: (v) {
                 if (v == null || v.isEmpty) return 'Requis';
