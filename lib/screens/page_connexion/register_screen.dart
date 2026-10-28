@@ -215,7 +215,7 @@ class _RegisterScreenState extends State<RegisterScreen>
                           Builder(
                             builder: (context) {
                               final screenHeight = MediaQuery.of(context).size.height;
-                              final logoSize = (screenHeight * 0.35).clamp(150.0, 300.0);
+                              final logoSize = (screenHeight * 0.17).clamp(90.0, 140.0);
                               return Image.asset(
                                 'assets/logo_transparent.png',
                                 width: logoSize,
@@ -233,14 +233,10 @@ class _RegisterScreenState extends State<RegisterScreen>
                               letterSpacing: 0.1,
                             ),
                           ),
-                          const SizedBox(height: 36),
+                          const SizedBox(height: 22),
 
                           // Carte formulaire
                           _buildFormCard(),
-                          const SizedBox(height: 24),
-
-                          // Badge
-                          _buildBadge(),
                         ],
                       ),
                     ),
@@ -269,7 +265,7 @@ class _RegisterScreenState extends State<RegisterScreen>
       constraints: const BoxConstraints(maxWidth: 480),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.92),
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.07),
@@ -290,15 +286,28 @@ class _RegisterScreenState extends State<RegisterScreen>
             // Titre
             const Center(
               child: Text(
-                'Inscription',
+                'Créer un compte',
                 style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
                   color: Color(0xFF1A1A2E),
                 ),
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 4),
+            const Center(
+              child: Text(
+                'Rejoignez GoDeliver en moins d\'une minute',
+                style: TextStyle(fontSize: 13, color: Color(0xFF6B7280)),
+              ),
+            ),
+            const SizedBox(height: 22),
+
+            // 1. Profil d'abord : la suite de l'inscription en dépend
+            _buildLabel('Vous êtes…'),
+            const SizedBox(height: 10),
+            _buildRoleSelector(),
+            const SizedBox(height: 20),
 
             // Prénom & Nom côte à côte
             Row(
@@ -312,6 +321,7 @@ class _RegisterScreenState extends State<RegisterScreen>
                       _buildTextField(
                         controller: _firstNameController,
                         hint: 'Ibrahim',
+                        icon: Icons.person_outline_rounded,
                         validator: (v) =>
                             v == null || v.isEmpty ? 'Requis' : null,
                       ),
@@ -328,6 +338,7 @@ class _RegisterScreenState extends State<RegisterScreen>
                       _buildTextField(
                         controller: _lastNameController,
                         hint: 'KOURAOGO',
+                        icon: Icons.person_outline_rounded,
                         validator: (v) =>
                             v == null || v.isEmpty ? 'Requis' : null,
                       ),
@@ -344,15 +355,10 @@ class _RegisterScreenState extends State<RegisterScreen>
             _buildTextField(
               controller: _phoneController,
               hint: '+226 67 56 71 84',
+              icon: Icons.phone_outlined,
               keyboardType: TextInputType.phone,
               validator: (v) => v == null || v.isEmpty ? 'Requis' : null,
             ),
-            const SizedBox(height: 18),
-
-            // Sélecteur de rôles
-            _buildLabel('Catégorie'),
-            const SizedBox(height: 10),
-            _buildRoleSelector(),
             const SizedBox(height: 18),
 
             // Email
@@ -361,6 +367,7 @@ class _RegisterScreenState extends State<RegisterScreen>
             _buildTextField(
               controller: _emailController,
               hint: 'chekete10@gmail.com',
+              icon: Icons.mail_outline_rounded,
               keyboardType: TextInputType.emailAddress,
               validator: (v) {
                 if (v == null || v.isEmpty) return 'Requis';
@@ -378,7 +385,8 @@ class _RegisterScreenState extends State<RegisterScreen>
             const SizedBox(height: 6),
             _buildTextField(
               controller: _passwordController,
-              hint: 'Entrer un mot de passe',
+              hint: '8 caractères, lettres et chiffres',
+              icon: Icons.lock_outline_rounded,
               obscureText: _obscurePassword,
               suffixIcon: IconButton(
                 icon: Icon(
@@ -411,13 +419,13 @@ class _RegisterScreenState extends State<RegisterScreen>
             // Bouton S'inscrire
             SizedBox(
               width: double.infinity,
-              height: 46,
+              height: 50,
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
                     colors: [Color(0xFF2196F3), Color(0xFF00C48C)],
                   ),
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(14),
                   boxShadow: [
                     BoxShadow(
                       color: const Color(0xFF00C48C).withValues(alpha: 0.3),
@@ -432,11 +440,11 @@ class _RegisterScreenState extends State<RegisterScreen>
                     backgroundColor: Colors.transparent,
                     shadowColor: Colors.transparent,
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(14),
                     ),
                   ),
                   child: const Text(
-                    "S'inscrire",
+                    "Créer mon compte",
                     style: TextStyle(
                       color: Colors.white,
                       fontSize: 15,
@@ -478,9 +486,9 @@ class _RegisterScreenState extends State<RegisterScreen>
 
   Widget _buildRoleSelector() {
     final roles = [
-      (UserRole.acheteur, Icons.shopping_bag_rounded, 'Acheteur'),
-      (UserRole.clientVendeur, Icons.store_rounded, 'Vendeur'),
-      (UserRole.livreur, Icons.delivery_dining_rounded, 'Livreur'),
+      (UserRole.acheteur, Icons.shopping_bag_rounded, 'Acheteur', 'Je commande'),
+      (UserRole.clientVendeur, Icons.store_rounded, 'Vendeur', 'J\'ouvre ma boutique'),
+      (UserRole.livreur, Icons.delivery_dining_rounded, 'Livreur', 'Je livre et je gagne'),
     ];
 
     return Row(
@@ -488,15 +496,15 @@ class _RegisterScreenState extends State<RegisterScreen>
         final isSelected = _selectedRole == role.$1;
         return Expanded(
           child: Padding(
-            padding: const EdgeInsets.only(right: 8),
+            padding: EdgeInsets.only(right: role.$1 == UserRole.livreur ? 0 : 8),
             child: GestureDetector(
               onTap: () => setState(() => _selectedRole = role.$1),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 220),
                 curve: Curves.easeInOut,
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
+                  horizontal: 6,
+                  vertical: 12,
                 ),
                 decoration: BoxDecoration(
                   gradient: isSelected
@@ -535,7 +543,7 @@ class _RegisterScreenState extends State<RegisterScreen>
                   children: [
                     Icon(
                       role.$2,
-                      size: 22,
+                      size: 24,
                       color: isSelected
                           ? Colors.white
                           : const Color(0xFF6B7280),
@@ -550,6 +558,19 @@ class _RegisterScreenState extends State<RegisterScreen>
                         color: isSelected
                             ? Colors.white
                             : const Color(0xFF374151),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      role.$4,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      style: TextStyle(
+                        fontSize: 9.5,
+                        height: 1.2,
+                        color: isSelected
+                            ? Colors.white.withValues(alpha: 0.9)
+                            : const Color(0xFF9CA3AF),
                       ),
                     ),
                   ],
@@ -576,6 +597,7 @@ class _RegisterScreenState extends State<RegisterScreen>
   Widget _buildTextField({
     required TextEditingController controller,
     required String hint,
+    IconData? icon,
     TextInputType keyboardType = TextInputType.text,
     bool obscureText = false,
     Widget? suffixIcon,
@@ -589,42 +611,33 @@ class _RegisterScreenState extends State<RegisterScreen>
       style: const TextStyle(fontSize: 14, color: Color(0xFF1A1A2E)),
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle: const TextStyle(color: Color(0xFFD1D5DB), fontSize: 13),
+        hintStyle: const TextStyle(color: Color(0xFFB0B8C4), fontSize: 13),
+        prefixIcon: icon == null ? null : Icon(icon, size: 19, color: const Color(0xFF9CA3AF)),
         suffixIcon: suffixIcon,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 14,
           vertical: 12,
         ),
         filled: true,
-        fillColor: Colors.white,
+        fillColor: const Color(0xFFF8FAFC),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(7),
+          borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: Color(0xFFD1D5DB), width: 1),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(7),
+          borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: Color(0xFF2196F3), width: 1.6),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(7),
+          borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: Color(0xFFEF4444), width: 1),
         ),
         focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(7),
+          borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: Color(0xFFEF4444), width: 1.6),
         ),
       ),
     );
   }
 
-  Widget _buildBadge() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.7),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.black12),
-      ),
-    );
-  }
 }

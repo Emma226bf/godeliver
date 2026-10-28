@@ -203,12 +203,7 @@ class _ProfilAdminScreenState extends State<ProfilAdminScreen> {
     if (pickedFile != null) {
       setState(() => _isUploadingAvatar = true);
       try {
-        final url = await SupabaseService.uploadImage(
-          pickedFile,
-          'avatars',
-          'profile_${DateTime.now().millisecondsSinceEpoch}.jpg',
-        );
-        await SupabaseService.updateProfile({'avatar_url': url});
+        final url = await SupabaseService.changerPhotoProfil(pickedFile, 'avatar_url');
 
         setState(() {
           if (_profileData != null) {
@@ -500,10 +495,11 @@ class _ProfilAdminScreenState extends State<ProfilAdminScreen> {
                   child: CircleAvatar(
                     radius: 60,
                     backgroundColor: Colors.white,
-                    backgroundImage: _profileData?['avatar_url'] != null
-                        ? NetworkImage(_profileData!['avatar_url'])
-                        : null,
-                    child: _profileData?['avatar_url'] == null
+                    backgroundImage: SupabaseService.safeImageProvider(
+                        _profileData?['avatar_url']?.toString()),
+                    child: SupabaseService.safeImageProvider(
+                                _profileData?['avatar_url']?.toString()) ==
+                            null
                         ? const Icon(
                             Icons.admin_panel_settings,
                             size: 60,

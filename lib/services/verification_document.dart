@@ -3,14 +3,17 @@ import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:image_picker/image_picker.dart';
 
-/// Pièces contrôlées à l'inscription du livreur.
-enum TypePiece { cnibRecto, cnibVerso, passeport, plaque }
+/// Pièces contrôlées à l'inscription (livreur et vendeur).
+/// Pièces d'identité acceptées : CNIB, passeport, carte d'identité AES.
+enum TypePiece { cnibRecto, cnibVerso, passeport, aesRecto, aesVerso, plaque }
 
 extension TypePieceLibelle on TypePiece {
   String get libelle => switch (this) {
         TypePiece.cnibRecto => 'CNIB (recto)',
         TypePiece.cnibVerso => 'CNIB (verso)',
         TypePiece.passeport => 'Passeport (page photo)',
+        TypePiece.aesRecto => 'Carte AES (recto)',
+        TypePiece.aesVerso => 'Carte AES (verso)',
         TypePiece.plaque => 'Plaque d\'immatriculation',
       };
 
@@ -19,6 +22,8 @@ extension TypePieceLibelle on TypePiece {
         TypePiece.cnibRecto => 'cnib_recto',
         TypePiece.cnibVerso => 'cnib_verso',
         TypePiece.passeport => 'passeport',
+        TypePiece.aesRecto => 'aes_recto',
+        TypePiece.aesVerso => 'aes_verso',
         TypePiece.plaque => 'plaque',
       };
 }
@@ -59,6 +64,15 @@ class VerificationDocument {
   static const _motsCnibVerso = [
     'BURKINA', 'FASO', 'DELIVR', 'EXPIR', 'VALABLE', 'PROFESSION', 'ADRESSE',
     'DOMICILE', 'SIGNATURE', 'AUTORITE', 'PERE', 'MERE', 'LIEU', 'DATE',
+  ];
+  // Carte d'identité de la Confédération des États du Sahel (AES)
+  static const _motsAesRecto = [
+    'AES', 'ALLIANCE', 'CONFEDERATION', 'SAHEL', 'ETATS', 'IDENTITE',
+    'BURKINA', 'MALI', 'NIGER', 'NOM', 'PRENOM', 'NE LE', 'NEE LE', 'SEXE', 'NATIONALITE',
+  ];
+  static const _motsAesVerso = [
+    'AES', 'SAHEL', 'CONFEDERATION', 'DELIVR', 'EXPIR', 'VALABLE', 'ADRESSE',
+    'DOMICILE', 'SIGNATURE', 'AUTORITE', 'LIEU', 'DATE', 'PROFESSION',
   ];
   static const _motsPasseport = [
     'PASSEPORT', 'PASSPORT', 'BURKINA', 'FASO', 'NATIONALITE', 'NATIONALITY',
@@ -108,7 +122,9 @@ class VerificationDocument {
         );
       }
 
-      final avecVisage = type != TypePiece.plaque && type != TypePiece.cnibVerso;
+      final avecVisage = type != TypePiece.plaque &&
+          type != TypePiece.cnibVerso &&
+          type != TypePiece.aesVerso;
       final nbVisages =
           avecVisage ? (await faceDetector.processImage(input)).length : 0;
 
@@ -146,6 +162,30 @@ class VerificationDocument {
                 'Retournez la carte et photographiez l\'autre face.');
           }
           return _ok(details, 'Verso de la CNIB reconnu.');
+
+        case TypePiece.aesRecto:
+          final n = _compter(texte, _motsAesRecto);
+          details['mots_cles'] = n;
+          if (n < 2) {
+            return _refus(details, 'Ce n\'est pas le recto d\'une carte AES. '
+                'Photographiez la face avec votre photo et votre nom.');
+          }
+          if (nbVisages == 0) {
+            return _refus(details, 'La photo d\'identité de la carte n\'est pas visible. '
+                'Cadrez toute la carte, sans reflet.');
+          }
+          return _ok(details, 'Recto de la carte AES reconnu.');
+
+        case TypePiece.aesVerso:
+          final n = _compter(texte, _motsAesVerso);
+          final mrz = texte.contains('<<');
+          details['mots_cles'] = n;
+          details['mrz'] = mrz;
+          if (n < 2 && !mrz) {
+            return _refus(details, 'Ce n\'est pas le verso d\'une carte AES. '
+                'Retournez la carte et photographiez l\'autre face.');
+          }
+          return _ok(details, 'Verso de la carte AES reconnu.');
 
         case TypePiece.passeport:
           final n = _compter(texte, _motsPasseport);

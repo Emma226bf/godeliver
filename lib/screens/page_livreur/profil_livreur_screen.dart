@@ -229,19 +229,30 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
     }
   }
 
+  /// Avant : la photo restait seulement dans le téléphone (jamais envoyée).
   Future<void> _pickAndUploadAvatar() async {
-    final picker = ImagePicker();
-    final pickedFile = await picker.pickImage(source: ImageSource.gallery);
-    if (pickedFile != null) {
-      setState(() => _isUploadingAvatar = true);
-      try {
-        final bytes = await pickedFile.readAsBytes();
-        await goDeliverState.saveProfileToPrefs(avatarBase64: base64Encode(bytes));
-      } catch (e) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${T.error}: $e')));
-      } finally {
-        if (mounted) setState(() => _isUploadingAvatar = false);
+    final pickedFile = await ImagePicker().pickImage(
+        source: ImageSource.gallery, maxWidth: 800, maxHeight: 800, imageQuality: 85);
+    if (pickedFile == null) return;
+    setState(() => _isUploadingAvatar = true);
+    try {
+      final url = await SupabaseService.changerPhotoProfil(pickedFile, 'avatar_url');
+      await goDeliverState.saveProfileToPrefs(avatarBase64: base64Encode(await pickedFile.readAsBytes()));
+      if (mounted) {
+        setState(() {
+          _profileData ??= {};
+          _profileData!['avatar_url'] = url;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('✓ Photo de profil mise à jour !'), backgroundColor: Color(0xFF00BFA5)));
       }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('${T.error}: $e'), backgroundColor: Colors.red));
+      }
+    } finally {
+      if (mounted) setState(() => _isUploadingAvatar = false);
     }
   }
 
@@ -450,7 +461,7 @@ class _ProfilLivreurScreenState extends State<ProfilLivreurScreen> {
   @override
   Widget build(BuildContext context) {
     final badge = _badgeNiveau;
-    final avatarUrl = _profileData?['avatar_url'] as String?;
+    final avatarUrl = _profileData?['avatar_url']?.toString();
     final avatarBase64 = goDeliverState.currentUserAvatarBase64;
     final name = _isLoadingProfile ? ''
         : '${_profileData?['first_name'] ?? ''} ${_profileData?['last_name'] ?? ''}'.trim();

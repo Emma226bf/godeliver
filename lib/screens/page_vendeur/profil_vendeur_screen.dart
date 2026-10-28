@@ -44,6 +44,7 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
   String? _coverImageBase64;
 
   // ── Statistiques boutique (chargées depuis la base) ──
+  String? _photoBoutique; // shops.photo_url, affichée si pas de photo de profil
   int _produitsCount = 0;
   int _ventesCount = 0;
   double _walletBalance = 0.0;
@@ -157,6 +158,8 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
       double walletBalance = 0.0;
       try {
         final shop = await SupabaseService.getSellerShopDetails();
+        final photo = shop?['photo_url']?.toString();
+        if (photo != null && photo.isNotEmpty && mounted) setState(() => _photoBoutique = photo);
         if (shop != null) {
           final shopId = shop['id']?.toString() ?? '';
           if (shopId.isNotEmpty) {
@@ -222,45 +225,50 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
     }
   }
 
-  Future<void> _pickAndUploadAvatar() async {
+  /// Photo de profil / de couverture envoyée dans le stockage (dossier du
+  /// compte). Avant : la photo de profil était refusée par les règles du
+  /// stockage (mauvais dossier) et la couverture enregistrée en TEXTE.
+  Future<void> _changerPhoto(String colonne) async {
     if (_isGuest) return;
-    final picker     = ImagePicker();
-    final pickedFile = await picker.pickImage(source: ImageSource.gallery);
-    if (pickedFile != null) {
-      setState(() => _isUploadingAvatar = true);
-      try {
-        final bytes = await pickedFile.readAsBytes();
-        final url   = await SupabaseService.uploadImage(pickedFile, 'avatars',
-            'avatar_${DateTime.now().millisecondsSinceEpoch}.jpg');
-        await SupabaseService.updateProfile({'avatar_url': url});
-        await goDeliverState.saveProfileToPrefs(avatarBase64: base64Encode(bytes));
-        if (mounted) setState(() { _profileData ??= {}; _profileData!['avatar_url'] = url; });
-      } catch (e) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${T.error}: $e')));
-      } finally {
-        if (mounted) setState(() => _isUploadingAvatar = false);
+    final estCouverture = colonne == 'cover_url';
+    final pickedFile = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: estCouverture ? 1600 : 800,
+      maxHeight: estCouverture ? 1000 : 800,
+      imageQuality: 85,
+    );
+    if (pickedFile == null) return;
+    setState(() => estCouverture ? _isUploadingCover = true : _isUploadingAvatar = true);
+    try {
+      final url = await SupabaseService.changerPhotoProfil(pickedFile, colonne);
+      if (!estCouverture) {
+        await goDeliverState.saveProfileToPrefs(avatarBase64: base64Encode(await pickedFile.readAsBytes()));
+      }
+      if (mounted) {
+        setState(() {
+          _profileData ??= {};
+          _profileData![colonne] = url;
+          if (estCouverture) _coverImageBase64 = null;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(estCouverture ? '✓ Photo de couverture mise à jour !' : '✓ Photo de profil mise à jour !'),
+          backgroundColor: _accentColor,
+        ));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('${T.error}: $e'), backgroundColor: Colors.red));
+      }
+    } finally {
+      if (mounted) {
+        setState(() => estCouverture ? _isUploadingCover = false : _isUploadingAvatar = false);
       }
     }
   }
 
-  Future<void> _pickAndUploadCover() async {
-    if (_isGuest) return;
-    final picker     = ImagePicker();
-    final pickedFile = await picker.pickImage(source: ImageSource.gallery);
-    if (pickedFile != null) {
-      setState(() => _isUploadingCover = true);
-      try {
-        final bytes        = await pickedFile.readAsBytes();
-        final base64String = base64Encode(bytes);
-        if (mounted) setState(() => _coverImageBase64 = base64String);
-        await SupabaseService.updateProfile({'cover_url': base64String});
-      } catch (e) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${T.error}: $e')));
-      } finally {
-        if (mounted) setState(() => _isUploadingCover = false);
-      }
-    }
-  }
+  Future<void> _pickAndUploadAvatar() => _changerPhoto('avatar_url');
+  Future<void> _pickAndUploadCover() => _changerPhoto('cover_url');
 
   Future<void> _editSlogan() async {
     final ctrl = TextEditingController(text: _profileData?['slogan'] ?? '');
@@ -310,6 +318,13 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
     }
   }
 
+  /// Photo de profil, avec repli sur la photo de la boutique.
+  ImageProvider? get _avatarProvider => SupabaseService.safeImageProvider(
+        (_profileData?['avatar_url']?.toString().isNotEmpty ?? false)
+            ? _profileData!['avatar_url'].toString()
+            : (_photoBoutique ?? goDeliverState.currentUserAvatarBase64),
+      );
+
   // ─── Drawer ─────────────────────────────────────────────────────────────
   Widget _buildDrawer() {
     return Drawer(
@@ -334,23 +349,11 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     border: Border.all(color: Colors.white, width: 2),
-                    image: _profileData?['avatar_url'] != null
-                        ? DecorationImage(
-                            image: NetworkImage(_profileData!['avatar_url']),
-                            fit: BoxFit.cover,
-                          )
-                        : (goDeliverState.currentUserAvatarBase64 != null
-                              ? DecorationImage(
-                                  image: MemoryImage(
-                                    base64Decode(
-                                        goDeliverState.currentUserAvatarBase64!),
-                                  ),
-                                  fit: BoxFit.cover,
-                                )
-                              : null),
+                    image: _avatarProvider != null
+                        ? DecorationImage(image: _avatarProvider!, fit: BoxFit.cover)
+                        : null,
                   ),
-                  child: (_profileData?['avatar_url'] == null &&
-                          goDeliverState.currentUserAvatarBase64 == null)
+                  child: _avatarProvider == null
                       ? const Icon(Icons.store, color: Colors.white, size: 35)
                       : null,
                 ),
@@ -801,11 +804,9 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen> {
         ? (appSettings.isFrench ? 'Invité' : 'Guest')
         : '${_profileData?['first_name'] ?? ''} ${_profileData?['last_name'] ?? ''}'.trim();
     final slogan   = _profileData?['slogan'] as String? ?? T.slogan;
-    final coverUrl = _profileData?['cover_url'] as String? ?? _coverImageBase64 ?? '';
-    final avatarUrl = _profileData?['avatar_url'] as String? ?? '';
+    final coverUrl = _profileData?['cover_url']?.toString() ?? _coverImageBase64 ?? '';
     final coverProvider = SupabaseService.safeImageProvider(coverUrl);
-    final avatarProvider = SupabaseService.safeImageProvider(
-        avatarUrl.isNotEmpty ? avatarUrl : goDeliverState.currentUserAvatarBase64);
+    final avatarProvider = _avatarProvider;
 
     return Column(children: [
       Stack(clipBehavior: Clip.none, alignment: Alignment.bottomCenter, children: [

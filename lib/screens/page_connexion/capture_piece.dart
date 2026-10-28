@@ -22,7 +22,7 @@ class PieceCapturee {
 }
 
 /// Guide → appareil photo (pas de galerie) → contrôle automatique.
-/// En cas de refus, le livreur reprend la photo. Après 2 refus, il peut
+/// En cas de refus, l'utilisateur reprend la photo. Après 2 refus, il peut
 /// l'envoyer quand même : elle sera signalée en rouge à l'admin.
 /// Retourne null si l'utilisateur annule.
 Future<PieceCapturee?> capturerPiece(
@@ -144,6 +144,16 @@ Future<bool> _afficherGuide(BuildContext context, TypePiece type) async {
         'Retournez la carte',
         'Toute la face arrière dans le cadre',
         'Texte bien net et lisible',
+      ]),
+    TypePiece.aesRecto => (Icons.badge_outlined, 1.58, [
+        'Face avec votre photo et votre nom',
+        'Toute la carte dans le cadre, bords visibles',
+        'Pas de reflet ni de doigt sur la carte',
+      ]),
+    TypePiece.aesVerso => (Icons.flip_rounded, 1.58, [
+        'Retournez la carte',
+        'Toute la face arrière dans le cadre',
+        'Texte et lignes du bas bien nets',
       ]),
     TypePiece.passeport => (Icons.menu_book_rounded, 1.42, [
         'Page avec votre photo',
