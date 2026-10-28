@@ -32,10 +32,7 @@ class AdminDashboardScreen extends StatefulWidget {
   /// Niveau d'accès : 'admin1', 'admin2', 'admin3', 'super_admin'
   final String adminLevel;
 
-  const AdminDashboardScreen({
-    super.key,
-    this.adminLevel = 'admin1',
-  });
+  const AdminDashboardScreen({super.key, this.adminLevel = 'admin1'});
 
   @override
   State<AdminDashboardScreen> createState() => _AdminDashboardScreenState();
@@ -64,30 +61,30 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   // Affichés pour admin1, admin2, admin3 et super_admin
   static const List<Map<String, dynamic>> _commonMenuItems = [
     {'title': 'Tableau de bord', 'icon': Icons.dashboard_customize_outlined},
-    {'title': 'Support',         'icon': Icons.build_outlined},
-    {'title': 'Paramètres',      'icon': Icons.settings_outlined},
+    {'title': 'Support', 'icon': Icons.build_outlined},
+    {'title': 'Paramètres', 'icon': Icons.settings_outlined},
   ];
 
   // ─── Items EXCLUSIFS par niveau (non cumulatifs) ───
   // Chaque niveau ne voit QUE ses propres items exclusifs, pas ceux des autres.
   static const Map<String, List<Map<String, dynamic>>> _exclusiveMenuItems = {
     'admin1': [
-      {'title': 'Boutiques',        'icon': Icons.storefront_outlined},
-      {'title': 'Inventaire',       'icon': Icons.inventory_2_outlined},
+      {'title': 'Boutiques', 'icon': Icons.storefront_outlined},
+      {'title': 'Inventaire', 'icon': Icons.inventory_2_outlined},
       {'title': 'Galerie Articles', 'icon': Icons.image_outlined},
-      {'title': 'Commandes',        'icon': Icons.layers_outlined},
+      {'title': 'Commandes', 'icon': Icons.layers_outlined},
     ],
     'admin2': [
       {'title': 'Utilisateurs', 'icon': Icons.person_outline},
-      {'title': 'Documents',    'icon': Icons.folder_shared_outlined},
+      {'title': 'Documents', 'icon': Icons.folder_shared_outlined},
       {'title': 'Permis Chauffeurs', 'icon': Icons.drive_eta_rounded},
       {'title': 'Transactions', 'icon': Icons.payment_outlined},
-      {'title': 'Récompenses',  'icon': Icons.card_giftcard_outlined},
+      {'title': 'Récompenses', 'icon': Icons.card_giftcard_outlined},
     ],
     'admin3': [
       {'title': 'Annonces Promo', 'icon': Icons.campaign_outlined},
       {'title': 'Annonces Instit.', 'icon': Icons.account_balance_outlined},
-      {'title': 'Messages',       'icon': Icons.message_outlined},
+      {'title': 'Messages', 'icon': Icons.message_outlined},
     ],
     // 'super_admin' n'a plus d'entrée ici : il utilise désormais
     // l'écran dédié SuperAdminDashboardScreen (page_admin/super_admin_dashboard_screen.dart).
@@ -103,10 +100,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   /// Badge du niveau affiché dans la sidebar
   String get _levelBadge {
     switch (widget.adminLevel) {
-      case 'super_admin': return 'Super Admin';
-      case 'admin3':      return 'Admin 3';
-      case 'admin2':      return 'Admin 2';
-      default:            return 'Admin 1';
+      case 'super_admin':
+        return 'Super Admin';
+      case 'admin3':
+        return 'Admin 3';
+      case 'admin2':
+        return 'Admin 2';
+      default:
+        return 'Admin 1';
     }
   }
 
@@ -212,7 +213,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   ),
                   const SizedBox(height: 8),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.white.withValues(alpha: 0.20),
                       borderRadius: BorderRadius.circular(20),
@@ -365,7 +369,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           else if (title == 'Documents')
             _buildDocumentsView(isDesktop)
           else if (title == 'Permis Chauffeurs')
-            buildPermisTab()   // avant : menu présent mais écran jamais affiché
+            buildPermisTab() // avant : menu présent mais écran jamais affiché
           else if (title == 'Boutiques')
             _buildBoutiquesView(isDesktop)
           else if (title == 'Annonces Promo')
@@ -540,7 +544,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             runSpacing: 8,
             children: details.map((item) {
               return Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(8),
@@ -668,7 +675,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10),
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 10,
+          ),
         ],
       ),
       child: Column(
@@ -1647,7 +1657,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               children: [
                 Row(
                   children: [
-                    Icon(Icons.show_chart_rounded, color: Colors.white, size: 18),
+                    Icon(
+                      Icons.show_chart_rounded,
+                      color: Colors.white,
+                      size: 18,
+                    ),
                     SizedBox(width: 8),
                     Text(
                       'Activité Mensuelle',
@@ -1675,180 +1689,202 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   _transactionsFuture ?? Future.value([]),
                 ]),
                 builder: (context, snapshot) {
-          final now = DateTime.now();
-          final months = <String>[];
-          final orderCounts = <int>[];
-          final txCounts = <int>[];
-          for (int i = 6; i >= 0; i--) {
-            final m = DateTime(now.year, now.month - i, 1);
-            months.add(_monthLabel(m.month));
-            if (snapshot.hasData) {
-              final orders = snapshot.data![0];
-              final txs = snapshot.data![1];
-              orderCounts.add(
-                orders.where((o) {
-                  final d = DateTime.tryParse(o['created_at'] ?? '');
-                  return d != null && d.year == m.year && d.month == m.month;
-                }).length,
-              );
-              txCounts.add(
-                txs.where((t) {
-                  final d = DateTime.tryParse(t['created_at'] ?? '');
-                  return d != null && d.year == m.year && d.month == m.month;
-                }).length,
-              );
-            } else {
-              orderCounts.add(0);
-              txCounts.add(0);
-            }
-          }
-          final maxY =
-              ([
-                        ...orderCounts,
-                        ...txCounts,
-                      ].fold<int>(0, (a, b) => a > b ? a : b) +
-                      2)
-                  .toDouble();
-          return Column(
-            children: [
-              Expanded(
-                child: LineChart(
-                  LineChartData(
-                    gridData: FlGridData(
-                      show: true,
-                      drawVerticalLine: false,
-                      horizontalInterval: maxY > 10
-                          ? (maxY / 5).ceilToDouble()
-                          : 2,
-                      getDrawingHorizontalLine: (v) => FlLine(
-                        color: Colors.grey.shade200,
-                        strokeWidth: 1,
-                        dashArray: [5, 5],
-                      ),
-                    ),
-                    titlesData: FlTitlesData(
-                      show: true,
-                      rightTitles: const AxisTitles(
-                        sideTitles: SideTitles(showTitles: false),
-                      ),
-                      topTitles: const AxisTitles(
-                        sideTitles: SideTitles(showTitles: false),
-                      ),
-                      bottomTitles: AxisTitles(
-                        sideTitles: SideTitles(
-                          showTitles: true,
-                          reservedSize: 30,
-                          interval: 1,
-                          getTitlesWidget: (value, meta) {
-                            final idx = value.toInt();
-                            if (idx < 0 || idx >= months.length)
-                              return const SizedBox.shrink();
-                            return SideTitleWidget(
-                              meta: meta,
-                              child: Text(
-                                months[idx],
-                                style: const TextStyle(
-                                  color: Color(0xFF254761),
-                                  fontSize: 12,
+                  final now = DateTime.now();
+                  final months = <String>[];
+                  final orderCounts = <int>[];
+                  final txCounts = <int>[];
+                  for (int i = 6; i >= 0; i--) {
+                    final m = DateTime(now.year, now.month - i, 1);
+                    months.add(_monthLabel(m.month));
+                    if (snapshot.hasData) {
+                      final orders = snapshot.data![0];
+                      final txs = snapshot.data![1];
+                      orderCounts.add(
+                        orders.where((o) {
+                          final d = DateTime.tryParse(o['created_at'] ?? '');
+                          return d != null &&
+                              d.year == m.year &&
+                              d.month == m.month;
+                        }).length,
+                      );
+                      txCounts.add(
+                        txs.where((t) {
+                          final d = DateTime.tryParse(t['created_at'] ?? '');
+                          return d != null &&
+                              d.year == m.year &&
+                              d.month == m.month;
+                        }).length,
+                      );
+                    } else {
+                      orderCounts.add(0);
+                      txCounts.add(0);
+                    }
+                  }
+                  final maxY =
+                      ([
+                                ...orderCounts,
+                                ...txCounts,
+                              ].fold<int>(0, (a, b) => a > b ? a : b) +
+                              2)
+                          .toDouble();
+                  return Column(
+                    children: [
+                      Expanded(
+                        child: LineChart(
+                          LineChartData(
+                            gridData: FlGridData(
+                              show: true,
+                              drawVerticalLine: false,
+                              horizontalInterval: maxY > 10
+                                  ? (maxY / 5).ceilToDouble()
+                                  : 2,
+                              getDrawingHorizontalLine: (v) => FlLine(
+                                color: Colors.grey.shade200,
+                                strokeWidth: 1,
+                                dashArray: [5, 5],
+                              ),
+                            ),
+                            titlesData: FlTitlesData(
+                              show: true,
+                              rightTitles: const AxisTitles(
+                                sideTitles: SideTitles(showTitles: false),
+                              ),
+                              topTitles: const AxisTitles(
+                                sideTitles: SideTitles(showTitles: false),
+                              ),
+                              bottomTitles: AxisTitles(
+                                sideTitles: SideTitles(
+                                  showTitles: true,
+                                  reservedSize: 30,
+                                  interval: 1,
+                                  getTitlesWidget: (value, meta) {
+                                    final idx = value.toInt();
+                                    if (idx < 0 || idx >= months.length)
+                                      return const SizedBox.shrink();
+                                    return SideTitleWidget(
+                                      meta: meta,
+                                      child: Text(
+                                        months[idx],
+                                        style: const TextStyle(
+                                          color: Color(0xFF254761),
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    );
+                                  },
                                 ),
                               ),
-                            );
-                          },
-                        ),
-                      ),
-                      leftTitles: AxisTitles(
-                        sideTitles: SideTitles(
-                          showTitles: true,
-                          interval: maxY > 10 ? (maxY / 5).ceilToDouble() : 2,
-                          reservedSize: 42,
-                          getTitlesWidget: (value, meta) {
-                            if (value == 0) return const SizedBox.shrink();
-                            return Text(
-                              '${value.toInt()}',
-                              style: TextStyle(
-                                color: Colors.grey.shade600,
-                                fontSize: 12,
+                              leftTitles: AxisTitles(
+                                sideTitles: SideTitles(
+                                  showTitles: true,
+                                  interval: maxY > 10
+                                      ? (maxY / 5).ceilToDouble()
+                                      : 2,
+                                  reservedSize: 42,
+                                  getTitlesWidget: (value, meta) {
+                                    if (value == 0)
+                                      return const SizedBox.shrink();
+                                    return Text(
+                                      '${value.toInt()}',
+                                      style: TextStyle(
+                                        color: Colors.grey.shade600,
+                                        fontSize: 12,
+                                      ),
+                                    );
+                                  },
+                                ),
                               ),
-                            );
-                          },
+                            ),
+                            borderData: FlBorderData(show: false),
+                            minX: 0,
+                            maxX: 6,
+                            minY: 0,
+                            maxY: maxY,
+                            lineBarsData: [
+                              // Commandes — vert (couleur bas du dégradé)
+                              LineChartBarData(
+                                spots: List.generate(
+                                  7,
+                                  (i) => FlSpot(
+                                    i.toDouble(),
+                                    orderCounts[i].toDouble(),
+                                  ),
+                                ),
+                                isCurved: true,
+                                color: const Color(0xFF1DC97A),
+                                barWidth: 3,
+                                isStrokeCapRound: true,
+                                dotData: const FlDotData(show: false),
+                                belowBarData: BarAreaData(
+                                  show: true,
+                                  color: const Color(
+                                    0xFF1DC97A,
+                                  ).withValues(alpha: 0.1),
+                                ),
+                              ),
+                              // Transactions — bleu (couleur haut du dégradé)
+                              LineChartBarData(
+                                spots: List.generate(
+                                  7,
+                                  (i) => FlSpot(
+                                    i.toDouble(),
+                                    txCounts[i].toDouble(),
+                                  ),
+                                ),
+                                isCurved: true,
+                                color: const Color(0xFF1A9CD8),
+                                barWidth: 3,
+                                isStrokeCapRound: true,
+                                dotData: const FlDotData(show: false),
+                                belowBarData: BarAreaData(
+                                  show: true,
+                                  color: const Color(
+                                    0xFF1A9CD8,
+                                  ).withValues(alpha: 0.1),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                    borderData: FlBorderData(show: false),
-                    minX: 0,
-                    maxX: 6,
-                    minY: 0,
-                    maxY: maxY,
-                    lineBarsData: [
-                      // Commandes — vert (couleur bas du dégradé)
-                      LineChartBarData(
-                        spots: List.generate(
-                          7,
-                          (i) =>
-                              FlSpot(i.toDouble(), orderCounts[i].toDouble()),
-                        ),
-                        isCurved: true,
-                        color: const Color(0xFF1DC97A),
-                        barWidth: 3,
-                        isStrokeCapRound: true,
-                        dotData: const FlDotData(show: false),
-                        belowBarData: BarAreaData(
-                          show: true,
-                          color: const Color(0xFF1DC97A).withValues(alpha: 0.1),
-                        ),
-                      ),
-                      // Transactions — bleu (couleur haut du dégradé)
-                      LineChartBarData(
-                        spots: List.generate(
-                          7,
-                          (i) => FlSpot(i.toDouble(), txCounts[i].toDouble()),
-                        ),
-                        isCurved: true,
-                        color: const Color(0xFF1A9CD8),
-                        barWidth: 3,
-                        isStrokeCapRound: true,
-                        dotData: const FlDotData(show: false),
-                        belowBarData: BarAreaData(
-                          show: true,
-                          color: const Color(0xFF1A9CD8).withValues(alpha: 0.1),
-                        ),
+                      const SizedBox(height: 8),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: 12,
+                            height: 12,
+                            decoration: BoxDecoration(
+                              color: _vert,
+                              borderRadius: BorderRadius.circular(3),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          const Text(
+                            'Commandes',
+                            style: TextStyle(fontSize: 12),
+                          ),
+                          const SizedBox(width: 20),
+                          Container(
+                            width: 12,
+                            height: 12,
+                            decoration: BoxDecoration(
+                              color: _bleu,
+                              borderRadius: BorderRadius.circular(3),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          const Text(
+                            'Transactions',
+                            style: TextStyle(fontSize: 12),
+                          ),
+                        ],
                       ),
                     ],
-                  ),
-                ),
+                  );
+                },
               ),
-              const SizedBox(height: 8),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Container(
-                    width: 12,
-                    height: 12,
-                    decoration: BoxDecoration(
-                      color: _vert,
-                      borderRadius: BorderRadius.circular(3),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  const Text('Commandes', style: TextStyle(fontSize: 12)),
-                  const SizedBox(width: 20),
-                  Container(
-                    width: 12,
-                    height: 12,
-                    decoration: BoxDecoration(
-                      color: _bleu,
-                      borderRadius: BorderRadius.circular(3),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  const Text('Transactions', style: TextStyle(fontSize: 12)),
-                ],
-              ),
-            ],
-          );
-        },
-      ),
-    ),
+            ),
           ),
         ],
       ),
@@ -1899,5 +1935,4 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   DateTime? _institutDateDebut;
   DateTime? _institutDateFin;
   bool _isSendingInstit = false;
-
 }

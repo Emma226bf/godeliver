@@ -118,7 +118,8 @@ class _ListeBoutiquesScreenState extends State<ListeBoutiquesScreen> {
         if (rawLogo != null && (rawLogo as String).isNotEmpty) {
           logoUrl = rawLogo;
         } else {
-          logoUrl = 'https://ui-avatars.com/api/?name=${Uri.encodeComponent(shopName)}&background=1A56DB&color=fff';
+          logoUrl =
+              'https://ui-avatars.com/api/?name=${Uri.encodeComponent(shopName)}&background=1A56DB&color=fff';
         }
 
         // Photo de couverture
@@ -130,16 +131,18 @@ class _ListeBoutiquesScreenState extends State<ListeBoutiquesScreen> {
           }
         } catch (_) {}
 
-        boutiques.add(Boutique(
-          id: shopId,
-          name: shopName,
-          category: item['category'] ?? 'Divers',
-          logoUrl: logoUrl,
-          coverUrl: coverUrl,
-          rating: rating,
-          deliveryTime: '20-30 min',
-          productPreviews: productImages,
-        ));
+        boutiques.add(
+          Boutique(
+            id: shopId,
+            name: shopName,
+            category: item['category'] ?? 'Divers',
+            logoUrl: logoUrl,
+            coverUrl: coverUrl,
+            rating: rating,
+            deliveryTime: '20-30 min',
+            productPreviews: productImages,
+          ),
+        );
       }
 
       if (!mounted) return;
@@ -154,7 +157,6 @@ class _ListeBoutiquesScreenState extends State<ListeBoutiquesScreen> {
       if (mounted) setState(() => _isLoading = false);
     }
   }
-
 
   List<Boutique> get _filteredBoutiques {
     return _boutiques.where((b) {
@@ -294,7 +296,9 @@ class _ListeBoutiquesScreenState extends State<ListeBoutiquesScreen> {
           // Photo de couverture (si disponible)
           if (boutique.coverUrl != null)
             ClipRRect(
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(16),
+              ),
               child: SizedBox(
                 height: R.imgH(context, 0.14, min: 80, max: 150),
                 width: double.infinity,
@@ -330,8 +334,14 @@ class _ListeBoutiquesScreenState extends State<ListeBoutiquesScreen> {
                         color: const Color(0xFF1A56DB),
                         child: Center(
                           child: Text(
-                            boutique.name.isNotEmpty ? boutique.name[0].toUpperCase() : 'B',
-                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 20),
+                            boutique.name.isNotEmpty
+                                ? boutique.name[0].toUpperCase()
+                                : 'B',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 20,
+                            ),
                           ),
                         ),
                       ),
@@ -366,7 +376,9 @@ class _ListeBoutiquesScreenState extends State<ListeBoutiquesScreen> {
                       children: [
                         Icon(
                           Icons.star_rounded,
-                          color: boutique.rating > 0 ? Colors.amber : Colors.grey.shade400,
+                          color: boutique.rating > 0
+                              ? Colors.amber
+                              : Colors.grey.shade400,
                           size: 16,
                         ),
                         const SizedBox(width: 4),
@@ -501,7 +513,10 @@ class _ListeBoutiquesScreenState extends State<ListeBoutiquesScreen> {
                       fit: BoxFit.cover,
                       errorBuilder: (context, error, stackTrace) => Container(
                         color: Colors.grey.shade100,
-                        child: const Icon(Icons.image_not_supported_rounded, color: Colors.grey),
+                        child: const Icon(
+                          Icons.image_not_supported_rounded,
+                          color: Colors.grey,
+                        ),
                       ),
                     ),
                   ),

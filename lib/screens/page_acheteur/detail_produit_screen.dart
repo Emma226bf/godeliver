@@ -1,7 +1,10 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../services/supabase_service.dart';
 import 'panier_screen.dart';
 import '../../models/product.dart';
@@ -71,6 +74,9 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
   int _shopProductsCount = 0;
   int _shopSalesCount = 0;
   String? _fetchedShopId;
+  String _shopAddress = '';
+  String _shopCity = '';
+  String? _shopQuartier; // nom du quartier obtenu par reverse geocoding GPS
 
   @override
   void initState() {
@@ -203,6 +209,9 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
                   .eq('shop_id', shopId)
                   .count();
 
+              // Récupérer la position GPS réelle de la boutique
+              final lat = (shopData['latitude'] as num?)?.toDouble();
+              final lng = (shopData['longitude'] as num?)?.toDouble();
               setState(() {
                 _fetchedShopId = shopId;
                 _shopName = shopData['name'] ?? 'Boutique inconnue';
@@ -210,7 +219,46 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
                 _isVerified = shopData['verified'] ?? false;
                 _shopSalesCount = shopData['total_sales'] ?? 0;
                 _shopProductsCount = productsCountRes.count;
+                _shopAddress = shopData['address'] ?? '';
+                _shopCity = shopData['city'] ?? '';
+                if (lat != null && lng != null) {
+                  _positionBoutique = LatLng(lat, lng);
+                }
               });
+
+              // Reverse geocoding : obtenir le vrai nom du quartier depuis les coords GPS
+              if (lat != null && lng != null) {
+                try {
+                  final resp = await http.get(
+                    Uri.parse(
+                      'https://nominatim.openstreetmap.org/reverse?format=json'
+                      '&lat=$lat&lon=$lng&accept-language=fr&zoom=16',
+                    ),
+                    headers: {'User-Agent': 'GoDeliver/1.0'},
+                  );
+                  if (resp.statusCode == 200 && mounted) {
+                    final data = json.decode(resp.body);
+                    final addr = data['address'] as Map<String, dynamic>?;
+                    // Priorité : suburb > neighbourhood > quarter > village > city_district
+                    final quartier = addr?['suburb']
+                        ?? addr?['neighbourhood']
+                        ?? addr?['quarter']
+                        ?? addr?['village']
+                        ?? addr?['city_district']
+                        ?? addr?['county'];
+                    final ville = addr?['city'] ?? addr?['town'] ?? addr?['state'] ?? _shopCity;
+                    if (quartier != null && mounted) {
+                      setState(() {
+                        _shopQuartier = ville.isNotEmpty
+                            ? '$quartier, $ville'
+                            : quartier.toString();
+                      });
+                    } else if (ville.isNotEmpty && mounted) {
+                      setState(() => _shopQuartier = ville.toString());
+                    }
+                  }
+                } catch (_) { /* reverse geocoding non bloquant */ }
+              }
             }
           }
         }
@@ -282,8 +330,8 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
 
   int _imageIndex = 0;
 
-  // Position boutique simulée (Ouagadougou)
-  final LatLng _positionBoutique = const LatLng(12.3714, -1.5197);
+  // Position GPS réelle de la boutique (null = non renseignée)
+  LatLng? _positionBoutique;
 
   @override
   Widget build(BuildContext context) {
@@ -750,7 +798,7 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
               ),
               const SizedBox(height: 6),
 
-              // Localisation boutique
+              // Localisation boutique (quartier r\u00e9el via GPS)
               Row(
                 children: [
                   const Icon(
@@ -759,9 +807,26 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
                     color: _textGrey,
                   ),
                   const SizedBox(width: 4),
-                  const Text(
-                    'Secteur 15, Ouagadougou',
-                    style: TextStyle(fontSize: 12, color: _textGrey),
+                  Flexible(
+                    child: Builder(builder: (context) {
+                      String texte;
+                      if (_shopQuartier != null && _shopQuartier!.isNotEmpty) {
+                        texte = _shopQuartier!;
+                      } else {
+                        final parts = [
+                          if (_shopAddress.isNotEmpty &&
+                              double.tryParse(_shopAddress.replaceAll(',', '.')) == null)
+                            _shopAddress,
+                          if (_shopCity.isNotEmpty) _shopCity,
+                        ];
+                        texte = parts.isNotEmpty ? parts.join(', ') : 'Adresse non renseign\u00e9e';
+                      }
+                      return Text(
+                        texte,
+                        style: const TextStyle(fontSize: 12, color: _textGrey),
+                        overflow: TextOverflow.ellipsis,
+                      );
+                    }),
                   ),
                 ],
               ),
@@ -770,7 +835,7 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
               // Prix
               _buildPrixSection(),
               const Text(
-                'Prix négociable',
+                '',
                 style: TextStyle(fontSize: 11, color: _textGrey),
               ),
             ],
@@ -1116,135 +1181,140 @@ class _DetailProduitScreenState extends State<DetailProduitScreen> {
                 ),
               ),
               const SizedBox(height: 4),
-              const Row(
-                children: [
-                  Icon(Icons.location_on_outlined, size: 14, color: _textGrey),
-                  SizedBox(width: 4),
-                  Text(
-                    'Secteur 15, Ouagadougou',
-                    style: TextStyle(fontSize: 12, color: _textGrey),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              // Carte OSM
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: SizedBox(
-                  height: 200,
-                  child: FlutterMap(
-                    options: MapOptions(
-                      initialCenter: _positionBoutique,
-                      initialZoom: 14,
-                      interactionOptions: const InteractionOptions(
-                        flags: InteractiveFlag.none,
+              // Adresse réelle (quartier via GPS ou adresse BDD)
+              Builder(builder: (context) {
+                String texte;
+                if (_shopQuartier != null && _shopQuartier!.isNotEmpty) {
+                  texte = _shopQuartier!;
+                } else {
+                  final parts = [
+                    if (_shopAddress.isNotEmpty &&
+                        double.tryParse(_shopAddress.replaceAll(',', '.')) == null)
+                      _shopAddress,
+                    if (_shopCity.isNotEmpty) _shopCity,
+                  ];
+                  texte = parts.isNotEmpty ? parts.join(', ') : 'Adresse non renseignée';
+                }
+                return Row(
+                  children: [
+                    const Icon(Icons.location_on_outlined, size: 14, color: _textGrey),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        texte,
+                        style: const TextStyle(fontSize: 12, color: _textGrey),
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    children: [
-                      TileLayer(
-                        urlTemplate:
-                            'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                        userAgentPackageName: 'com.example.godeliver_2026',
-                      ),
-                      MarkerLayer(
-                        markers: [
-                          Marker(
-                            point: _positionBoutique,
-                            width: 40,
-                            height: 40,
-                            child: Column(
-                              children: [
-                                Container(
-                                  width: 32,
-                                  height: 32,
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFDC2626),
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: Colors.white,
-                                      width: 2,
+                  ],
+                );
+              }),
+              const SizedBox(height: 12),
+              // Carte OSM avec position réelle ou message si non renseignée
+              if (_positionBoutique != null)
+                GestureDetector(
+                  onTap: () async {
+                    final p = _positionBoutique!;
+                    final uri = Uri.parse(
+                      'https://www.google.com/maps/dir/?api=1&destination=${p.latitude},${p.longitude}&travelmode=driving',
+                    );
+                    try {
+                      if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+                        await launchUrl(Uri.parse('geo:${p.latitude},${p.longitude}?q=${p.latitude},${p.longitude}($_shopName)'));
+                      }
+                    } catch (_) {}
+                  },
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: SizedBox(
+                      height: 200,
+                      child: Stack(
+                        children: [
+                          FlutterMap(
+                            options: MapOptions(
+                              initialCenter: _positionBoutique!,
+                              initialZoom: 16,
+                              interactionOptions: const InteractionOptions(
+                                flags: InteractiveFlag.none,
+                              ),
+                            ),
+                            children: [
+                              TileLayer(
+                                urlTemplate:
+                                    'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                                userAgentPackageName: 'com.example.godeliver_2026',
+                              ),
+                              MarkerLayer(
+                                markers: [
+                                  Marker(
+                                    point: _positionBoutique!,
+                                    width: 44,
+                                    height: 44,
+                                    alignment: Alignment.topCenter,
+                                    child: const Icon(
+                                      Icons.location_on_rounded,
+                                      color: Color(0xFFEF4444),
+                                      size: 44,
                                     ),
                                   ),
-                                  child: const Icon(
-                                    Icons.storefront_rounded,
-                                    color: Colors.white,
-                                    size: 16,
+                                ],
+                              ),
+                            ],
+                          ),
+                          // Bouton "Y aller" en overlay
+                          Positioned(
+                            bottom: 10,
+                            right: 10,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: _blue,
+                                borderRadius: BorderRadius.circular(20),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.2),
+                                    blurRadius: 6,
+                                    offset: const Offset(0, 2),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.directions_rounded, color: Colors.white, size: 16),
+                                  SizedBox(width: 6),
+                                  Text('Y aller', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+                                ],
+                              ),
                             ),
                           ),
                         ],
                       ),
+                    ),
+                  ),
+                )
+              else
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFF7ED),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFFED7AA)),
+                  ),
+                  child: const Row(
+                    children: [
+                      Icon(Icons.location_off_rounded, color: Color(0xFFF97316), size: 20),
+                      SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'La position exacte de cette boutique n\'a pas encore été renseignée par le vendeur.',
+                          style: TextStyle(fontSize: 12, color: Color(0xFF9A3412)),
+                        ),
+                      ),
                     ],
                   ),
                 ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-
-        // ── Documents officiels ───────────────────────────────
-        Container(
-          margin: const EdgeInsets.symmetric(horizontal: 12),
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: Colors.grey.shade200),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  const Icon(
-                    Icons.description_outlined,
-                    size: 18,
-                    color: _blue,
-                  ),
-                  const SizedBox(width: 6),
-                  const Text(
-                    'Documents officiels',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                      color: _textDark,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFEF3C7),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: const Color(0xFFF59E0B).withValues(alpha: 0.3),
-                  ),
-                ),
-                child: const Row(
-                  children: [
-                    Icon(
-                      Icons.warning_amber_rounded,
-                      color: Color(0xFFF59E0B),
-                      size: 16,
-                    ),
-                    SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Aucun document fourni. Nous recommandons de vérifier avant tout engagement.',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: Color(0xFF854F0B),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
             ],
           ),
         ),
