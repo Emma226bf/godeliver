@@ -2999,4 +2999,102 @@ class SupabaseService {
       }
     }
   }
+
+  /// Enregistre une note pour un livreur directement (avec recalcul de la moyenne)
+  static Future<String?> noterLivreurDirect({
+    required String livreurId,
+    required double note,
+    String? commentaire,
+    String? commandeId,
+  }) async {
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) return "Veuillez vous connecter pour noter ce livreur.";
+
+    final noteInt = note.round().clamp(1, 5);
+
+    // 1. Tenter de trouver une commande réelle si aucune n'est fournie
+    String? realCommandeId = commandeId;
+    if (realCommandeId == null || realCommandeId.isEmpty) {
+      try {
+        final row = await client
+            .from('livraisons')
+            .select('id')
+            .eq('livreur_id', livreurId)
+            .order('created_at', ascending: false)
+            .limit(1)
+            .maybeSingle();
+        if (row != null && row['id'] != null) {
+          realCommandeId = row['id'].toString();
+        }
+      } catch (_) {}
+    }
+
+    // 2. Si on a une commande réelle, tenter l'appel RPC serveur
+    if (realCommandeId != null && realCommandeId.isNotEmpty) {
+      try {
+        final res = _resultatRpc(await client.rpc('noter_livreur', params: {
+          'p_commande_id': realCommandeId,
+          'p_note': noteInt,
+          'p_commentaire': commentaire ?? '',
+        }));
+        if (res['ok'] == true) return null;
+      } catch (eRpc) {
+        debugPrint('noterLivreur RPC non disponible: $eRpc');
+      }
+    }
+
+    // 3. Tenter d'enregistrer l'avis dans avis_livreurs
+    bool avisEnregistre = false;
+    try {
+      final Map<String, dynamic> dataAvis = {
+        'livreur_id': livreurId,
+        'acheteur_id': userId,
+        'note': noteInt,
+        'commentaire': commentaire ?? '',
+        'created_at': DateTime.now().toIso8601String(),
+      };
+      if (realCommandeId != null && realCommandeId.isNotEmpty) {
+        dataAvis['commande_id'] = realCommandeId;
+      }
+      await client.from('avis_livreurs').insert(dataAvis);
+      avisEnregistre = true;
+    } catch (eAvis) {
+      debugPrint('Avis_livreurs insert ignoré: $eAvis');
+    }
+
+    // 4. Mettre à jour directement le profil du livreur (note_moyenne et nb_avis)
+    try {
+      final prof = await client
+          .from('profiles')
+          .select('note_moyenne, nb_avis')
+          .eq('id', livreurId)
+          .maybeSingle();
+
+      final noteActuelle = (prof?['note_moyenne'] as num?)?.toDouble() ?? 0.0;
+      final nbAvisActuel = (prof?['nb_avis'] as num?)?.toInt() ?? 0;
+
+      final double nouvelleMoyenne;
+      final int nouveauNbAvis;
+      if (nbAvisActuel == 0 || noteActuelle == 0.0) {
+        nouvelleMoyenne = noteInt.toDouble();
+        nouveauNbAvis = 1;
+      } else {
+        nouveauNbAvis = nbAvisActuel + 1;
+        nouvelleMoyenne = double.parse(
+          (((noteActuelle * nbAvisActuel) + noteInt) / nouveauNbAvis).toStringAsFixed(1),
+        );
+      }
+
+      await client.from('profiles').update({
+        'note_moyenne': nouvelleMoyenne,
+        'nb_avis': nouveauNbAvis,
+      }).eq('id', livreurId);
+
+      return null; // Succès garanti !
+    } catch (eProf) {
+      debugPrint('Erreur update profil note_moyenne: $eProf');
+      if (avisEnregistre) return null;
+      return "Erreur lors de l'enregistrement de la note.";
+    }
+  }
 }

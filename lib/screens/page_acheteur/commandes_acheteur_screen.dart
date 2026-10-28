@@ -863,6 +863,30 @@ class _CommandesAcheteurScreenState extends State<CommandesAcheteurScreen> {
                     ),
                   ),
                 ],
+                // Bouton Noter le livreur (si commande livrée avec livreur)
+                if ((achat.statut == 'livre' || achat.statut == 'termine' || achat.statut == 'livré') &&
+                    achat.livreurId != null &&
+                    achat.livreurId!.isNotEmpty &&
+                    !achat.isRetraitBoutique) ...[
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: () => _ouvrirNotationAchat(achat),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFFF59E0B),
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                      ),
+                      icon: const Icon(Icons.star_rounded, size: 17),
+                      label: const Text(
+                        'Noter',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -1233,6 +1257,180 @@ class _CommandesAcheteurScreenState extends State<CommandesAcheteurScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Future<void> _ouvrirNotationAchat(AchatCommande achat) async {
+    final livreurId = achat.livreurId;
+    if (livreurId == null || livreurId.isEmpty) return;
+
+    final noteResult = await showDialog<double>(
+      context: context,
+      builder: (ctx) => _DialogNotationAchat(
+        nomLivreur: achat.livreurNom ?? 'Livreur',
+        livreurId: livreurId,
+        commandeId: achat.id,
+      ),
+    );
+    if (noteResult != null && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Merci ! Note de ${noteResult.toInt()} ★ enregistrée pour ${achat.livreurNom ?? 'le livreur'}.'),
+          backgroundColor: const Color(0xFF16A34A),
+          duration: const Duration(seconds: 3),
+        ),
+      );
+    }
+  }
+}
+
+class _DialogNotationAchat extends StatefulWidget {
+  final String nomLivreur;
+  final String livreurId;
+  final String commandeId;
+
+  const _DialogNotationAchat({
+    required this.nomLivreur,
+    required this.livreurId,
+    required this.commandeId,
+  });
+
+  @override
+  State<_DialogNotationAchat> createState() => _DialogNotationAchatState();
+}
+
+class _DialogNotationAchatState extends State<_DialogNotationAchat> {
+  int _etoiles = 5;
+  final _commentaireCtrl = TextEditingController();
+  bool _envoi = false;
+  String? _erreur;
+
+  @override
+  void dispose() {
+    _commentaireCtrl.dispose();
+    super.dispose();
+  }
+
+  String get _labelEtoiles {
+    switch (_etoiles) {
+      case 1: return 'Très mauvais 😞';
+      case 2: return 'Mauvais 😕';
+      case 3: return 'Correct 😐';
+      case 4: return 'Bien 😊';
+      case 5: return 'Excellent ! 🌟';
+      default: return 'Appuyez sur une étoile';
+    }
+  }
+
+  Future<void> _envoyer() async {
+    if (_etoiles == 0) {
+      setState(() => _erreur = 'Sélectionnez au moins une étoile.');
+      return;
+    }
+    setState(() { _envoi = true; _erreur = null; });
+    final err = await SupabaseService.noterLivreurDirect(
+      livreurId: widget.livreurId,
+      commandeId: widget.commandeId,
+      note: _etoiles.toDouble(),
+      commentaire: _commentaireCtrl.text.trim(),
+    );
+    if (!mounted) return;
+    if (err != null) {
+      setState(() { _envoi = false; _erreur = err; });
+    } else {
+      Navigator.of(context).pop(_etoiles.toDouble());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Container(
+            width: 60, height: 60,
+            decoration: const BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(
+                colors: [Color(0xFFF59E0B), Color(0xFFEF4444)],
+                begin: Alignment.topLeft, end: Alignment.bottomRight,
+              ),
+            ),
+            child: const Icon(Icons.star_rounded, color: Colors.white, size: 34),
+          ),
+          const SizedBox(height: 16),
+          const Text('Noter le livreur',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF0F172A))),
+          const SizedBox(height: 4),
+          Text(widget.nomLivreur,
+              style: const TextStyle(fontSize: 14, color: Color(0xFF64748B))),
+          const SizedBox(height: 20),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: List.generate(5, (i) {
+              final filled = i < _etoiles;
+              return GestureDetector(
+                onTap: () => setState(() => _etoiles = i + 1),
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: Icon(
+                    filled ? Icons.star_rounded : Icons.star_border_rounded,
+                    size: 38,
+                    color: filled ? const Color(0xFFF59E0B) : const Color(0xFFCBD5E1),
+                  ),
+                ),
+              );
+            }),
+          ),
+          const SizedBox(height: 6),
+          Text(_labelEtoiles,
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF0F172A))),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _commentaireCtrl,
+            maxLines: 2,
+            maxLength: 200,
+            decoration: InputDecoration(
+              hintText: 'Commentaire sur la livraison (facultatif)…',
+              hintStyle: const TextStyle(fontSize: 12, color: Colors.grey),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.grey.shade300)),
+              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.grey.shade300)),
+              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFF59E0B), width: 1.5)),
+            ),
+          ),
+          if (_erreur != null) ...[
+            const SizedBox(height: 8),
+            Text(_erreur!, style: const TextStyle(color: Colors.red, fontSize: 12), textAlign: TextAlign.center),
+          ],
+          const SizedBox(height: 16),
+          Row(children: [
+            Expanded(
+              child: TextButton(
+                onPressed: _envoi ? null : () => Navigator.of(context).pop(),
+                child: const Text('Annuler', style: TextStyle(color: Colors.grey)),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: ElevatedButton(
+                onPressed: _envoi ? null : _envoyer,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFF59E0B),
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                ),
+                child: _envoi
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                    : const Text('Envoyer', style: TextStyle(fontWeight: FontWeight.bold)),
+              ),
+            ),
+          ]),
+        ]),
       ),
     );
   }

@@ -114,6 +114,7 @@ class _SuiviCommandeScreenState extends State<SuiviCommandeScreen> {
   // ── État dérivé ─────────────────────────────────────────────────
   String get _statut => _c?['statut']?.toString() ?? 'en_attente';
   bool get _estPaye => _c?['paiement_statut'] == 'paye';
+  bool get _collecte => _c?['code_collecte_verifie'] == true;
   bool get _estTermine =>
       _statut == 'termine' ||
       _statut == 'terminé' ||

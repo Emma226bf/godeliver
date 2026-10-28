@@ -552,10 +552,18 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
         const SizedBox(width: 12),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(a.nom, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-          Row(children: [
-            const Icon(Icons.star_rounded, color: _orange, size: 14),
-            Text(' ${a.note.toStringAsFixed(1)} • ${a.missions} missions', style: const TextStyle(fontSize: 12, color: Colors.grey)),
-          ]),
+          GestureDetector(
+            onTap: () => _ouvrirNotationLivreur(a),
+            child: Row(children: [
+              const Icon(Icons.star_rounded, color: _orange, size: 14),
+              Text(
+                ' ${a.note > 0 ? a.note.toStringAsFixed(1) : 'Nouveau'} • ${a.missions} missions',
+                style: const TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.w500),
+              ),
+              const SizedBox(width: 4),
+              const Icon(Icons.edit_note_rounded, size: 14, color: _orange),
+            ]),
+          ),
           Text(a.vehicule, style: TextStyle(fontSize: 11, color: couleurA, fontWeight: FontWeight.w500)),
           Text(
             _clientLocalise
@@ -577,15 +585,28 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
             child: Text(a.disponible ? 'Dispo' : 'Occupé',
                 style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold,
                     color: a.disponible ? _green : Colors.grey))),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           if (a.disponible)
             ElevatedButton(
               onPressed: () => _faireUneDemande(
                   _typeFiltre ?? (a.capacites.isNotEmpty ? a.capacites.first : TypeService.livraisonColis)),
               style: ElevatedButton.styleFrom(
-                  backgroundColor: couleurA, minimumSize: const Size(70, 32),
+                  backgroundColor: couleurA, minimumSize: const Size(70, 30),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)), elevation: 0),
               child: const Text('Choisir', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold))),
+          const SizedBox(height: 6),
+          OutlinedButton.icon(
+            onPressed: () => _ouvrirNotationLivreur(a),
+            icon: const Icon(Icons.star_rounded, size: 14, color: _orange),
+            label: const Text('Noter', style: TextStyle(color: _orange, fontSize: 11, fontWeight: FontWeight.bold)),
+            style: OutlinedButton.styleFrom(
+              side: BorderSide(color: _orange.withOpacity(0.5)),
+              minimumSize: const Size(70, 28),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+          ),
         ]),
       ]));
   }
@@ -705,5 +726,173 @@ class _ListeLivreursScreenState extends State<ListeLivreursScreen> {
       case TypeService.chauffeur:      return 'Chauffeur';
       case TypeService.coursierPied:   return 'Expédition à la gare';
     }
+  }
+
+  Future<void> _ouvrirNotationLivreur(_ActeurCarte a) async {
+    final noteResult = await showDialog<double>(
+      context: context,
+      builder: (ctx) => _DialogNotationLivreur(
+        nomLivreur: a.nom,
+        livreurId: a.id,
+      ),
+    );
+    if (noteResult != null && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Merci ! Note de ${noteResult.toInt()} ★ attribuée à ${a.nom}.'),
+          backgroundColor: _green,
+          duration: const Duration(seconds: 3),
+        ),
+      );
+      _chargerLivreurs();
+    }
+  }
+}
+
+class _DialogNotationLivreur extends StatefulWidget {
+  final String nomLivreur;
+  final String livreurId;
+
+  const _DialogNotationLivreur({
+    required this.nomLivreur,
+    required this.livreurId,
+  });
+
+  @override
+  State<_DialogNotationLivreur> createState() => _DialogNotationLivreurState();
+}
+
+class _DialogNotationLivreurState extends State<_DialogNotationLivreur> {
+  int _etoiles = 5;
+  final _commentaireCtrl = TextEditingController();
+  bool _envoi = false;
+  String? _erreur;
+
+  @override
+  void dispose() {
+    _commentaireCtrl.dispose();
+    super.dispose();
+  }
+
+  String get _labelEtoiles {
+    switch (_etoiles) {
+      case 1: return 'Très mauvais 😞';
+      case 2: return 'Mauvais 😕';
+      case 3: return 'Correct 😐';
+      case 4: return 'Bien 😊';
+      case 5: return 'Excellent ! 🌟';
+      default: return 'Appuyez sur une étoile';
+    }
+  }
+
+  Future<void> _envoyer() async {
+    if (_etoiles == 0) {
+      setState(() => _erreur = 'Sélectionnez au moins une étoile.');
+      return;
+    }
+    setState(() { _envoi = true; _erreur = null; });
+    final err = await SupabaseService.noterLivreurDirect(
+      livreurId: widget.livreurId,
+      note: _etoiles.toDouble(),
+      commentaire: _commentaireCtrl.text.trim(),
+    );
+    if (!mounted) return;
+    if (err != null) {
+      setState(() { _envoi = false; _erreur = err; });
+    } else {
+      Navigator.of(context).pop(_etoiles.toDouble());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Container(
+            width: 60, height: 60,
+            decoration: const BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(
+                colors: [Color(0xFFF59E0B), Color(0xFFEF4444)],
+                begin: Alignment.topLeft, end: Alignment.bottomRight,
+              ),
+            ),
+            child: const Icon(Icons.star_rounded, color: Colors.white, size: 34),
+          ),
+          const SizedBox(height: 16),
+          const Text('Noter le livreur',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1A1A2E))),
+          const SizedBox(height: 4),
+          Text(widget.nomLivreur,
+              style: const TextStyle(fontSize: 14, color: Color(0xFF6B7280))),
+          const SizedBox(height: 20),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: List.generate(5, (i) {
+              final filled = i < _etoiles;
+              return GestureDetector(
+                onTap: () => setState(() => _etoiles = i + 1),
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: Icon(
+                    filled ? Icons.star_rounded : Icons.star_border_rounded,
+                    size: 38,
+                    color: filled ? const Color(0xFFF59E0B) : const Color(0xFFD1D5DB),
+                  ),
+                ),
+              );
+            }),
+          ),
+          const SizedBox(height: 6),
+          Text(_labelEtoiles,
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF1A1A2E))),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _commentaireCtrl,
+            maxLines: 2,
+            maxLength: 200,
+            decoration: InputDecoration(
+              hintText: 'Commentaire ou avis (facultatif)…',
+              hintStyle: const TextStyle(fontSize: 12, color: Colors.grey),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.grey.shade300)),
+              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.grey.shade300)),
+              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFF59E0B), width: 1.5)),
+            ),
+          ),
+          if (_erreur != null) ...[
+            const SizedBox(height: 8),
+            Text(_erreur!, style: const TextStyle(color: Colors.red, fontSize: 12), textAlign: TextAlign.center),
+          ],
+          const SizedBox(height: 16),
+          Row(children: [
+            Expanded(
+              child: TextButton(
+                onPressed: _envoi ? null : () => Navigator.of(context).pop(),
+                child: const Text('Annuler', style: TextStyle(color: Colors.grey)),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: ElevatedButton(
+                onPressed: _envoi ? null : _envoyer,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFF59E0B),
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                ),
+                child: _envoi
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                    : const Text('Envoyer', style: TextStyle(fontWeight: FontWeight.bold)),
+              ),
+            ),
+          ]),
+        ]),
+      ),
+    );
   }
 }
