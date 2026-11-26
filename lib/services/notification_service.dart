@@ -3,6 +3,7 @@ import 'package:godeliver_2026/navigation.dart';
 import 'package:godeliver_2026/screens/page_livreur/incoming_delivery_screen.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -41,6 +42,10 @@ class NotificationService {
     enableVibration: true,
   );
 
+  /// Clé VAPID (console Firebase → Paramètres du projet → Cloud Messaging →
+  /// Certificats Web Push). Vide = pas de jeton push sur le web.
+  static const String _vapidKey = '';
+
   // ─── Utilitaire : ID utilisateur courant ─────────────────────
   static String? get _userId =>
       Supabase.instance.client.auth.currentUser?.id;
@@ -60,7 +65,38 @@ class NotificationService {
     await _initFCM();
   }
 
+  /// Ne doit JAMAIS bloquer le démarrage : sur Safari iPhone (hors écran
+  /// d'accueil) l'API des notifications web n'existe pas et chaque appel FCM
+  /// lève une erreur. Avant ce correctif, l'app restait sur une page blanche.
   static Future<void> _initFCM() async {
+    try {
+      if (kIsWeb) {
+        await _initFCMWeb().timeout(const Duration(seconds: 8));
+      } else {
+        await _initFCMMobile();
+      }
+    } catch (e) {
+      debugPrint('Notifications push indisponibles : $e');
+    }
+  }
+
+  /// Web : seulement FCM (flutter_local_notifications n'existe pas sur le web).
+  static Future<void> _initFCMWeb() async {
+    final messaging = FirebaseMessaging.instance;
+    if (!await messaging.isSupported()) {
+      debugPrint('Push web non pris en charge par ce navigateur (ex. Safari iPhone).');
+      return;
+    }
+    FirebaseMessaging.onMessage.listen(_onForegroundMessage);
+    FirebaseMessaging.onMessageOpenedApp.listen(_onMessageOpenedApp);
+    if (_vapidKey.isEmpty) return; // pas de jeton sans clé VAPID
+    final permission = await messaging.requestPermission(alert: true, badge: true, sound: true);
+    if (permission.authorizationStatus == AuthorizationStatus.denied) return;
+    await _registerToken();
+    messaging.onTokenRefresh.listen(_saveToken);
+  }
+
+  static Future<void> _initFCMMobile() async {
     final messaging = FirebaseMessaging.instance;
 
     // 1. Demander la permission
@@ -138,7 +174,7 @@ class NotificationService {
 
   static Future<void> _showLocalNotification(RemoteMessage message) async {
     final notification = message.notification;
-    if (notification == null) return;
+    if (notification == null || kIsWeb) return;
 
     await _localNotifications.show(
       notification.hashCode,
@@ -194,7 +230,9 @@ class NotificationService {
 
   static Future<void> _registerToken() async {
     try {
-      final token = await FirebaseMessaging.instance.getToken();
+      final token = await FirebaseMessaging.instance.getToken(
+        vapidKey: kIsWeb && _vapidKey.isNotEmpty ? _vapidKey : null,
+      );
       if (token != null) await _saveToken(token);
     } catch (e) {
       debugPrint('Erreur token FCM: $e');
@@ -212,7 +250,9 @@ class NotificationService {
       await SupabaseService.client.from('device_tokens').upsert({
         'user_id': userId,
         'token': token,
-        'platform': 'android',
+        'platform': kIsWeb
+            ? 'web'
+            : (defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android'),
         'updated_at': DateTime.now().toIso8601String(),
       }, onConflict: 'user_id,token');
       debugPrint('Token FCM sauvegardé');
