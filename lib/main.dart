@@ -1,5 +1,6 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'firebase_options.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -21,7 +22,6 @@ Future<void> main() async {
   // 1. Initialiser Firebase (obligatoire avant FCM)
   // Corrigé : options manquantes causaient "FirebaseOptions cannot be null"
   // au démarrage sur le web (page blanche).
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   try {
     if (Firebase.apps.isEmpty) {
       await Firebase.initializeApp(
@@ -32,9 +32,11 @@ Future<void> main() async {
     debugPrint("Firebase initialization warning: $e");
   }
 
-  // 2. Enregistrer le handler background FCM
-  //    (doit être appelé avant tout autre code Firebase)
-  FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+  // 2. Enregistrer le handler background FCM (mobile uniquement : sur le web,
+  //    c'est web/firebase-messaging-sw.js qui reçoit les messages en arrière-plan)
+  if (!kIsWeb) {
+    FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+  }
 
   // 3. Initialiser Supabase
   await Supabase.initialize(
@@ -49,10 +51,12 @@ Future<void> main() async {
   await goDeliverState.loadProfileFromPrefs();
   // 5. Initialiser l'écouteur d'authentification
   SupabaseService.initAuthListener();
-  // 6. Initialiser les notifications push (FCM + local)
-  await NotificationService.initialize();
-  // 7. Lancer l'application
+  // 6. Lancer l'application
   runApp(const MyApp());
+  // 7. Notifications push APRÈS l'affichage, sans attendre : elles ne doivent
+  //    jamais empêcher l'app de démarrer (page blanche sur Safari iPhone,
+  //    où les notifications web n'existent pas).
+  NotificationService.initialize();
 }
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
